@@ -67,96 +67,86 @@ namespace RazorPagesMovie.Pages.Reserve
         
         public async Task<IActionResult> OnPostAsync()
         {
+            ThirdPartyHandlers = await _context.ThirdPartyHandlers.ToListAsync();
+            var validDates = ReservationBookingGuard.TryReadDates(Request.Form["checkInDate"].ToString(),
+                Request.Form["checkOutDate"].ToString(), out var checkIn, out var checkOut);
+            var validRooms = ReservationBookingGuard.TryReadRoomIds(Request.Form["SelectedRoomIds"].ToString(), out var roomIds);
+            if (!validDates)
+                ModelState.AddModelError(string.Empty, "Check-out must be after check-in. Select valid dates.");
+            if (!validRooms)
+                ModelState.AddModelError(string.Empty, "Select one or more valid, distinct rooms.");
+            if (validDates)
+            {
+                Reservations.CheckInDate = checkIn;
+                Reservations.ExpectedCheckOutDate = checkOut;
+            }
             if (!ModelState.IsValid)
-            {
                 return Page();
-            }
-
-            var selectedRoomIds = Request.Form["SelectedRoomIds"];
-
-            if (selectedRoomIds.Count == 0)
-            {
-                ModelState.AddModelError(string.Empty, "No rooms selected.");
-                Rooms = await _context.Room.Where(r => r.IsAvailable == 1).ToListAsync();
-                return Page();
-            }
-
-            // Update reservation with the selected rooms
-
-
-            var selectedRoomIdss = selectedRoomIds.ToString().Split(',').Select(int.Parse).ToList();
-            var selectedRooms = await _context.Room
-              .Where(r => selectedRoomIdss.Contains(r.Id))
-              .ToListAsync();
-
-            Reservations.SelectedRooms = string.Join(",", selectedRoomIdss);
-
-            var selectedRoomNumbersString = string.Join(",", selectedRooms.Select(r => r.RoomNo));
-
-            Reservations.SelectedRoomsNos = selectedRoomNumbersString;
-            Reservations.CheckInDate = DateTime.Parse(Request.Form["checkInDate"]);
-            Reservations.ExpectedCheckOutDate = DateTime.Parse(Request.Form["checkOutDate"]);
-            Reservations.status = Convert.ToInt32(Request.Form["resStatusId"]);
-
-
-            //var reservationFromDb = await _context.Reservations.AsNoTracking().FirstOrDefaultAsync(m => m.Id == Reservations.Id);
-            //if (reservationFromDb != null)
-            //{
-            //    Reservations.status = reservationFromDb.status;
-            //}
-
-
-
-
-            _context.Attach(Reservations).State = EntityState.Modified;
-
-            // Update existing room reservations status to 2
-            var existingRoomReservations = await _context.RoomReservationcs
-                .Where(rr => rr.ResevationId == Reservations.Id)
-                .ToListAsync();
-
-            foreach (var roomReservation in existingRoomReservations)
-            {
-                roomReservation.Status = 2; // invalidated old ones
-            }
-
-            // Create new room reservations with status = 1
-            foreach (var roomId in selectedRoomIdss)
-            {
-                var roomReservation = new RoomReservationcs
-                {
-                    ResevationId = Reservations.Id,
-                    RoomId = roomId,
-                    CheckInDate = Reservations.CheckInDate,
-                    CheckOutDate = Reservations.ExpectedCheckOutDate,
-                    Status = 1 // active
-                };
-                _context.RoomReservationcs.Add(roomReservation);
-            }
 
             try
             {
-                await _context.SaveChangesAsync();
-            }
-            catch (DbUpdateConcurrencyException)
-            {
-                if (!ReservationsExists(Reservations.Id))
-                {
+                await using var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+                var existing = await _context.Reservations.FindAsync(Reservations.Id);
+                if (existing == null || existing.validity != 1)
                     return NotFound();
-                }
-                else
-                {
-                    throw;
-                }
-            }
 
-            return RedirectToPage("./Index");
+                var rooms = await _context.Room.Where(r => roomIds.Contains(r.Id)).ToListAsync();
+                if (rooms.Count != roomIds.Count ||
+                    await ReservationBookingGuard.HasConflictAsync(_context, roomIds, checkIn, checkOut, existing.Id))
+                {
+                    ModelState.AddModelError(string.Empty, "One or more selected rooms are no longer available. Refresh availability and select again.");
+                    return Page();
+                }
+
+                // Preserve billing, status and audit fields from the database.
+                existing.CustomerName = Reservations.CustomerName;
+                existing.NIN = Reservations.NIN;
+                existing.Address = Reservations.Address;
+                existing.Country = Reservations.Country;
+                existing.Mobile = Reservations.Mobile;
+                existing.Email = Reservations.Email;
+                existing.GuestCount = Reservations.GuestCount;
+                existing.IsThirdPartyBooking = Reservations.IsThirdPartyBooking;
+                existing.ThirdPartyHandlerId = Reservations.ThirdPartyHandlerId;
+                existing.BookingReference = Reservations.BookingReference;
+                existing.SelectedCurrency = Reservations.SelectedCurrency;
+                existing.CheckInDate = checkIn;
+                existing.ExpectedCheckOutDate = checkOut;
+                existing.SelectedRooms = string.Join(",", roomIds);
+                existing.SelectedRoomsNos = string.Join(",", rooms.Select(r => r.RoomNo));
+
+                var oldRooms = await _context.RoomReservationcs
+                    .Where(r => r.ResevationId == existing.Id && r.Status == 1).ToListAsync();
+                foreach (var room in oldRooms)
+                    room.Status = 2;
+
+                foreach (var roomId in roomIds)
+                {
+                    _context.RoomReservationcs.Add(new RoomReservationcs
+                    {
+                        ResevationId = existing.Id,
+                        RoomId = roomId,
+                        CheckInDate = checkIn,
+                        CheckOutDate = checkOut,
+                        Status = 1
+                    });
+                }
+
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+                return RedirectToPage("./Index");
+            }
+            catch (Exception ex) when (ReservationBookingGuard.IsConcurrencyConflict(ex))
+            {
+                ModelState.AddModelError(string.Empty, "Another request changed room availability. Please try again.");
+                return Page();
+            }
         }
 
         public async Task<IActionResult> OnGetAvailableRoomsAsync(string checkInDate, string checkOutDate, string[] selectedRoomIds, int reservationId)
         {
             if (DateTime.TryParse(checkInDate, out DateTime parsedCheckInDate) &&
-                DateTime.TryParse(checkOutDate, out DateTime parsedCheckOutDate))
+                DateTime.TryParse(checkOutDate, out DateTime parsedCheckOutDate) && parsedCheckInDate.Date < parsedCheckOutDate.Date)
             {
                 // Initialize the availableRooms list
                 var availableRooms = await _reservationService.GetAvailableRoomsEdit(parsedCheckInDate, parsedCheckOutDate, reservationId) ?? new List<Room>();
