@@ -323,22 +323,49 @@ namespace RazorPagesMovie.Pages.Billing
 
         public async Task<IActionResult> OnPostEditCheckoutDateAsync(int sid)
         {
-
-            var reservationToUpdate = _reservationService.GetReservationById(sid);
-
-            if (reservationToUpdate == null)
+            try
             {
-                return NotFound();
+                await using var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+                var reservation = await _context.Reservations.FindAsync(sid);
+                if (reservation == null || reservation.validity != 1)
+                    return NotFound();
+
+                var roomReservations = await _context.RoomReservationcs
+                    .Where(r => r.ResevationId == sid && r.Status == 1).ToListAsync();
+                var dateValue = Request.Form["Reservation.ExpectedCheckOutDate"].ToString();
+                if (!ReservationBookingGuard.TryReadDates(reservation.CheckInDate.ToString("yyyy-MM-dd",
+                    System.Globalization.CultureInfo.InvariantCulture), dateValue, out _, out var newCheckout) ||
+                    roomReservations.Count == 0 ||
+                    roomReservations.Any(r => r.CheckInDate.Date >= newCheckout.Date))
+                {
+                    TempData["ReservationError"] = "Select a valid check-out date after check-in.";
+                    return RedirectToPage("./Index", new { id = sid });
+                }
+
+                foreach (var room in roomReservations)
+                {
+                    if (await ReservationBookingGuard.HasConflictAsync(_context, new List<int> { room.RoomId },
+                        room.CheckInDate, newCheckout, sid))
+                    {
+                        TempData["ReservationError"] = "Cannot change check-out date: one or more rooms are booked for those dates.";
+                        return RedirectToPage("./Index", new { id = sid });
+                    }
+                }
+
+                reservation.ExpectedCheckOutDate = newCheckout;
+                foreach (var room in roomReservations)
+                    room.CheckOutDate = newCheckout;
+
+                await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
+                return RedirectToPage("./Index", new { id = sid });
             }
-            reservationToUpdate.ExpectedCheckOutDate = Reservation.ExpectedCheckOutDate;
-            _reservationService.UpdateCheckoutDateForReservation(reservationToUpdate.Id, Reservation.ExpectedCheckOutDate);
-
-
-            await _context.SaveChangesAsync();
-
-            return RedirectToPage("./Index", new { id = sid });
+            catch (Exception ex) when (ReservationBookingGuard.IsConcurrencyConflict(ex))
+            {
+                TempData["ReservationError"] = "Another request changed room availability. Please try again.";
+                return RedirectToPage("./Index", new { id = sid });
+            }
         }
-
 
         public async Task<IActionResult> OnPostDiscountAsync(int sid)
         {
