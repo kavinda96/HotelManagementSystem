@@ -145,8 +145,7 @@ namespace RazorPagesMovie.Pages.Reserve
 
         public async Task<IActionResult> OnGetAvailableRoomsAsync(string checkInDate, string checkOutDate, string[] selectedRoomIds, int reservationId)
         {
-            if (DateTime.TryParse(checkInDate, out DateTime parsedCheckInDate) &&
-                DateTime.TryParse(checkOutDate, out DateTime parsedCheckOutDate) && parsedCheckInDate.Date < parsedCheckOutDate.Date)
+            if (ReservationBookingGuard.TryReadDates(checkInDate, checkOutDate, out var parsedCheckInDate, out var parsedCheckOutDate))
             {
                 // Initialize the availableRooms list
                 var availableRooms = await _reservationService.GetAvailableRoomsEdit(parsedCheckInDate, parsedCheckOutDate, reservationId) ?? new List<Room>();
