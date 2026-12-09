@@ -228,8 +228,8 @@
                     url: '/Reserve/Edit?handler=AvailableRooms',
                     type: 'GET',
                     data: {
-                        checkInDate: new Date(checkInDate).toISOString(),
-                        checkOutDate: new Date(checkOutDate).toISOString(),
+                        checkInDate: checkInDate,
+                        checkOutDate: checkOutDate,
                         selectedRoomIds: selectedRoomIds.join(','),
                         reservationId: reservationId // Pass reservationId here
                     },
