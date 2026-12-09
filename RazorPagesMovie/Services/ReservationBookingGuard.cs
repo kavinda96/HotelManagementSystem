@@ -33,10 +33,12 @@ public static class ReservationBookingGuard
     {
         var checkIn = start.Date;
         var checkOut = end.Date;
-        return context.RoomReservationcs.AnyAsync(r =>
+        var query = context.RoomReservationcs.Where(r =>
             roomIds.Contains(r.RoomId) && r.Status == 1 &&
-            (!excludeReservationId.HasValue || r.ResevationId != excludeReservationId.Value) &&
             r.CheckInDate.Date < checkOut && r.CheckOutDate.Date > checkIn);
+        if (excludeReservationId is int reservationId)
+            query = query.Where(r => r.ResevationId != reservationId);
+        return query.AnyAsync();
     }
 
     public static bool IsConcurrencyConflict(Exception exception)
