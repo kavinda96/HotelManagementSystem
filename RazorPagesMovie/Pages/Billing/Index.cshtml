@@ -27,6 +27,11 @@
 
 
 
+@if (TempData["ReservationError"] is string reservationError)
+{
+    <div class="alert alert-danger" role="alert">@reservationError</div>
+}
+
 <div class="card mb-2" id="headbox">
     <div class="card-body text-center">
         <h2 class="m-0 display-6 display-md-5 display-lg-4">Billing Information</h2>
@@ -138,10 +143,6 @@
                         @* <tr>
                     <td>Check-Out Date:</td>
                     <td>
-                    @if (TempData["ReservationError"] is string reservationError)
-                    {
-                        <div class="alert alert-danger" role="alert">@reservationError</div>
-                    }
                     <form id="checkOutDateForm" method="post" asp-page-handler="EditCheckoutDate">
                     <div class="d-flex">
                     <input type="hidden" name="sid" value="@Model.Reservation.Id" />
