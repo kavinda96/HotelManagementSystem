@@ -79,8 +79,8 @@
                 url: '/Availability?handler=AvailableRooms',
                 type: 'GET',
                 data: {
-                    checkInDate: new Date(checkInDate).toISOString(),
-                    checkOutDate: new Date(checkOutDate).toISOString()
+                    checkInDate: checkInDate,
+                    checkOutDate: checkOutDate
                 },
                 success: function (result) {
                     hideLoader();
