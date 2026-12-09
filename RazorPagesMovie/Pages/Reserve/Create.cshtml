@@ -212,8 +212,8 @@
                     url: '/Reserve/Create?handler=AvailableRooms',
                     type: 'GET',
                     data: {
-                        checkInDate: new Date(checkInDate).toISOString(),
-                        checkOutDate: new Date(checkOutDate).toISOString()
+                        checkInDate: checkInDate,
+                        checkOutDate: checkOutDate
                     },
                     success: function (result) {
                         $('#availableRooms').html(result);
