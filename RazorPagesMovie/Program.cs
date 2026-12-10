@@ -9,7 +9,8 @@ using RazorPagesMovie.Services;
 var builder = WebApplication.CreateBuilder(args);
 
 // Add services to the container.
-builder.Services.AddRazorPages();
+builder.Services.AddRazorPages(options =>
+    options.Conventions.AuthorizeFolder("/BeverageData"));
 
 // Add DbContext with SQL Server configuration
 builder.Services.AddDbContext<RazorPagesMovieContext>(options =>
@@ -98,6 +99,12 @@ app.UseRouting();
 app.UseSession(); // Enable session management
 app.UseAuthentication();  // Enable authentication
 app.UseAuthorization();   // Enable authorization
+app.Use(async (context, next) =>
+{
+    if (context.User.Identity?.IsAuthenticated == true)
+        context.Response.Headers.CacheControl = "no-store";
+    await next();
+});
 
 // Redirect to homepage on root access
 app.MapGet("/", context =>

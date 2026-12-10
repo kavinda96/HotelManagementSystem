@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 using RazorPagesMovie.Models;
+using RazorPagesMovie.Services;
 using System;
 using System.Collections.Generic;
 using System.Linq;
@@ -41,10 +42,14 @@ namespace RazorPagesMovie.Pages.Calender
             public int? ThirdPartyHandlerId { get; set; } // Nullable since normal bookings won't have a handler
         }
 
-        public async Task OnGetAsync(DateTime? startDate, DateTime? endDate)
+        public async Task<IActionResult> OnGetAsync(DateTime? startDate, DateTime? endDate)
         {
-            StartDate = startDate ?? DateTime.Today;
-            EndDate = endDate ?? StartDate.AddDays(29);
+            StartDate = startDate?.Date ?? ReservationBookingGuard.HotelToday();
+            if (!ModelState.IsValid || StartDate > DateTime.MaxValue.Date.AddDays(-29))
+                return BadRequest("Select valid calendar dates.");
+            EndDate = endDate?.Date ?? StartDate.AddDays(29);
+            if (EndDate < StartDate || (EndDate - StartDate).Days > 92 || EndDate == DateTime.MaxValue.Date)
+                return BadRequest("Select a calendar range of up to 93 days.");
 
             DateRange = Enumerable.Range(0, (EndDate - StartDate).Days + 1)
                 .Select(i => StartDate.AddDays(i)).ToList();
@@ -53,8 +58,8 @@ namespace RazorPagesMovie.Pages.Calender
 
             // Fetch reservations that overlap with the selected date range and join with Reservations table
             ReservationLookup = await _context.RoomReservationcs
-            .Where(rr => rr.CheckInDate <= DateRange.Last()
-                         && rr.CheckOutDate >= DateRange.First()
+            .Where(rr => rr.CheckInDate < EndDate.AddDays(1)
+                         && rr.CheckOutDate >= StartDate.AddDays(1)
                          && rr.Status == 1)
             .Join(
                 _context.Reservations, // Joining with Reservations table
@@ -67,13 +72,17 @@ namespace RazorPagesMovie.Pages.Calender
             {
                 RoomId = joined.rr.RoomId,
                 CheckInDate = joined.rr.CheckInDate,
-                CheckOutDate = joined.rr.CheckOutDate,
+                CheckOutDate = joined.r.status >= ReservationLifecycle.CheckedOut &&
+                    joined.r.RealCheckOutDate.Date >= joined.rr.CheckInDate.Date &&
+                    joined.r.RealCheckOutDate.Date < joined.rr.CheckOutDate.Date
+                    ? joined.r.RealCheckOutDate : joined.rr.CheckOutDate,
                 ReservationId = joined.rr.ResevationId,
                 IsThirdPartyBooking = joined.r.IsThirdPartyBooking,
                 ThirdPartyHandlerId = joined.r.ThirdPartyHandlerId // Fetching handler ID
             })
             .ToListAsync();
 
+            return Page();
         }
     }
 }

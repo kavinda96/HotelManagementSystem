@@ -77,8 +77,16 @@
         <div class="col-md-4 mb-4">
             <div class="card shadow-sm border-0 rounded-lg bg-gradient-light">
                 <div class="card-body py-4">
-                    <h5 class="card-title text-muted">Vacant Rooms for Today</h5>
+                    <h5 class="card-title text-muted">Rooms Available Tonight</h5>
                     <p class="card-text display-4">@Model.DashboardData.AvailableRoomCountToday</p>
+                </div>
+            </div>
+        </div>
+        <div class="col-md-4 mb-4">
+            <div class="card shadow-sm border-0 rounded-lg bg-gradient-light">
+                <div class="card-body py-4">
+                    <h5 class="card-title text-muted">Occupied Rooms</h5>
+                    <p class="card-text display-4">@Model.DashboardData.OccupiedRoomCountToday</p>
                 </div>
             </div>
         </div>

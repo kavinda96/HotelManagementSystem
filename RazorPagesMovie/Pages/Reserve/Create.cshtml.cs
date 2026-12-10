@@ -1,4 +1,4 @@
-﻿using Azure.Core;
+using Azure.Core;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc.RazorPages;
@@ -65,7 +65,7 @@ namespace RazorPagesMovie.Pages.Reserve
             try
             {
                 await using var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
-                var rooms = await _context.Room.Where(r => roomIds.Contains(r.Id)).ToListAsync();
+                var rooms = await _context.Room.Where(r => r.IsAvailable == 1 && roomIds.Contains(r.Id)).ToListAsync();
                 if (rooms.Count != roomIds.Count ||
                     await ReservationBookingGuard.HasConflictAsync(_context, roomIds, checkIn, checkOut))
                 {

@@ -87,7 +87,7 @@
                                 {
                                     <div>PENDING</div>
                                 }
-                                else if (@Model.Reservation.status == 1)
+                                else if (Model.Reservation.validity == 1 && Model.Reservation.status == 1)
                                 {
                                     <div>Checked-In</div>
                                 }
@@ -118,7 +118,7 @@
                                         <input type="hidden" name="sid" value="@Model.Reservation.Id" />
 
 
-                                        @if (@Model.Reservation.status != 0)
+                                        @if (Model.Reservation.validity != 1 || Model.Reservation.status != 0)
                                         {
                                             <input asp-for="Reservation.CheckInDate" class="form-control me-2" disabled />
                                             <button type="submit" class="btn btn-success btn-sm disabled" id="checkinBtn">
@@ -140,37 +140,20 @@
                             </td>
                         </tr>
 
-                        @* <tr>
-                    <td>Check-Out Date:</td>
-                    <td>
-                    <form id="checkOutDateForm" method="post" asp-page-handler="EditCheckoutDate">
-                    <div class="d-flex">
-                    <input type="hidden" name="sid" value="@Model.Reservation.Id" />
-
-
-
-
-
-                    @if (@Model.Reservation.status == 1)
-                    {
-                    <input asp-for="Reservation.ExpectedCheckOutDate" class="form-control me-2" disabled />
-
-                    <!-- Submit Button -->
-                    <button type="submit" class="btn btn-primary btn-sm disabled" id="checkOutDateBtn">
-                    Update
-                    </button>
-                    }
-                    else
-                    {
-                    <input asp-for="Reservation.ExpectedCheckOutDate" class="form-control me-2" disabled/>
-                    <button type="submit" class="btn btn-primary btn-sm disabled" id="checkOutDateBtn">
-                    Update
-                    </button>
-                    }
-                    </div>
-                    </form>
-                    </td>
-                    </tr> *@
+                        @if (Model.Reservation.validity == 1 && Model.Reservation.status == 1)
+                        {
+                            <tr>
+                                <td>Change checkout date:</td>
+                                <td>
+                                    <form method="post" asp-page-handler="EditCheckoutDate" class="d-flex">
+                                        <input type="hidden" name="sid" value="@Model.Reservation.Id" />
+                                        <input asp-for="Reservation.ExpectedCheckOutDate" type="date"
+                                               class="form-control me-2" aria-label="New checkout date" required />
+                                        <button type="submit" class="btn btn-primary btn-sm">Update</button>
+                                    </form>
+                                </td>
+                            </tr>
+                        }
 
                         <tr>
                             <td>Check Out:</td>
@@ -409,10 +392,10 @@
                                 <td>
                                     <div class="d-flex">
                                         <input id="foodItemSearch" class="form-control form-control-sm me-2" asp-for="NewTransaction.BillingItem" placeholder="Search for a food item" disabled />
-                                        <input type="hidden" id="selectedFoodId" />
+                                        <input type="hidden" id="selectedFoodId" name="foodId" />
 
                                         <input id="beverageItemSearch" class="form-control form-control-sm ms-2" asp-for="NewTransaction.BillingItem" placeholder="Search for a beverage" disabled />
-                                        <input type="hidden" id="selectedBeverageId" />
+                                        <input type="hidden" id="selectedBeverageId" name="beverageId" />
                                     </div>
                                 </td>
                             </tr>
@@ -736,7 +719,8 @@
                                 <form method="post" asp-page-handler="Deleteddd" onsubmit="return confirmDelete();">
                                     <input type="hidden" name="id" value="@transaction.Id" />
 
-                                    @if (@Model.Reservation.status == 0 || @Model.Reservation.status == 1 || @Model.Reservation.status == 2)
+                                    @if (Model.Reservation.validity == 1 && Model.Reservation.status < 3 &&
+                                        !(transaction.Category == "3" && string.IsNullOrEmpty(transaction.BillingItem)))
                                     {
                                         <button type="submit" class="delete-button btn-sm">
                                             <i class="fas fa-trash-alt"></i>
@@ -993,7 +977,7 @@ else
                 select: function (event, ui) {
                     $('#selectedFoodId').val(ui.item.id);
                     $('#itemPrice').val(ui.item.price);
-                    $('#foodItemSearch').val(ui.item.foodName); // Set the food name in the search box
+                    $('#foodItemSearch').val(ui.item.value); // Set the food name in the search box
                 }
             });
         });
@@ -1025,7 +1009,7 @@ else
                 select: function (event, ui) {
                     $('#selectedBeverageId').val(ui.item.id);
                     $('#itemPrice').val(ui.item.price);
-                    $('#beverageItemSearch').val(ui.item.beverageName);
+                    $('#beverageItemSearch').val(ui.item.value);
                 }
             });
         });
@@ -1054,11 +1038,18 @@ else
                 }
             }
 
-            // Set initial state
+            if (!categoryDropdown || !foodInput || !beverageInput) return;
             handleCategoryChange();
+            const price = document.getElementById('itemPrice');
+            const foodId = document.getElementById('selectedFoodId');
+            const beverageId = document.getElementById('selectedBeverageId');
 
-            // Add event listener to the dropdown
-            categoryDropdown.addEventListener('change', handleCategoryChange);
+            foodInput.addEventListener('input', () => { foodId.value = ''; price.value = ''; });
+            beverageInput.addEventListener('input', () => { beverageId.value = ''; price.value = ''; });
+            categoryDropdown.addEventListener('change', () => {
+                foodId.value = beverageId.value = price.value = foodInput.value = beverageInput.value = '';
+                handleCategoryChange();
+            });
         });
 
         function finalizeBill() {
@@ -1256,12 +1247,12 @@ else
         document.addEventListener('DOMContentLoaded', function () {
             const form = document.getElementById('billingForm');
             const submitBtn = document.getElementById('submitBtn');
+            if (!form || !submitBtn) return;
             const requiredFields = form.querySelectorAll('input[required], select[required], textarea[required]');
 
             function checkFields() {
                 let allFilled = true;
                 requiredFields.forEach(function (field) {
-                    console.log(field.name, field.value); // Debugging: Log field name and value
                     if (!field.value.trim()) {
                         allFilled = false;
                     }

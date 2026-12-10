@@ -13,7 +13,7 @@
                             <span>Room @Model.ElementAt(i).RoomNo - @GetRoomTypeName(Model.ElementAt(i).RoomType)</span>
                             <input type="checkbox" class="form-check-input"
                                    name="SelectedRoomIds"
-                                   id="SelectedRoomIds"
+                                   id="selected-room-@Model.ElementAt(i).Id"
                                    value="@Model.ElementAt(i).Id"
                             @(Model.ElementAt(i).IsSelected ? "checked='checked'" : "") />
                         </div>
@@ -34,7 +34,7 @@
                                 <span>Room @Model.ElementAt(i + 1).RoomNo - @GetRoomTypeName(Model.ElementAt(i + 1).RoomType)</span>
                                 <input type="checkbox" class="form-check-input"
                                        name="SelectedRoomIds"
-                                       id="SelectedRoomIds"
+                                       id="selected-room-@Model.ElementAt(i + 1).Id"
                                        value="@Model.ElementAt(i + 1).Id"
                                 @(Model.ElementAt(i + 1).IsSelected ? "checked='checked'" : "") />
                             </div>

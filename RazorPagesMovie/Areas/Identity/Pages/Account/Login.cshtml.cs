@@ -114,7 +114,7 @@ namespace RazorPagesMovie.Areas.Identity.Pages.Account
             if (ModelState.IsValid)
             {
                 // Attempt login
-                var result = await _signInManager.PasswordSignInAsync(Input.Email, Input.Password, Input.RememberMe, lockoutOnFailure: false);
+                var result = await _signInManager.PasswordSignInAsync(Input.Email, Input.Password, Input.RememberMe, lockoutOnFailure: true);
 
                 if (result.Succeeded)
                 {
