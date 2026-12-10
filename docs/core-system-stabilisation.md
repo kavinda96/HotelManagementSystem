@@ -59,3 +59,7 @@ The suite covers date parsing, overlap and same-day turnover, invalid state tran
 - Anonymous requests to beverage creation, staff registration, User Management and Billing redirected to Identity login in a local HTTP smoke test. Signed-in authorization still needs a LocalDB check.
 
 See the [technical audit](core-system-audit.md) for priorities and remaining work.
+
+## Browser smoke suite
+
+The [Playwright instructions](../tests/browser/README.md) describe the isolated Windows runner and where to find failure screenshots. The anonymous access smoke test passed in Cloud Chromium. The four signed-in browser scenarios still need a Windows LocalDB run. The Cloud environment has no connection to the Windows laptop and its SQL Server image download remains blocked.

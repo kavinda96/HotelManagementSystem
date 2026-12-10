@@ -1,0 +1,22 @@
+import { defineConfig } from '@playwright/test';
+
+const url = process.env.HOTEL_BROWSER_URL;
+export default defineConfig({
+  testDir: '.',
+  testMatch: '*.spec.mjs',
+  workers: 1,
+  timeout: 60_000,
+  reporter: [['list'], ['html', { open: 'never' }], ['json', { outputFile: 'test-results/report.json' }]],
+  use: {
+    baseURL: url,
+    screenshot: 'only-on-failure',
+    launchOptions: { executablePath: process.env.HOTEL_BROWSER_CHROMIUM },
+  },
+  webServer: url ? {
+    command: `dotnet run --no-build --no-launch-profile --urls "${url}"`,
+    cwd: process.env.HOTEL_BROWSER_APP ?? '../../RazorPagesMovie',
+    url: `${url}/css/site.css`,
+    reuseExistingServer: false,
+    timeout: 60_000,
+  } : undefined,
+});

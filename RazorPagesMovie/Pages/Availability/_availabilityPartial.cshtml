@@ -21,7 +21,7 @@
 
 @foreach (var roomTypeGroup in Model)
 {
-    <h5>@roomTypeNames[roomTypeGroup.Key] Rooms</h5> <!-- Use the mapped name -->
+    <h5>@(roomTypeNames.GetValueOrDefault(roomTypeGroup.Key, roomTypeGroup.Key)) Rooms</h5> <!-- Use the mapped name -->
     <div class="row">
         @foreach (var room in roomTypeGroup.Value)
         {
