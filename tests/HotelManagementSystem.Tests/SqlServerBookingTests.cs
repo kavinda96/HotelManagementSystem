@@ -37,7 +37,7 @@ public sealed class SqlServerBookingTests
         try
         {
             await database.Database.MigrateAsync();
-            var room = new Room { RoomNo = "TEST-101", IsAvailable = 1 };
+            var room = new Room { RoomNo = "TEST-101", BedsCount = 1, IsAvailable = 1 };
             var user = new ApplicationUser { UserName = "booking-test", SecondaryUserId = 1 };
             database.AddRange(room, user);
             await database.SaveChangesAsync();
@@ -110,8 +110,8 @@ public sealed class SqlServerBookingTests
             var today = ReservationBookingGuard.HotelToday();
             var rooms = new[]
             {
-                new Room { RoomNo = "101", IsAvailable = 1, PriceUSD = 50 },
-                new Room { RoomNo = "102", IsAvailable = 1, PriceUSD = 75 }
+                new Room { RoomNo = "101", BedsCount = 1, IsAvailable = 1, PriceUSD = 50 },
+                new Room { RoomNo = "102", BedsCount = 1, IsAvailable = 1, PriceUSD = 75 }
             };
             var cancelled = NewReservation("Cancelled", today.AddDays(2));
             var stay = NewReservation("Checked out", today);
