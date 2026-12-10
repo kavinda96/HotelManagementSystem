@@ -1,0 +1,84 @@
+import { randomBytes, randomUUID } from 'node:crypto';
+import { spawnSync } from 'node:child_process';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, join } from 'node:path';
+import { createServer } from 'node:net';
+import { fileURLToPath } from 'node:url';
+
+if (process.platform !== 'win32') {
+  console.error('The LocalDB browser runner requires Windows and SQL Server Express LocalDB.');
+  process.exit(1);
+}
+
+const source = fileURLToPath(new URL('../../RazorPagesMovie/', import.meta.url));
+const database = `HotelBrowserSmoke_${randomUUID().replaceAll('-', '')}`;
+const password = () => `Aa1!${randomBytes(18).toString('hex')}`;
+const listener = createServer();
+await new Promise((resolve, reject) => {
+  listener.once('error', reject);
+  listener.listen(0, '127.0.0.1', resolve);
+});
+const url = `http://127.0.0.1:${listener.address().port}`;
+await new Promise((resolve, reject) => listener.close(error => error ? reject(error) : resolve()));
+
+const work = mkdtempSync(join(tmpdir(), 'hotel-browser-'));
+const app = join(work, 'RazorPagesMovie');
+const env = {
+  ...process.env,
+  ASPNETCORE_ENVIRONMENT: 'Development',
+  DOTNET_ENVIRONMENT: 'Development',
+  ASPNETCORE_HTTPS_PORT: '',
+  ConnectionStrings__RazorPagesMovieContext: `Server=(localdb)\\MSSQLLocalDB;Database=${database};Integrated Security=True;MultipleActiveResultSets=True`,
+  EmailSettings__Enabled: 'false',
+  ExchangeRates__Enabled: 'false',
+  DevelopmentSetup__Enabled: 'false',
+  DevelopmentSetup__SeedDemoData: 'true',
+  DevelopmentSetup__AdminEmail: 'smoke-admin@example.invalid',
+  DevelopmentSetup__AdminPassword: password(),
+  HOTEL_BROWSER_STAFF_PASSWORD: password(),
+  HOTEL_BROWSER_URL: url,
+  HOTEL_BROWSER_APP: app,
+};
+
+function run(command, args, cwd = app) {
+  const result = spawnSync(command, args, { cwd, env, stdio: 'inherit' });
+  if (result.error) throw result.error;
+  if (result.status !== 0) throw new Error(`${command} exited with status ${result.status}.`);
+}
+
+let attemptedMigration = false;
+try {
+  cpSync(source, app, {
+    recursive: true,
+    filter: path => !['bin', 'obj', 'appsettings.Development.json'].includes(basename(path)),
+  });
+  run('sqllocaldb', ['start', 'MSSQLLocalDB']);
+  run('dotnet', ['build']);
+  run('dotnet', ['tool', 'restore']);
+  attemptedMigration = true;
+  run('dotnet', ['ef', 'database', 'update', '--no-build', '--connection', env.ConnectionStrings__RazorPagesMovieContext]);
+  run('dotnet', ['run', '--no-build', '--no-launch-profile', '--', '--DevelopmentSetup:Enabled=true']);
+  const browserEnv = { ...env };
+  delete browserEnv.DevelopmentSetup__AdminPassword;
+  browserEnv.HOTEL_BROWSER_ADMIN_PASSWORD = env.DevelopmentSetup__AdminPassword;
+  const cli = fileURLToPath(new URL('./node_modules/@playwright/test/cli.js', import.meta.url));
+  const result = spawnSync(process.execPath, [cli, 'test', ...process.argv.slice(2)], {
+    env: browserEnv, cwd: fileURLToPath(new URL('./', import.meta.url)), stdio: 'inherit',
+  });
+  if (result.error) throw result.error;
+  process.exitCode = result.status ?? 1;
+} catch (error) {
+  console.error(error.message);
+  process.exitCode = 1;
+} finally {
+  if (attemptedMigration) {
+    try {
+      run('dotnet', ['ef', 'database', 'drop', '--no-build', '--force']);
+    } catch {
+      console.error(`Automatic cleanup failed for the disposable database ${database}.`);
+      process.exitCode = 1;
+    }
+  }
+  rmSync(work, { recursive: true, force: true });
+}

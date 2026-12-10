@@ -8,6 +8,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 using RazorPagesMovie.Data;
 using RazorPagesMovie.Models;
+using RazorPagesMovie.Services;
 
 namespace RazorPagesMovie.Pages.Reserve
 {
@@ -33,7 +34,7 @@ namespace RazorPagesMovie.Pages.Reserve
 
             var reservations = await _context.Reservations.FirstOrDefaultAsync(m => m.Id == id);
 
-            if (reservations == null)
+            if (reservations == null || !ReservationLifecycle.CanApply(reservations.validity, reservations.status, ReservationAction.Cancel))
             {
                 return NotFound();
             }
@@ -51,26 +52,10 @@ namespace RazorPagesMovie.Pages.Reserve
                 return NotFound();
             }
 
-            var reservations = await _context.Reservations.FindAsync(id);
-            if (reservations != null)
-            {
-                
-
-                reservations.validity = 2; // invalid status
-               
-            }
-
-            var existingRoomReservations = await _context.RoomReservationcs
-               .Where(rr => rr.ResevationId == id)
-               .ToListAsync();
-
-            foreach (var roomReservation in existingRoomReservations)
-            {
-                roomReservation.Status = 2; // invalidated old ones
-            }
-            await _context.SaveChangesAsync();
+            var error = await new ReservationLifecycle(_context).ApplyAsync(id.Value, ReservationAction.Cancel);
+            if (error != null)
+                TempData["ReservationError"] = error;
             return RedirectToPage("./Index");
-       
         }
     }
 }

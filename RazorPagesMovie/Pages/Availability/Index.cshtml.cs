@@ -29,7 +29,7 @@ namespace RazorPagesMovie.Pages.Availability
                 }
 
                 // Group rooms by room type
-                var roomsByType = availableRooms.GroupBy(r => r.RoomType)
+                var roomsByType = availableRooms.GroupBy(r => r.RoomType ?? "Unspecified")
                                                 .ToDictionary(g => g.Key, g => g.ToList());
 
                 return Partial("_availabilityPartial", roomsByType);

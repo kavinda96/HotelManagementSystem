@@ -37,7 +37,7 @@ public sealed class SqlServerBookingTests
         try
         {
             await database.Database.MigrateAsync();
-            var room = new Room { RoomNo = "TEST-101", IsAvailable = 1 };
+            var room = new Room { RoomNo = "TEST-101", BedsCount = 1, IsAvailable = 1 };
             var user = new ApplicationUser { UserName = "booking-test", SecondaryUserId = 1 };
             database.AddRange(room, user);
             await database.SaveChangesAsync();
@@ -91,6 +91,121 @@ public sealed class SqlServerBookingTests
             await database.Database.EnsureDeletedAsync();
         }
     }
+
+    [LocalSqlServerFact]
+    public async Task ConcurrentCheckoutPostsOneRoomChargeAndCancellationReleasesAssignedRooms()
+    {
+        var connection = new SqlConnectionStringBuilder(
+            Environment.GetEnvironmentVariable(LocalSqlServerFactAttribute.ConnectionVariable))
+        {
+            InitialCatalog = $"HotelManagementTests_{Guid.NewGuid():N}"
+        };
+        var options = new DbContextOptionsBuilder<RazorPagesMovieContext>()
+            .UseSqlServer(connection.ConnectionString).Options;
+        await using var database = new RazorPagesMovieContext(options);
+
+        try
+        {
+            await database.Database.MigrateAsync();
+            var today = ReservationBookingGuard.HotelToday();
+            var rooms = new[]
+            {
+                new Room { RoomNo = "101", BedsCount = 1, IsAvailable = 1, PriceUSD = 50 },
+                new Room { RoomNo = "102", BedsCount = 1, IsAvailable = 1, PriceUSD = 75 }
+            };
+            var cancelled = NewReservation("Cancelled", today.AddDays(2));
+            var stay = NewReservation("Checked out", today);
+            database.AddRange(rooms);
+            database.AddRange(cancelled, stay);
+            await database.SaveChangesAsync();
+            foreach (var reservation in new[] { cancelled, stay })
+            {
+                foreach (var room in rooms)
+                {
+                    database.RoomReservationcs.Add(new RoomReservationcs
+                    {
+                        RoomId = room.Id, ResevationId = reservation.Id, Status = 1,
+                        CheckInDate = reservation.CheckInDate, CheckOutDate = reservation.ExpectedCheckOutDate
+                    });
+                }
+            }
+            await database.SaveChangesAsync();
+
+            async Task<string?> ApplyAsync(int id, ReservationAction action)
+            {
+                await using var context = new RazorPagesMovieContext(options);
+                return await new ReservationLifecycle(context).ApplyAsync(id, action);
+            }
+
+            Assert.NotNull(await ApplyAsync(stay.Id, ReservationAction.CheckOut));
+            Assert.NotNull(await ApplyAsync(stay.Id, ReservationAction.Finalize));
+            Assert.Null(await ApplyAsync(cancelled.Id, ReservationAction.Cancel));
+            Assert.NotNull(await ApplyAsync(cancelled.Id, ReservationAction.CheckIn));
+            Assert.False(await ReservationBookingGuard.HasConflictAsync(database, [rooms[0].Id],
+                cancelled.CheckInDate, cancelled.ExpectedCheckOutDate));
+            Assert.All(await database.RoomReservationcs.AsNoTracking()
+                .Where(room => room.ResevationId == cancelled.Id).ToListAsync(), room => Assert.Equal(2, room.Status));
+
+            Assert.Null(await ApplyAsync(stay.Id, ReservationAction.CheckIn));
+            Assert.NotNull(await ApplyAsync(stay.Id, ReservationAction.CheckIn));
+            Assert.NotNull(await ApplyAsync(stay.Id, ReservationAction.Cancel));
+            var following = NewReservation("Following stay", today.AddDays(2));
+            database.Reservations.Add(following);
+            await database.SaveChangesAsync();
+            database.RoomReservationcs.Add(new RoomReservationcs
+            {
+                RoomId = rooms[1].Id, ResevationId = following.Id, Status = 1,
+                CheckInDate = following.CheckInDate, CheckOutDate = following.ExpectedCheckOutDate
+            });
+            await database.SaveChangesAsync();
+            await using (var changeContext = new RazorPagesMovieContext(options))
+            {
+                var lifecycle = new ReservationLifecycle(changeContext);
+                Assert.NotNull(await lifecycle.ChangeCheckoutAsync(stay.Id, today));
+                Assert.NotNull(await lifecycle.ChangeCheckoutAsync(stay.Id, today.AddDays(3)));
+            }
+
+            var originalEnd = await database.Reservations.AsNoTracking().Where(row => row.Id == stay.Id)
+                .Select(row => row.ExpectedCheckOutDate).SingleAsync();
+            Assert.Equal(today.AddDays(2), originalEnd);
+            Assert.All(await database.RoomReservationcs.AsNoTracking().Where(room => room.ResevationId == stay.Id)
+                .ToListAsync(), room => Assert.Equal(originalEnd, room.CheckOutDate));
+            var dashboard = await database.GetDashboardValuesAsync();
+            Assert.Equal(2, dashboard.TotalRooms);
+            Assert.Equal(2, dashboard.OccupiedRoomCountToday);
+            Assert.Equal(0, dashboard.AvailableRoomCountToday);
+
+            var results = await Task.WhenAll(ApplyAsync(stay.Id, ReservationAction.CheckOut),
+                ApplyAsync(stay.Id, ReservationAction.CheckOut));
+            Assert.Single(results, result => result == null);
+            Assert.NotNull(await ApplyAsync(stay.Id, ReservationAction.CheckOut));
+            var entries = await database.BillingTransactions.AsNoTracking()
+                .Where(entry => entry.InvoiceNo == stay.Id).OrderBy(entry => entry.Id).ToListAsync();
+            Assert.Equal(3, entries.Count);
+            Assert.Null(entries[0].ItemPrice);
+            Assert.Equal(250m, entries[1].ItemPrice);
+            Assert.Equal(-25m, entries[2].ItemPrice);
+            Assert.Null(await ApplyAsync(stay.Id, ReservationAction.Finalize));
+            Assert.NotNull(await ApplyAsync(stay.Id, ReservationAction.Finalize));
+
+            var final = await database.Reservations.AsNoTracking().SingleAsync(row => row.Id == stay.Id);
+            Assert.Equal(ReservationLifecycle.Finalized, final.status);
+            Assert.Equal(250m, final.TotalAmount);
+            Assert.Equal(225m, final.TotalFinalAmount);
+        }
+        finally
+        {
+            await database.Database.EnsureDeletedAsync();
+        }
+    }
+
+    private static Reservations NewReservation(string name, DateTime start) => new()
+    {
+        CustomerName = name, NIN = "TEST", Address = "Example", Country = "Example",
+        Mobile = "+1 202-555-0100", CheckInDate = start, ExpectedCheckOutDate = start.AddDays(2),
+        SelectedCurrency = "USD", GuestCount = 2, DiscountRate = 10
+    };
+
 }
 
 public sealed class LocalSqlServerFactAttribute : FactAttribute

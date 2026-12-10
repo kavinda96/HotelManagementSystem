@@ -99,7 +99,7 @@ internal static class DevelopmentSetup
 
         await context.SaveChangesAsync();
 
-        var checkIn = DateTime.Today.AddDays(1);
+        var checkIn = ReservationBookingGuard.HotelToday().AddDays(1);
         var checkOut = checkIn.AddDays(2);
         const string reference = "DEMO-STAY-001";
         if (await context.Reservations.AnyAsync(item => item.BookingReference == reference) ||

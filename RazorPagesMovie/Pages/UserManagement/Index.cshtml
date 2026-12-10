@@ -5,6 +5,7 @@
 }
 
 <h1>User Management</h1>
+<a asp-area="Identity" asp-page="/Account/Register">Create staff account</a>
 
 <table class="table">
     <thead>
@@ -19,8 +20,10 @@
             <tr>
                 <td>@user.Email</td>
                 <td>
-                    <a asp-page="EditUser" asp-route-id="@user.Id">Edit</a>
-                    <a asp-page-handler="Delete" asp-route-id="@user.Id">Delete</a>
+                    <form method="post" asp-page-handler="Delete" asp-route-id="@user.Id"
+                          onsubmit="return confirm('Delete this staff account?');">
+                        <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+                    </form>
                 </td>
             </tr>
         }

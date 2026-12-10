@@ -50,7 +50,8 @@ namespace RazorPagesMovie.Pages.Reserve
             // Apply filters for upcoming or finalized reservations
             if (showUpcoming)
             {
-                query = query.Where(r => r.CheckInDate >= DateTime.Now); // Upcoming: CheckInDate is in the future
+                var today = ReservationBookingGuard.HotelToday();
+                query = query.Where(r => r.status == ReservationLifecycle.Booked && r.CheckInDate >= today);
                 PageTitle = "Upcoming Reservations";
             }
 
