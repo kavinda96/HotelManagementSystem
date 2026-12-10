@@ -16,12 +16,14 @@ public class ExchangeRateUpdater : IHostedService, IDisposable
     private readonly ILogger<ExchangeRateUpdater> _logger;
     private readonly IServiceScopeFactory _serviceScopeFactory;
     private readonly IHostEnvironment _hostEnvironment;
+    private readonly string _apiKey;
 
-    public ExchangeRateUpdater(ILogger<ExchangeRateUpdater> logger, IServiceScopeFactory serviceScopeFactory, IHostEnvironment hostEnvironment)
+    public ExchangeRateUpdater(ILogger<ExchangeRateUpdater> logger, IServiceScopeFactory serviceScopeFactory, IHostEnvironment hostEnvironment, IConfiguration configuration)
     {
         _logger = logger;
         _serviceScopeFactory = serviceScopeFactory;
         _hostEnvironment = hostEnvironment;
+        _apiKey = configuration["ExchangeRates:ApiKey"]!;
     }
 
     public Task StartAsync(CancellationToken cancellationToken)
@@ -88,8 +90,7 @@ public class ExchangeRateUpdater : IHostedService, IDisposable
     private async void UpdateExchangeRate(object state)
     {
         using var client = new HttpClient();
-        string apiKey = "ad8507a9a837efbac6968f4d";  // Replace with your real API key
-        string url = $"https://v6.exchangerate-api.com/v6/{apiKey}/latest/USD";
+        string url = $"https://v6.exchangerate-api.com/v6/{_apiKey}/latest/USD";
 
         try
         {
@@ -109,9 +110,9 @@ public class ExchangeRateUpdater : IHostedService, IDisposable
 
             _logger.LogInformation($"Fetched USD to LKR exchange rate: {lkrRate} at {DateTime.UtcNow}");
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            _logger.LogError($"Error fetching exchange rate: {ex.Message}");
+            _logger.LogError("Could not refresh USD exchange rates.");
         }
         finally
         {
@@ -122,8 +123,7 @@ public class ExchangeRateUpdater : IHostedService, IDisposable
     private async void UpdateExchangeRateLKRUSD(object state)
     {
         using var client = new HttpClient();
-        string apiKey = "ad8507a9a837efbac6968f4d";  // Replace with your real API key
-        string url = $"https://v6.exchangerate-api.com/v6/{apiKey}/latest/LKR";
+        string url = $"https://v6.exchangerate-api.com/v6/{_apiKey}/latest/LKR";
 
         try
         {
@@ -144,9 +144,9 @@ public class ExchangeRateUpdater : IHostedService, IDisposable
 
             _logger.LogInformation($"Fetched LKR to USD exchange rate: {usdRate} at {DateTime.UtcNow}");
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            _logger.LogError($"Error fetching exchange rate: {ex.Message}");
+            _logger.LogError("Could not refresh LKR exchange rates.");
         }
         finally
         {

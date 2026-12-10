@@ -30,7 +30,11 @@ builder.Services.AddScoped<IHotelInfoService, HotelInfoService>();
 
 
 // Add the ExchangeRateUpdater background service
-builder.Services.AddHostedService<ExchangeRateUpdater>();
+if (!string.IsNullOrWhiteSpace(builder.Configuration["ExchangeRates:ApiKey"]) &&
+    builder.Configuration.GetValue("ExchangeRates:Enabled", !builder.Environment.IsDevelopment()))
+{
+    builder.Services.AddHostedService<ExchangeRateUpdater>();
+}
 
 // Configure Identity with ApplicationUser and IdentityRole
 builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
@@ -69,6 +73,15 @@ builder.Logging.AddConsole();
 builder.Logging.AddDebug();
 
 var app = builder.Build();
+
+if (app.Configuration.GetValue<bool>("DevelopmentSetup:Enabled"))
+{
+    if (!app.Environment.IsDevelopment())
+        throw new InvalidOperationException("Development setup requires the Development environment.");
+
+    await DevelopmentSetup.RunAsync(app.Services, app.Configuration);
+    return;
+}
 
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
