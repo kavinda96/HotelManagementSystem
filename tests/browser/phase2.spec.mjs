@@ -155,7 +155,9 @@ test('check-in, checkout, checkout replay and invoice finalization', async ({ pa
   });
 
   await test.step('finalize and check the invoice total', async () => {
-    await page.getByRole('button', { name: 'Finalize', exact: true }).click();
+    const finalize = page.locator('#finalizeBillBtn');
+    await expect(finalize).toBeEnabled();
+    await finalize.click();
     await page.getByRole('button', { name: 'Yes, finalize it!' }).click();
     await expect(page.getByText('The bill has been finalized.')).toBeVisible();
     await page.getByRole('button', { name: 'OK', exact: true }).click();
