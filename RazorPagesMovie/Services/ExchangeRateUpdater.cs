@@ -1,6 +1,6 @@
 ﻿using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Newtonsoft.Json;
+using System.Text.Json;
 using RazorPagesMovie.Data;
 using RazorPagesMovie.Models;
 using System;
@@ -95,8 +95,8 @@ public class ExchangeRateUpdater : IHostedService, IDisposable
         try
         {
             var response = await client.GetStringAsync(url);
-            dynamic data = JsonConvert.DeserializeObject(response);
-            var lkrRate = (decimal)data.conversion_rates.LKR;
+            using var data = JsonDocument.Parse(response);
+            var lkrRate = data.RootElement.GetProperty("conversion_rates").GetProperty("LKR").GetDecimal();
 
             if (lkrRate > 0)
             {
@@ -128,9 +128,9 @@ public class ExchangeRateUpdater : IHostedService, IDisposable
         try
         {
             var response = await client.GetStringAsync(url);
-            dynamic data = JsonConvert.DeserializeObject(response);
+            using var data = JsonDocument.Parse(response);
          //   var usdRate = (decimal)data.conversion_rates.USD;
-            decimal usdRate = Convert.ToDecimal(data.conversion_rates.USD);
+            decimal usdRate = data.RootElement.GetProperty("conversion_rates").GetProperty("USD").GetDecimal();
 
             if (usdRate < 1)
             {

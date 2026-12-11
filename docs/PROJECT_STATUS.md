@@ -1,5 +1,6 @@
 # Project status and Phase 03 assessment
 
+Phase 04 implementation and current validation are recorded in the [upgrade notes](DOTNET_10_UPGRADE.md). The rest of this document records the Phase 03 baseline and assessment.
 ## Executive summary
 
 The verified Phase 02 implementation is PR #2, merged into `codex/windows-development-setup` at `0e00e74015fd1ce16dc72109054be9704b9e31e5`. It contains the tested `codex/core-system-stabilisation` head `cddf5d3`. The Phase 03 branch, `codex/phase-03-product-foundation`, began at that merge with a clean working tree. The repository is still a local single-property PMS. The next delivery should move it to supported .NET 10 LTS and resolve the package advisories before introducing tenancy. See [PR #2](https://github.com/kavinda96/HotelManagementSystem/pull/2) and the [roadmap](ROADMAP.md).
