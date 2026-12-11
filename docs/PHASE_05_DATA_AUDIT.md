@@ -1,6 +1,6 @@
 # Phase 05 data audit and migration plan
 
-This first increment is based on the Phase 04 merge `43733a0`. It adds a read-only SQL audit and a synthetic SQL Server test. Tenant tables, migrations, authorization changes and user-visible features are deferred until the audit evidence and ownership plan are reviewed.
+This first increment is based on the Phase 04 merge `43733a0`. It adds a read-only SQL audit and a synthetic SQL Server test. The owner’s disposable audit of HotelManagementDev returned zero findings on all 21 checks. The approved [ownership rehearsal](#approved-ownership-rehearsal) covers the additive schema on a synthetic copy.
 
 ## Run the automated audit
 
@@ -48,3 +48,13 @@ Record backup/restore evidence, database schema version, application branch, aud
 5. **Rehearse recovery.** Preserve an independently verified restorable backup and baseline branch. Rehearse additive changes, old-app compatibility, and recovery on a copy. Keep old values and writes recoverable until parity is signed off. After scope becomes required, rolling back app binaries alone might not be safe. Freeze writers and use a reviewed restore or forward repair instead of dropping data.
 
 Owner approval is needed for the real ownership mapping and any migration execution outside a disposable test database. The next implementation increment can start once the audit findings have dispositions, Phase 04 behavior is reproduced on a copy, and the expected cross-property tests are agreed.
+
+## Approved ownership rehearsal
+
+The approved rehearsal maps synthetic legacy rows to one development tenant and one development property. A second synthetic property in the same tenant tests whether an account with a membership in only the development property can read its reservations. Hotel Blue Sky configuration is a separate future step.
+
+`AddPropertyOwnership` creates tenant, hotel and hotel membership tables. It adds optional tenant/property columns to the ten existing operational tables, with checks that both scope columns are set together and foreign keys that validate the hotel belongs to the tenant. Memberships reference existing Identity accounts. The migration leaves pre-existing rows unscoped, preserves their keys and values, and grants no memberships. Its reverse path is blocked because dropping ownership would discard data.
+
+The Windows integration test creates a uniquely named LocalDB database, installs the Phase 04 schema, inserts synthetic legacy records, applies the additive migration and runs a test-only transactional backfill. It verifies that re-running the same stamp changes no rows, saved invoice amounts remain intact, a membership-scoped reservation query excludes the other property, and SQL Server rejects mismatched hotel/tenant pairs. It drops only its generated test database.
+
+Existing application routes still follow the single-property behavior. The test query is a rehearsal of the future authorization pattern. Before enabling another live property, route all operations through verified membership scope, enforce ownership on cross-table links such as room assignments and ledgers, and test those paths across two properties. Separately approve the real account allowlist, data mapping, and migration execution. Do not apply this migration to the existing development database as part of this rehearsal.

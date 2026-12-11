@@ -40,6 +40,7 @@ namespace RazorPagesMovie.Data
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+            PropertyOwnershipModel.Configure(modelBuilder);
 
             // Configure RoomChargeResult as keyless
             modelBuilder.Entity<RoomChargeResult>().HasNoKey();

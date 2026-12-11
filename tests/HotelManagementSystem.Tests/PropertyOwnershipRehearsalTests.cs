@@ -1,0 +1,156 @@
+using System.Data;
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using RazorPagesMovie.Data;
+using RazorPagesMovie.Models;
+using Xunit;
+
+namespace HotelManagementSystem.Tests;
+
+public sealed class PropertyOwnershipRehearsalTests
+{
+    [Phase05LocalDbFact]
+    public async Task AdditiveMigrationPreservesLegacyDataAndRehearsesScopedOwnership()
+    {
+        var connection = new SqlConnectionStringBuilder(
+            Environment.GetEnvironmentVariable(LocalSqlServerFactAttribute.ConnectionVariable))
+        {
+            InitialCatalog = $"HotelPhase05Tenancy_{Guid.NewGuid():N}"
+        };
+        var options = new DbContextOptionsBuilder<RazorPagesMovieContext>()
+            .UseSqlServer(connection.ConnectionString).Options;
+        await using var database = new RazorPagesMovieContext(options);
+
+        try
+        {
+            await database.GetService<IMigrator>().MigrateAsync("20241029101952_InitialCreate");
+            await SeedLegacyDatabaseAsync(database);
+            await database.Database.MigrateAsync();
+
+            Assert.Null(await database.Reservations.Select(row => EF.Property<Guid?>(row, "HotelId")).SingleAsync());
+            Assert.Equal(100m, await database.Reservations.Select(row => row.TotalFinalAmount).SingleAsync());
+            Assert.Equal(100m, await database.BillingTransactions.Select(row => row.ItemPrice).SingleAsync());
+
+            var tenant = new Tenant { Code = "development", Name = "Development Tenant" };
+            database.Add(tenant);
+            await database.SaveChangesAsync();
+            var primary = new Hotel
+            {
+                TenantId = tenant.Id, Code = "development", Name = "Development Property",
+                TimeZoneId = "Asia/Colombo"
+            };
+            var secondary = new Hotel
+            {
+                TenantId = tenant.Id, Code = "synthetic", Name = "Synthetic Property",
+                TimeZoneId = "Australia/Sydney"
+            };
+            database.AddRange(primary, secondary);
+            await database.SaveChangesAsync();
+
+            Assert.Equal(5, await BackfillAsync(database, primary));
+            Assert.Equal(0, await BackfillAsync(database, primary));
+            Assert.Equal(primary.Id, await database.Room.Select(row => EF.Property<Guid?>(row, "HotelId")).SingleAsync());
+            Assert.Equal(primary.Id, await database.RoomReservationcs.Select(row => EF.Property<Guid?>(row, "HotelId")).SingleAsync());
+            Assert.Equal(primary.Id, await database.ReservationNotes.Select(row => EF.Property<Guid?>(row, "HotelId")).SingleAsync());
+            Assert.Equal(primary.Id, await database.BillingTransactions.Select(row => EF.Property<Guid?>(row, "HotelId")).SingleAsync());
+            Assert.Equal(100m, await database.BillingTransactions.Select(row => row.ItemPrice).SingleAsync());
+            Assert.Equal(100m, await database.Reservations.Select(row => row.TotalFinalAmount).SingleAsync());
+
+            const string member = "legacy-audit-member";
+            database.Add(new HotelMembership { UserId = member, TenantId = tenant.Id, HotelId = primary.Id, IsActive = true });
+            var otherStay = new Reservations
+            {
+                CustomerName = "Synthetic second property guest", NIN = "SYNTHETIC",
+                Address = "Example", Country = "Example", Mobile = "+1 202-555-0100", GuestCount = 1,
+                CheckInDate = new DateTime(2035, 5, 10), ExpectedCheckOutDate = new DateTime(2035, 5, 11)
+            };
+            database.Add(otherStay);
+            database.Entry(otherStay).Property("TenantId").CurrentValue = tenant.Id;
+            database.Entry(otherStay).Property("HotelId").CurrentValue = secondary.Id;
+            await database.SaveChangesAsync();
+
+            IQueryable<Reservations> VisibleTo(Guid requestingTenant, Guid requestingHotel) =>
+                from stay in database.Reservations
+                join membership in database.Set<HotelMembership>()
+                on new { TenantId = EF.Property<Guid?>(stay, "TenantId"), HotelId = EF.Property<Guid?>(stay, "HotelId") }
+                equals new { TenantId = (Guid?)membership.TenantId, HotelId = (Guid?)membership.HotelId }
+                where membership.UserId == member && membership.IsActive &&
+                      membership.TenantId == requestingTenant && membership.HotelId == requestingHotel
+                select stay;
+
+            Assert.Equal("Synthetic legacy guest", await VisibleTo(tenant.Id, primary.Id).Select(row => row.CustomerName).SingleAsync());
+            Assert.Empty(await VisibleTo(tenant.Id, secondary.Id).ToListAsync());
+
+            var unrelatedTenant = new Tenant { Code = "other", Name = "Unrelated Synthetic Tenant" };
+            database.Add(unrelatedTenant);
+            await database.SaveChangesAsync();
+            Assert.Empty(await VisibleTo(unrelatedTenant.Id, primary.Id).ToListAsync());
+
+            var wrongScope = await Assert.ThrowsAsync<SqlException>(() => database.Reservations
+                .Where(row => row.Id == otherStay.Id)
+                .ExecuteUpdateAsync(update => update
+                    .SetProperty(row => EF.Property<Guid?>(row, "TenantId"), unrelatedTenant.Id)));
+            Assert.Equal(547, wrongScope.Number);
+
+            database.Add(new HotelMembership
+            {
+                UserId = member, TenantId = unrelatedTenant.Id, HotelId = primary.Id, IsActive = true
+            });
+            var mismatch = await Assert.ThrowsAsync<DbUpdateException>(() => database.SaveChangesAsync());
+            Assert.Equal(547, Assert.IsType<SqlException>(mismatch.InnerException).Number);
+        }
+        finally
+        {
+            await database.Database.EnsureDeletedAsync();
+        }
+    }
+
+    // This rehearsal fixture creates a uniquely named LocalDB database before calling this method.
+    // Legacy rows can only be stamped after the approved scope exists and within one transaction.
+    private static async Task<int> BackfillAsync(RazorPagesMovieContext database, Hotel target)
+    {
+        await using var transaction = await database.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        async Task<int> StampAsync<TEntity>() where TEntity : class =>
+            await database.Set<TEntity>()
+                .Where(row => EF.Property<Guid?>(row, "TenantId") == null && EF.Property<Guid?>(row, "HotelId") == null)
+                .ExecuteUpdateAsync(update => update
+                    .SetProperty(row => EF.Property<Guid?>(row, "TenantId"), target.TenantId)
+                    .SetProperty(row => EF.Property<Guid?>(row, "HotelId"), target.Id));
+
+        var count = await StampAsync<Room>() + await StampAsync<Reservations>() + await StampAsync<RoomReservationcs>() +
+            await StampAsync<ReservationNotes>() + await StampAsync<Bill>() + await StampAsync<SysPara>() +
+            await StampAsync<ExchangeRate>() + await StampAsync<Food>() + await StampAsync<Beverage>() +
+            await StampAsync<ThirdPartyHandlers>();
+        await transaction.CommitAsync();
+        return count;
+    }
+
+    private static Task<int> SeedLegacyDatabaseAsync(RazorPagesMovieContext database) =>
+        database.Database.ExecuteSqlRawAsync("""
+            INSERT INTO dbo.AspNetUsers
+                (Id, SecondaryUserId, isAdmin, isSuperAdmin, EmailConfirmed, PhoneNumberConfirmed,
+                 TwoFactorEnabled, LockoutEnabled, AccessFailedCount)
+            VALUES ('legacy-audit-member', 1, 0, 0, 0, 0, 0, 0, 0);
+
+            INSERT INTO dbo.Room (RoomNo, Price, BedsCount, IsAvailable, PriceUSD)
+            VALUES ('DEV-101', 100, 1, 1, 100);
+            DECLARE @room int = CONVERT(int, SCOPE_IDENTITY());
+
+            INSERT INTO dbo.Reservations
+                (CustomerName, NIN, Address, Country, Mobile, CheckInDate, ExpectedCheckOutDate, GuestCount,
+                 RealCheckOutDate, status, DiscountRate, IsThirdPartyBooking, CreatedDate, DiscountedPrice,
+                 TotalAmount, TotalFinalAmount, validity, UserId)
+            VALUES ('Synthetic legacy guest', 'SYNTHETIC', 'Example', 'Example', '+1 202-555-0100',
+                '2035-05-01', '2035-05-02', 1, '2035-05-02', 3, 0, 0, '2035-04-01', 0, 100, 100, 1, '1');
+            DECLARE @stay int = CONVERT(int, SCOPE_IDENTITY());
+
+            INSERT INTO dbo.RoomReservationcs (RoomId, ResevationId, CheckInDate, CheckOutDate, Status, roomPrice)
+            VALUES (@room, @stay, '2035-05-01', '2035-05-02', 1, 100);
+            INSERT INTO dbo.ReservationNotes (ReservationId, Description, AddedUserId, CreatedDate)
+            VALUES (@stay, 'Synthetic legacy note', 1, '2035-05-01');
+            INSERT INTO dbo.BillingTransactions (InvoiceNo, ItemPrice, ItemQty, tranStatus)
+            VALUES (@stay, 100, 1, 1);
+            """);
+}
