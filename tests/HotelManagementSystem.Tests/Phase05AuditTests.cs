@@ -14,7 +14,7 @@ public sealed class Phase05AuditTests
         var connection = new SqlConnectionStringBuilder(
             Environment.GetEnvironmentVariable(LocalSqlServerFactAttribute.ConnectionVariable))
         {
-            InitialCatalog = $"HotelPhase05Audit_{Guid.NewGuid():N}"
+            InitialCatalog = $"HotelPhase05Fixture_{Guid.NewGuid():N}"
         };
         var options = new DbContextOptionsBuilder<RazorPagesMovieContext>()
             .UseSqlServer(connection.ConnectionString).Options;
@@ -41,16 +41,9 @@ public sealed class Phase05AuditTests
                 new Bill { InvoiceNo = long.MaxValue, ItemPrice = 10, ItemQty = 1, tranStatus = 1 });
             await database.SaveChangesAsync();
 
-            await using var sql = new SqlConnection(connection.ConnectionString);
-            await sql.OpenAsync();
-            await using var command = sql.CreateCommand();
-            command.CommandText = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "phase05-audit.sql"));
-            var findings = new Dictionary<string, long>();
-            await using (var reader = await command.ExecuteReaderAsync())
-            {
-                while (await reader.ReadAsync())
-                    findings.Add(reader.GetString(0), reader.GetInt64(1));
-            }
+            var findings = await LocalDbAudit.RunAsync(connection.InitialCatalog);
+            Assert.Equal(4, await database.Reservations.CountAsync());
+            Assert.Equal(4, await database.RoomReservationcs.CountAsync());
 
             Assert.Equal(21, findings.Count);
             Assert.Equal(1L, findings["Assignments without room"]);
@@ -86,7 +79,7 @@ public sealed class Phase05LocalDbFactAttribute : FactAttribute
     {
         var value = Environment.GetEnvironmentVariable(LocalSqlServerFactAttribute.ConnectionVariable);
         if (string.IsNullOrWhiteSpace(value) ||
-            !new SqlConnectionStringBuilder(value).DataSource.StartsWith(@"(localdb)\", StringComparison.OrdinalIgnoreCase))
+            !string.Equals(new SqlConnectionStringBuilder(value).DataSource, @"(localdb)\MSSQLLocalDB", StringComparison.OrdinalIgnoreCase))
             Skip = $"Set {LocalSqlServerFactAttribute.ConnectionVariable} to a disposable Windows LocalDB instance.";
     }
 }

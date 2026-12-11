@@ -2,7 +2,17 @@
 
 This first increment is based on the Phase 04 merge `43733a0`. It adds a read-only SQL audit and a synthetic SQL Server test. Tenant tables, migrations, authorization changes and user-visible features are deferred until the audit evidence and ownership plan are reviewed.
 
-## Run on an isolated copy
+## Run the automated audit
+
+From the repository root, run the command below, substituting the database name from your own LocalDB connection string if it differs from `HotelManagementDev`.
+
+```powershell
+dotnet run --project tools/LocalDbAudit -- HotelManagementDev
+```
+
+The runner uses only the Windows `MSSQLLocalDB` instance. It makes a copy-only backup, restores it under a unique audit database name with separate files, and runs the read-only report on that copy. It prints fixed labels and counts as JSON, then cleans up its temporary copy and backup. The source data and schema remain untouched. The original database name must consist of letters, numbers, underscores or hyphens. Run under the LocalDB owner with enough space for the temporary backup and restore. If cleanup fails, keep the listed temporary files private and check the reported copy and path. Share only the JSON counts.
+
+## Run manually on an isolated copy
 
 Use a disposable Windows SQL Server Express LocalDB database named `HotelPhase05Audit_Review` or another name beginning with `HotelPhase05Audit_`. For an existing-data audit, make and verify a backup using SQL Server tools, then restore it under the disposable name with distinct data and log file paths. Do not point the application at the restored copy while auditing it. For a synthetic rehearsal, initialize a freshly named database using the existing development migration and demo setup or run the automated test below. The audit rejects other database names and non-LocalDB servers. A database name is a guard, so still verify the target is disposable. When available, use an account granted read-only access to the copy.
 
@@ -15,7 +25,7 @@ sqlcmd -S '(localdb)\MSSQLLocalDB' -E -d HotelPhase05Audit_Review -b -i .\script
 
 Alternatively, open the SQL file in SQL Server Management Studio, connect to the LocalDB instance and select the disposable database in the database dropdown before executing. The file issues no DDL or data writes and returns only fixed check names and counts. If expected tables or columns are missing, stop and compare the copy to the checked-in initial migration. Keep the copy and any backups private. Do not commit guest data, row identifiers, credentials, or screenshots of records.
 
-The Windows verification workflow runs the test on a fresh SQL Server Express LocalDB database with synthetic data. It verifies orphan room and invoice references, a finalized invoice/ledger difference, overlapping bookings, and same-day turnover. For manual verification, follow [the test commands](TESTING_STRATEGY.md#current-verification-paths) with the LocalDB connection setting.
+The Windows verification workflow runs the test on a fresh SQL Server Express LocalDB database with synthetic data. It exercises backup, restore and audit of a synthetic source and verifies orphan room and invoice references, a finalized invoice/ledger difference, overlapping bookings, same-day turnover and preservation of the source row counts. For manual verification, follow [the test commands](TESTING_STRATEGY.md#current-verification-paths) with the LocalDB connection setting.
 
 ## Triage and evidence
 
