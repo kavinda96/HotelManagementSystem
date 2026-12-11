@@ -1,0 +1,40 @@
+# Phase 05 data audit and migration plan
+
+This first increment is based on the Phase 04 merge `43733a0`. It adds a read-only SQL audit and a synthetic SQL Server test. Tenant tables, migrations, authorization changes and user-visible features are deferred until the audit evidence and ownership plan are reviewed.
+
+## Run on an isolated copy
+
+Use a disposable Windows SQL Server Express LocalDB database named `HotelPhase05Audit_Review` or another name beginning with `HotelPhase05Audit_`. For an existing-data audit, make and verify a backup using SQL Server tools, then restore it under the disposable name with distinct data and log file paths. Do not point the application at the restored copy while auditing it. For a synthetic rehearsal, initialize a freshly named database using the existing development migration and demo setup or run the automated test below. The audit rejects other database names and non-LocalDB servers. A database name is a guard, so still verify the target is disposable. When available, use an account granted read-only access to the copy.
+
+From the repository root, with the Windows SQL Server command-line tools installed:
+
+```powershell
+sqllocaldb start MSSQLLocalDB
+sqlcmd -S '(localdb)\MSSQLLocalDB' -E -d HotelPhase05Audit_Review -b -i .\scripts\database\phase05-audit.sql
+```
+
+Alternatively, open the SQL file in SQL Server Management Studio, connect to the LocalDB instance and select the disposable database in the database dropdown before executing. The file issues no DDL or data writes and returns only fixed check names and counts. If expected tables or columns are missing, stop and compare the copy to the checked-in initial migration. Keep the copy and any backups private. Do not commit guest data, row identifiers, credentials, or screenshots of records.
+
+The Windows verification workflow runs the test on a fresh SQL Server Express LocalDB database with synthetic data. It verifies orphan room and invoice references, a finalized invoice/ledger difference, overlapping bookings, and same-day turnover. For manual verification, follow [the test commands](TESTING_STRATEGY.md#current-verification-paths) with the LocalDB connection setting.
+
+## Triage and evidence
+
+| Check families | How to interpret results |
+| --- | --- |
+| Reservations, room assignments and overlaps | Identify missing parents, live bookings without assignments, invalid local dates, cancelled bookings still assigned, unknown state flags and duplicate assignment groups. Overlaps count pairs of different live reservations for the same room, using the existing half-open date rule. Same-day turnover is allowed. |
+| Billing and notes | `Bill.InvoiceNo` currently refers to `Reservations.Id`, despite its name. Separate null references from dangling ones. Preserve every saved finalized amount even when the active ledger disagrees. Investigate the reason with the owner and define any later adjustment separately. |
+| Account attribution and providers | `Reservations.UserId` and note authors use legacy numeric `SecondaryUserId`; the Identity key is a string. Treat ambiguous and missing authors as unresolved. Preserve original identifiers. Never guess a user, property or provider assignment based on a similar name. |
+| Inventory and settings keys | Review blank rooms and duplicate room numbers or hotel setting keys under the current database collation. Agree the canonical normalization before introducing uniqueness. |
+| Additional copy review | Check the migration history and actual column types, inventory flags, historical invoice number rules, comma-delimited room summaries, and data outside the checked-in schema. The aggregate audit does not establish eligibility to migrate by itself. |
+
+Record backup/restore evidence, database schema version, application branch, audit counts, and a disposition for every finding. Distinguish groups, pairs and rows when tallying. Compare reservation, room, assignment, note and billing row counts before and after future backfill and verify saved final totals per reservation privately. Keep exception counts visible. Do not delete, relink, recalculate old invoices, or infer ownership merely to get a zero count.
+
+## Proposed migration sequence for review
+
+1. **Agree ownership and baseline.** Confirm the existing database belongs to one initial tenant and property before mapping it. Agree configurable tenant/property codes, business timezone and the initial membership allowlist. Preserve Identity account IDs. Existing Admin membership must be granted deliberately; legacy flags or author IDs do not establish property access.
+2. **Expand additively.** Review a migration that creates tenant, hotel and membership records and adds nullable scope to existing operational tables. Keep existing primary keys and read compatibility. Treat reservations, rooms, assignments, billing, notes, rate/config records, menu and third-party handlers as property-owned unless a separately reviewed model supports tenant-wide data.
+3. **Backfill with evidence.** Freeze writes for the first single-property rehearsal or use a verified dual-write path before a live backfill. Use restartable batches driven by approved scope, with unresolved rows quarantined from new tenant access. Verify counts, ownership, original dates, statuses, authors and saved invoice totals against the copy. Do not expand real data into a second property.
+4. **Enforce relationships and authorization.** Validate required scope and use composite keys and foreign keys to prevent cross-property links. Add scoped uniqueness after reconciliation. Authorize operations on the server and test reads, writes, direct relationships, reports and job inputs using two synthetic properties. Keep all tenant-facing activation behind the isolation gate outlined in the [database design](DATABASE_DESIGN.md).
+5. **Rehearse recovery.** Preserve an independently verified restorable backup and baseline branch. Rehearse additive changes, old-app compatibility, and recovery on a copy. Keep old values and writes recoverable until parity is signed off. After scope becomes required, rolling back app binaries alone might not be safe. Freeze writers and use a reviewed restore or forward repair instead of dropping data.
+
+Owner approval is needed for the real ownership mapping and any migration execution outside a disposable test database. The next implementation increment can start once the audit findings have dispositions, Phase 04 behavior is reproduced on a copy, and the expected cross-property tests are agreed.

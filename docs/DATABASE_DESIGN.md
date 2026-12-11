@@ -27,3 +27,5 @@ Persist a booking-time quote snapshot per room/night with currency, rate and pol
 4. Run cross-scope negative tests for GET, mutations, direct foreign-key violations, jobs, exports, and provider callbacks on SQL Server. Introduce real tenant access only after all applicable data paths pass.
 
 Phase 03 performs no migration or data rewrite.
+
+For the initial Phase 05 read-only checklist, SQL audit, and migration review gates, see [Phase 05 data audit and migration plan](PHASE_05_DATA_AUDIT.md).
