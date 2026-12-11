@@ -49,6 +49,7 @@ function run(command, args, cwd = app) {
 
 let attemptedMigration = false;
 try {
+  cpSync(fileURLToPath(new URL('../../global.json', import.meta.url)), join(work, 'global.json'));
   cpSync(source, app, {
     recursive: true,
     filter: path => !['bin', 'obj', 'appsettings.Development.json'].includes(basename(path)),

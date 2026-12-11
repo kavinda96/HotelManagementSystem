@@ -1,14 +1,14 @@
 # Phase 2 Playwright smoke tests
 
-Run this suite on Windows with Node.js 22 or newer, the .NET 8 SDK, and SQL Server Express LocalDB with the `MSSQLLocalDB` instance. The browser uses the application's existing frontend dependencies, including jQuery and SweetAlert from their configured CDNs.
+Run this suite on Windows with Node.js 22 or newer, the .NET 10 SDK selected by the repository’s `global.json`, and SQL Server Express LocalDB with the `MSSQLLocalDB` instance. The browser uses the application's existing frontend dependencies, including jQuery and SweetAlert from their configured CDNs.
 
 From the repository root in PowerShell:
 
 ```powershell
 cd tests/browser
-npm ci
-npx playwright install chromium
-npm test
+npm.cmd ci
+npx.cmd playwright install chromium
+npm.cmd test
 ```
 
 The runner starts the LocalDB instance, builds a temporary application copy, migrates a unique `HotelBrowserSmoke_*` database and seeds synthetic data using the application's Development setup. It generates temporary credentials, starts its own app on a random loopback port and disables email and exchange-rate integrations. The existing app and development database can stay open. The runner attempts cleanup of its own disposable database and application copy after the test process exits. If cleanup fails, it prints the disposable database name. Stop a run by letting Playwright exit where possible so cleanup can finish.
@@ -18,7 +18,7 @@ The tests verify administrator login, same-room overlapping reservations, cancel
 Open the Playwright HTML report with:
 
 ```powershell
-npx playwright show-report
+npx.cmd playwright show-report
 ```
 
-The HTML report shows individual steps, failures and screenshots. The JSON report is at `test-results/report.json`. Screenshots are saved under `test-results` on failure. Run `npm test -- --headed` to watch the browser or `npm run list` to list test cases without a database.
+The HTML report shows individual steps, failures and screenshots. The JSON report is at `test-results/report.json`. Screenshots are saved under `test-results` on failure. Run `npm.cmd test -- --headed` to watch the browser or `npm.cmd run list` to list test cases without a database.

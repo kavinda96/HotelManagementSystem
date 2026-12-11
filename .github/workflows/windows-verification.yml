@@ -1,0 +1,63 @@
+name: Windows verification
+
+on:
+  push:
+    branches: [codex/phase-04-dotnet-10]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  localdb:
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+      - uses: actions/setup-dotnet@v5
+        with:
+          global-json-file: global.json
+      - uses: actions/setup-node@v5
+        with:
+          node-version: '22'
+          cache: npm
+          cache-dependency-path: tests/browser/package-lock.json
+      - name: Start SQL Server Express LocalDB
+        shell: pwsh
+        run: |
+          $localDb = Get-Command SqlLocalDB.exe -ErrorAction SilentlyContinue
+          if (-not $localDb) {
+            $localDb = Get-ChildItem "$env:ProgramFiles\Microsoft SQL Server\*\Tools\Binn\SqlLocalDB.exe" |
+              Sort-Object FullName -Descending | Select-Object -First 1
+            if (-not $localDb) { throw 'SQL Server Express LocalDB is unavailable on this runner.' }
+            $bin = Split-Path $localDb.FullName
+            $env:PATH = "$bin;$env:PATH"
+            Add-Content -Path $env:GITHUB_PATH -Value $bin
+          }
+          $instances = sqllocaldb info
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          if ($instances -notcontains 'MSSQLLocalDB') {
+            sqllocaldb create MSSQLLocalDB
+            if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          }
+          sqllocaldb start MSSQLLocalDB
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build solution
+        run: dotnet build RazorPagesMovie.sln
+      - name: Run xUnit and SQL Server integration tests
+        env:
+          HOTEL_TEST_SQLSERVER: 'Server=(localdb)\MSSQLLocalDB;Integrated Security=True'
+        run: dotnet test tests/HotelManagementSystem.Tests/HotelManagementSystem.Tests.csproj
+      - name: Install Playwright and Chromium
+        working-directory: tests/browser
+        shell: pwsh
+        run: |
+          npm.cmd ci
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+          npx.cmd playwright install chromium
+          if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Run Playwright against disposable LocalDB
+        working-directory: tests/browser
+        run: npm.cmd test

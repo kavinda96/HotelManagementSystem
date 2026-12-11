@@ -5,18 +5,18 @@ ASP.NET Core Razor Pages application for hotel reservations, billing, and restau
 ## 1. Install the Windows prerequisites
 
 1. Install [Git for Windows](https://git-scm.com/download/win).
-2. Install the [.NET 8 SDK](https://dotnet.microsoft.com/download/dotnet/8.0) for your Windows architecture.
+2. Install the [.NET 10 SDK](https://dotnet.microsoft.com/download/dotnet/10.0) for your Windows architecture. Install SDK 10.0.405 or a later patch in the 10.0.4xx feature band, as selected by `global.json`.
 3. Install [SQL Server Express LocalDB](https://learn.microsoft.com/sql/database-engine/configure-windows/sql-server-express-localdb). If the Express installer prompts for an installation type, use **Download Media**, select **LocalDB**, and run the downloaded `SqlLocalDB.msi`.
-4. Open a new PowerShell window so it picks up any installer changes to PATH. Visual Studio 2022 with the ASP.NET and web development workload is optional.
+4. Open a new PowerShell window so it picks up any installer changes to PATH. An up-to-date Visual Studio 2026 installation with the ASP.NET and web development workload is optional.
 
 ## 2. Clone and build
 
-The review branch contains these setup changes and is based on `feature/reservation-engine`. From the folder where you want to keep the project, run:
+The Phase 04 branch includes the verified Phase 02 app and the Phase 03 architecture docs. From the folder where you want to keep the project, run:
 
 ```powershell
-git clone --branch codex/windows-development-setup https://github.com/kavinda96/HotelManagementSystem.git
+git clone --branch codex/phase-04-dotnet-10 https://github.com/kavinda96/HotelManagementSystem.git
 Set-Location HotelManagementSystem
-dotnet --list-sdks
+dotnet --version
 dotnet restore RazorPagesMovie.sln
 dotnet build RazorPagesMovie.sln --no-restore
 dotnet test tests/HotelManagementSystem.Tests/HotelManagementSystem.Tests.csproj
