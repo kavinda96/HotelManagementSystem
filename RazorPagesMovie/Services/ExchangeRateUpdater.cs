@@ -1,6 +1,6 @@
 ﻿using Microsoft.Extensions.Hosting;
 using Microsoft.Extensions.Logging;
-using Newtonsoft.Json;
+using System.Text.Json;
 using RazorPagesMovie.Data;
 using RazorPagesMovie.Models;
 using System;
@@ -16,12 +16,14 @@ public class ExchangeRateUpdater : IHostedService, IDisposable
     private readonly ILogger<ExchangeRateUpdater> _logger;
     private readonly IServiceScopeFactory _serviceScopeFactory;
     private readonly IHostEnvironment _hostEnvironment;
+    private readonly string _apiKey;
 
-    public ExchangeRateUpdater(ILogger<ExchangeRateUpdater> logger, IServiceScopeFactory serviceScopeFactory, IHostEnvironment hostEnvironment)
+    public ExchangeRateUpdater(ILogger<ExchangeRateUpdater> logger, IServiceScopeFactory serviceScopeFactory, IHostEnvironment hostEnvironment, IConfiguration configuration)
     {
         _logger = logger;
         _serviceScopeFactory = serviceScopeFactory;
         _hostEnvironment = hostEnvironment;
+        _apiKey = configuration["ExchangeRates:ApiKey"]!;
     }
 
     public Task StartAsync(CancellationToken cancellationToken)
@@ -88,14 +90,13 @@ public class ExchangeRateUpdater : IHostedService, IDisposable
     private async void UpdateExchangeRate(object state)
     {
         using var client = new HttpClient();
-        string apiKey = "ad8507a9a837efbac6968f4d";  // Replace with your real API key
-        string url = $"https://v6.exchangerate-api.com/v6/{apiKey}/latest/USD";
+        string url = $"https://v6.exchangerate-api.com/v6/{_apiKey}/latest/USD";
 
         try
         {
             var response = await client.GetStringAsync(url);
-            dynamic data = JsonConvert.DeserializeObject(response);
-            var lkrRate = (decimal)data.conversion_rates.LKR;
+            using var data = JsonDocument.Parse(response);
+            var lkrRate = data.RootElement.GetProperty("conversion_rates").GetProperty("LKR").GetDecimal();
 
             if (lkrRate > 0)
             {
@@ -109,9 +110,9 @@ public class ExchangeRateUpdater : IHostedService, IDisposable
 
             _logger.LogInformation($"Fetched USD to LKR exchange rate: {lkrRate} at {DateTime.UtcNow}");
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            _logger.LogError($"Error fetching exchange rate: {ex.Message}");
+            _logger.LogError("Could not refresh USD exchange rates.");
         }
         finally
         {
@@ -122,15 +123,14 @@ public class ExchangeRateUpdater : IHostedService, IDisposable
     private async void UpdateExchangeRateLKRUSD(object state)
     {
         using var client = new HttpClient();
-        string apiKey = "ad8507a9a837efbac6968f4d";  // Replace with your real API key
-        string url = $"https://v6.exchangerate-api.com/v6/{apiKey}/latest/LKR";
+        string url = $"https://v6.exchangerate-api.com/v6/{_apiKey}/latest/LKR";
 
         try
         {
             var response = await client.GetStringAsync(url);
-            dynamic data = JsonConvert.DeserializeObject(response);
+            using var data = JsonDocument.Parse(response);
          //   var usdRate = (decimal)data.conversion_rates.USD;
-            decimal usdRate = Convert.ToDecimal(data.conversion_rates.USD);
+            decimal usdRate = data.RootElement.GetProperty("conversion_rates").GetProperty("USD").GetDecimal();
 
             if (usdRate < 1)
             {
@@ -144,9 +144,9 @@ public class ExchangeRateUpdater : IHostedService, IDisposable
 
             _logger.LogInformation($"Fetched LKR to USD exchange rate: {usdRate} at {DateTime.UtcNow}");
         }
-        catch (Exception ex)
+        catch (Exception)
         {
-            _logger.LogError($"Error fetching exchange rate: {ex.Message}");
+            _logger.LogError("Could not refresh LKR exchange rates.");
         }
         finally
         {

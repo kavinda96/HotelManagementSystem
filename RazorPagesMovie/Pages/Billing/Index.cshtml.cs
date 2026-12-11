@@ -3,7 +3,6 @@ using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
-using Newtonsoft.Json;
 using RazorPagesMovie.Models;
 using RazorPagesMovie.Services;
 using System.Collections.Generic;
@@ -39,7 +38,6 @@ namespace RazorPagesMovie.Pages.Billing
 
         [BindProperty]
         public Reservations Reservation { get; set; }
-        public RoomReservationcs RoomReservation { get; set; }
         public List<Bill> BillingTransactions { get; set; }
 
         public IList<Food> FoodItems { get; set; } = new List<Food>();
@@ -51,16 +49,11 @@ namespace RazorPagesMovie.Pages.Billing
 
         public decimal? TotalAmount { get; set; }
         public string? SelectedBillingCategory { get; set; }
-        public decimal TotalRoomCharge { get; set; }
-        public decimal DiscountedTotal { get; set; } = 0;
-        public decimal DiscountedPrice { get; set; } = 0;
-
-        public decimal TotalWithoutDiscount { get; set; } = 0;
 
 
 
-        public string? billrecDesc { get; set; }
-        public IActionResult OnGet(int? id)
+
+        public async Task<IActionResult> OnGetAsync(int? id)
         {
             if (id.HasValue)
             {
@@ -94,7 +87,7 @@ namespace RazorPagesMovie.Pages.Billing
                 }
 
                 // Get the current user synchronously
-                var currentUser = _userManager.GetUserAsync(User).Result; // Synchronously wait for the task to complete
+                var currentUser = await _userManager.GetUserAsync(User); // Synchronously wait for the task to complete
                 var secondaryUserId = currentUser?.SecondaryUserId;
 
                 ViewData["SecondaryUserId"] = secondaryUserId;
@@ -112,281 +105,130 @@ namespace RazorPagesMovie.Pages.Billing
         }
 
 
-        public IActionResult OnPost()
+        public async Task<IActionResult> OnPostAsync(int foodId, int beverageId)
         {
-            if (!ModelState.IsValid)
+            var id = Reservation?.Id ?? 0;
+            var error = await UpdateBillAsync(id, async reservation =>
             {
-                foreach (var error in ModelState)
+                var category = NewTransaction?.Category;
+                if (category is not ("1" or "2") || NewTransaction?.ItemQty is not (>= 1 and <= 1000) ||
+                    NewTransaction.Description?.Length > 1000)
+                    return "Select a menu item and a valid quantity.";
+
+                var type = category == "1" ? 1 : 2;
+                var itemId = type == 1 ? foodId : beverageId;
+                var item = await _context.Food.SingleOrDefaultAsync(food =>
+                    food.Id == itemId && food.FoodType == type && food.IsAvailable == 1);
+                if (item == null)
+                    return "Select an available menu item from the search results.";
+
+                _context.BillingTransactions.Add(new Bill
                 {
-                    _logger.LogError("ModelState error: {Key} - {Value}", error.Key, string.Join(", ", error.Value.Errors.Select(e => e.ErrorMessage)));
-                }
-                return Page();
-            }
-
-            if (NewTransaction != null)
-            {
-                NewTransaction.InvoiceNo = Reservation?.Id;
-                _context.BillingTransactions.Add(NewTransaction);
-                _context.SaveChanges();
-                return RedirectToPage("./Index", new { id = NewTransaction.InvoiceNo });
-            }
-
-            return RedirectToPage("./Index");
+                    InvoiceNo = id, Category = category, BillingItem = item.FoodName,
+                    ItemPrice = reservation.SelectedCurrency == "USD" ? item.PriceUSD : item.Price,
+                    ItemQty = NewTransaction.ItemQty, Description = NewTransaction.Description
+                });
+                return null;
+            });
+            return BackToBill(id, error);
         }
 
-        public IActionResult OnPostAddAdditionalCharges(string invoiceNo, string category, string item, decimal amount, int qty, string description)
+        public async Task<IActionResult> OnPostAddAdditionalChargesAsync(string invoiceNo, string category,
+            string item, decimal amount, int qty, string description)
         {
-            _logger.LogInformation("Received invoiceNo: {InvoiceNo}, Category: {Category}, Item: {Item}, Amount: {Amount}, Qty: {Qty}, Description: {Description}",
-                invoiceNo, category, item, amount, qty, description);
+            if (!int.TryParse(invoiceNo, out var id) || category is not ("3" or "4" or "5") ||
+                string.IsNullOrWhiteSpace(item) || item.Length > 200 || description?.Length > 1000 ||
+                amount < 0 || amount > 100000000 || qty is < 1 or > 1000)
+                return new JsonResult(new { success = false, error = "Enter a valid item, price and quantity." });
 
-            if (string.IsNullOrEmpty(category) || string.IsNullOrEmpty(invoiceNo))
+            var error = await UpdateBillAsync(id, _ =>
             {
-                return new JsonResult(new { success = false, error = "All fields are required." });
-            }
-
-            // Try to parse the invoice number
-            if (!int.TryParse(invoiceNo, out int parsedInvoiceNo))
-            {
-                return new JsonResult(new { success = false, error = "Invalid invoice number." });
-            }
-
-            // Create a new billing transaction object
-            var newTransaction = new Bill
-            {
-                Category = category,
-                BillingItem = item,
-                ItemPrice = amount,
-                ItemQty = qty,
-                Description = description,
-                InvoiceNo = parsedInvoiceNo, // Set the parsed invoice number
-                createdDate = DateTime.Now
-            };
-
-            // Add the transaction to the database
-            _context.BillingTransactions.Add(newTransaction);
-            _context.SaveChanges();
-
-            return new JsonResult(new { success = true });
+                _context.BillingTransactions.Add(new Bill
+                {
+                    InvoiceNo = id, Category = category, BillingItem = item.Trim(),
+                    ItemPrice = amount, ItemQty = qty, Description = description
+                });
+                return Task.FromResult<string?>(null);
+            });
+            return new JsonResult(new { success = error == null, error });
         }
-
-
 
         public async Task<IActionResult> OnPostDeletedddAsync(int id)
         {
-            // Find the transaction by ID
-            var transaction = await _context.BillingTransactions.FindAsync(id);
-
-            if (transaction != null)//&& transaction.tranStatus == 1)
-            {
-                // Update its status to 2 (Deleted)
-                transaction.tranStatus = 2;
-                await _context.SaveChangesAsync();
-                return RedirectToPage("./Index", new { id = transaction.InvoiceNo });
-            }
-
-            // Redirect to the same page to see the updated list
-            return RedirectToPage("./Index");
-        }
-
-        public async Task<IActionResult> OnPostCheckOutAsync(int sid)
-        {
-            var reservationToUpdate = _reservationService.GetReservationById(sid);
-            if (reservationToUpdate == null)
-            {
+            var invoice = await _context.BillingTransactions.Where(bill => bill.Id == id)
+                .Select(bill => bill.InvoiceNo).SingleOrDefaultAsync();
+            if (invoice is not (> 0 and <= int.MaxValue))
                 return NotFound();
-            }
-            reservationToUpdate.status = 2; // Status update to Check out status
 
-            // Reservation = _reservationService.GetReservationById(sid);
-            TimeSpan difference = reservationToUpdate.ExpectedCheckOutDate.Date - reservationToUpdate.CheckInDate.Date;
-            int datediff = (int)difference.TotalDays;
-            string selectedRooms = reservationToUpdate.SelectedRoomsNos;
-
-            if (!reservationToUpdate.IsThirdPartyBooking)
+            var reservationId = (int)invoice.Value;
+            var error = await UpdateBillAsync(reservationId, async _ =>
             {
-                TotalRoomCharge = await _context.CalculateRoomChargeAsync(sid);
-                //billrecDesc = "Check out :Charges for " + datediff + " days stay at Room No " + selectedRooms;
-                billrecDesc = "Checkout:Charges for " + datediff + " days stay" ;
-            }
-            else
-            {
-                TotalRoomCharge = 0;
-                billrecDesc = "Check out : 3rd Party Booking";
-            }
-
-
-            //below is to update room prices when check out in roomReservationcs table
-            var roomReservations = _reservationService.GetRoomReservationsById(sid);
-
-            if (roomReservations != null)
-            {
-                foreach (var roomRes in roomReservations)
-                {
-                    // Retrieve room details from the Rooms table
-                    var room = await _context.Room.FindAsync(roomRes.RoomId);
-                    if (room != null)
-                    {
-                        if (reservationToUpdate.SelectedCurrency == "USD")
-                        {
-                            roomRes.roomPrice = room.PriceUSD;
-                        }
-                        else
-                        {
-                            roomRes.roomPrice = room.Price;
-
-                        }
-                    
-                        _context.RoomReservationcs.Update(roomRes); // Update each room reservation
-                    }
-                }
-            }
-
-
-            var newTransaction = new Bill
-            {
-                InvoiceNo = sid,
-                createdDate = DateTime.Now,
-                Category = "3",
-                Description = billrecDesc,
-                ItemPrice = TotalRoomCharge,
-                ItemQty = 1
-            };
-
-
-            _context.BillingTransactions.Add(newTransaction);
-
-
-
-            if (reservationToUpdate.DiscountRate > 0 && !reservationToUpdate.IsThirdPartyBooking)
-            {
-                DiscountedPrice = await _context.CalculateDiscountedPriceAsync(reservationToUpdate.Id); //discounted price from total
-                reservationToUpdate.DiscountedPrice = DiscountedPrice;
-
-                var newTransaction2 = new Bill
-                {
-                    InvoiceNo = sid,
-                    createdDate = DateTime.Now,
-                    Category = "3",
-                    Description = $"Discounted Price {reservationToUpdate.DiscountRate}%".Trim(),
-                    ItemPrice = DiscountedPrice,
-                    ItemQty = 1
-                };
-
-
-                _context.BillingTransactions.Add(newTransaction2);
-            }
-            else
-            {
-                reservationToUpdate.DiscountedPrice = 0;
-            }
-            //  _reservationService.UpdateRoomStatusWhenCheckoutIn(sid, 1);
-            await _context.SaveChangesAsync();
-            return RedirectToPage("./Index", new { id = sid });
+                var entry = await _context.BillingTransactions.FindAsync(id);
+                if (entry == null || entry.InvoiceNo != reservationId || entry.tranStatus != 1 ||
+                    (entry.Category == "3" && string.IsNullOrEmpty(entry.BillingItem)))
+                    return "This transaction cannot be voided.";
+                entry.tranStatus = 2;
+                return null;
+            });
+            return BackToBill(reservationId, error);
         }
 
+        public async Task<IActionResult> OnPostCheckOutAsync(int sid) =>
+            BackToBill(sid, await new ReservationLifecycle(_context).ApplyAsync(sid, ReservationAction.CheckOut));
 
+        public async Task<IActionResult> OnPostCheckInAsync(int sid) =>
+            BackToBill(sid, await new ReservationLifecycle(_context).ApplyAsync(sid, ReservationAction.CheckIn));
 
-
-
-
-        public async Task<IActionResult> OnPostCheckInAsync(int sid)
+        private IActionResult BackToBill(int id, string? error)
         {
-            var reservationToUpdate = _reservationService.GetReservationById(sid);
-
-            if (reservationToUpdate == null)
-            {
-                return NotFound();
-            }
-
-            // Update the check-in date
-           // reservationToUpdate.CheckInDate = Reservation.CheckInDate;
-            reservationToUpdate.status = 1; // Status update to Checkin status
-
-            string selectedRooms = reservationToUpdate.SelectedRoomsNos;
-
-            var newTransaction = new Bill
-            {
-                InvoiceNo = sid,
-                createdDate = DateTime.Now,
-                Category = "3",
-                //  Description = "Check In - rooms: " + selectedRooms + " On Date: " + Reservation.CheckInDate.ToString("yyyy-MM-dd")
-                Description = "Check In : Date: " + reservationToUpdate.CheckInDate.ToString("yyyy-MM-dd")
-            };
-
-            _context.BillingTransactions.Add(newTransaction);
-            //  _reservationService.UpdateRoomStatusWhenCheckoutIn(sid, 2);
-            //_reservationService.UpdateCheckInDateForReservation(reservationToUpdate.Id, reservationToUpdate.CheckInDate);
-            await _context.SaveChangesAsync();
-
-            return RedirectToPage("./Index", new { id = sid });
+            if (error != null)
+                TempData["ReservationError"] = error;
+            return RedirectToPage("./Index", new { id });
         }
 
-        public async Task<IActionResult> OnPostEditCheckoutDateAsync(int sid)
+        private async Task<string?> UpdateBillAsync(int id, Func<Reservations, Task<string?>> update)
         {
             try
             {
                 await using var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
-                var reservation = await _context.Reservations.FindAsync(sid);
-                if (reservation == null || reservation.validity != 1)
-                    return NotFound();
-
-                var roomReservations = await _context.RoomReservationcs
-                    .Where(r => r.ResevationId == sid && r.Status == 1).ToListAsync();
-                var dateValue = Request.Form["Reservation.ExpectedCheckOutDate"].ToString();
-                if (!ReservationBookingGuard.TryReadDates(reservation.CheckInDate.ToString("yyyy-MM-dd",
-                    System.Globalization.CultureInfo.InvariantCulture), dateValue, out _, out var newCheckout) ||
-                    roomReservations.Count == 0 ||
-                    roomReservations.Any(r => r.CheckInDate.Date >= newCheckout.Date))
-                {
-                    TempData["ReservationError"] = "Select a valid check-out date after check-in.";
-                    return RedirectToPage("./Index", new { id = sid });
-                }
-
-                foreach (var room in roomReservations)
-                {
-                    if (await ReservationBookingGuard.HasConflictAsync(_context, new List<int> { room.RoomId },
-                        room.CheckInDate, newCheckout, sid))
-                    {
-                        TempData["ReservationError"] = "Cannot change check-out date: one or more rooms are booked for those dates.";
-                        return RedirectToPage("./Index", new { id = sid });
-                    }
-                }
-
-                reservation.ExpectedCheckOutDate = newCheckout;
-                foreach (var room in roomReservations)
-                    room.CheckOutDate = newCheckout;
-
+                var reservation = await _context.Reservations.FindAsync(id);
+                if (reservation == null || !ReservationLifecycle.CanChangeBill(reservation))
+                    return "This reservation no longer allows billing changes.";
+                var error = await update(reservation);
+                if (error != null)
+                    return error;
                 await _context.SaveChangesAsync();
                 await transaction.CommitAsync();
-                return RedirectToPage("./Index", new { id = sid });
+                return null;
             }
             catch (Exception ex) when (ReservationBookingGuard.IsConcurrencyConflict(ex))
             {
-                TempData["ReservationError"] = "Another request changed room availability. Please try again.";
-                return RedirectToPage("./Index", new { id = sid });
+                return "Another request changed the bill. Refresh and try again.";
             }
+        }
+
+        public async Task<IActionResult> OnPostEditCheckoutDateAsync(int sid)
+        {
+            if (!DateTime.TryParseExact(Request.Form["Reservation.ExpectedCheckOutDate"], "yyyy-MM-dd",
+                System.Globalization.CultureInfo.InvariantCulture, System.Globalization.DateTimeStyles.None,
+                out var checkout))
+                return BackToBill(sid, "Select a valid checkout date.");
+
+            return BackToBill(sid, await new ReservationLifecycle(_context).ChangeCheckoutAsync(sid, checkout));
         }
 
         public async Task<IActionResult> OnPostDiscountAsync(int sid)
         {
-            var reservationToUpdate = _reservationService.GetReservationById(sid);
-
-            if (reservationToUpdate == null)
+            var error = await UpdateBillAsync(sid, reservation =>
             {
-                return NotFound();
-            }
-
-            // Update the check-in date
-            reservationToUpdate.DiscountRate = Reservation.DiscountRate;
-
-            await _context.SaveChangesAsync();
-
-            return RedirectToPage("./Index", new { id = sid });
+                if (!ReservationLifecycle.CanChangeStay(reservation) || Reservation?.DiscountRate is not (>= 0 and <= 100) ||
+                    (ModelState.TryGetValue("Reservation.DiscountRate", out var state) && state.Errors.Count > 0))
+                    return Task.FromResult<string?>("Enter a discount between 0 and 100 before checkout.");
+                reservation.DiscountRate = Reservation.DiscountRate;
+                return Task.FromResult<string?>(null);
+            });
+            return BackToBill(sid, error);
         }
-
-
-
-
 
         public async Task<JsonResult> OnGetFoodItems(string term, string currency)
         {
@@ -412,7 +254,8 @@ namespace RazorPagesMovie.Pages.Billing
             }
             catch (Exception ex)
             {
-                return new JsonResult(new { success = false, message = ex.Message });
+                _logger.LogError(ex, "Menu search failed.");
+                return new JsonResult(new { success = false, message = "Could not load menu items." });
             }
         }
 
@@ -442,8 +285,8 @@ namespace RazorPagesMovie.Pages.Billing
             }
             catch (Exception ex)
             {
-                // Return a valid JSON error response
-                return new JsonResult(new { success = false, message = ex.Message });
+                _logger.LogError(ex, "Beverage search failed.");
+                return new JsonResult(new { success = false, message = "Could not load menu items." });
             }
         }
 
@@ -451,69 +294,25 @@ namespace RazorPagesMovie.Pages.Billing
 
         public async Task<IActionResult> OnPostBillFinalizedAsync(int ReservationId)
         {
-            // Find the reservation in the database
-            var reservationToUpdate = await _context.Reservations.FindAsync(ReservationId);
-
-            if (reservationToUpdate == null)
-            {
-                return new JsonResult(new { success = false, message = "Reservation not found." });
-            }
-
-            // Check if reservation is already finalized to prevent duplicate finalization
-            if (reservationToUpdate.status == 3)
-            {
-                return new JsonResult(new { success = false, message = "Reservation is already finalized." });
-            }
-
-            // Update the reservation status to 'finalized'
-            reservationToUpdate.status = 3; // 3 = finalized
-
-            // Calculate the total amounts
-            TotalWithoutDiscount = await _context.CalculateTotalWithoutDiscountAsync(reservationToUpdate.Id); // total without discount
-            reservationToUpdate.TotalAmount = TotalWithoutDiscount;
-
-            if (!reservationToUpdate.IsThirdPartyBooking)
-            {
-                DiscountedTotal = await _context.CalculateDiscountedTotalAsync(reservationToUpdate.Id); // final total after discount
-                reservationToUpdate.TotalFinalAmount = DiscountedTotal;
-            }
-            else
-            {
-                reservationToUpdate.TotalFinalAmount = TotalWithoutDiscount;
-            }
-
-            // Save changes to the database
-            await _context.SaveChangesAsync();
-
-           
-
-            // Return success response
-            return new JsonResult(new { success = true, message = "Bill finalized." });
+            var error = await new ReservationLifecycle(_context).ApplyAsync(ReservationId, ReservationAction.Finalize);
+            return new JsonResult(new { success = error == null, message = error ?? "Bill finalized." });
         }
 
-
-
-
-
-
-
-
-        [HttpPost]
-        [ValidateAntiForgeryToken]
         public async Task<IActionResult> OnPostSendEmailWithPDF(IFormFile pdf, int reservationId)
         {
             try
             {
                 // Retrieve reservation data
                 var reservationToUpdate = await _context.Reservations.FindAsync(reservationId);
-                if (reservationToUpdate == null)
+                if (reservationToUpdate == null || reservationToUpdate.validity != 1 ||
+                    reservationToUpdate.status != ReservationLifecycle.Finalized)
                 {
                     _logger.LogWarning("Reservation not found for ID: {ReservationId}", reservationId);
                     return new JsonResult(new { success = false, message = "Reservation not found." });
                 }
 
                 // Validate the PDF file
-                if (pdf == null || !pdf.ContentType.Equals("application/pdf"))
+                if (pdf == null || pdf.Length is <= 0 or > 5_000_000 || pdf.ContentType != "application/pdf")
                 {
                     _logger.LogWarning("Invalid or missing PDF file. ContentType: {ContentType}", pdf?.ContentType);
                     return new JsonResult(new { success = false, message = "Invalid PDF file." });
@@ -561,7 +360,6 @@ namespace RazorPagesMovie.Pages.Billing
                     string attachmentFileName = $"invoice_{reservationId}.pdf";
 
                     // var toEmail = reservationToUpdate.Email;
-                    var emailSettings = await _hotelInfoService.GetEmailSettingsAsync();
                     await _emailService.SendEmailWithAttachmentAsync(
                         toEmail,
                         subject,
@@ -572,9 +370,9 @@ namespace RazorPagesMovie.Pages.Billing
 
                     return new JsonResult(new { success = true, message = "Email sent successfully." });
                 }
-                catch (Exception ex)
+                catch (Exception)
                 {
-                    _logger.LogError(ex, "Error sending email with PDF attachment to {Email}", reservationToUpdate.Email);
+                    _logger.LogWarning("Error sending invoice email for reservation {ReservationId}.", reservationId);
                     return new JsonResult(new { success = false, message = "Error sending email." });
                 }
             }
@@ -685,15 +483,21 @@ namespace RazorPagesMovie.Pages.Billing
 
 
 
-        public async Task<IActionResult> OnPostAddNoteAsync(string Description, int ReservationId, int AddedUserId)
+        public async Task<IActionResult> OnPostAddNoteAsync(string Description, int ReservationId)
         {
           
-           // Reservation = _reservationService.GetReservationById(ReservationId);
+            var user = await _userManager.GetUserAsync(User);
+            if (user == null)
+                return Challenge();
+            if (string.IsNullOrWhiteSpace(Description) || Description.Length > 2000 ||
+                !await _context.Reservations.AnyAsync(reservation => reservation.Id == ReservationId && reservation.validity == 1))
+                return new JsonResult(new { success = false, message = "Enter a valid reservation note." });
+
             var note = new ReservationNotes
             {
                 ReservationId = ReservationId,
                 Description = Description,
-                AddedUserId = AddedUserId,
+                AddedUserId = user.SecondaryUserId,
                 CreatedDate = DateTime.UtcNow
             };
 

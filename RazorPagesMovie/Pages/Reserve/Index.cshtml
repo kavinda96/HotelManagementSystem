@@ -7,6 +7,11 @@
     ViewData["showActive"] = Request.Query["showActive"] == "true";
 
 }
+@if (TempData["ReservationError"] is string reservationError)
+{
+    <div class="alert alert-warning" role="alert">@reservationError</div>
+}
+
 
 <link rel="stylesheet" href="~/css/table.css" />
 

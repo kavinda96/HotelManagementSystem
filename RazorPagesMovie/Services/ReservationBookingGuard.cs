@@ -7,6 +7,8 @@ namespace RazorPagesMovie.Services;
 
 public static class ReservationBookingGuard
 {
+    public static DateTime HotelToday() => DateTime.UtcNow.AddMinutes(330).Date;
+
     public static bool TryReadDates(string checkIn, string checkOut, out DateTime start, out DateTime end)
     {
         var validStart = DateTime.TryParseExact(checkIn, "yyyy-MM-dd", CultureInfo.InvariantCulture, DateTimeStyles.None, out start);
@@ -31,15 +33,31 @@ public static class ReservationBookingGuard
     public static Task<bool> HasConflictAsync(RazorPagesMovieContext context, List<int> roomIds,
         DateTime start, DateTime end, int? excludeReservationId = null)
     {
+        return OverlappingRooms(context, start, end, excludeReservationId)
+            .AnyAsync(room => roomIds.Contains(room.RoomId));
+    }
+
+    public static IQueryable<RazorPagesMovie.Models.RoomReservationcs> OverlappingRooms(
+        RazorPagesMovieContext context, DateTime start, DateTime end, int? excludeReservationId = null)
+    {
         var checkIn = start.Date;
         var checkOut = end.Date;
-        var query = context.RoomReservationcs.Where(r =>
-            roomIds.Contains(r.RoomId) && r.Status == 1 &&
-            r.CheckInDate.Date < checkOut && r.CheckOutDate.Date > checkIn);
-        if (excludeReservationId is int reservationId)
-            query = query.Where(r => r.ResevationId != reservationId);
-        return query.AnyAsync();
+        var firstDeparture = checkIn.AddDays(1);
+        var query = from room in context.RoomReservationcs
+                    join reservation in context.Reservations on room.ResevationId equals reservation.Id
+                    where room.Status == 1 && reservation.validity == 1 &&
+                          (reservation.status == ReservationLifecycle.Booked ||
+                           reservation.status == ReservationLifecycle.CheckedIn) &&
+                          room.CheckInDate < checkOut && room.CheckOutDate >= firstDeparture
+                    select room;
+        return excludeReservationId is int id ? query.Where(room => room.ResevationId != id) : query;
     }
+
+    public static IQueryable<RazorPagesMovie.Models.RoomReservationcs> OccupiedRooms(RazorPagesMovieContext context) =>
+        from room in context.RoomReservationcs
+        join reservation in context.Reservations on room.ResevationId equals reservation.Id
+        where room.Status == 1 && reservation.validity == 1 && reservation.status == ReservationLifecycle.CheckedIn
+        select room;
 
     public static bool IsConcurrencyConflict(Exception exception)
     {

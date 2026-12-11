@@ -48,7 +48,7 @@
                     {
                         // Find the reservation for this room and date
                         var reservation = Model.ReservationLookup
-                        .FirstOrDefault(r => r.RoomId == room.Id && r.CheckInDate <= date && r.CheckOutDate >= date);
+                        .FirstOrDefault(r => r.RoomId == room.Id && r.CheckInDate.Date <= date && r.CheckOutDate.Date > date);
 
                         if (reservation != null)
                         {

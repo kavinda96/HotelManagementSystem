@@ -53,7 +53,7 @@ namespace RazorPagesMovie.Pages.Reserve
             ThirdPartyHandlers = await _context.ThirdPartyHandlers.ToListAsync();
 
             var reservations =  await _context.Reservations.FirstOrDefaultAsync(m => m.Id == id);
-            if (reservations == null)
+            if (reservations == null || reservations.validity != 1 || reservations.status != ReservationLifecycle.Booked)
             {
                 return NotFound();
             }
@@ -87,10 +87,10 @@ namespace RazorPagesMovie.Pages.Reserve
             {
                 await using var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
                 var existing = await _context.Reservations.FindAsync(Reservations.Id);
-                if (existing == null || existing.validity != 1)
+                if (existing == null || existing.validity != 1 || existing.status != ReservationLifecycle.Booked)
                     return NotFound();
 
-                var rooms = await _context.Room.Where(r => roomIds.Contains(r.Id)).ToListAsync();
+                var rooms = await _context.Room.Where(r => r.IsAvailable == 1 && roomIds.Contains(r.Id)).ToListAsync();
                 if (rooms.Count != roomIds.Count ||
                     await ReservationBookingGuard.HasConflictAsync(_context, roomIds, checkIn, checkOut, existing.Id))
                 {

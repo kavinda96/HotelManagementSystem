@@ -6,6 +6,7 @@
         public int UpcomingReservation { get; set; }
         public int ActiveReservation { get; set; }
         public int TotalRooms { get; set;}
+        public int OccupiedRoomCountToday { get; set; }
         public int AvailableRoomCountToday { get; set; }
         public int IntendedCheckinCountToday { get; set; }
         public int IntendedCheckinCountTomorrow { get; set; }

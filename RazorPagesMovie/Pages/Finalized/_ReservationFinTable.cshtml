@@ -38,7 +38,18 @@
                     </td>
                      <td>
                         <button type="button" class="btn btn-warning btn-sm"
-                                onclick="showCustomerInfop('@item.CustomerName', '@item.NIN', '@item.Address', '@item.Country', '@item.Mobile','@item.ThirdPartyHandlerId' ,'@item.BookingReference' ,'@item.Email'  ,'@item.GuestCount', '@item.DiscountedPrice', '@item.IsThirdPartyBooking')">
+                                data-customername="@item.CustomerName"
+                                    data-nin="@item.NIN"
+                                    data-address="@item.Address"
+                                    data-country="@item.Country"
+                                    data-mobile="@item.Mobile"
+                                    data-thirdpartyhandlerid="@item.ThirdPartyHandlerId"
+                                    data-bookingreference="@item.BookingReference"
+                                    data-email="@item.Email"
+                                    data-guestcount="@item.GuestCount"
+                                    data-discountedprice="@item.DiscountedPrice"
+                                    data-isthirdpartybooking="@item.IsThirdPartyBooking"
+                                    onclick="showCustomerInfop(this.dataset.customername, this.dataset.nin, this.dataset.address, this.dataset.country, this.dataset.mobile, this.dataset.thirdpartyhandlerid, this.dataset.bookingreference, this.dataset.email, this.dataset.guestcount, this.dataset.discountedprice, this.dataset.isthirdpartybooking)">
                             Info
                         </button>
                     </td> 

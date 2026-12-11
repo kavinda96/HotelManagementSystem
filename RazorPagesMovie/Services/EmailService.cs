@@ -10,13 +10,19 @@ public class EmailService
 {
     private readonly IHotelInfoService _hotelInfoService;
 
-    public EmailService(IHotelInfoService hotelInfoService)
+    private readonly bool _enabled;
+
+    public EmailService(IHotelInfoService hotelInfoService, IConfiguration configuration, IHostEnvironment environment)
     {
         _hotelInfoService = hotelInfoService;
+        _enabled = configuration.GetValue("EmailSettings:Enabled", !environment.IsDevelopment());
     }
 
     public async Task SendEmailAsync(string toEmail, string subject, string body)
     {
+        if (!_enabled)
+            return;
+
         // Retrieve email settings
         var emailSettings = await _hotelInfoService.GetEmailSettingsAsync();
 
@@ -25,7 +31,7 @@ public class EmailService
         var smtpPort = emailSettings.TryGetValue("SmtpPort", out var port) ? int.Parse(port) : 25;
         var senderEmail = emailSettings.TryGetValue("SenderEmail", out var email) ? email : "default@hotel.com";
         var senderName = emailSettings.TryGetValue("SenderName", out var name) ? name : "Default Hotel";
-        var senderPassword = emailSettings.TryGetValue("SenderPassword", out var password) ? password : "defaultpassword";
+        var senderPassword = emailSettings.TryGetValue("SenderPassword", out var password) ? password : string.Empty;
 
         var smtpClient = new SmtpClient(smtpServer)
         {
@@ -62,6 +68,9 @@ public class EmailService
 
     public async Task SendEmailWithAttachmentAsync(string toEmail, string subject, string body, byte[] attachment, string attachmentName)
     {
+        if (!_enabled)
+            return;
+
         // Retrieve email settings
         var emailSettings = await _hotelInfoService.GetEmailSettingsAsync();
 
@@ -70,7 +79,7 @@ public class EmailService
         var smtpPort = emailSettings.TryGetValue("SmtpPort", out var port) ? int.Parse(port) : 25;
         var senderEmail = emailSettings.TryGetValue("SenderEmail", out var email) ? email : "default@hotel.com";
         var senderName = emailSettings.TryGetValue("SenderName", out var name) ? name : "Default Hotel";
-        var senderPassword = emailSettings.TryGetValue("SenderPassword", out var password) ? password : "defaultpassword";
+        var senderPassword = emailSettings.TryGetValue("SenderPassword", out var password) ? password : string.Empty;
 
         var smtpClient = new SmtpClient(smtpServer)
         {

@@ -1,0 +1,13 @@
+{
+  "name": "hotel-browser-smoke",
+  "version": "1.0.0",
+  "scripts": {
+    "test": "node run-localdb.mjs",
+    "list": "playwright test --list"
+  },
+  "type": "commonjs",
+  "private": true,
+  "devDependencies": {
+    "@playwright/test": "1.65.2"
+  }
+}
