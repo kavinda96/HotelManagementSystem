@@ -1,0 +1,21 @@
+# Product vision
+
+Build a configurable hospitality SaaS for independent hotels, guesthouses, resorts, and multi-property groups. Hotel Blue Sky Hikkaduwa is the first pilot property. Its branding, `Asia/Colombo` timezone, supported currencies, tax configuration, contact details, and house rules are onboarding data. The existing demo fixtures remain synthetic.
+
+## Users and workflows
+
+| User | Jobs |
+| --- | --- |
+| Property owner and group operator | Configure properties, staff access, inventory, rates, policies, and reporting scope. |
+| Front desk, reservations, and finance | Manage arrivals, occupancy, guest profiles, reservations, folios, invoices, adjustments, payment reconciliation, and night audit. |
+| Guest | Browse a localized property site, obtain a quote, book directly, receive confirmations, and pay through the property's merchant account. |
+| Restaurant and property operations | Run POS, kitchens, stock, procurement, room cleaning, and maintenance. |
+| Platform operations | Onboard tenants, manage subscriptions and entitlements, diagnose incidents, and audit exceptional access. |
+
+## Delivery shape
+
+Begin with an accurate PMS and reservation engine. Establish isolation, permissions, price snapshots, and financial traceability before external sales. Add a secure booking API and reusable, SEO-friendly hotel websites with configurable content and themes. Integrate payments and channels through approved adapters. Add guest communications and prove reliability in the pilot before scaling SaaS administration, POS and inventory, housekeeping and maintenance, analytics, CRM, and AI-assisted operations. AI access must use the same scoped permissions and require human confirmation for consequential actions.
+
+Property configuration covers locale, timezone, business-day cutoff, currencies, accepted payment methods, languages, date formats, taxes and service charges, branding, registration requirements, room and rate types, and versioned cancellation terms. Keep historical documents reproducible after settings change. Merchant funds flow directly to the property. Platform subscription billing has separate accounts, reporting, and records.
+
+Pilot acceptance requires rehearsed reservation-to-invoice and direct booking workflows, reliable reconciliations, tested restore and tenant isolation, and property staff sign-off. Track booking conflicts, reconciliation exceptions, task completion, and incident response before widening rollout. The [roadmap](ROADMAP.md) defines phase gates.
