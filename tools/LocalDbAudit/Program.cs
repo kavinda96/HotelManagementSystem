@@ -3,6 +3,26 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 
+if (args is ["HotelManagementDev", "--prepare-blue-sky"])
+{
+    try
+    {
+        var report = await LocalDbAudit.PrepareBlueSkyAsync();
+        Console.WriteLine(JsonSerializer.Serialize(report, new JsonSerializerOptions { WriteIndented = true }));
+        return 0;
+    }
+    catch (SqlException error)
+    {
+        Console.Error.WriteLine($"Preparation stopped with SQL error {error.Number}. Check LocalDB, disk space and database availability. No connection setting changed.");
+        return 1;
+    }
+    catch (Exception error)
+    {
+        Console.Error.WriteLine(error.Message);
+        return 1;
+    }
+}
+
 var memberships = args is [_, "--rehearse", "--members-stdin"];
 var rehearse = memberships || args is [_, "--rehearse"];
 if (args.Length != 1 && !rehearse)
@@ -46,7 +66,7 @@ catch (Exception error)
     return 1;
 }
 
-public static class LocalDbAudit
+public static partial class LocalDbAudit
 {
     private const string CopyPrefix = "HotelPhase05Audit_";
 

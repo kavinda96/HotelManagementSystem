@@ -136,3 +136,23 @@ Before any cutover:
 4. If recovery is needed before reopening writes, restore to a separate target, verify parity, then obtain approval before switching connections. After writes resume, reconcile later changes before switching to avoid losing bookings or payments. Do not run destructive down migrations.
 
 The feature still runs only against disposable development databases. Live configuration, write activation, rollout and migration require a separate decision.
+
+## Option A for local development
+
+Stop the app, scheduled tasks and every other writer. Keep them stopped through the switch. Close any open sessions editing the database. Run from the repository root in Developer PowerShell:
+
+```powershell
+dotnet run --project tools/LocalDbAudit -- HotelManagementDev --prepare-blue-sky
+```
+
+The command creates a retained copy-only backup under `%LOCALAPPDATA%\HotelManagementSystem\Backups` and restores it twice. It audits the first restore and compares the two legacy snapshots. It migrates only the second restore, verifies the single unlocked Admin account and Demo Hotel mapping, preserves Identity credentials, provisions the property membership and management grant, and renames the existing property to Hotel Blue Sky. It checks for source drift before publishing the verified database as `HotelBlueSkyDev`. There is no second active hotel. The original database stays on the legacy schema. Keep the backup private and copy it to secure independent storage. Do not delete the Data directory, which contains the attached database files.
+
+Confirm the command succeeded, recovery is verified, one membership is present, and all 25 expected records are accounted for. Do not proceed on a mismatch. The command refuses to replace any existing target. The following setting selects the migrated database for Development:
+
+```powershell
+dotnet user-secrets set 'ConnectionStrings:RazorPagesMovieContext' 'Server=(localdb)\MSSQLLocalDB;Database=HotelBlueSkyDev;Integrated Security=True;MultipleActiveResultSets=True' --project RazorPagesMovie
+```
+
+Check for overriding connection settings. Start the application in Development and sign in with the same account. Verify the hotel name, rooms, billing, dates, reports and property settings before accepting new writes. The app enforces scoped operation for this catalog. Global account management, email delivery and scheduled rate updates remain gated. Existing contact details and currency amounts are preserved.
+
+Before new writes, stop the app and restore the previous connection setting and matching application version if verification fails. After any new writes, freeze both databases and reconcile the changes before switching back. Never overwrite either database during recovery.

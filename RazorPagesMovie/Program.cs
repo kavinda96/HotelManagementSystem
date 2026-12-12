@@ -8,16 +8,17 @@ using RazorPagesMovie.Models;
 using RazorPagesMovie.Services;
 
 var builder = WebApplication.CreateBuilder(args);
-var useScopedReservations = builder.Configuration.GetValue<bool>("PropertyScope:ReservationsEnabled");
+var connection = new SqlConnectionStringBuilder(builder.Configuration.GetConnectionString("RazorPagesMovieContext"));
+var blueSky = string.Equals(connection.InitialCatalog.Trim(), "HotelBlueSkyDev", StringComparison.OrdinalIgnoreCase);
+var useScopedReservations = blueSky || builder.Configuration.GetValue<bool>("PropertyScope:ReservationsEnabled");
 if (useScopedReservations)
 {
-    var connection = new SqlConnectionStringBuilder(
-        builder.Configuration.GetConnectionString("RazorPagesMovieContext"));
     if (!builder.Environment.IsDevelopment() ||
         !string.Equals(connection.DataSource, @"(localdb)\MSSQLLocalDB", StringComparison.OrdinalIgnoreCase) ||
-        !connection.InitialCatalog.StartsWith("HotelPhase05Tenancy_", StringComparison.Ordinal) ||
+        (!blueSky && !connection.InitialCatalog.StartsWith("HotelPhase05Tenancy_", StringComparison.Ordinal)) ||
+        !string.IsNullOrEmpty(connection.AttachDBFilename) ||
         builder.Configuration.GetValue<bool>("DevelopmentSetup:Enabled"))
-        throw new InvalidOperationException("Scoped reservations require a disposable Development LocalDB and separate fixture setup.");
+        throw new InvalidOperationException("Scoped reservations require an approved Development LocalDB target with setup disabled.");
 }
 
 // Add services to the container.
@@ -87,6 +88,15 @@ builder.Logging.AddConsole();
 builder.Logging.AddDebug();
 
 var app = builder.Build();
+
+if (blueSky)
+{
+    await using var startup = app.Services.CreateAsyncScope();
+    var database = startup.ServiceProvider.GetRequiredService<RazorPagesMovieContext>();
+    if (!await database.Set<Hotel>().AnyAsync(h => h.Code == "blue-sky" && h.TimeZoneId == "Asia/Colombo") ||
+        (await database.Database.GetPendingMigrationsAsync()).Any())
+        throw new InvalidOperationException("The Hotel Blue Sky migration is incomplete.");
+}
 
 if (app.Configuration.GetValue<bool>("DevelopmentSetup:Enabled"))
 {

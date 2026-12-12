@@ -213,6 +213,67 @@ public sealed class PropertyOwnershipRehearsalTests
         return count;
     }
 
+    [Phase05LocalDbFact]
+    public async Task BlueSkyPreservesLoginAndLegacySourceAndRejectsRepeatCutover()
+    {
+        var id = Guid.NewGuid();
+        var folder = Directory.CreateTempSubdirectory("blue-sky-fixture-");
+        RazorPagesMovieContext Context(string name)
+        {
+            var connection = new SqlConnectionStringBuilder
+            {
+                InitialCatalog = name, DataSource = @"(localdb)\MSSQLLocalDB", IntegratedSecurity = true,
+                TrustServerCertificate = true, Pooling = false
+            };
+            return new RazorPagesMovieContext(new DbContextOptionsBuilder<RazorPagesMovieContext>()
+                .UseSqlServer(connection.ConnectionString).Options);
+        }
+        await using var source = Context($"HotelPhase05Tenancy_{id:N}");
+        await using var destination = Context($"HotelPhase05BlueSky_{id:N}");
+        try
+        {
+            await source.GetService<IMigrator>().MigrateAsync("20241029101952_InitialCreate");
+            await SeedLegacyDatabaseAsync(source);
+            var hasher = new Microsoft.AspNetCore.Identity.PasswordHasher<ApplicationUser>();
+            var account = await source.Users.SingleAsync();
+            var password = Guid.NewGuid().ToString("N");
+            account.PasswordHash = hasher.HashPassword(account, password);
+            await source.SaveChangesAsync();
+            await source.Database.ExecuteSqlRawAsync("""
+                INSERT dbo.AspNetRoles (Id, Name, NormalizedName) VALUES ('role', 'Admin', 'ADMIN');
+                INSERT dbo.AspNetUserRoles (UserId, RoleId) VALUES ('legacy-audit-member', 'role');
+                INSERT dbo.SysPara ([Key], [Value], createdDate) VALUES ('HOTELNAME', 'Demo Hotel', GETUTCDATE());
+                """);
+
+            var report = await LocalDbAudit.PrepareFixtureAsync(id, folder.FullName);
+            Assert.True(report.RecoveryVerified);
+            Assert.True(File.Exists(report.Backup));
+            Assert.Equal(6L, report.OperationalRows);
+            Assert.Equal(1, report.VerifiedMemberships);
+            Assert.Equal("Demo Hotel", await source.Database.SqlQueryRaw<string>(
+                "SELECT [Value] FROM dbo.SysPara").SingleAsync());
+            Assert.Equal(["20241029101952_InitialCreate"], await source.Database.GetAppliedMigrationsAsync());
+            Assert.Equal("Hotel Blue Sky", (await destination.SysPara.SingleAsync()).Value);
+            var hotel = await destination.Set<Hotel>().SingleAsync();
+            Assert.Equal("Hotel Blue Sky", hotel.Name);
+            Assert.Equal("Asia/Colombo", hotel.TimeZoneId);
+            var login = await destination.Users.SingleAsync();
+            Assert.Equal(account.Id, login.Id);
+            Assert.Equal(Microsoft.AspNetCore.Identity.PasswordVerificationResult.Success,
+                hasher.VerifyHashedPassword(login, login.PasswordHash!, password));
+            Assert.Equal(hotel.Id.ToString("D"), (await destination.UserClaims.SingleAsync()).ClaimValue);
+            Assert.Equal(100m, (await destination.Reservations.SingleAsync()).TotalFinalAmount);
+            await Assert.ThrowsAsync<InvalidOperationException>(() => LocalDbAudit.PrepareFixtureAsync(id, folder.FullName));
+            Assert.Equal(1, await destination.Set<Hotel>().CountAsync());
+        }
+        finally
+        {
+            await destination.Database.EnsureDeletedAsync();
+            await source.Database.EnsureDeletedAsync();
+            folder.Delete(recursive: true);
+        }
+    }
+
     private static Task<int> SeedLegacyDatabaseAsync(RazorPagesMovieContext database) =>
         database.Database.ExecuteSqlRawAsync("""
             INSERT INTO dbo.AspNetUsers
