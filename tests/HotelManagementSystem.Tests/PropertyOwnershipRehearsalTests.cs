@@ -27,6 +27,14 @@ public sealed class PropertyOwnershipRehearsalTests
         {
             await database.GetService<IMigrator>().MigrateAsync("20241029101952_InitialCreate");
             await SeedLegacyDatabaseAsync(database);
+            var copied = await LocalDbAudit.RehearseAsync(connection.InitialCatalog);
+            Assert.True(copied.Completed);
+            Assert.All(copied.Audit.Values, found => Assert.Equal(0L, found));
+            Assert.NotNull(copied.ScopedRows);
+            Assert.Equal(1L, copied.ScopedRows["Reservations"]);
+            Assert.Equal(1L, copied.ScopedRows["Billing lines"]);
+            Assert.Equal(["20241029101952_InitialCreate"], await database.Database.GetAppliedMigrationsAsync());
+
             await database.Database.MigrateAsync();
 
             Assert.Null(await database.Reservations.Select(row => EF.Property<Guid?>(row, "HotelId")).SingleAsync());

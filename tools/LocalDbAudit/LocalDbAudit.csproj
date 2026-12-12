@@ -6,7 +6,7 @@
     <Nullable>enable</Nullable>
   </PropertyGroup>
   <ItemGroup>
-    <PackageReference Include="Microsoft.Data.SqlClient" Version="6.1.8" />
+    <ProjectReference Include="../../RazorPagesMovie/RazorPagesMovie.csproj" />
     <None Include="../../scripts/database/phase05-audit.sql" Link="phase05-audit.sql" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>

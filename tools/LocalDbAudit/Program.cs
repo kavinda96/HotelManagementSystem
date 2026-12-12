@@ -3,16 +3,25 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 
-if (args.Length != 1)
+var rehearse = args is [_, "--rehearse"];
+if (args.Length != 1 && !rehearse)
 {
-    Console.Error.WriteLine("Supply the name of one application database on (localdb)\\MSSQLLocalDB.");
+    Console.Error.WriteLine("Supply a database name on (localdb)\\MSSQLLocalDB and optionally --rehearse.");
     return 2;
 }
 
 try
 {
+    var json = new JsonSerializerOptions { WriteIndented = true };
+    if (rehearse)
+    {
+        var result = await LocalDbAudit.RehearseAsync(args[0]);
+        Console.WriteLine(JsonSerializer.Serialize(result, json));
+        return result.Completed ? 0 : 1;
+    }
+
     var findings = await LocalDbAudit.RunAsync(args[0]);
-    Console.WriteLine(JsonSerializer.Serialize(findings, new JsonSerializerOptions { WriteIndented = true }));
+    Console.WriteLine(JsonSerializer.Serialize(findings, json));
     return 0;
 }
 catch (Exception error)
@@ -25,7 +34,20 @@ public static class LocalDbAudit
 {
     private const string CopyPrefix = "HotelPhase05Audit_";
 
-    public static async Task<IReadOnlyDictionary<string, long>> RunAsync(string source)
+    public static Task<IReadOnlyDictionary<string, long>> RunAsync(string source) =>
+        OnCopyAsync(source, ReadFindingsAsync);
+
+    public static Task<OwnershipRehearsalResult> RehearseAsync(string source) =>
+        OnCopyAsync(source, async target =>
+        {
+            var findings = await ReadFindingsAsync(target);
+            if (findings.Values.Any(count => count != 0))
+                return new OwnershipRehearsalResult(false, findings, null);
+            var ownership = await PropertyOwnershipRehearsal.RunAsync(target);
+            return new OwnershipRehearsalResult(true, findings, ownership);
+        });
+
+    private static async Task<T> OnCopyAsync<T>(string source, Func<SqlConnection, Task<T>> run)
     {
         if (!Regex.IsMatch(source, @"\A[A-Za-z0-9_][A-Za-z0-9_-]{0,127}\z") ||
             source.StartsWith(CopyPrefix, StringComparison.OrdinalIgnoreCase))
@@ -43,7 +65,6 @@ public static class LocalDbAudit
                 throw new InvalidOperationException("The source must be an online application database on (localdb)\\MSSQLLocalDB.");
         }
 
-        var auditSql = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "phase05-audit.sql"));
         var copy = CopyPrefix + Guid.NewGuid().ToString("N");
         var folder = Directory.CreateTempSubdirectory("hotel-phase05-");
         var backup = Path.Combine(folder.FullName, "source.bak");
@@ -65,12 +86,7 @@ public static class LocalDbAudit
 
             await using var target = Connect(copy);
             await target.OpenAsync();
-            await using var audit = Command(target, auditSql);
-            await using var results = await audit.ExecuteReaderAsync();
-            var findings = new Dictionary<string, long>();
-            while (await results.ReadAsync())
-                findings.Add(results.GetString(0), results.GetInt64(1));
-            return findings;
+            return await run(target);
         }
         finally
         {
@@ -89,6 +105,17 @@ public static class LocalDbAudit
                 throw new InvalidOperationException($"Temporary copy cleanup failed. Check database {copy} and folder {folder.FullName}.", error);
             }
         }
+    }
+
+    private static async Task<IReadOnlyDictionary<string, long>> ReadFindingsAsync(SqlConnection target)
+    {
+        var auditSql = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory, "phase05-audit.sql"));
+        await using var audit = Command(target, auditSql);
+        await using var results = await audit.ExecuteReaderAsync();
+        var findings = new Dictionary<string, long>();
+        while (await results.ReadAsync())
+            findings.Add(results.GetString(0), results.GetInt64(1));
+        return findings;
     }
 
     private static SqlConnection Connect(string database) => new(new SqlConnectionStringBuilder

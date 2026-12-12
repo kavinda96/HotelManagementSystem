@@ -52,6 +52,11 @@ public sealed class Phase05AuditTests
             Assert.Equal(1L, findings["Overlapping active stay pairs"]);
             Assert.Equal(0L, findings["Assignments without reservation"]);
             Assert.Equal(0L, findings["Active reservations without active assignment"]);
+            var blocked = await LocalDbAudit.RehearseAsync(connection.InitialCatalog);
+            Assert.False(blocked.Completed);
+            Assert.Null(blocked.ScopedRows);
+            Assert.Equal(1L, blocked.Audit["Assignments without room"]);
+
         }
         finally
         {

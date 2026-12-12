@@ -59,6 +59,18 @@ The Windows integration test creates a uniquely named LocalDB database, installs
 
 Existing application routes still follow the single-property behavior. The test query is a rehearsal of the future authorization pattern. Before enabling another live property, route all operations through verified membership scope, enforce ownership on cross-table links such as room assignments and ledgers, and test those paths across two properties. Separately approve the real account allowlist, data mapping, and migration execution. Do not apply this migration to the existing development database as part of this rehearsal.
 
+## Rehearse the migration on a copy of your database
+
+From the repository root on the audit branch, run:
+
+```powershell
+dotnet run --project tools/LocalDbAudit -- HotelManagementDev --rehearse
+```
+
+The runner makes a copy-only backup and restores it under a temporary database name. If any audit counts are nonzero it prints them and stops before migration. Otherwise it applies only the Phase 05 ownership migration to the copy, creates the approved development tenant and property, and assigns previously unscoped records. It checks counts for the ten operational tables and compares booking dates, states, assignments, invoice totals and ledger values before and after. It reports counts and a completion flag as JSON, with no guest data or record identifiers. It then removes the temporary copy and backup. No memberships are granted by this command.
+
+Use the real database name only as the source argument. The tool generates and verifies the target itself. Share only the JSON output. Tenant activation and any work on the original database require a separate decision.
+
 ## Scoped reservation rehearsal
 
 `PropertyScope:ReservationsEnabled` turns on the scoped reservation rehearsal. It starts only in Development against a disposable `HotelPhase05Tenancy_*` database on `(localdb)\MSSQLLocalDB`. The default app configuration retains the existing single-property behavior. The rehearsal blocks other feature routes and outbound exchange-rate jobs while scoped reservations are active.
