@@ -1,6 +1,7 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
+using System.Security.Claims;
 using System.Threading.Tasks;
 using Microsoft.AspNetCore.Identity.EntityFrameworkCore;
 using Microsoft.EntityFrameworkCore;
@@ -37,9 +38,116 @@ namespace RazorPagesMovie.Data
         public DbSet<RazorPagesMovie.Models.ReservationNotes> ReservationNotes { get; set; } = default!;
 
         public DbSet<RoomChargeResult> RoomChargeResults { get; set; }
+        private bool ScopeRequired { get; set; }
+        private Guid? ActiveTenantId { get; set; }
+        private Guid? ActiveHotelId { get; set; }
+        public bool RequiresPropertyScope => ScopeRequired;
+
+        public string HotelTimeZoneId { get; private set; } = "Asia/Colombo";
+        public bool CanManageProperty { get; private set; }
+        private bool RateJob { get; set; }
+
+        internal async Task RequireRateTargetAsync(Guid tenantId, Guid hotelId, CancellationToken token)
+        {
+            if (ScopeRequired || ChangeTracker.Entries().Any())
+                throw new InvalidOperationException("Rate jobs require a fresh context.");
+            RequirePropertyScope();
+            if (!await Set<Hotel>().AnyAsync(h => h.Id == hotelId && h.TenantId == tenantId, token))
+                throw new InvalidOperationException("Unknown rate job target.");
+            ActiveTenantId = tenantId;
+            ActiveHotelId = hotelId;
+            RateJob = true;
+        }
+
+        internal void RequirePropertyScope() => ScopeRequired = true;
+
+        internal async Task<bool> ResolvePropertyScopeAsync(ClaimsPrincipal principal, CancellationToken cancellationToken)
+        {
+            var userId = principal.FindFirstValue(ClaimTypes.NameIdentifier);
+            if (!ScopeRequired || ActiveHotelId.HasValue || principal.Identity?.IsAuthenticated != true ||
+                string.IsNullOrWhiteSpace(userId))
+                return false;
+
+            // A property selector and explicit switching policy are outside this rehearsal.
+            var memberships = await Set<HotelMembership>().AsNoTracking()
+                .Where(row => row.UserId == userId && row.IsActive)
+                .Join(Set<Hotel>(), row => new { row.TenantId, Id = row.HotelId },
+                    hotel => new { hotel.TenantId, hotel.Id },
+                    (row, hotel) => new { row.TenantId, row.HotelId, hotel.TimeZoneId })
+                .Take(2).ToListAsync(cancellationToken);
+            if (memberships.Count != 1)
+                return false;
+
+            HotelTimeZoneId = memberships[0].TimeZoneId;
+            ActiveTenantId = memberships[0].TenantId;
+            ActiveHotelId = memberships[0].HotelId;
+            var grant = memberships[0].HotelId.ToString("D");
+            CanManageProperty = await UserClaims.AsNoTracking().AnyAsync(c => c.UserId == userId &&
+                c.ClaimType == "hotel:manage" && c.ClaimValue == grant, cancellationToken);
+            return true;
+        }
+
+        public override int SaveChanges(bool acceptAllChangesOnSuccess)
+        {
+            ApplyPropertyScope();
+            return base.SaveChanges(acceptAllChangesOnSuccess);
+        }
+
+        public override Task<int> SaveChangesAsync(bool acceptAllChangesOnSuccess, CancellationToken cancellationToken = default)
+        {
+            ApplyPropertyScope();
+            return base.SaveChangesAsync(acceptAllChangesOnSuccess, cancellationToken);
+        }
+
+        private void ApplyPropertyScope()
+        {
+            if (!ScopeRequired)
+                return;
+
+            foreach (var entry in ChangeTracker.Entries().Where(entry =>
+                (entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted) &&
+                (entry.Entity is Tenant or Hotel or HotelMembership || entry.Metadata.FindProperty("HotelId") != null)))
+            {
+                var allowed = RateJob
+                    ? entry.Entity is Models.Room or Models.Food or Models.ExchangeRate
+                    : entry.Entity is Models.Reservations or Models.RoomReservationcs or Bill or Models.ReservationNotes ||
+                      CanManageProperty && entry.Entity is (Models.Room or Models.Food or Models.Beverage or Models.ThirdPartyHandlers or Models.SysPara);
+                if (!ActiveTenantId.HasValue || !ActiveHotelId.HasValue || !allowed)
+                    throw new InvalidOperationException("This operation requires verified property scope.");
+
+                var tenant = entry.Property("TenantId");
+                var hotel = entry.Property("HotelId");
+                if (entry.State == EntityState.Added)
+                {
+                    tenant.CurrentValue = ActiveTenantId;
+                    hotel.CurrentValue = ActiveHotelId;
+                }
+                else if (!Equals(tenant.OriginalValue, ActiveTenantId) || !Equals(tenant.CurrentValue, ActiveTenantId) ||
+                    !Equals(hotel.OriginalValue, ActiveHotelId) || !Equals(hotel.CurrentValue, ActiveHotelId))
+                    throw new InvalidOperationException("The record is outside the active property.");
+            }
+        }
+
+        private void FilterPropertyRows<TEntity>(ModelBuilder model) where TEntity : class =>
+            model.Entity<TEntity>().HasQueryFilter(row => !ScopeRequired ||
+                (ActiveTenantId.HasValue && ActiveHotelId.HasValue &&
+                 EF.Property<Guid?>(row, "TenantId") == ActiveTenantId &&
+                 EF.Property<Guid?>(row, "HotelId") == ActiveHotelId));
+
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+            PropertyOwnershipModel.Configure(modelBuilder);
+            FilterPropertyRows<Room>(modelBuilder);
+            FilterPropertyRows<Reservations>(modelBuilder);
+            FilterPropertyRows<RoomReservationcs>(modelBuilder);
+            FilterPropertyRows<ThirdPartyHandlers>(modelBuilder);
+            FilterPropertyRows<SysPara>(modelBuilder);
+            FilterPropertyRows<Bill>(modelBuilder);
+            FilterPropertyRows<ReservationNotes>(modelBuilder);
+            FilterPropertyRows<Food>(modelBuilder);
+            FilterPropertyRows<Beverage>(modelBuilder);
+            FilterPropertyRows<ExchangeRate>(modelBuilder);
 
             // Configure RoomChargeResult as keyless
             modelBuilder.Entity<RoomChargeResult>().HasNoKey();
@@ -48,7 +156,7 @@ namespace RazorPagesMovie.Data
 
         public async Task<DashboardViewModel> GetDashboardValuesAsync()
         {
-            var today = ReservationBookingGuard.HotelToday();
+            var today = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, HotelTimeZoneId).Date;
             var tomorrow = today.AddDays(1);
             var dayAfterTomorrow = tomorrow.AddDays(1);
             var reservations = Reservations.Where(reservation => reservation.validity == 1);

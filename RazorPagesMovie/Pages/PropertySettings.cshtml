@@ -1,0 +1,17 @@
+@page
+@model RazorPagesMovie.Pages.PropertySettingsModel
+@{ ViewData["Title"] = "Property settings"; }
+<div class="container py-4">
+    <h1 class="h3">Property settings</h1>
+    @foreach (var setting in Model.Settings)
+    {
+        <form method="post" class="mb-3">
+            <input type="hidden" name="id" value="@setting.Id" />
+            <label class="form-label" for="setting-@setting.Id">@setting.Key</label>
+            <div class="input-group">
+                <input class="form-control" id="setting-@setting.Id" name="value" value="@setting.Value" maxlength="200" required />
+                <button class="btn btn-primary" type="submit">Save</button>
+            </div>
+        </form>
+    }
+</div>

@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -50,7 +50,10 @@ namespace RazorPagesMovie.Pages.ThirdParty
                 return Page();
             }
 
-            _context.Attach(ThirdPartyHandlers).State = EntityState.Modified;
+            var current = await _context.ThirdPartyHandlers.SingleOrDefaultAsync(row => row.Id == ThirdPartyHandlers.Id);
+            if (current == null)
+                return NotFound();
+            _context.Entry(current).CurrentValues.SetValues(ThirdPartyHandlers);
 
             try
             {

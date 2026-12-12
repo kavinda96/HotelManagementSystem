@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 using RazorPagesMovie.Data;
 using Microsoft.Extensions.Logging;
@@ -7,6 +8,18 @@ using RazorPagesMovie.Models;
 using RazorPagesMovie.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+var connection = new SqlConnectionStringBuilder(builder.Configuration.GetConnectionString("RazorPagesMovieContext"));
+var blueSky = string.Equals(connection.InitialCatalog.Trim(), "HotelBlueSkyDev", StringComparison.OrdinalIgnoreCase);
+var useScopedReservations = blueSky || builder.Configuration.GetValue<bool>("PropertyScope:ReservationsEnabled");
+if (useScopedReservations)
+{
+    if (!builder.Environment.IsDevelopment() ||
+        !string.Equals(connection.DataSource, @"(localdb)\MSSQLLocalDB", StringComparison.OrdinalIgnoreCase) ||
+        (!blueSky && !connection.InitialCatalog.StartsWith("HotelPhase05Tenancy_", StringComparison.Ordinal)) ||
+        !string.IsNullOrEmpty(connection.AttachDBFilename) ||
+        builder.Configuration.GetValue<bool>("DevelopmentSetup:Enabled"))
+        throw new InvalidOperationException("Scoped reservations require an approved Development LocalDB target with setup disabled.");
+}
 
 // Add services to the container.
 builder.Services.AddRazorPages(options =>
@@ -21,6 +34,7 @@ builder.Services.AddDbContext<RazorPagesMovieContext>(options =>
 // Register other services
 builder.Services.AddSingleton<InvoiceNoGenerator>();
 builder.Services.AddScoped<ReservationService>();
+builder.Services.AddScoped<PropertyRateJob>();
 builder.Services.AddScoped<BillingTransactionService>();
 builder.Services.AddSingleton<PaginationService>();
 builder.Services.AddScoped<EmailService>();
@@ -31,7 +45,7 @@ builder.Services.AddScoped<IHotelInfoService, HotelInfoService>();
 
 
 // Add the ExchangeRateUpdater background service
-if (!string.IsNullOrWhiteSpace(builder.Configuration["ExchangeRates:ApiKey"]) &&
+if (!useScopedReservations && !string.IsNullOrWhiteSpace(builder.Configuration["ExchangeRates:ApiKey"]) &&
     builder.Configuration.GetValue("ExchangeRates:Enabled", !builder.Environment.IsDevelopment()))
 {
     builder.Services.AddHostedService<ExchangeRateUpdater>();
@@ -75,6 +89,15 @@ builder.Logging.AddDebug();
 
 var app = builder.Build();
 
+if (blueSky)
+{
+    await using var startup = app.Services.CreateAsyncScope();
+    var database = startup.ServiceProvider.GetRequiredService<RazorPagesMovieContext>();
+    if (!await database.Set<Hotel>().AnyAsync(h => h.Code == "blue-sky" && h.TimeZoneId == "Asia/Colombo") ||
+        (await database.Database.GetPendingMigrationsAsync()).Any())
+        throw new InvalidOperationException("The Hotel Blue Sky migration is incomplete.");
+}
+
 if (app.Configuration.GetValue<bool>("DevelopmentSetup:Enabled"))
 {
     if (!app.Environment.IsDevelopment())
@@ -106,10 +129,13 @@ app.Use(async (context, next) =>
     await next();
 });
 
+if (useScopedReservations)
+    app.UseWhen(context => context.Request.Path != "/", branch => branch.UseMiddleware<PropertyReservationScopeMiddleware>());
+
 // Redirect to homepage on root access
 app.MapGet("/", context =>
 {
-    context.Response.Redirect("/Homepage");
+    context.Response.Redirect(useScopedReservations ? "/Reserve" : "/Homepage");
     return Task.CompletedTask;
 });
 

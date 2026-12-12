@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -50,7 +50,10 @@ namespace RazorPagesMovie.Pages.FoodData
                 return Page();
             }
 
-            _context.Attach(Food).State = EntityState.Modified;
+            var current = await _context.Food.SingleOrDefaultAsync(row => row.Id == Food.Id);
+            if (current == null)
+                return NotFound();
+            _context.Entry(current).CurrentValues.SetValues(Food);
 
             try
             {

@@ -86,11 +86,18 @@ namespace RazorPagesMovie.Pages.Reserve
             try
             {
                 await using var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
-                var existing = await _context.Reservations.FindAsync(Reservations.Id);
+                var existing = await _context.Reservations.SingleOrDefaultAsync(row => row.Id == Reservations.Id);
                 if (existing == null || existing.validity != 1 || existing.status != ReservationLifecycle.Booked)
                     return NotFound();
 
                 var rooms = await _context.Room.Where(r => r.IsAvailable == 1 && roomIds.Contains(r.Id)).ToListAsync();
+                if (_context.RequiresPropertyScope && Reservations.ThirdPartyHandlerId is int handlerId &&
+                    !await _context.ThirdPartyHandlers.AnyAsync(handler => handler.Id == handlerId))
+                {
+                    ModelState.AddModelError(string.Empty, "Select a third-party handler from the active property.");
+                    return Page();
+                }
+
                 if (rooms.Count != roomIds.Count ||
                     await ReservationBookingGuard.HasConflictAsync(_context, roomIds, checkIn, checkOut, existing.Id))
                 {
@@ -145,6 +152,11 @@ namespace RazorPagesMovie.Pages.Reserve
 
         public async Task<IActionResult> OnGetAvailableRoomsAsync(string checkInDate, string checkOutDate, string[] selectedRoomIds, int reservationId)
         {
+            if (_context.RequiresPropertyScope &&
+                !await _context.Reservations.AnyAsync(row => row.Id == reservationId && row.validity == 1 &&
+                    row.status == ReservationLifecycle.Booked))
+                return NotFound();
+
             if (ReservationBookingGuard.TryReadDates(checkInDate, checkOutDate, out var parsedCheckInDate, out var parsedCheckOutDate))
             {
                 // Initialize the availableRooms list

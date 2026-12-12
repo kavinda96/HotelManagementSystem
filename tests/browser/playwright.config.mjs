@@ -3,7 +3,8 @@ import { defineConfig } from '@playwright/test';
 const url = process.env.HOTEL_BROWSER_URL;
 export default defineConfig({
   testDir: '.',
-  testMatch: '*.spec.mjs',
+  testMatch: process.env.PropertyScope__ReservationsEnabled === 'true' ? 'scoped.spec.mjs' : '*.spec.mjs',
+  testIgnore: process.env.PropertyScope__ReservationsEnabled === 'true' ? [] : ['scoped.spec.mjs'],
   workers: 1,
   timeout: 60_000,
   reporter: [['list'], ['html', { open: 'never' }], ['json', { outputFile: 'test-results/report.json' }]],

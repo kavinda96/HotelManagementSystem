@@ -1,4 +1,4 @@
-﻿using System.Collections.Generic;
+using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
 using Microsoft.EntityFrameworkCore;
@@ -33,7 +33,7 @@ public class HotelInfoService : IHotelInfoService
             .Select(p => p.Value)
             .FirstOrDefaultAsync();
 
-        return hotelName ?? "Default Hotel Name";
+        return string.IsNullOrWhiteSpace(hotelName) ? "KEEPER" : hotelName;
     }
 
     public async Task<string> GetHotelContactAsync()

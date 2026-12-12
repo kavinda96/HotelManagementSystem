@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -37,6 +37,8 @@ namespace RazorPagesMovie.Pages.Rooms
                 return Page();
             }
             //Room.IsAvailable = 1;
+            if (Room.Id != 0)
+                return BadRequest();
             _context.Room.Add(Room);
             await _context.SaveChangesAsync();
 

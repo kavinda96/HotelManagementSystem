@@ -55,6 +55,9 @@ namespace RazorPagesMovie.Pages.Billing
 
         public async Task<IActionResult> OnGetAsync(int? id)
         {
+            if (_context.RequiresPropertyScope && !id.HasValue)
+                return NotFound();
+
             if (id.HasValue)
             {
                 // Retrieve the reservation
@@ -163,7 +166,7 @@ namespace RazorPagesMovie.Pages.Billing
             var reservationId = (int)invoice.Value;
             var error = await UpdateBillAsync(reservationId, async _ =>
             {
-                var entry = await _context.BillingTransactions.FindAsync(id);
+                var entry = await _context.BillingTransactions.SingleOrDefaultAsync(row => row.Id == id);
                 if (entry == null || entry.InvoiceNo != reservationId || entry.tranStatus != 1 ||
                     (entry.Category == "3" && string.IsNullOrEmpty(entry.BillingItem)))
                     return "This transaction cannot be voided.";
@@ -191,7 +194,7 @@ namespace RazorPagesMovie.Pages.Billing
             try
             {
                 await using var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
-                var reservation = await _context.Reservations.FindAsync(id);
+                var reservation = await _context.Reservations.SingleOrDefaultAsync(row => row.Id == id);
                 if (reservation == null || !ReservationLifecycle.CanChangeBill(reservation))
                     return "This reservation no longer allows billing changes.";
                 var error = await update(reservation);
@@ -300,6 +303,9 @@ namespace RazorPagesMovie.Pages.Billing
 
         public async Task<IActionResult> OnPostSendEmailWithPDF(IFormFile pdf, int reservationId)
         {
+            if (_context.RequiresPropertyScope)
+                return StatusCode(StatusCodes.Status403Forbidden);
+
             try
             {
                 // Retrieve reservation data
@@ -512,7 +518,8 @@ namespace RazorPagesMovie.Pages.Billing
 
         public async Task<IActionResult> OnGetNotesAsync(int reservationId)
         {
-           
+            if (_context.RequiresPropertyScope && !await _context.Reservations.AnyAsync(row => row.Id == reservationId))
+                return NotFound();
 
             try
             {

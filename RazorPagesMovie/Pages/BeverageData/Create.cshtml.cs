@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -35,6 +35,8 @@ namespace RazorPagesMovie.Pages.BeverageData
                 return Page();
             }
 
+            if (Beverage.Id != 0)
+                return BadRequest();
             _context.Beverage.Add(Beverage);
             await _context.SaveChangesAsync();
 

@@ -66,6 +66,13 @@ namespace RazorPagesMovie.Pages.Reserve
             {
                 await using var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
                 var rooms = await _context.Room.Where(r => r.IsAvailable == 1 && roomIds.Contains(r.Id)).ToListAsync();
+                if (_context.RequiresPropertyScope && Reservations.ThirdPartyHandlerId is int handlerId &&
+                    !await _context.ThirdPartyHandlers.AnyAsync(handler => handler.Id == handlerId))
+                {
+                    ModelState.AddModelError(string.Empty, "Select a third-party handler from the active property.");
+                    return Page();
+                }
+
                 if (rooms.Count != roomIds.Count ||
                     await ReservationBookingGuard.HasConflictAsync(_context, roomIds, checkIn, checkOut))
                 {
