@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
@@ -22,7 +24,14 @@ namespace HotelManagementSystem.Tests;
 public sealed class PropertyReservationScopeTests
 {
     [Phase05LocalDbFact]
-    public async Task ReservationHandlersKeepReadsAndWritesWithinVerifiedMembership()
+    public Task ReservationHandlersKeepReadsAndWritesWithinVerifiedMembership() =>
+        VerifyScopeAsync(legacySchema: false);
+
+    [Phase05LocalDbFact]
+    public Task LegacyScopeFiltersMismatchedLedgerBeforeEnforcement() =>
+        VerifyScopeAsync(legacySchema: true);
+
+    private static async Task VerifyScopeAsync(bool legacySchema)
     {
         var connection = new SqlConnectionStringBuilder(
             Environment.GetEnvironmentVariable(LocalSqlServerFactAttribute.ConnectionVariable))
@@ -40,7 +49,10 @@ public sealed class PropertyReservationScopeTests
 
         try
         {
-            await database.Database.MigrateAsync();
+            if (legacySchema)
+                await database.GetService<IMigrator>().MigrateAsync("20261211084606_AddPropertyOwnership");
+            else
+                await database.Database.MigrateAsync();
             var tenant = new Tenant { Code = "scope-test", Name = "Synthetic tenant" };
             database.Add(tenant);
             await database.SaveChangesAsync();
@@ -249,7 +261,8 @@ public sealed class PropertyReservationScopeTests
             await database.SaveChangesAsync();
             Stamp(new Bill { InvoiceNo = ownFinalized.Id, ItemPrice = 25, ItemQty = 2 }, first);
             // A legacy line with the wrong ownership must not enter the scoped total.
-            Stamp(new Bill { InvoiceNo = ownFinalized.Id, ItemPrice = 900, ItemQty = 1 }, other);
+            if (legacySchema)
+                Stamp(new Bill { InvoiceNo = ownFinalized.Id, ItemPrice = 900, ItemQty = 1 }, other);
             await database.SaveChangesAsync();
             await RequestAsync(member.Id, "/Billing/Index", async (db, _, _) =>
             {

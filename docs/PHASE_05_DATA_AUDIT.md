@@ -55,7 +55,7 @@ The approved rehearsal maps synthetic legacy rows to one development tenant and 
 
 `AddPropertyOwnership` creates tenant, hotel and hotel membership tables. It adds optional tenant/property columns to the ten existing operational tables, with checks that both scope columns are set together and foreign keys that validate the hotel belongs to the tenant. Memberships reference existing Identity accounts. The migration leaves pre-existing rows unscoped, preserves their keys and values, and grants no memberships. Its reverse path is blocked because dropping ownership would discard data.
 
-The Windows integration test creates a uniquely named LocalDB database, installs the Phase 04 schema, inserts synthetic legacy records, applies the additive migration and runs a test-only transactional backfill. It verifies that re-running the same stamp changes no rows, saved invoice amounts remain intact, a membership-scoped reservation query excludes the other property, and SQL Server rejects mismatched hotel/tenant pairs. It drops only its generated test database.
+The Windows integration test creates a uniquely named LocalDB database, installs the Phase 04 schema, inserts synthetic legacy records, applies the ownership migration, runs a test-only transactional backfill and then installs the property link constraints. It verifies that re-running the same stamp changes no rows, saved invoice amounts remain intact, a membership-scoped reservation query excludes the other property, and SQL Server rejects mismatched hotel/tenant pairs. It drops only its generated test database.
 
 Existing application routes still follow the single-property behavior. The test query is a rehearsal of the future authorization pattern. Before enabling another live property, route all operations through verified membership scope, enforce ownership on cross-table links such as room assignments and ledgers, and test those paths across two properties. Separately approve the real account allowlist, data mapping, and migration execution. Do not apply this migration to the existing development database as part of this rehearsal.
 
@@ -86,3 +86,18 @@ The existing disposable-development flag also permits Billing, the dashboard, ca
 The two-property integration fixture verifies foreign invoice reads, note reads/writes and void/charge attempts are rejected, same-property writes are stamped, finalized totals exclude a mismatched ledger line, calendar and dashboard use scoped inventory and stays, and hotel names and menu items resolve to the active property. The test also exercises the single-property browser regression in the separate workflow step.
 
 Before cutover, enforce ownership on cross-table links at the database level, close the paths that can create unassigned rows, and prepare an approved membership allowlist. Repeat migration and rollback checks on a disposable copy and verify all routes intended for daily use. The current flag is deliberately limited to disposable Windows LocalDB rehearsals.
+
+## Property link constraints
+
+Apply `EnforcePropertyLinks` **after** the ownership backfill on a disposable database. The copy-only audit runner still stops at `AddPropertyOwnership`. Once the constraints exist, stamping linked legacy rows one table at a time would temporarily split their scope and fail.
+
+Five checked foreign keys protect assignment-to-room, assignment-to-reservation, note-to-reservation, invoice-to-reservation and reservation-to-handler links. A persisted key encodes either legacy scope or both ownership GUIDs. This lets legacy rows link to each other while preventing a null scope from bypassing a foreign key. Optional null invoice and handler IDs retain their existing meaning. A persisted bigint copy of the reservation ID matches the invoice type. SQL Server validates existing links and rejects orphans or mismatches without rewriting them. Investigate failures on the copy before retrying. Keep writers frozen during backfill and validation.
+
+Run the focused test on Windows from the repository root with LocalDB available. The fixture generates its own database name, uses only synthetic records and requests cleanup in a finally block.
+
+```powershell
+$env:HOTEL_TEST_SQLSERVER = 'Server=(localdb)\MSSQLLocalDB;Database=master;Integrated Security=True;TrustServerCertificate=True'
+dotnet test tests/HotelManagementSystem.Tests --filter FullyQualifiedName~PropertyOwnershipRehearsalTests
+```
+
+The offline test checks the generated migration script. The database test must also pass with no skips to verify actual enforcement, including named error 547 failures and an allowed same-property write.

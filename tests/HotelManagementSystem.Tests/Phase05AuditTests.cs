@@ -1,3 +1,5 @@
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using RazorPagesMovie.Data;
@@ -22,7 +24,7 @@ public sealed class Phase05AuditTests
 
         try
         {
-            await database.Database.MigrateAsync();
+            await database.GetService<IMigrator>().MigrateAsync("20261211084606_AddPropertyOwnership");
             var start = new DateTime(2035, 5, 10);
             var room = new Room { RoomNo = "AUDIT-101", BedsCount = 1, IsAvailable = 1 };
             var first = Booking(start, start.AddDays(2));
@@ -55,6 +57,13 @@ public sealed class Phase05AuditTests
             var blocked = await LocalDbAudit.RehearseAsync(connection.InitialCatalog);
             Assert.False(blocked.Completed);
             Assert.Null(blocked.ScopedRows);
+
+            // Existing orphans must stop enforcement without partially upgrading the schema.
+            var invalid = await Assert.ThrowsAsync<SqlException>(() => database.Database.MigrateAsync());
+            Assert.Equal(547, invalid.Number);
+            Assert.Contains("FK_Assignment_PropertyRoom", invalid.Message);
+            Assert.DoesNotContain("20261213010000_EnforcePropertyLinks", await database.Database.GetAppliedMigrationsAsync());
+            Assert.Equal(4, await database.RoomReservationcs.CountAsync());
             Assert.Equal(1L, blocked.Audit["Assignments without room"]);
 
         }

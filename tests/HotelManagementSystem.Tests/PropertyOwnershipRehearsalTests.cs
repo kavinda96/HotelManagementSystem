@@ -11,6 +11,20 @@ namespace HotelManagementSystem.Tests;
 
 public sealed class PropertyOwnershipRehearsalTests
 {
+    [Fact]
+    public void PropertyLinkScriptValidatesExistingRowsAfterOwnership()
+    {
+        var options = new DbContextOptionsBuilder<RazorPagesMovieContext>()
+            .UseSqlServer(@"Server=(localdb)\MSSQLLocalDB;Database=HotelPhase05Tenancy_Script;Integrated Security=True").Options;
+        using var database = new RazorPagesMovieContext(options);
+        var script = database.GetService<IMigrator>().GenerateScript(
+            "20261211084606_AddPropertyOwnership", "20261213010000_EnforcePropertyLinks");
+        foreach (var name in new[] { "FK_Assignment_PropertyRoom", "FK_Assignment_PropertyStay",
+                     "FK_Note_PropertyStay", "FK_Ledger_PropertyStay", "FK_Stay_PropertyHandler" })
+            Assert.Contains($"WITH CHECK ADD CONSTRAINT {name}", script);
+        Assert.DoesNotContain("DROP TABLE", script);
+    }
+
     [Phase05LocalDbFact]
     public async Task AdditiveMigrationPreservesLegacyDataAndRehearsesScopedOwnership()
     {
@@ -35,7 +49,7 @@ public sealed class PropertyOwnershipRehearsalTests
             Assert.Equal(1L, copied.ScopedRows["Billing lines"]);
             Assert.Equal(["20241029101952_InitialCreate"], await database.Database.GetAppliedMigrationsAsync());
 
-            await database.Database.MigrateAsync();
+            await database.GetService<IMigrator>().MigrateAsync("20261211084606_AddPropertyOwnership");
 
             Assert.Null(await database.Reservations.Select(row => EF.Property<Guid?>(row, "HotelId")).SingleAsync());
             Assert.Equal(100m, await database.Reservations.Select(row => row.TotalFinalAmount).SingleAsync());
@@ -66,6 +80,8 @@ public sealed class PropertyOwnershipRehearsalTests
             Assert.Equal(100m, await database.BillingTransactions.Select(row => row.ItemPrice).SingleAsync());
             Assert.Equal(100m, await database.Reservations.Select(row => row.TotalFinalAmount).SingleAsync());
 
+            await database.Database.MigrateAsync();
+
             const string member = "legacy-audit-member";
             database.Add(new HotelMembership { UserId = member, TenantId = tenant.Id, HotelId = primary.Id, IsActive = true });
             var otherStay = new Reservations
@@ -78,6 +94,41 @@ public sealed class PropertyOwnershipRehearsalTests
             database.Entry(otherStay).Property("TenantId").CurrentValue = tenant.Id;
             database.Entry(otherStay).Property("HotelId").CurrentValue = secondary.Id;
             await database.SaveChangesAsync();
+
+            var otherRoom = new Room { RoomNo = "SECOND", BedsCount = 1, IsAvailable = 1 };
+            var agency = new ThirdPartyHandlers
+            {
+                CompanyName = "Synthetic agency", Address = "Example", ContactNo = "555-0100", Email = "agency@example.test"
+            };
+            database.AddRange(otherRoom, agency);
+            foreach (object row in new object[] { otherRoom, agency })
+            {
+                database.Entry(row).Property("TenantId").CurrentValue = tenant.Id;
+                database.Entry(row).Property("HotelId").CurrentValue = secondary.Id;
+            }
+            await database.SaveChangesAsync();
+
+            async Task RejectAsync(string constraint, FormattableString sql)
+            {
+                var error = await Assert.ThrowsAsync<SqlException>(() => database.Database.ExecuteSqlInterpolatedAsync(sql));
+                Assert.Equal(547, error.Number);
+                Assert.Contains(constraint, error.Message);
+            }
+
+            await RejectAsync("FK_Assignment_PropertyRoom", $"UPDATE dbo.RoomReservationcs SET RoomId = {otherRoom.Id}");
+            await RejectAsync("FK_Assignment_PropertyStay", $"UPDATE dbo.RoomReservationcs SET ResevationId = {otherStay.Id}");
+            await RejectAsync("FK_Note_PropertyStay", $"UPDATE dbo.ReservationNotes SET ReservationId = {otherStay.Id}");
+            await RejectAsync("FK_Ledger_PropertyStay", $"UPDATE dbo.BillingTransactions SET InvoiceNo = {otherStay.Id}");
+            await RejectAsync("FK_Stay_PropertyHandler",
+                $"UPDATE dbo.Reservations SET ThirdPartyHandlerId = {agency.Id} WHERE Id <> {otherStay.Id}");
+            await RejectAsync("FK_Note_PropertyStay",
+                $"UPDATE dbo.ReservationNotes SET TenantId = NULL, HotelId = NULL");
+            await RejectAsync("FK_Assignment_PropertyRoom", $"UPDATE dbo.Room SET HotelId = {secondary.Id} WHERE Id <> {otherRoom.Id}");
+            await RejectAsync("FK_Ledger_PropertyStay",
+                $"INSERT dbo.BillingTransactions (TenantId, HotelId, InvoiceNo, ItemPrice, ItemQty, tranStatus) VALUES ({tenant.Id}, {primary.Id}, {otherStay.Id}, 10, 1, 1)");
+            Assert.Equal(1, await database.Database.ExecuteSqlInterpolatedAsync(
+                $"UPDATE dbo.Reservations SET ThirdPartyHandlerId = {agency.Id} WHERE Id = {otherStay.Id}"));
+            Assert.Equal(100m, await database.BillingTransactions.Select(row => row.ItemPrice).SingleAsync());
 
             IQueryable<Reservations> VisibleTo(Guid requestingTenant, Guid requestingHotel) =>
                 from stay in database.Reservations
