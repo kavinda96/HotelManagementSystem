@@ -67,7 +67,7 @@ From the repository root on the audit branch, run:
 dotnet run --project tools/LocalDbAudit -- HotelManagementDev --rehearse
 ```
 
-The runner makes a copy-only backup and restores it under a temporary database name. If any audit counts are nonzero it prints them and stops before migration. Otherwise it applies only the Phase 05 ownership migration to the copy, creates the approved development tenant and property, and assigns previously unscoped records. It checks counts for the ten operational tables and compares booking dates, states, assignments, invoice totals and ledger values before and after. It reports counts and a completion flag as JSON, with no guest data or record identifiers. It then removes the temporary copy and backup. No memberships are granted by this command.
+The runner makes a copy-only backup and restores it under a temporary database name. If any audit counts are nonzero it prints them and stops before migration. Otherwise it records baseline counts and booking and ledger values on the copy, applies the ownership migration, creates the development tenant and property, and assigns previously unscoped records. After committing that backfill it applies `EnforcePropertyLinks` on the copy. It checks counts for the ten operational tables and compares booking dates, states, assignments, invoice totals and ledger values before and after. A successful run exits with code 0 and reports `Completed: true`, `VerifiedPropertyLinks: 5` and the ten verified counts in `ScopedRows`. All five foreign keys must be enabled and trusted. No guest data or record identifiers appear in the JSON. It then removes the temporary copy and backup. No memberships are granted by this command.
 
 Use the real database name only as the source argument. The tool generates and verifies the target itself. Share only the JSON output. Tenant activation and any work on the original database require a separate decision.
 
@@ -89,7 +89,7 @@ Before cutover, enforce ownership on cross-table links at the database level, cl
 
 ## Property link constraints
 
-Apply `EnforcePropertyLinks` **after** the ownership backfill on a disposable database. The copy-only audit runner still stops at `AddPropertyOwnership`. Once the constraints exist, stamping linked legacy rows one table at a time would temporarily split their scope and fail.
+Apply `EnforcePropertyLinks` **after** the ownership backfill on a disposable database. The rehearsal runner stops at this constraint migration even if newer migrations exist. Once the constraints exist, stamping linked legacy rows one table at a time would temporarily split their scope and fail.
 
 Five checked foreign keys protect assignment-to-room, assignment-to-reservation, note-to-reservation, invoice-to-reservation and reservation-to-handler links. A persisted key encodes either legacy scope or both ownership GUIDs. This lets legacy rows link to each other while preventing a null scope from bypassing a foreign key. Optional null invoice and handler IDs retain their existing meaning. A persisted bigint copy of the reservation ID matches the invoice type. SQL Server validates existing links and rejects orphans or mismatches without rewriting them. Investigate failures on the copy before retrying. Keep writers frozen during backfill and validation.
 

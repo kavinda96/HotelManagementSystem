@@ -44,7 +44,7 @@ public static class LocalDbAudit
             if (findings.Values.Any(count => count != 0))
                 return new OwnershipRehearsalResult(false, findings, null);
             var ownership = await PropertyOwnershipRehearsal.RunAsync(target);
-            return new OwnershipRehearsalResult(true, findings, ownership);
+            return new OwnershipRehearsalResult(true, findings, ownership.Counts, ownership.Links);
         });
 
     private static async Task<T> OnCopyAsync<T>(string source, Func<SqlConnection, Task<T>> run)

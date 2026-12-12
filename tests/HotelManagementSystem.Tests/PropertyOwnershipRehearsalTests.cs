@@ -45,6 +45,12 @@ public sealed class PropertyOwnershipRehearsalTests
             Assert.True(copied.Completed);
             Assert.All(copied.Audit.Values, found => Assert.Equal(0L, found));
             Assert.NotNull(copied.ScopedRows);
+            Assert.Equal(5, copied.VerifiedPropertyLinks);
+            Assert.Equal(10, copied.ScopedRows.Count);
+            Assert.Equal(5L, copied.ScopedRows.Values.Sum());
+            Assert.Equal(1L, copied.ScopedRows["Rooms"]);
+            Assert.Equal(1L, copied.ScopedRows["Room assignments"]);
+            Assert.Equal(1L, copied.ScopedRows["Reservation notes"]);
             Assert.Equal(1L, copied.ScopedRows["Reservations"]);
             Assert.Equal(1L, copied.ScopedRows["Billing lines"]);
             Assert.Equal(["20241029101952_InitialCreate"], await database.Database.GetAppliedMigrationsAsync());

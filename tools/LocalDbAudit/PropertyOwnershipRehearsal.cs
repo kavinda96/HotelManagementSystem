@@ -7,14 +7,17 @@ using RazorPagesMovie.Data;
 using RazorPagesMovie.Models;
 
 public sealed record OwnershipRehearsalResult(
-    bool Completed, IReadOnlyDictionary<string, long> Audit, IReadOnlyDictionary<string, long>? ScopedRows);
+    bool Completed, IReadOnlyDictionary<string, long> Audit, IReadOnlyDictionary<string, long>? ScopedRows,
+    int VerifiedPropertyLinks = 0);
 
 internal static class PropertyOwnershipRehearsal
 {
     private const string InitialMigration = "20241029101952_InitialCreate";
     private const string OwnershipMigration = "20261211084606_AddPropertyOwnership";
 
-    internal static async Task<IReadOnlyDictionary<string, long>> RunAsync(SqlConnection copy)
+    private const string LinkMigration = "20261213010000_EnforcePropertyLinks";
+
+    internal static async Task<(IReadOnlyDictionary<string, long> Counts, int Links)> RunAsync(SqlConnection copy)
     {
         // The only caller hands us a freshly restored, randomly named LocalDB audit copy.
         if (!copy.Database.StartsWith("HotelPhase05Audit_", StringComparison.Ordinal) ||
@@ -27,9 +30,36 @@ internal static class PropertyOwnershipRehearsal
         if (!applied.SequenceEqual([InitialMigration]) && !applied.SequenceEqual([InitialMigration, OwnershipMigration]))
             throw new InvalidOperationException("The copy does not match the supported Phase 04 or Phase 05 schema history.");
 
+        var baseline = await ReadCountsAsync(database);
         var before = await ReadBookingAndLedgerFingerprintAsync(copy);
         await database.GetService<IMigrator>().MigrateAsync(OwnershipMigration);
 
+        var counts = await BackfillAsync(database, copy, before);
+        await database.GetService<IMigrator>().MigrateAsync(LinkMigration);
+
+        await using var check = new SqlCommand("""
+            SELECT COUNT(*) FROM sys.foreign_keys
+            WHERE schema_id = SCHEMA_ID(N'dbo') AND is_disabled = 0 AND is_not_trusted = 0
+              AND name IN (N'FK_Assignment_PropertyRoom', N'FK_Assignment_PropertyStay',
+                          N'FK_Note_PropertyStay', N'FK_Ledger_PropertyStay', N'FK_Stay_PropertyHandler');
+            """, copy);
+        if (await check.ExecuteScalarAsync() is not int links || links != 5)
+            throw new InvalidOperationException("Expected five enabled and trusted property links on the audit copy.");
+
+        var final = await ReadCountsAsync(database);
+        foreach (var (table, expected) in baseline)
+            if (counts[table] != expected || final[table] != expected)
+                throw new InvalidOperationException($"Row count changed during the rehearsal for {table}.");
+
+        var after = await ReadBookingAndLedgerFingerprintAsync(copy);
+        if (!before.AsSpan().SequenceEqual(after))
+            throw new InvalidOperationException("Booking or invoice fields changed after property link enforcement.");
+        return (counts, links);
+    }
+
+    private static async Task<Dictionary<string, long>> BackfillAsync(
+        RazorPagesMovieContext database, SqlConnection copy, byte[] before)
+    {
         await using var transaction = await database.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
         if (await database.Set<Tenant>().AnyAsync() || await database.Set<Hotel>().AnyAsync() ||
             await database.Set<HotelMembership>().AnyAsync())
@@ -85,6 +115,23 @@ internal static class PropertyOwnershipRehearsal
             return scoped;
         }
     }
+
+    // The Phase 04 baseline predates the ownership columns referenced by EF query filters.
+    // Count every row only on the isolated audit copy.
+    private static async Task<Dictionary<string, long>> ReadCountsAsync(RazorPagesMovieContext database) =>
+        new()
+        {
+            ["Rooms"] = await database.Set<Room>().IgnoreQueryFilters().LongCountAsync(),
+            ["Reservations"] = await database.Set<Reservations>().IgnoreQueryFilters().LongCountAsync(),
+            ["Room assignments"] = await database.Set<RoomReservationcs>().IgnoreQueryFilters().LongCountAsync(),
+            ["Reservation notes"] = await database.Set<ReservationNotes>().IgnoreQueryFilters().LongCountAsync(),
+            ["Billing lines"] = await database.Set<Bill>().IgnoreQueryFilters().LongCountAsync(),
+            ["Settings"] = await database.Set<SysPara>().IgnoreQueryFilters().LongCountAsync(),
+            ["Exchange rates"] = await database.Set<ExchangeRate>().IgnoreQueryFilters().LongCountAsync(),
+            ["Food items"] = await database.Set<Food>().IgnoreQueryFilters().LongCountAsync(),
+            ["Beverages"] = await database.Set<Beverage>().IgnoreQueryFilters().LongCountAsync(),
+            ["Third-party handlers"] = await database.Set<ThirdPartyHandlers>().IgnoreQueryFilters().LongCountAsync()
+        };
 
     private static async Task<byte[]> ReadBookingAndLedgerFingerprintAsync(
         SqlConnection copy, SqlTransaction? transaction = null)
