@@ -49,7 +49,20 @@ jobs:
       - name: Run xUnit and SQL Server integration tests
         env:
           HOTEL_TEST_SQLSERVER: 'Server=(localdb)\MSSQLLocalDB;Integrated Security=True'
-        run: dotnet test tests/HotelManagementSystem.Tests/HotelManagementSystem.Tests.csproj
+        shell: pwsh
+        run: |
+          $report = Join-Path $env:RUNNER_TEMP 'hotel-sql-tests.trx'
+          dotnet test tests/HotelManagementSystem.Tests/HotelManagementSystem.Tests.csproj --logger "trx;LogFileName=$report"
+          $testExit = $LASTEXITCODE
+          if ($testExit -ne 0 -and (Test-Path $report)) {
+            [xml]$trx = Get-Content -Raw $report
+            foreach ($test in $trx.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Failed' }) {
+              $message = ([string]$test.Output.ErrorInfo.Message) -split '\r?\n' | Select-Object -First 4
+              $summary = ($message -join ' ').Replace('%', '%25')
+              Write-Host "::error::$($test.testName) $summary"
+            }
+          }
+          exit $testExit
       - name: Install Playwright and Chromium
         working-directory: tests/browser
         shell: pwsh
