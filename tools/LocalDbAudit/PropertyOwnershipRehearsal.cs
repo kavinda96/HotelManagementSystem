@@ -69,14 +69,20 @@ internal static class PropertyOwnershipRehearsal
         {
             var rows = database.Set<TEntity>();
             var expected = await rows.LongCountAsync();
-            var changed = await rows
-                .Where(row => EF.Property<Guid?>(row, "TenantId") == null && EF.Property<Guid?>(row, "HotelId") == null)
-                .ExecuteUpdateAsync(update => update
-                    .SetProperty(row => EF.Property<Guid?>(row, "TenantId"), tenant.Id)
-                    .SetProperty(row => EF.Property<Guid?>(row, "HotelId"), hotel.Id));
-            if (changed != expected)
+            if (await rows.AnyAsync(row => EF.Property<Guid?>(row, "TenantId") != null ||
+                EF.Property<Guid?>(row, "HotelId") != null))
                 throw new InvalidOperationException($"Unexpected ownership on {typeof(TEntity).Name} rows.");
-            return expected;
+
+            await rows.ExecuteUpdateAsync(update => update
+                .SetProperty(row => EF.Property<Guid?>(row, "TenantId"), tenant.Id)
+                .SetProperty(row => EF.Property<Guid?>(row, "HotelId"), hotel.Id));
+
+            // The audit uses SET NOCOUNT ON, so verify persisted scope instead of the driver's affected-row count.
+            var scoped = await rows.LongCountAsync(row => EF.Property<Guid?>(row, "TenantId") == tenant.Id &&
+                EF.Property<Guid?>(row, "HotelId") == hotel.Id);
+            if (scoped != expected)
+                throw new InvalidOperationException($"Ownership verification failed for {typeof(TEntity).Name} rows.");
+            return scoped;
         }
     }
 
