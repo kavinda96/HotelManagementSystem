@@ -34,7 +34,7 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
         try
         {
             await using var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-            var reservation = await context.Reservations.FindAsync(id);
+            var reservation = await context.Reservations.SingleOrDefaultAsync(row => row.Id == id);
             if (reservation == null || !CanApply(reservation.validity, reservation.status, action))
                 return "The reservation no longer allows this action.";
 
@@ -101,7 +101,7 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
         try
         {
             await using var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-            var reservation = await context.Reservations.FindAsync(id);
+            var reservation = await context.Reservations.SingleOrDefaultAsync(row => row.Id == id);
             if (reservation == null || !CanChangeStay(reservation))
                 return "The reservation no longer allows date changes.";
 

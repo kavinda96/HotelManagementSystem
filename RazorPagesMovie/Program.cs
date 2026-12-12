@@ -1,4 +1,5 @@
 using Microsoft.EntityFrameworkCore;
+using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
 using RazorPagesMovie.Data;
 using Microsoft.Extensions.Logging;
@@ -7,6 +8,17 @@ using RazorPagesMovie.Models;
 using RazorPagesMovie.Services;
 
 var builder = WebApplication.CreateBuilder(args);
+var useScopedReservations = builder.Configuration.GetValue<bool>("PropertyScope:ReservationsEnabled");
+if (useScopedReservations)
+{
+    var connection = new SqlConnectionStringBuilder(
+        builder.Configuration.GetConnectionString("RazorPagesMovieContext"));
+    if (!builder.Environment.IsDevelopment() ||
+        !string.Equals(connection.DataSource, @"(localdb)\MSSQLLocalDB", StringComparison.OrdinalIgnoreCase) ||
+        !connection.InitialCatalog.StartsWith("HotelPhase05Tenancy_", StringComparison.Ordinal) ||
+        builder.Configuration.GetValue<bool>("DevelopmentSetup:Enabled"))
+        throw new InvalidOperationException("Scoped reservations require a disposable Development LocalDB and separate fixture setup.");
+}
 
 // Add services to the container.
 builder.Services.AddRazorPages(options =>
@@ -31,7 +43,7 @@ builder.Services.AddScoped<IHotelInfoService, HotelInfoService>();
 
 
 // Add the ExchangeRateUpdater background service
-if (!string.IsNullOrWhiteSpace(builder.Configuration["ExchangeRates:ApiKey"]) &&
+if (!useScopedReservations && !string.IsNullOrWhiteSpace(builder.Configuration["ExchangeRates:ApiKey"]) &&
     builder.Configuration.GetValue("ExchangeRates:Enabled", !builder.Environment.IsDevelopment()))
 {
     builder.Services.AddHostedService<ExchangeRateUpdater>();
@@ -106,10 +118,13 @@ app.Use(async (context, next) =>
     await next();
 });
 
+if (useScopedReservations)
+    app.UseWhen(context => context.Request.Path != "/", branch => branch.UseMiddleware<PropertyReservationScopeMiddleware>());
+
 // Redirect to homepage on root access
 app.MapGet("/", context =>
 {
-    context.Response.Redirect("/Homepage");
+    context.Response.Redirect(useScopedReservations ? "/Reserve" : "/Homepage");
     return Task.CompletedTask;
 });
 
