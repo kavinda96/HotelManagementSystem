@@ -12,6 +12,15 @@ namespace HotelManagementSystem.Tests;
 public sealed class PropertyOwnershipRehearsalTests
 {
     [Fact]
+    public void InvalidAllowlistFailsBeforeOpeningLocalDb()
+    {
+        foreach (string[] ids in new string[][] { [], [" "], [" user"], ["user", "USER"] })
+        {
+            Assert.Throws<ArgumentException>(() => { _ = LocalDbAudit.RehearseAsync("Synthetic", ids); });
+        }
+    }
+
+    [Fact]
     public void PropertyLinkScriptValidatesExistingRowsAfterOwnership()
     {
         var options = new DbContextOptionsBuilder<RazorPagesMovieContext>()
@@ -46,6 +55,9 @@ public sealed class PropertyOwnershipRehearsalTests
             Assert.All(copied.Audit.Values, found => Assert.Equal(0L, found));
             Assert.NotNull(copied.ScopedRows);
             Assert.Equal(5, copied.VerifiedPropertyLinks);
+            Assert.Equal(10, copied.RequiredScopeTables);
+            Assert.Equal(2, copied.VerifiedUniqueKeys);
+            Assert.Equal(0, copied.VerifiedMemberships);
             Assert.Equal(10, copied.ScopedRows.Count);
             Assert.Equal(5L, copied.ScopedRows.Values.Sum());
             Assert.Equal(1L, copied.ScopedRows["Rooms"]);
@@ -53,6 +65,14 @@ public sealed class PropertyOwnershipRehearsalTests
             Assert.Equal(1L, copied.ScopedRows["Reservation notes"]);
             Assert.Equal(1L, copied.ScopedRows["Reservations"]);
             Assert.Equal(1L, copied.ScopedRows["Billing lines"]);
+            var provisioned = await LocalDbAudit.RehearseAsync(connection.InitialCatalog, ["legacy-audit-member"]);
+            Assert.True(provisioned.Completed);
+            Assert.Equal(1, provisioned.VerifiedMemberships);
+            Assert.Equal(10, provisioned.RequiredScopeTables);
+            var error = await Assert.ThrowsAsync<InvalidOperationException>(() =>
+                LocalDbAudit.RehearseAsync(connection.InitialCatalog, ["legacy-audit-member", "unknown-account"]));
+            Assert.Contains("exact ID", error.Message);
+            Assert.DoesNotContain("unknown-account", error.Message);
             Assert.Equal(["20241029101952_InitialCreate"], await database.Database.GetAppliedMigrationsAsync());
 
             await database.GetService<IMigrator>().MigrateAsync("20261211084606_AddPropertyOwnership");

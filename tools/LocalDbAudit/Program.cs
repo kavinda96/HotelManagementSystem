@@ -3,10 +3,11 @@ using System.Text.Json;
 using System.Text.RegularExpressions;
 using Microsoft.Data.SqlClient;
 
-var rehearse = args is [_, "--rehearse"];
+var memberships = args is [_, "--rehearse", "--members-stdin"];
+var rehearse = memberships || args is [_, "--rehearse"];
 if (args.Length != 1 && !rehearse)
 {
-    Console.Error.WriteLine("Supply a database name on (localdb)\\MSSQLLocalDB and optionally --rehearse.");
+    Console.Error.WriteLine("Supply a database name on (localdb)\\MSSQLLocalDB and optionally --rehearse [--members-stdin].");
     return 2;
 }
 
@@ -15,7 +16,22 @@ try
     var json = new JsonSerializerOptions { WriteIndented = true };
     if (rehearse)
     {
-        var result = await LocalDbAudit.RehearseAsync(args[0]);
+        string[]? members = null;
+        if (memberships)
+        {
+            if (!Console.IsInputRedirected)
+                throw new ArgumentException("Pipe a JSON array of approved Identity IDs to standard input.");
+            try
+            {
+                members = JsonSerializer.Deserialize<string[]>(await Console.In.ReadToEndAsync())
+                    ?? throw new ArgumentException("An array of Identity IDs is required.");
+            }
+            catch (JsonException)
+            {
+                throw new ArgumentException("Expected a JSON array of Identity IDs.");
+            }
+        }
+        var result = await LocalDbAudit.RehearseAsync(args[0], members);
         Console.WriteLine(JsonSerializer.Serialize(result, json));
         return result.Completed ? 0 : 1;
     }
@@ -37,15 +53,23 @@ public static class LocalDbAudit
     public static Task<IReadOnlyDictionary<string, long>> RunAsync(string source) =>
         OnCopyAsync(source, ReadFindingsAsync);
 
-    public static Task<OwnershipRehearsalResult> RehearseAsync(string source) =>
-        OnCopyAsync(source, async target =>
+    public static Task<OwnershipRehearsalResult> RehearseAsync(string source, string[]? approvedIds = null)
+    {
+        var ids = approvedIds?.ToArray() ?? [];
+        if (approvedIds != null && (ids.Length == 0 ||
+            ids.Any(id => string.IsNullOrWhiteSpace(id) || id.Length > 450 || id != id.Trim()) ||
+            ids.Distinct(StringComparer.OrdinalIgnoreCase).Count() != ids.Length))
+            throw new ArgumentException("Supply a nonempty list of distinct, exact Identity IDs.");
+        return OnCopyAsync(source, async target =>
         {
             var findings = await ReadFindingsAsync(target);
             if (findings.Values.Any(count => count != 0))
                 return new OwnershipRehearsalResult(false, findings, null);
-            var ownership = await PropertyOwnershipRehearsal.RunAsync(target);
-            return new OwnershipRehearsalResult(true, findings, ownership.Counts, ownership.Links);
+            var ownership = await PropertyOwnershipRehearsal.RunAsync(target, ids);
+            return new OwnershipRehearsalResult(true, findings, ownership.Counts, ownership.Links,
+                ownership.Members, ownership.RequiredScopes, ownership.UniqueKeys);
         });
+    }
 
     private static async Task<T> OnCopyAsync<T>(string source, Func<SqlConnection, Task<T>> run)
     {

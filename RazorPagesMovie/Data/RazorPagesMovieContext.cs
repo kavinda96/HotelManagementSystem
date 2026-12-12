@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Security.Claims;
@@ -84,7 +84,7 @@ namespace RazorPagesMovie.Data
 
             foreach (var entry in ChangeTracker.Entries().Where(entry =>
                 (entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted) &&
-                entry.Metadata.FindProperty("HotelId") != null))
+                (entry.Entity is Tenant or Hotel or HotelMembership || entry.Metadata.FindProperty("HotelId") != null)))
             {
                 if (!ActiveTenantId.HasValue || !ActiveHotelId.HasValue ||
                     entry.Entity is not (RazorPagesMovie.Models.Reservations or RazorPagesMovie.Models.RoomReservationcs or

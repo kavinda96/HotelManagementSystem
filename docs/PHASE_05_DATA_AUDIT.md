@@ -101,3 +101,17 @@ dotnet test tests/HotelManagementSystem.Tests --filter FullyQualifiedName~Proper
 ```
 
 The offline test checks the generated migration script. The database test must also pass with no skips to verify actual enforcement, including named error 547 failures and an allowed same-property write.
+
+## Membership and required ownership rehearsal
+
+The standard `--rehearse` command grants no memberships. After backfill and link enforcement it adds checked, trusted constraints on the temporary copy requiring both ownership IDs on all ten operational tables. Expect `RequiredScopeTables` to be 10, `VerifiedPropertyLinks` to be 5 and `VerifiedMemberships` to be 0. The runner also verifies two unique indexes (`VerifiedUniqueKeys` = 2) on trimmed room numbers and setting keys per tenant and hotel, using the database collation. Blank values or trimmed keys over 1,668 bytes stop the rehearsal to avoid truncation. These checks and indexes exist only on the discarded copy. The ordinary application still supports legacy unassigned records.
+
+For an optional rehearsal with an explicitly approved list, keep a JSON array of exact Identity account IDs in a private file outside the repository. Use PowerShell from the repository root with the path supplied in `HOTEL_APPROVED_IDS_FILE`.
+
+```powershell
+Get-Content -Raw -LiteralPath $env:HOTEL_APPROVED_IDS_FILE | dotnet run --project tools/LocalDbAudit -- HotelManagementDev --rehearse --members-stdin
+```
+
+Empty, duplicate, padded and unknown IDs fail the rehearsal. The runner compares exact IDs and verifies the final active set on the copy. Only the count appears in the success report. Never use names, author numbers or administrator flags as a substitute for the approved list. The source receives no membership changes.
+
+The request tests cover inactive, absent, ambiguous and revoked access, rejected membership and hotel creation, and cross-tenant reads and writes. Before live use, obtain approval for the hotel mapping, timezone and exact account list. Review the key limits and complete writer coverage, test recovery with a verified backup, and review all remaining gated routes and jobs. Keep the scoped feature disabled outside the disposable environment.

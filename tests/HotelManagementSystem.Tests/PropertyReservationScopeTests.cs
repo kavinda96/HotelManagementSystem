@@ -124,6 +124,42 @@ public sealed class PropertyReservationScopeTests
             }
 
             await AssertDeniedAsync(outsider.Id, "/Reserve/Index");
+            await AssertDeniedAsync("no-membership", "/Reserve/Index");
+            var secondTenant = new Tenant { Code = "second", Name = "Second tenant" };
+            database.Add(secondTenant);
+            await database.SaveChangesAsync();
+            var external = new Hotel { TenantId = secondTenant.Id, Code = "first", Name = "External", TimeZoneId = "UTC" };
+            database.Add(external);
+            await database.SaveChangesAsync();
+            var externalStay = Guest("External guest", start);
+            Stamp(externalStay, external);
+            await database.SaveChangesAsync();
+            await RequestAsync(member.Id, "/Reserve/Index", async (db, _, _) =>
+            {
+                Assert.False(await db.Reservations.AnyAsync(row => row.Id == externalStay.Id));
+                Assert.Equal(0, await db.Reservations.Where(row => row.Id == externalStay.Id)
+                    .ExecuteUpdateAsync(update => update.SetProperty(row => row.validity, 2)));
+            });
+            Assert.Equal(1, await database.Reservations.AsNoTracking().Where(row => row.Id == externalStay.Id)
+                .Select(row => row.validity).SingleAsync());
+            await RequestAsync(member.Id, "/Reserve/Index", async (db, _, _) =>
+            {
+                db.Add(new HotelMembership { UserId = outsider.Id, TenantId = tenant.Id, HotelId = first.Id, IsActive = true });
+                await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync());
+            });
+            await RequestAsync(member.Id, "/Reserve/Index", async (db, _, _) =>
+            {
+                db.Add(new Hotel { TenantId = tenant.Id, Code = "denied", Name = "Denied", TimeZoneId = "UTC" });
+                await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync());
+            });
+            await RequestAsync(member.Id, "/Reserve/Index", async (db, _, _) =>
+            {
+                db.Attach(otherStay);
+                otherStay.CustomerName = "Denied edit";
+                await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync());
+                otherStay.CustomerName = "Other property guest";
+            });
+            await AssertDeniedAsync(outsider.Id, "/Reserve/Index");
             await AssertDeniedAsync(member.Id, "/UserManagement/Index");
 
             await RequestAsync(member.Id, "/Reserve/Index", async (db, _, _) =>
@@ -298,6 +334,9 @@ public sealed class PropertyReservationScopeTests
                 UserId = member.Id, TenantId = tenant.Id, HotelId = other.Id, IsActive = true
             });
             await database.SaveChangesAsync();
+            await AssertDeniedAsync(member.Id, "/Reserve/Index");
+            var memberships = database.Set<HotelMembership>().Where(row => row.UserId == member.Id);
+            await memberships.ExecuteUpdateAsync(update => update.SetProperty(row => row.IsActive, false));
             await AssertDeniedAsync(member.Id, "/Reserve/Index");
         }
         finally

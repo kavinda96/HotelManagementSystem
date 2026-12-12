@@ -8,7 +8,7 @@ using RazorPagesMovie.Models;
 
 public sealed record OwnershipRehearsalResult(
     bool Completed, IReadOnlyDictionary<string, long> Audit, IReadOnlyDictionary<string, long>? ScopedRows,
-    int VerifiedPropertyLinks = 0);
+    int VerifiedPropertyLinks = 0, int VerifiedMemberships = 0, int RequiredScopeTables = 0, int VerifiedUniqueKeys = 0);
 
 internal static class PropertyOwnershipRehearsal
 {
@@ -17,7 +17,8 @@ internal static class PropertyOwnershipRehearsal
 
     private const string LinkMigration = "20261213010000_EnforcePropertyLinks";
 
-    internal static async Task<(IReadOnlyDictionary<string, long> Counts, int Links)> RunAsync(SqlConnection copy)
+    internal static async Task<(IReadOnlyDictionary<string, long> Counts, int Links, int Members, int RequiredScopes, int UniqueKeys)>
+        RunAsync(SqlConnection copy, string[] approvedIds)
     {
         // The only caller hands us a freshly restored, randomly named LocalDB audit copy.
         if (!copy.Database.StartsWith("HotelPhase05Audit_", StringComparison.Ordinal) ||
@@ -34,7 +35,7 @@ internal static class PropertyOwnershipRehearsal
         var before = await ReadBookingAndLedgerFingerprintAsync(copy);
         await database.GetService<IMigrator>().MigrateAsync(OwnershipMigration);
 
-        var counts = await BackfillAsync(database, copy, before);
+        var counts = await BackfillAsync(database, copy, before, approvedIds);
         await database.GetService<IMigrator>().MigrateAsync(LinkMigration);
 
         await using var check = new SqlCommand("""
@@ -46,6 +47,14 @@ internal static class PropertyOwnershipRehearsal
         if (await check.ExecuteScalarAsync() is not int links || links != 5)
             throw new InvalidOperationException("Expected five enabled and trusted property links on the audit copy.");
 
+        var requiredScopes = await RequireScopeOnCopyAsync(copy);
+        var uniqueKeys = await RequireUniqueKeysOnCopyAsync(copy);
+        var members = await database.Set<HotelMembership>().AsNoTracking()
+            .Select(row => new { row.UserId, row.IsActive }).ToListAsync();
+        if (members.Count != approvedIds.Length || members.Any(row => !row.IsActive) ||
+            !approvedIds.ToHashSet(StringComparer.Ordinal).SetEquals(members.Select(row => row.UserId)))
+            throw new InvalidOperationException("The restored membership list did not match the approved accounts.");
+
         var final = await ReadCountsAsync(database);
         foreach (var (table, expected) in baseline)
             if (counts[table] != expected || final[table] != expected)
@@ -54,11 +63,56 @@ internal static class PropertyOwnershipRehearsal
         var after = await ReadBookingAndLedgerFingerprintAsync(copy);
         if (!before.AsSpan().SequenceEqual(after))
             throw new InvalidOperationException("Booking or invoice fields changed after property link enforcement.");
-        return (counts, links);
+        return (counts, links, members.Count, requiredScopes, uniqueKeys);
+    }
+
+    // Rehearse the cutover separately from app migrations. Legacy writers still need nullable scope.
+    private static async Task<int> RequireScopeOnCopyAsync(SqlConnection copy)
+    {
+        string[] tables = ["Room", "Reservations", "RoomReservationcs", "ReservationNotes",
+            "BillingTransactions", "SysPara", "ExchangeRate", "Food", "Beverage", "ThirdPartyHandlers"];
+        foreach (var table in tables)
+        {
+            await using var command = new SqlCommand($"""
+                ALTER TABLE dbo.[{table}] WITH CHECK ADD CONSTRAINT [CK_{table}_RehearsalScope]
+                    CHECK (TenantId IS NOT NULL AND HotelId IS NOT NULL);
+                SELECT COUNT(*) FROM sys.check_constraints
+                WHERE parent_object_id = OBJECT_ID(N'dbo.[{table}]')
+                  AND name = N'CK_{table}_RehearsalScope' AND is_disabled = 0 AND is_not_trusted = 0;
+                """, copy);
+            if (await command.ExecuteScalarAsync() is not 1)
+                throw new InvalidOperationException($"Required ownership verification failed on {table}.");
+        }
+        return tables.Length;
+    }
+
+    private static async Task<int> RequireUniqueKeysOnCopyAsync(SqlConnection copy)
+    {
+        // SQL Server nonclustered keys permit 1700 bytes. Two GUIDs leave 1668 bytes.
+        // Validate first so the bounded index projection never truncates a legacy key.
+        await using var command = new SqlCommand("""
+            ALTER TABLE dbo.Room WITH CHECK ADD CONSTRAINT CK_Room_RehearsalNumber
+                CHECK (RoomNo IS NOT NULL AND DATALENGTH(TRIM(RoomNo)) BETWEEN 1 AND 1668);
+            ALTER TABLE dbo.SysPara WITH CHECK ADD CONSTRAINT CK_SysPara_RehearsalKey
+                CHECK ([Key] IS NOT NULL AND DATALENGTH(TRIM([Key])) BETWEEN 1 AND 1668);
+            ALTER TABLE dbo.Room ADD RehearsalNumber AS CONVERT(nvarchar(834), TRIM(RoomNo)) PERSISTED;
+            ALTER TABLE dbo.SysPara ADD RehearsalKey AS CONVERT(nvarchar(834), TRIM([Key])) PERSISTED;
+            """, copy);
+        await command.ExecuteNonQueryAsync();
+        command.CommandText = """
+            CREATE UNIQUE INDEX UX_Room_RehearsalNumber ON dbo.Room (TenantId, HotelId, RehearsalNumber);
+            CREATE UNIQUE INDEX UX_SysPara_RehearsalKey ON dbo.SysPara (TenantId, HotelId, RehearsalKey);
+            SELECT COUNT(*) FROM sys.indexes WHERE is_unique = 1 AND is_disabled = 0 AND
+                ((object_id = OBJECT_ID(N'dbo.Room') AND name = N'UX_Room_RehearsalNumber') OR
+                 (object_id = OBJECT_ID(N'dbo.SysPara') AND name = N'UX_SysPara_RehearsalKey'));
+            """;
+        if (await command.ExecuteScalarAsync() is not 2)
+            throw new InvalidOperationException("Property uniqueness verification failed.");
+        return 2;
     }
 
     private static async Task<Dictionary<string, long>> BackfillAsync(
-        RazorPagesMovieContext database, SqlConnection copy, byte[] before)
+        RazorPagesMovieContext database, SqlConnection copy, byte[] before, string[] approvedIds)
     {
         await using var transaction = await database.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
         if (await database.Set<Tenant>().AnyAsync() || await database.Set<Hotel>().AnyAsync() ||
@@ -71,6 +125,19 @@ internal static class PropertyOwnershipRehearsal
             Id = Guid.NewGuid(), TenantId = tenant.Id, Code = "development", Name = "Development Property",
             TimeZoneId = "Asia/Colombo"
         };
+        // Compare exact Identity keys in memory as SQL collation can be case insensitive.
+        if (approvedIds.Length > 0)
+        {
+            var matched = await database.Users.Where(user => approvedIds.Contains(user.Id))
+                .Select(user => user.Id).ToListAsync();
+            if (!approvedIds.ToHashSet(StringComparer.Ordinal).SetEquals(matched))
+                throw new InvalidOperationException("An approved Identity account was not found with its exact ID.");
+            foreach (var id in approvedIds)
+                database.Add(new HotelMembership
+                {
+                    UserId = id, TenantId = tenant.Id, HotelId = hotel.Id, IsActive = true
+                });
+        }
         database.AddRange(tenant, hotel);
         await database.SaveChangesAsync();
 
