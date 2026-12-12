@@ -1,19 +1,15 @@
 @inject IHotelInfoService HotelInfoService
-@inject RazorPagesMovie.Data.RazorPagesMovieContext PropertyContext
-
-@* Render the hotel name using async retrieval *@
 @{
-    var hotelName = await HotelInfoService.GetHotelNameAsync();
+    var signedIn = User.Identity?.IsAuthenticated == true;
+    var hotelName = signedIn ? await HotelInfoService.GetHotelNameAsync() : "KEEPER";
 }
-
-
 
 <!DOCTYPE html>
 <html lang="en">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-    <title>@ViewData["Title"] - RITAS.KEEPER</title>
+    <title>@ViewData["Title"] - KEEPER</title>
 
     <!-- Bootstrap CSS -->
 @*     <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/css/bootstrap.min.css" rel="stylesheet" />
@@ -38,38 +34,27 @@
 <body>
     <!-- Top Navigation -->
     <header>
-        <nav class="navbar navbar-expand-sm navbar-light bg-white border-bottom fixed-top" id="mainnavbar">
+        <nav class="navbar navbar-expand-md navbar-light bg-white border-bottom fixed-top" id="mainnavbar">
             <div class="container-fluid">
 
+                @if (signedIn)
+                {
+                    <button class="navbar-toggler d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarOffcanvas" aria-controls="sidebarOffcanvas" aria-label="Toggle navigation">
+                        <span class="navbar-toggler-icon"></span>
+                    </button>
+                }
 
-
-
-
-                <!-- Hamburger Menu Button for Mobile -->
-                <button class="navbar-toggler d-md-none" type="button" data-bs-toggle="offcanvas" data-bs-target="#sidebarOffcanvas" aria-controls="sidebarOffcanvas" aria-label="Toggle navigation">
-                    <span class="navbar-toggler-icon"></span>
-                </button>
-
-
-
-
-
-                <a class="navbar-brand" asp-area="" asp-page="/Homepage/Index">@hotelName</a>
+                <a class="navbar-brand" asp-area="@(signedIn ? "" : "Identity")" asp-page="@(signedIn ? "/Homepage/Index" : "/Account/Login")">@hotelName</a>
 
                 <!-- Authentication Links -->
-                <ul class="navbar-nav ms-auto">
-                    @if (User.Identity.IsAuthenticated)
+                <ul class="navbar-nav flex-row ms-auto">
+                    @if (signedIn)
                     {
                         <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="Identity">
-                                Hello, @User.Identity.Name!
-                            </a>
+                            <span class="nav-link text-dark d-none d-md-block">
+                                Hello, @User.Identity?.Name!
+                            </span>
                         </li>
-                     @*    <li class="nav-item">
-                            <a class="nav-link text-dark" asp-area="Identity" asp-page="/Account/Manage/Index">
-                                Hello, @User.Identity.Name!
-                            </a>
-                        </li> *@
                         <li class="nav-item">
                             <form method="post" asp-area="Identity" asp-page="/Account/Logout">
                                 <button type="submit" class="nav-link btn btn-link text-dark">Logout</button>
@@ -81,171 +66,28 @@
                         <li class="nav-item">
                             <a class="nav-link text-dark" asp-area="Identity" asp-page="/Account/Login">Login</a>
                         </li>
-                        <li class="nav-item">
-                           @*  <a class="nav-link text-dark" asp-area="Identity" asp-page="/Account/Register">Register</a> *@
-                        </li>
                     }
                 </ul>
             </div>
         </nav>
     </header>
 
-
     
-        <!-- Left Sidebar (Offcanvas for Mobile and Fixed for Desktop) -->
+    @if (signedIn)
+    {
         <div class="offcanvas offcanvas-start d-md-none" tabindex="-1" id="sidebarOffcanvas" aria-labelledby="sidebarOffcanvasLabel">
             <div class="offcanvas-header">
-            <h5 class="offcanvas-title" id="sidebarOffcanvasLabel">Navigation</h5>
-            <button type="button" class="btn-close text-reset" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+                <h5 class="offcanvas-title" id="sidebarOffcanvasLabel">Navigation</h5>
+                <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="Close"></button>
+            </div>
+            <nav class="offcanvas-body sidebar-left" aria-label="Mobile navigation">
+                <partial name="_PropertyNavigation" />
+            </nav>
         </div>
-        <div class="offcanvas-body sidebar-left">
-
-            @if (User.Identity.IsAuthenticated)
-            {
-                <ul class="nav flex-column">
-                    <li class="nav-item">
-                    <a class="nav-link"  asp-area="" asp-page="/Homepage/Index">
-                        <i class="fas fa-home me-2"></i> Home
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link"  asp-area="" asp-page="/Reserve/Index">
-                        <i class="fas fa-list-alt me-2"></i> All Reservations
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link"  asp-area="" asp-page="/Reserve/Index" asp-route-showUpcoming="true">
-                        <i class="fas fa-calendar-alt me-2"></i> Upcoming Reservations
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link"  asp-area="" asp-page="/Finalized/Index">
-                        <i class="fas fa-check-circle me-2"></i> Finalized Reservations
-                    </a>
-                </li>
-                    <li class="nav-item">
-                        <a class="nav-link" asp-area="" asp-page="/Reserve/Index" asp-route-showTPB="true">
-                            <i class="fas fa-calendar-alt me-2"></i> 3rd Party Reservations
-                        </a>
-                    </li>
-
-                    <li class="nav-item">
-                        <a class="nav-link" asp-area="" asp-page="/Reserve/Index" asp-route-showActive="true">
-                            <i class="fas fa-play-circle me-2"></i> Active Reservations
-                        </a>
-                    </li>
-
-                <li class="nav-item">
-                    @if (PropertyContext.CanManageProperty)
-                    {
-                        <a class="nav-link" asp-area="" asp-page="/PropertySettings">Property settings</a>
-                        <a class="nav-link" asp-area="" asp-page="/BeverageData/Index">Beverages</a>
-                    }
-                    <a class="nav-link"  asp-area="" asp-page="/Rooms/Index">
-                        <i class="fas fa-bed me-2"></i> Rooms
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link"  asp-area="" asp-page="/Calender/CalenderView">
-                        <i class="fas fa-calendar me-2"></i> Calendar
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link"  asp-area="" asp-page="/FoodData/Index">
-                        <i class="fas fa-utensils me-2"></i> Foods
-                    </a>
-                </li>
-
-                <li class="nav-item">
-                    <a class="nav-link"  asp-area="" asp-page="/Availability/Index">
-                        <i class="fas fa-search me-2"></i> Availability
-                    </a>
-                </li>
-                <li class="nav-item">
-                    <a class="nav-link" asp-area="" asp-page="/ThirdParty/Index">
-                     <i class="fas fa-building me-2"></i> Third Party Handlers
-                    </a>
-                </li>
-                    
-            </ul>
-            }
-        </div>
-    </div>
-    
-
-
-    <!-- Left Sidebar (Navigation) -->
-    <div class="sidebar-left bg-light d-none d-md-block">
-        @if (User.Identity.IsAuthenticated)
-        {
-        <ul class="nav flex-column">
-            <li class="nav-item">
-                <a class="nav-link text-muted" id="homeLink" asp-area="" asp-page="/Homepage/Index">
-                    <i class="fas fa-home me-2"></i> Home
-                </a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link text-muted" id="allReservationsLink" asp-area="" asp-page="/Reserve/Index">
-                    <i class="fas fa-list-alt me-2"></i> All Reservations
-                </a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link text-muted" id="upcomingReservationsLink" asp-area="" asp-page="/Reserve/Index" asp-route-showUpcoming="true">
-                    <i class="fas fa-calendar-alt me-2"></i> Upcoming Reservations
-                </a>
-            </li>
-
-
-            <li class="nav-item">
-                <a class="nav-link text-muted" id="tpbReservationsLink" asp-area="" asp-page="/Reserve/Index" asp-route-showTPB="true">
-                    <i class="fas fa-handshake me-2"></i> 3rd Party Reservations
-                </a>
-            </li>
-
-            <li class="nav-item">
-                    <a class="nav-link text-muted" id="activeReservationsLink" asp-area="" asp-page="/Reserve/Index" asp-route-showActive="true">
-                        <i class="fas fa-play-circle me-2"></i> Active Reservations
-                </a>
-            </li>
-
-
-
-            <li class="nav-item">
-                <a class="nav-link text-muted" id="finalizedReservationsLink" asp-area="" asp-page="/Finalized/Index" >
-                    <i class="fas fa-check-circle me-2"></i> Finalized Reservations
-                </a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link text-muted" id="roomsLink" asp-area="" asp-page="/Rooms/Index">
-                    <i class="fas fa-bed me-2"></i> Rooms
-                </a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link text-muted" id="calendarLink" asp-area="" asp-page="/Calender/CalenderView">
-                    <i class="fas fa-calendar me-2"></i> Calendar
-                </a>
-            </li>
-            <li class="nav-item">
-                <a class="nav-link text-muted" id="foodsLink" asp-area="" asp-page="/FoodData/Index">
-                    <i class="fas fa-utensils me-2"></i> Foods
-                </a>
-            </li>
-      
-
-            <li class="nav-item">
-                <a class="nav-link text-muted" id="availabilityLink" asp-area="" asp-page="/Availability/Index">
-                    <i class="fas fa-search me-2"></i> Availability
-                </a>
-            </li>
-                <li class="nav-item">
-                    <a class="nav-link text-muted" id="thirdpartyhandlerLink" asp-area="" asp-page="/ThirdParty/Index">
-                        <i class="fas fa-building me-2"></i>
-                        Third Party Handlers                    
-                    </a>
-                </li>
-        </ul>
-        }
-    </div>
+        <nav class="sidebar-left bg-light d-none d-md-block" aria-label="Main navigation">
+            <partial name="_PropertyNavigation" />
+        </nav>
+    }
 
     <!-- Right Sidebar (Clickable Elements) -->
     <div class="sidebar-right">
@@ -289,9 +131,6 @@
 
     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
 
-
-
-
 @*     <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.3.3/dist/js/bootstrap.bundle.min.js"></script>
  *@    <script src="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-datepicker/1.9.0/js/bootstrap-datepicker.min.js"></script>
     <script src="https://cdn.jsdelivr.net/npm/sweetalert2@11/dist/sweetalert2.all.min.js"></script>
@@ -302,47 +141,6 @@
     @await RenderSectionAsync("Scripts", required: false)
 </body>
 <script>
-    $(document).ready(function () {
-        // Remove active class from all links and add to the clicked one
-        $('.nav-link').on('click', function () {
-            $('.nav-link').removeClass('active'); // Remove 'active' class from all
-            $(this).addClass('active');           // Add 'active' class to the clicked one
-        });
-
-        // Get the current URL path and query parameters
-        var currentPath = window.location.pathname.toLowerCase();
-        var currentQuery = window.location.search.toLowerCase();
-
-        // Highlight the link based on the current page URL
-        if (currentPath.includes("/homepage")) {
-            $('#homeLink').addClass('active');
-        } else if (currentPath.includes("/reserve") && currentQuery.includes("showactive=true")) {
-            $('#activeReservationsLink').addClass('active');
-        } else if (currentPath.includes("/reserve") && currentQuery.includes("showupcoming=true")) {
-            $('#upcomingReservationsLink').addClass('active');
-        } else if (currentPath.includes("/reserve") && currentQuery.includes("showtpb=true")) {
-            $('#tpbReservationsLink').addClass('active'); // Corrected ID
-        } else if (currentPath.includes("/finalized")) {
-            $('#finalizedReservationsLink').addClass('active');
-        } else if (currentPath.includes("/reserve")) {
-            $('#allReservationsLink').addClass('active');
-        } else if (currentPath.includes("/rooms")) {
-            $('#roomsLink').addClass('active');
-        } else if (currentPath.includes("/calender/calenderview")) {
-            $('#calendarLink').addClass('active');
-        } else if (currentPath.includes("/fooddata")) {
-            $('#foodsLink').addClass('active');
-        }  else if (currentPath.includes("/availability")) {
-            $('#availabilityLink').addClass('active');
-        } else if (currentPath.includes("/thirdparty")) {
-            $('#thirdpartyhandlerLink').addClass('active');
-        } else if (currentPath.includes("/beveragedata")) {
-            $('#beveragesLink').addClass('active');
-        }
-       
-    });
-
-
     function showLoader() {
         $("#loadingOverlay").show(); // Show the loader
     }
@@ -357,7 +155,6 @@
             showLoader(); // Show loader when any form is submitted
         });
     });
-
 
     const inactivityTimeLimit = 600000; // 10 minutes
     let inactivityTimer;
@@ -397,11 +194,10 @@
         clearTimeout(inactivityTimer);
     }
 
-
-
 </script>
 
 <style>
+    .sidebar-left { padding-bottom: 4rem; }
     .sidebar-left .nav-link {
         font-size: 1rem;
         padding: 10px;
@@ -412,12 +208,12 @@
 
         .sidebar-left .nav-link:hover {
             background-color: #e0a800;
-            color: white !important;
+            color: #212529 !important;
         }
 
         .sidebar-left .nav-link.active {
             background-color: #ffc107;
-            color: white !important;
+            color: #212529 !important;
             font-weight: bold;
         }
 

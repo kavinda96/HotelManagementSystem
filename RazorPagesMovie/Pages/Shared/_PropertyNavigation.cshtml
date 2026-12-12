@@ -1,0 +1,39 @@
+@inject RazorPagesMovie.Data.RazorPagesMovieContext PropertyContext
+@{
+    var pagePath = ViewContext.RouteData.Values["page"] as string ?? "";
+    var filter = new[] { "showUpcoming", "showTPB", "showActive" }
+        .FirstOrDefault(key => string.Equals(Context.Request.Query[key], "true", StringComparison.OrdinalIgnoreCase));
+    var canEdit = !PropertyContext.RequiresPropertyScope || PropertyContext.CanManageProperty;
+    var links = new (string Page, string Label, string Icon, string? Filter, bool Visible)[]
+    {
+        ("/Homepage/Index", "Home", "home", null, true),
+        ("/Reserve/Index", "All Reservations", "list-alt", null, true),
+        ("/Reserve/Index", "Upcoming Reservations", "calendar-alt", "showUpcoming", true),
+        ("/Reserve/Index", "3rd Party Reservations", "handshake", "showTPB", true),
+        ("/Reserve/Index", "Active Reservations", "play-circle", "showActive", true),
+        ("/Finalized/Index", "Finalized Reservations", "check-circle", null, true),
+        ("/Rooms/Index", "Rooms", "bed", null, canEdit),
+        ("/Calender/CalenderView", "Calendar", "calendar", null, true),
+        ("/FoodData/Index", "Foods", "utensils", null, canEdit),
+        ("/BeverageData/Index", "Beverages", "coffee", null, canEdit),
+        ("/Availability/Index", "Availability", "search", null, true),
+        ("/ThirdParty/Index", "Third Party Handlers", "building", null, canEdit),
+        ("/PropertySettings", "Property Settings", "cog", null, PropertyContext.CanManageProperty)
+    };
+}
+<ul class="nav flex-column">
+    @foreach (var link in links.Where(item => item.Visible))
+    {
+        var section = link.Page.Split('/')[1];
+        var selected = (pagePath == link.Page || pagePath.StartsWith($"/{section}/", StringComparison.OrdinalIgnoreCase))
+            && (section != "Reserve" || link.Filter == filter);
+        var route = new Dictionary<string, string>();
+        if (link.Filter != null) route.Add(link.Filter, "true");
+        <li class="nav-item">
+            <a class="nav-link @(selected ? "active" : "text-muted")" aria-current="@(selected ? "page" : null)"
+               asp-area="" asp-page="@link.Page" asp-all-route-data="@route">
+                <i class="fas fa-@link.Icon me-2" aria-hidden="true"></i> @link.Label
+            </a>
+        </li>
+    }
+</ul>

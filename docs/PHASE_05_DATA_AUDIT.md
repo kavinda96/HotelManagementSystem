@@ -156,3 +156,11 @@ dotnet user-secrets set 'ConnectionStrings:RazorPagesMovieContext' 'Server=(loca
 Check for overriding connection settings. Start the application in Development and sign in with the same account. Verify the hotel name, rooms, billing, dates, reports and property settings before accepting new writes. The app enforces scoped operation for this catalog. Global account management, email delivery and scheduled rate updates remain gated. Existing contact details and currency amounts are preserved.
 
 Before new writes, stop the app and restore the previous connection setting and matching application version if verification fails. After any new writes, freeze both databases and reconcile the changes before switching back. Never overwrite either database during recovery.
+
+## Phase 5 review checklist
+
+The login header uses KEEPER without looking up a property. The authenticated header uses the active hotel's display name. Both menus use the same links. In scoped mode, room, menu, third-party and settings administration require the current hotel management grant. The middleware independently authorizes requests. The dashboard clock, greeting and dashboard reporting date use the active hotel's timezone. The legacy default is Asia/Colombo. Booking rules elsewhere still assume Sri Lanka time. Review them before onboarding a property in another timezone.
+
+Run Windows verification against disposable databases. Require zero skipped database tests and both browser suites to pass. Check the scoped browser report for branding before and after login, a Colombo date boundary with a Los Angeles browser, desktop and mobile navigation, isolated room listings, settings persistence, reservation creation and billing. The operational smoke test also loads availability, calendar, finalized reservations, food and third-party pages. LocalDB tests separately exercise authorization failures, lifecycle actions, invoice totals, migration and recovery.
+
+For the activated development property, verify the header, room and reservation counts, historical invoices and granted navigation without modifying real bookings. Retain the pre-cutover backup. No migration is required for these UI changes. Merge and deployment remain separate decisions. Privileged MFA, expanded role policies and security audit trails belong to Phase 6.

@@ -1,7 +1,7 @@
-﻿@page
+@page
 @model RazorPagesMovie.Pages.Homepage.IndexModel
 @{
-    ViewData["Title"] = "Dashbord";
+    ViewData["Title"] = "Dashboard";
 }
 <!-- Header box with original color -->
 <div class="card mb-4 shadow-lg" id="headbox">
@@ -19,9 +19,9 @@
 
     <!-- Date, Time, and Greeting in bold colors -->
     <div class="row justify-content-center mb-5">
-        <div class="col-md-6 text-center">
+        <div class="col-lg-10 text-center">
             <h1 id="greetingMessage" class="display-6 text-primary fw-bold"></h1>
-            <p id="dateTime" class="h4 text-secondary fw-bold"></p>
+            <p id="dateTime" data-time-zone="@Model.HotelTimeZoneId" class="h4 text-secondary fw-bold"></p>
         </div>
     </div>
 
@@ -203,28 +203,23 @@
     }
 </style>
 
-<!-- JavaScript for Dynamic Date and Time -->
 <script>
-    document.addEventListener("DOMContentLoaded", function () {
-        function updateDateTime() {
+    document.addEventListener("DOMContentLoaded", () => {
+        const clock = document.getElementById("dateTime");
+        const greeting = document.getElementById("greetingMessage");
+        const timeZone = clock.dataset.timeZone;
+        const display = new Intl.DateTimeFormat("en-US", {
+            timeZone, weekday: "long", year: "numeric", month: "long", day: "numeric",
+            hour: "numeric", minute: "2-digit", timeZoneName: "short"
+        });
+        const hour = new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", hourCycle: "h23" });
+        function updateClock() {
             const now = new Date();
-            const options = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric', hour: '2-digit', minute: '2-digit' };
-            document.getElementById('dateTime').innerHTML = now.toLocaleDateString('en-US', options);
+            const h = Number(hour.format(now));
+            clock.textContent = display.format(now);
+            greeting.textContent = h < 12 ? "Good Morning" : h < 18 ? "Good Afternoon" : "Good Evening";
+            setTimeout(updateClock, 60000 - (now.getTime() % 60000));
         }
-
-        function updateGreeting() {
-            const hours = new Date().getHours();
-            let greeting = "Good Morning";
-            if (hours >= 12 && hours < 18) {
-                greeting = "Good Afternoon";
-            } else if (hours >= 18) {
-                greeting = "Good Evening";
-            }
-            document.getElementById('greetingMessage').innerHTML = greeting;
-        }
-
-        updateDateTime();
-        updateGreeting();
-        setInterval(updateDateTime, 60000); // Update every minute
+        updateClock();
     });
 </script>

@@ -14,6 +14,7 @@ namespace RazorPagesMovie.Pages.Homepage
             _context = context;
         }
 
+        public string HotelTimeZoneId => _context.HotelTimeZoneId;
         public int TotalRooms { get; set; }
         public int OccupiedRooms { get; set; }
         public int TotalReservations { get; set; }

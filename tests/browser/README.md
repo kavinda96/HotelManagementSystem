@@ -24,3 +24,5 @@ npx.cmd playwright show-report
 The HTML report shows individual steps, failures and screenshots. The JSON report is at `test-results/report.json`. Screenshots are saved under `test-results` on failure. Run `npm.cmd test -- --headed` to watch the browser or `npm.cmd run list` to list test cases without a database.
 
 The default command also runs a second suite on a generated `HotelPhase05Tenancy_*` database. It signs in through Identity, checks room isolation, edits the active hotel display name and confirms global account management stays blocked. Run only this suite with `node run-localdb.mjs --scoped`. The fixture uses a separate generated password and no external provider.
+
+The scoped suite checks KEEPER branding, time-zone conversion, shared desktop and mobile navigation, property settings and a reservation through its billing page. It uses a generated two-property fixture. Test accounts and records never come from the active development database.

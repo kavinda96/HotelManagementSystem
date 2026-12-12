@@ -43,6 +43,7 @@ namespace RazorPagesMovie.Data
         private Guid? ActiveHotelId { get; set; }
         public bool RequiresPropertyScope => ScopeRequired;
 
+        public string HotelTimeZoneId { get; private set; } = "Asia/Colombo";
         public bool CanManageProperty { get; private set; }
         private bool RateJob { get; set; }
 
@@ -70,11 +71,14 @@ namespace RazorPagesMovie.Data
             // A property selector and explicit switching policy are outside this rehearsal.
             var memberships = await Set<HotelMembership>().AsNoTracking()
                 .Where(row => row.UserId == userId && row.IsActive)
-                .Select(row => new { row.TenantId, row.HotelId })
+                .Join(Set<Hotel>(), row => new { row.TenantId, Id = row.HotelId },
+                    hotel => new { hotel.TenantId, hotel.Id },
+                    (row, hotel) => new { row.TenantId, row.HotelId, hotel.TimeZoneId })
                 .Take(2).ToListAsync(cancellationToken);
             if (memberships.Count != 1)
                 return false;
 
+            HotelTimeZoneId = memberships[0].TimeZoneId;
             ActiveTenantId = memberships[0].TenantId;
             ActiveHotelId = memberships[0].HotelId;
             var grant = memberships[0].HotelId.ToString("D");
@@ -152,7 +156,7 @@ namespace RazorPagesMovie.Data
 
         public async Task<DashboardViewModel> GetDashboardValuesAsync()
         {
-            var today = ReservationBookingGuard.HotelToday();
+            var today = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, HotelTimeZoneId).Date;
             var tomorrow = today.AddDays(1);
             var dayAfterTomorrow = tomorrow.AddDays(1);
             var reservations = Reservations.Where(reservation => reservation.validity == 1);
