@@ -56,6 +56,8 @@ namespace RazorPagesMovie.Pages.Calender
 
             Rooms = await _context.Room.ToListAsync();
 
+            var scoped = _context.RequiresPropertyScope;
+
             // Fetch reservations that overlap with the selected date range and join with Reservations table
             ReservationLookup = await _context.RoomReservationcs
             .Where(rr => rr.CheckInDate < EndDate.AddDays(1)
@@ -67,7 +69,8 @@ namespace RazorPagesMovie.Pages.Calender
                 r => r.Id,
                 (rr, r) => new { rr, r } // Temporary anonymous object to apply further filters
             )
-            .Where(joined => joined.r.validity == 1) // Filtering on Validity = 1
+            .Where(joined => joined.r.validity == 1 && (!scoped ||
+                _context.Room.Any(room => room.Id == joined.rr.RoomId))) // Filtering on Validity = 1
             .Select(joined => new ReservationDetails
             {
                 RoomId = joined.rr.RoomId,

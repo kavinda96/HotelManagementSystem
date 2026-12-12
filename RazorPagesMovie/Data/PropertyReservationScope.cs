@@ -14,7 +14,8 @@ public sealed class PropertyReservationScopeMiddleware(RequestDelegate next)
         }
 
         if (http.GetRouteValue("page") is not ("/Reserve/Index" or "/Reserve/Create" or "/Reserve/Edit" or
-            "/Reserve/Delete" or "/Reserve/Details" or "/Availability/Index") ||
+            "/Reserve/Delete" or "/Reserve/Details" or "/Availability/Index" or
+            "/Billing/Index" or "/Homepage/Index" or "/Calender/CalenderView" or "/Finalized/Index") ||
             !await database.ResolvePropertyScopeAsync(http.User, http.RequestAborted))
         {
             http.Response.StatusCode = StatusCodes.Status403Forbidden;

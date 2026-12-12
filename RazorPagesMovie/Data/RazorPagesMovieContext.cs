@@ -87,8 +87,9 @@ namespace RazorPagesMovie.Data
                 entry.Metadata.FindProperty("HotelId") != null))
             {
                 if (!ActiveTenantId.HasValue || !ActiveHotelId.HasValue ||
-                    entry.Entity is not (RazorPagesMovie.Models.Reservations or RazorPagesMovie.Models.RoomReservationcs))
-                    throw new InvalidOperationException("This operation requires verified reservation property scope.");
+                    entry.Entity is not (RazorPagesMovie.Models.Reservations or RazorPagesMovie.Models.RoomReservationcs or
+                        Bill or RazorPagesMovie.Models.ReservationNotes))
+                    throw new InvalidOperationException("This operation requires verified property scope.");
 
                 var tenant = entry.Property("TenantId");
                 var hotel = entry.Property("HotelId");
@@ -118,6 +119,11 @@ namespace RazorPagesMovie.Data
             FilterPropertyRows<RoomReservationcs>(modelBuilder);
             FilterPropertyRows<ThirdPartyHandlers>(modelBuilder);
             FilterPropertyRows<SysPara>(modelBuilder);
+            FilterPropertyRows<Bill>(modelBuilder);
+            FilterPropertyRows<ReservationNotes>(modelBuilder);
+            FilterPropertyRows<Food>(modelBuilder);
+            FilterPropertyRows<Beverage>(modelBuilder);
+            FilterPropertyRows<ExchangeRate>(modelBuilder);
 
             // Configure RoomChargeResult as keyless
             modelBuilder.Entity<RoomChargeResult>().HasNoKey();

@@ -3,9 +3,13 @@ using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.AspNetCore.Mvc.ModelBinding;
+using Microsoft.AspNetCore.Mvc.ViewFeatures;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.Logging.Abstractions;
 using Microsoft.Extensions.Primitives;
 using RazorPagesMovie.Data;
 using RazorPagesMovie.Models;
@@ -52,6 +56,8 @@ public sealed class PropertyReservationScopeTests
             var firstRoom = new Room { RoomNo = "101", BedsCount = 1, IsAvailable = 1 };
             var otherRoom = new Room { RoomNo = "101", BedsCount = 1, IsAvailable = 1 };
             var otherStay = Guest("Other property guest", start);
+            var otherFood = new Food { FoodName = "Other property dish", FoodType = 1, IsAvailable = 1, Price = 100 };
+            var ownFood = new Food { FoodName = "First property dish", FoodType = 1, IsAvailable = 1, Price = 20 };
             var handler = new ThirdPartyHandlers
             {
                 CompanyName = "Synthetic agency", Address = "Example", ContactNo = "555-0100", Email = "agency@example.test"
@@ -60,7 +66,18 @@ public sealed class PropertyReservationScopeTests
             Stamp(otherRoom, other);
             Stamp(otherStay, other);
             Stamp(handler, other);
+            Stamp(ownFood, first);
+            Stamp(otherFood, other);
+            Stamp(new SysPara { Key = "HOTELNAME", Value = "First property name" }, first);
+            Stamp(new SysPara { Key = "HOTELNAME", Value = "Other property name" }, other);
             await database.SaveChangesAsync();
+            var otherBill = new Bill
+            {
+                InvoiceNo = otherStay.Id, Category = "4", BillingItem = "Other charge",
+                ItemPrice = 90, ItemQty = 1
+            };
+            Stamp(otherBill, other);
+            Stamp(new ReservationNotes { ReservationId = otherStay.Id, Description = "Other note" }, other);
             Stamp(new RoomReservationcs
             {
                 ResevationId = otherStay.Id, RoomId = otherRoom.Id, Status = 1,
@@ -95,7 +112,7 @@ public sealed class PropertyReservationScopeTests
             }
 
             await AssertDeniedAsync(outsider.Id, "/Reserve/Index");
-            await AssertDeniedAsync(member.Id, "/Billing/Index");
+            await AssertDeniedAsync(member.Id, "/UserManagement/Index");
 
             await RequestAsync(member.Id, "/Reserve/Index", async (db, _, _) =>
             {
@@ -168,17 +185,98 @@ public sealed class PropertyReservationScopeTests
                 Assert.Equal("Edited own guest", await db.Reservations.Select(row => row.CustomerName).SingleAsync());
             });
 
+            await RequestAsync(member.Id, "/Billing/Index", async (db, http, users) =>
+            {
+                var settings = new HotelInfoService(db, new ConfigurationBuilder().Build());
+                Assert.Equal("First property name", await settings.GetHotelNameAsync());
+                var billPage = new RazorPagesMovie.Pages.Billing.IndexModel(db, new ReservationService(db),
+                    new BillingTransactionService(db), NullLogger<RazorPagesMovie.Pages.Billing.IndexModel>.Instance,
+                    users, null!, settings)
+                {
+                    PageContext = new PageContext
+                    {
+                        HttpContext = http,
+                        ViewData = new ViewDataDictionary(new EmptyModelMetadataProvider(), new ModelStateDictionary())
+                    }
+                };
+                var ownId = await db.Reservations.Select(row => row.Id).SingleAsync();
+                Assert.IsType<NotFoundObjectResult>(await billPage.OnGetAsync(otherStay.Id));
+                Assert.IsType<NotFoundResult>(await billPage.OnGetNotesAsync(otherStay.Id));
+                Assert.IsType<NotFoundResult>(await billPage.OnPostDeletedddAsync(otherBill.Id));
+                Assert.False(Success(await billPage.OnPostAddAdditionalChargesAsync(
+                    otherStay.Id.ToString(), "4", "Rejected charge", 1, 1, "")));
+                Assert.False(Success(await billPage.OnPostAddNoteAsync("Rejected note", otherStay.Id)));
+                Assert.True(Success(await billPage.OnPostAddAdditionalChargesAsync(
+                    ownId.ToString(), "4", "First charge", 25, 2, "")));
+                Assert.True(Success(await billPage.OnPostAddNoteAsync("First note", ownId)));
+                Assert.Equal(first.Id, await db.BillingTransactions.Select(row => EF.Property<Guid?>(row, "HotelId")).SingleAsync());
+                Assert.Equal(first.Id, await db.ReservationNotes.Select(row => EF.Property<Guid?>(row, "HotelId")).SingleAsync());
+                Assert.IsType<PageResult>(await billPage.OnGetAsync(ownId));
+                Assert.Equal(25m, Assert.Single(billPage.BillingTransactions).ItemPrice);
+                var catalog = System.Text.Json.JsonSerializer.Serialize((await billPage.OnGetFoodItems("property dish", "LKR")).Value);
+                Assert.Contains("First property dish", catalog);
+                Assert.DoesNotContain("Other property dish", catalog);
+                Assert.Equal(StatusCodes.Status403Forbidden,
+                    Assert.IsType<StatusCodeResult>(await billPage.OnPostSendEmailWithPDF(null!, ownId)).StatusCode);
+            });
+
+            await RequestAsync(member.Id, "/Calender/CalenderView", async (db, http, _) =>
+            {
+                var calendar = new RazorPagesMovie.Pages.Calender.CalendarViewModel(db)
+                {
+                    PageContext = new PageContext { HttpContext = http }
+                };
+                Assert.IsType<PageResult>(await calendar.OnGetAsync(start, start.AddDays(2)));
+                Assert.Equal(firstRoom.Id, Assert.Single(calendar.Rooms).Id);
+                Assert.Equal(firstRoom.Id, Assert.Single(calendar.ReservationLookup).RoomId);
+            });
+
+            await RequestAsync(member.Id, "/Homepage/Index", async (db, _, _) =>
+            {
+                var dashboard = await db.GetDashboardValuesAsync();
+                Assert.Equal(1, dashboard.TotalRooms);
+                Assert.Equal(1, dashboard.TotalReservation);
+            });
+
+            // The finalized report must exclude the other property's finalized invoices.
+            var ownFinalized = Guest("First finalized", start);
+            var otherFinalized = Guest("Other finalized", start);
+            ownFinalized.status = ReservationLifecycle.CheckedOut;
+            otherFinalized.status = ReservationLifecycle.Finalized;
+            otherFinalized.TotalFinalAmount = 90;
+            Stamp(ownFinalized, first);
+            Stamp(otherFinalized, other);
+            await database.SaveChangesAsync();
+            Stamp(new Bill { InvoiceNo = ownFinalized.Id, ItemPrice = 25, ItemQty = 2 }, first);
+            // A legacy line with the wrong ownership must not enter the scoped total.
+            Stamp(new Bill { InvoiceNo = ownFinalized.Id, ItemPrice = 900, ItemQty = 1 }, other);
+            await database.SaveChangesAsync();
+            await RequestAsync(member.Id, "/Billing/Index", async (db, _, _) =>
+            {
+                Assert.Null(await new ReservationLifecycle(db).ApplyAsync(ownFinalized.Id, ReservationAction.Finalize));
+                Assert.Equal(50m, await db.Reservations.Where(row => row.Id == ownFinalized.Id)
+                    .Select(row => row.TotalFinalAmount).SingleAsync());
+            });
+            await RequestAsync(member.Id, "/Finalized/Index", async (db, _, _) =>
+            {
+                var report = new RazorPagesMovie.Pages.Finalized.IndexModel(db, new PaginationService(), new ReservationService(db));
+                await report.OnGetAsync(null, null);
+                Assert.Equal(ownFinalized.Id, Assert.Single(report.Reservations).Id);
+            });
+
             await RequestAsync(member.Id, "/Reserve/Delete", async (db, _, _) =>
             {
                 var lifecycle = new ReservationLifecycle(db);
                 Assert.NotNull(await lifecycle.ApplyAsync(otherStay.Id, ReservationAction.Cancel));
-                var ownId = await db.Reservations.Select(row => row.Id).SingleAsync();
+                var ownId = await db.Reservations.Where(row => row.status == 0).Select(row => row.Id).SingleAsync();
                 Assert.Null(await lifecycle.ApplyAsync(ownId, ReservationAction.Cancel));
                 Assert.Equal(firstRoom.Id, Assert.Single(await new ReservationService(db)
                     .GetAvailableRooms(start, start.AddDays(2))).Id);
             });
             Assert.Equal(1, await database.Reservations.Where(row => row.Id == otherStay.Id)
                 .Select(row => row.validity).SingleAsync());
+            Assert.Equal(1, await database.BillingTransactions.Where(row => row.Id == otherBill.Id)
+                .Select(row => row.tranStatus).SingleAsync());
             Assert.Equal("Other property guest", await database.Reservations.Where(row => row.Id == otherStay.Id)
                 .Select(row => row.CustomerName).SingleAsync());
 
@@ -214,6 +312,13 @@ public sealed class PropertyReservationScopeTests
             });
             return http;
         }
+    }
+
+    private static bool Success(IActionResult result)
+    {
+        var payload = Assert.IsType<JsonResult>(result).Value;
+        Assert.NotNull(payload);
+        return Assert.IsType<bool>(payload.GetType().GetProperty("success")?.GetValue(payload));
     }
 
     private static Reservations Guest(string name, DateTime start) => new()
