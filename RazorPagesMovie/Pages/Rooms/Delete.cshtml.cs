@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -52,15 +52,14 @@ namespace RazorPagesMovie.Pages.Rooms
             }
 
             await using var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
-            var room = await _context.Room.FindAsync(id);
-            if (room != null)
-            {
-                if (await _context.RoomReservationcs.AnyAsync(assignment => assignment.RoomId == id))
-                    return BadRequest("This room has reservation history. Mark it unavailable instead.");
+            var room = await _context.Room.SingleOrDefaultAsync(row => row.Id == id);
+            if (room == null)
+                return NotFound();
+            if (await _context.RoomReservationcs.AnyAsync(assignment => assignment.RoomId == id))
+                return BadRequest("This room has reservation history. Mark it unavailable instead.");
 
-                _context.Room.Remove(room);
-                await _context.SaveChangesAsync();
-            }
+            _context.Room.Remove(room);
+            await _context.SaveChangesAsync();
 
             await transaction.CommitAsync();
             return RedirectToPage("./Index");

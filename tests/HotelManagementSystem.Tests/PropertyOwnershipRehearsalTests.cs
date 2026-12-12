@@ -52,6 +52,7 @@ public sealed class PropertyOwnershipRehearsalTests
             await SeedLegacyDatabaseAsync(database);
             var copied = await LocalDbAudit.RehearseAsync(connection.InitialCatalog);
             Assert.True(copied.Completed);
+            Assert.True(copied.RecoveryVerified);
             Assert.All(copied.Audit.Values, found => Assert.Equal(0L, found));
             Assert.NotNull(copied.ScopedRows);
             Assert.Equal(5, copied.VerifiedPropertyLinks);

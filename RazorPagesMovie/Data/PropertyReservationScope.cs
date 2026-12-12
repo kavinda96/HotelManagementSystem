@@ -13,10 +13,15 @@ public sealed class PropertyReservationScopeMiddleware(RequestDelegate next)
             return;
         }
 
-        if (http.GetRouteValue("page") is not ("/Reserve/Index" or "/Reserve/Create" or "/Reserve/Edit" or
+        var page = http.GetRouteValue("page") as string;
+        var admin = page == "/PropertySettings" || page?.Split('/') is
+            ["", "Rooms" or "FoodData" or "BeverageData" or "ThirdParty", "Index" or "Create" or "Edit" or "Details" or "Delete"];
+        if (http.GetRouteValue("area") is string { Length: > 0 } ||
+            !admin && page is not ("/Reserve/Index" or "/Reserve/Create" or "/Reserve/Edit" or
             "/Reserve/Delete" or "/Reserve/Details" or "/Availability/Index" or
             "/Billing/Index" or "/Homepage/Index" or "/Calender/CalenderView" or "/Finalized/Index") ||
-            !await database.ResolvePropertyScopeAsync(http.User, http.RequestAborted))
+            !await database.ResolvePropertyScopeAsync(http.User, http.RequestAborted) ||
+            admin && !database.CanManageProperty)
         {
             http.Response.StatusCode = StatusCodes.Status403Forbidden;
             return;

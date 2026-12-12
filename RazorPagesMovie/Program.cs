@@ -33,6 +33,7 @@ builder.Services.AddDbContext<RazorPagesMovieContext>(options =>
 // Register other services
 builder.Services.AddSingleton<InvoiceNoGenerator>();
 builder.Services.AddScoped<ReservationService>();
+builder.Services.AddScoped<PropertyRateJob>();
 builder.Services.AddScoped<BillingTransactionService>();
 builder.Services.AddSingleton<PaginationService>();
 builder.Services.AddScoped<EmailService>();

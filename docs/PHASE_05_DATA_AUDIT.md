@@ -67,7 +67,7 @@ From the repository root on the audit branch, run:
 dotnet run --project tools/LocalDbAudit -- HotelManagementDev --rehearse
 ```
 
-The runner makes a copy-only backup and restores it under a temporary database name. If any audit counts are nonzero it prints them and stops before migration. Otherwise it records baseline counts and booking and ledger values on the copy, applies the ownership migration, creates the development tenant and property, and assigns previously unscoped records. After committing that backfill it applies `EnforcePropertyLinks` on the copy. It checks counts for the ten operational tables and compares booking dates, states, assignments, invoice totals and ledger values before and after. A successful run exits with code 0 and reports `Completed: true`, `VerifiedPropertyLinks: 5` and the ten verified counts in `ScopedRows`. All five foreign keys must be enabled and trusted. No guest data or record identifiers appear in the JSON. It then removes the temporary copy and backup. No memberships are granted by this command.
+The runner makes a copy-only backup and restores it under a temporary database name. If any audit counts are nonzero it prints them and stops before migration. Otherwise it records baseline counts and booking and ledger values on the copy, applies the ownership migration, creates the development tenant and property, and assigns previously unscoped records. After committing that backfill it applies `EnforcePropertyLinks` on the copy. It checks counts for the ten operational tables and compares booking dates, states, assignments, invoice totals and ledger values before and after. A successful run exits with code 0 and reports `Completed: true`, `VerifiedPropertyLinks: 5` and the ten verified counts in `ScopedRows`. All five foreign keys must be enabled and trusted. No guest data or record identifiers appear in the JSON. It then removes both temporary copies and the backup. No memberships are granted by this command.
 
 Use the real database name only as the source argument. The tool generates and verifies the target itself. Share only the JSON output. Tenant activation and any work on the original database require a separate decision.
 
@@ -81,7 +81,7 @@ The Windows SQL Server test runs the request middleware and reservation handlers
 
 ## Scoped billing, reports and settings
 
-The existing disposable-development flag also permits Billing, the dashboard, calendar and finalized-reservation report. Ledger lines, reservation notes, menu lookups, and hotel settings are filtered by verified property. New charges and notes inherit the active ownership from the server. Billing first checks the reservation is visible in the active property, and finalization includes only the active property's ledger lines. The current settings service exposes property settings for display. Settings administration and outbound invoice email remain gated in this rehearsal.
+The existing disposable-development flag also permits Billing, the dashboard, calendar and finalized-reservation report. Ledger lines, reservation notes, menu lookups, and hotel settings are filtered by verified property. New charges and notes inherit the active ownership from the server. Billing first checks the reservation is visible in the active property, and finalization includes only the active property's ledger lines. The current settings service exposes property settings for display. Settings administration requires a separate property grant. Outbound invoice email remains gated.
 
 The two-property integration fixture verifies foreign invoice reads, note reads/writes and void/charge attempts are rejected, same-property writes are stamped, finalized totals exclude a mismatched ledger line, calendar and dashboard use scoped inventory and stays, and hotel names and menu items resolve to the active property. The test also exercises the single-property browser regression in the separate workflow step.
 
@@ -115,3 +115,24 @@ Get-Content -Raw -LiteralPath $env:HOTEL_APPROVED_IDS_FILE | dotnet run --projec
 Empty, duplicate, padded and unknown IDs fail the rehearsal. The runner compares exact IDs and verifies the final active set on the copy. Only the count appears in the success report. Never use names, author numbers or administrator flags as a substitute for the approved list. The source receives no membership changes.
 
 The request tests cover inactive, absent, ambiguous and revoked access, rejected membership and hotel creation, and cross-tenant reads and writes. Before live use, obtain approval for the hotel mapping, timezone and exact account list. Review the key limits and complete writer coverage, test recovery with a verified backup, and review all remaining gated routes and jobs. Keep the scoped feature disabled outside the disposable environment.
+
+## Scoped administration and exchange rates
+
+The disposable scoped mode requires exactly one active membership. Room, food, beverage, third-party and property display settings pages also require an Identity user claim named `hotel:manage` whose value is the active hotel GUID in D format. The server reads the current grant from the database on every request. A global Admin role does not grant this permission. Account management remains closed. The copy runner never creates management claims.
+
+The settings page edits existing display values for HOTELNAME, PHONE, EMAIL, ADDRESS1 and ADDRESS2. Provider credentials and routing stay outside the settings editor. Test new hotel assignments and grant revocation with synthetic accounts before authorizing any real mapping.
+
+The scheduler remains disabled in scoped development. Its database operation reads `ExchangeRates:TenantId` and `ExchangeRates:HotelId` from server configuration, validates the pair, then saves the rate and affected room or menu prices atomically. It rejects missing targets once hotels exist. Without any hotel rows, legacy operation can still run without a target. Windows integration tests inject synthetic rates and never contact a provider. Keep the job disabled during cutover.
+
+## Recovery and cutover gates
+
+A completed rehearsal now requires `RecoveryVerified` to be true. The runner restores the same checksum-protected backup into an independent, uniquely named database after applying changes on the first copy. It compares the original migration history, ten operational counts and the booking, assignment and invoice fingerprint. Budget space for the backup and two restored databases. No source restore or down migration runs. Both copies and the temporary backup are disposable.
+
+Before any cutover:
+
+1. Obtain an approved tenant, hotel, timezone, exact Identity list and separate management grants. Verify daily routes, blocked operations and scheduled targets.
+2. Freeze writers and jobs. Keep a separate durable, checksum-verified backup and matching application version. Rehearse the restore independently. The audit runner deletes its temporary backup.
+3. Stop on any audit discrepancy, rejected grant, missing constraint, changed value or failed restore. Keep the existing database offline from new writers until verification and owner sign-off.
+4. If recovery is needed before reopening writes, restore to a separate target, verify parity, then obtain approval before switching connections. After writes resume, reconcile later changes before switching to avoid losing bookings or payments. Do not run destructive down migrations.
+
+The feature still runs only against disposable development databases. Live configuration, write activation, rollout and migration require a separate decision.

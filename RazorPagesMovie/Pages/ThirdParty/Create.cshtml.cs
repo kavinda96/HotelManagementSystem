@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -37,6 +37,8 @@ namespace RazorPagesMovie.Pages.ThirdParty
                 return Page();
             }
 
+            if (ThirdPartyHandlers.Id != 0)
+                return BadRequest();
             _context.ThirdPartyHandlers.Add(ThirdPartyHandlers);
             await _context.SaveChangesAsync();
 

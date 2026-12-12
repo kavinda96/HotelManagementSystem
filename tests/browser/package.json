@@ -2,7 +2,7 @@
   "name": "hotel-browser-smoke",
   "version": "1.0.0",
   "scripts": {
-    "test": "node run-localdb.mjs",
+    "test": "node run-localdb.mjs && node run-localdb.mjs --scoped",
     "list": "playwright test --list"
   },
   "type": "commonjs",

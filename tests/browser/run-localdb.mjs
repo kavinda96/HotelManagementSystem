@@ -12,7 +12,8 @@ if (process.platform !== 'win32') {
 }
 
 const source = fileURLToPath(new URL('../../RazorPagesMovie/', import.meta.url));
-const database = `HotelBrowserSmoke_${randomUUID().replaceAll('-', '')}`;
+const scoped = process.argv.includes('--scoped');
+const database = `${scoped ? 'HotelPhase05Tenancy' : 'HotelBrowserSmoke'}_${randomUUID().replaceAll('-', '')}`;
 const password = () => `Aa1!${randomBytes(18).toString('hex')}`;
 const listener = createServer();
 await new Promise((resolve, reject) => {
@@ -33,7 +34,8 @@ const env = {
   EmailSettings__Enabled: 'false',
   ExchangeRates__Enabled: 'false',
   DevelopmentSetup__Enabled: 'false',
-  DevelopmentSetup__SeedDemoData: 'true',
+  DevelopmentSetup__SeedDemoData: String(!scoped),
+  PropertyScope__ReservationsEnabled: 'false',
   DevelopmentSetup__AdminEmail: 'smoke-admin@example.invalid',
   DevelopmentSetup__AdminPassword: password(),
   HOTEL_BROWSER_STAFF_PASSWORD: password(),
@@ -60,11 +62,15 @@ try {
   attemptedMigration = true;
   run('dotnet', ['ef', 'database', 'update', '--no-build', '--connection', env.ConnectionStrings__RazorPagesMovieContext]);
   run('dotnet', ['run', '--no-build', '--no-launch-profile', '--', '--DevelopmentSetup:Enabled=true']);
-  const browserEnv = { ...env };
+  if (scoped) {
+    run('powershell.exe', ['-NoProfile', '-NonInteractive', '-File',
+      fileURLToPath(new URL('./seed-scope.ps1', import.meta.url)), database]);
+  }
+  const browserEnv = { ...env, PropertyScope__ReservationsEnabled: String(scoped) };
   delete browserEnv.DevelopmentSetup__AdminPassword;
   browserEnv.HOTEL_BROWSER_ADMIN_PASSWORD = env.DevelopmentSetup__AdminPassword;
   const cli = fileURLToPath(new URL('./node_modules/@playwright/test/cli.js', import.meta.url));
-  const result = spawnSync(process.execPath, [cli, 'test', ...process.argv.slice(2)], {
+  const result = spawnSync(process.execPath, [cli, 'test', ...process.argv.slice(2).filter(arg => arg !== '--scoped')], {
     env: browserEnv, cwd: fileURLToPath(new URL('./', import.meta.url)), stdio: 'inherit',
   });
   if (result.error) throw result.error;

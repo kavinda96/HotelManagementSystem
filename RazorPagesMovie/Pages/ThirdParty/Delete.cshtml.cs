@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -51,13 +51,14 @@ namespace RazorPagesMovie.Pages.ThirdParty
                 return NotFound();
             }
 
-            var thirdpartyhandlers = await _context.ThirdPartyHandlers.FindAsync(id);
-            if (thirdpartyhandlers != null)
-            {
-                ThirdPartyHandlers = thirdpartyhandlers;
-                _context.ThirdPartyHandlers.Remove(ThirdPartyHandlers);
-                await _context.SaveChangesAsync();
-            }
+            var thirdpartyhandlers = await _context.ThirdPartyHandlers.SingleOrDefaultAsync(row => row.Id == id);
+            if (thirdpartyhandlers == null)
+                return NotFound();
+            if (await _context.Reservations.AnyAsync(row => row.ThirdPartyHandlerId == id))
+                return BadRequest("This handler has reservation history.");
+            ThirdPartyHandlers = thirdpartyhandlers;
+            _context.ThirdPartyHandlers.Remove(ThirdPartyHandlers);
+            await _context.SaveChangesAsync();
 
             return RedirectToPage("./Index");
         }

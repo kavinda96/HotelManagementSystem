@@ -43,6 +43,21 @@ namespace RazorPagesMovie.Data
         private Guid? ActiveHotelId { get; set; }
         public bool RequiresPropertyScope => ScopeRequired;
 
+        public bool CanManageProperty { get; private set; }
+        private bool RateJob { get; set; }
+
+        internal async Task RequireRateTargetAsync(Guid tenantId, Guid hotelId, CancellationToken token)
+        {
+            if (ScopeRequired || ChangeTracker.Entries().Any())
+                throw new InvalidOperationException("Rate jobs require a fresh context.");
+            RequirePropertyScope();
+            if (!await Set<Hotel>().AnyAsync(h => h.Id == hotelId && h.TenantId == tenantId, token))
+                throw new InvalidOperationException("Unknown rate job target.");
+            ActiveTenantId = tenantId;
+            ActiveHotelId = hotelId;
+            RateJob = true;
+        }
+
         internal void RequirePropertyScope() => ScopeRequired = true;
 
         internal async Task<bool> ResolvePropertyScopeAsync(ClaimsPrincipal principal, CancellationToken cancellationToken)
@@ -62,6 +77,9 @@ namespace RazorPagesMovie.Data
 
             ActiveTenantId = memberships[0].TenantId;
             ActiveHotelId = memberships[0].HotelId;
+            var grant = memberships[0].HotelId.ToString("D");
+            CanManageProperty = await UserClaims.AsNoTracking().AnyAsync(c => c.UserId == userId &&
+                c.ClaimType == "hotel:manage" && c.ClaimValue == grant, cancellationToken);
             return true;
         }
 
@@ -86,9 +104,11 @@ namespace RazorPagesMovie.Data
                 (entry.State is EntityState.Added or EntityState.Modified or EntityState.Deleted) &&
                 (entry.Entity is Tenant or Hotel or HotelMembership || entry.Metadata.FindProperty("HotelId") != null)))
             {
-                if (!ActiveTenantId.HasValue || !ActiveHotelId.HasValue ||
-                    entry.Entity is not (RazorPagesMovie.Models.Reservations or RazorPagesMovie.Models.RoomReservationcs or
-                        Bill or RazorPagesMovie.Models.ReservationNotes))
+                var allowed = RateJob
+                    ? entry.Entity is Models.Room or Models.Food or Models.ExchangeRate
+                    : entry.Entity is Models.Reservations or Models.RoomReservationcs or Bill or Models.ReservationNotes ||
+                      CanManageProperty && entry.Entity is (Models.Room or Models.Food or Models.Beverage or Models.ThirdPartyHandlers or Models.SysPara);
+                if (!ActiveTenantId.HasValue || !ActiveHotelId.HasValue || !allowed)
                     throw new InvalidOperationException("This operation requires verified property scope.");
 
                 var tenant = entry.Property("TenantId");

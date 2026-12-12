@@ -51,7 +51,7 @@ public static class LocalDbAudit
     private const string CopyPrefix = "HotelPhase05Audit_";
 
     public static Task<IReadOnlyDictionary<string, long>> RunAsync(string source) =>
-        OnCopyAsync(source, ReadFindingsAsync);
+        OnCopyAsync(source, (target, _) => ReadFindingsAsync(target));
 
     public static Task<OwnershipRehearsalResult> RehearseAsync(string source, string[]? approvedIds = null)
     {
@@ -60,18 +60,22 @@ public static class LocalDbAudit
             ids.Any(id => string.IsNullOrWhiteSpace(id) || id.Length > 450 || id != id.Trim()) ||
             ids.Distinct(StringComparer.OrdinalIgnoreCase).Count() != ids.Length))
             throw new ArgumentException("Supply a nonempty list of distinct, exact Identity IDs.");
-        return OnCopyAsync(source, async target =>
+        return OnCopyAsync(source, async (target, restoreBaseline) =>
         {
             var findings = await ReadFindingsAsync(target);
             if (findings.Values.Any(count => count != 0))
                 return new OwnershipRehearsalResult(false, findings, null);
+            var before = await PropertyOwnershipRehearsal.RecoveryBaselineAsync(target);
             var ownership = await PropertyOwnershipRehearsal.RunAsync(target, ids);
+            var restored = await restoreBaseline();
+            if (!before.AsSpan().SequenceEqual(restored))
+                throw new InvalidOperationException("The recovery restore differs from the pre-migration baseline.");
             return new OwnershipRehearsalResult(true, findings, ownership.Counts, ownership.Links,
-                ownership.Members, ownership.RequiredScopes, ownership.UniqueKeys);
+                ownership.Members, ownership.RequiredScopes, ownership.UniqueKeys, RecoveryVerified: true);
         });
     }
 
-    private static async Task<T> OnCopyAsync<T>(string source, Func<SqlConnection, Task<T>> run)
+    private static async Task<T> OnCopyAsync<T>(string source, Func<SqlConnection, Func<Task<byte[]>>, Task<T>> run)
     {
         if (!Regex.IsMatch(source, @"\A[A-Za-z0-9_][A-Za-z0-9_-]{0,127}\z") ||
             source.StartsWith(CopyPrefix, StringComparison.OrdinalIgnoreCase))
@@ -92,7 +96,6 @@ public static class LocalDbAudit
         var copy = CopyPrefix + Guid.NewGuid().ToString("N");
         var folder = Directory.CreateTempSubdirectory("hotel-phase05-");
         var backup = Path.Combine(folder.FullName, "source.bak");
-        var restoreAttempted = false;
         try
         {
             await using (var save = Command(control, $"BACKUP DATABASE [{source}] TO DISK = @path WITH COPY_ONLY, CHECKSUM;"))
@@ -101,33 +104,48 @@ public static class LocalDbAudit
                 await save.ExecuteNonQueryAsync();
             }
 
-            var moves = await ReadFileMovesAsync(control, backup, folder.FullName);
-            await using var restore = Command(control,
-                $"RESTORE DATABASE [{copy}] FROM DISK = @path WITH CHECKSUM, {string.Join(", ", moves)};");
-            AddBackupPath(restore, backup);
-            restoreAttempted = true;
-            await restore.ExecuteNonQueryAsync();
+            Task<byte[]> RestoreBaselineAsync() => WithRestoreAsync(control,
+                CopyPrefix + Guid.NewGuid().ToString("N"), backup, folder.CreateSubdirectory("recovery").FullName,
+                PropertyOwnershipRehearsal.RecoveryBaselineAsync);
 
-            await using var target = Connect(copy);
-            await target.OpenAsync();
-            return await run(target);
+            return await WithRestoreAsync(control, copy, backup, folder.FullName,
+                target => run(target, RestoreBaselineAsync));
         }
         finally
         {
             try
             {
-                if (restoreAttempted)
-                {
-                    await using var drop = Command(control, $"IF DB_ID(@copy) IS NOT NULL DROP DATABASE [{copy}];");
-                    drop.Parameters.Add("@copy", SqlDbType.NVarChar, 128).Value = copy;
-                    await drop.ExecuteNonQueryAsync();
-                }
                 folder.Delete(recursive: true);
             }
             catch (Exception error)
             {
                 throw new InvalidOperationException($"Temporary copy cleanup failed. Check database {copy} and folder {folder.FullName}.", error);
             }
+        }
+    }
+
+    private static async Task<T> WithRestoreAsync<T>(SqlConnection control, string name, string backup,
+        string folder, Func<SqlConnection, Task<T>> inspect)
+    {
+        if (!name.StartsWith(CopyPrefix, StringComparison.Ordinal) ||
+            !Guid.TryParseExact(name[CopyPrefix.Length..], "N", out _))
+            throw new InvalidOperationException("Expected a generated audit database name.");
+        var moves = await ReadFileMovesAsync(control, backup, folder);
+        await using var restore = Command(control,
+            $"RESTORE DATABASE [{name}] FROM DISK = @path WITH CHECKSUM, {string.Join(", ", moves)};");
+        AddBackupPath(restore, backup);
+        try
+        {
+            await restore.ExecuteNonQueryAsync();
+            await using var target = Connect(name);
+            await target.OpenAsync();
+            return await inspect(target);
+        }
+        finally
+        {
+            await using var drop = Command(control, $"IF DB_ID(@copy) IS NOT NULL DROP DATABASE [{name}];");
+            drop.Parameters.Add("@copy", SqlDbType.NVarChar, 128).Value = name;
+            await drop.ExecuteNonQueryAsync();
         }
     }
 

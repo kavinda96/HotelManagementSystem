@@ -329,6 +329,92 @@ public sealed class PropertyReservationScopeTests
             Assert.Equal("Other property guest", await database.Reservations.Where(row => row.Id == otherStay.Id)
                 .Select(row => row.CustomerName).SingleAsync());
 
+            if (!legacySchema)
+            {
+                foreach (var path in new[] { "/Rooms/Edit", "/ThirdParty/Delete", "/FoodData/Index",
+                             "/BeverageData/Create", "/PropertySettings" })
+                    await AssertDeniedAsync(member.Id, path);
+
+                var grant = new IdentityUserClaim<string>
+                {
+                    UserId = member.Id, ClaimType = "hotel:manage", ClaimValue = other.Id.ToString("D")
+                };
+                database.UserClaims.Add(grant);
+                await database.SaveChangesAsync();
+                await AssertDeniedAsync(member.Id, "/Rooms/Index");
+                grant.ClaimValue = first.Id.ToString("D");
+                var foreignDrink = new Beverage { BeverageName = "Other drink" };
+                Stamp(foreignDrink, other);
+                await database.SaveChangesAsync();
+
+                await RequestAsync(member.Id, "/Rooms/Edit", async (db, _, _) =>
+                {
+                    var edit = new RazorPagesMovie.Pages.Rooms.EditModel(db);
+                    Assert.IsType<NotFoundResult>(await edit.OnGetAsync(otherRoom.Id));
+                    edit.Room = new Room { Id = otherRoom.Id, RoomNo = "Denied" };
+                    Assert.IsType<NotFoundResult>(await edit.OnPostAsync());
+                    edit.Room = new Room { Id = firstRoom.Id, RoomNo = "102", BedsCount = 1, PriceUSD = 5 };
+                    Assert.IsType<RedirectToPageResult>(await edit.OnPostAsync());
+                });
+                await RequestAsync(member.Id, "/FoodData/Index", async (db, _, _) =>
+                {
+                    var list = new RazorPagesMovie.Pages.FoodData.IndexModel(db);
+                    await list.OnGetAsync();
+                    Assert.Equal(ownFood.Id, Assert.Single(list.Food).Id);
+                    Assert.IsType<NotFoundResult>(await new RazorPagesMovie.Pages.FoodData.DeleteModel(db)
+                        .OnPostAsync(otherFood.Id));
+                });
+                await RequestAsync(member.Id, "/BeverageData/Create", async (db, _, _) =>
+                {
+                    var create = new RazorPagesMovie.Pages.BeverageData.CreateModel(db)
+                        { Beverage = new Beverage { BeverageName = "Local drink" } };
+                    Assert.IsType<RedirectToPageResult>(await create.OnPostAsync());
+                    Assert.Equal("Local drink", (await db.Beverage.SingleAsync()).BeverageName);
+                    Assert.IsType<NotFoundResult>(await new RazorPagesMovie.Pages.BeverageData.DeleteModel(db)
+                        .OnPostAsync(foreignDrink.Id));
+                });
+                await RequestAsync(member.Id, "/ThirdParty/Delete", async (db, _, _) =>
+                {
+                    Assert.IsType<NotFoundResult>(await new RazorPagesMovie.Pages.ThirdParty.DeleteModel(db)
+                        .OnPostAsync(handler.Id));
+                });
+                var otherSetting = await database.SysPara.SingleAsync(row => row.Value == "Other property name");
+                await RequestAsync(member.Id, "/PropertySettings", async (db, _, _) =>
+                {
+                    var page = new RazorPagesMovie.Pages.PropertySettingsModel(db);
+                    Assert.IsType<PageResult>(await page.OnGetAsync());
+                    Assert.IsType<NotFoundResult>(await page.OnPostAsync(otherSetting.Id, "Denied"));
+                    Assert.IsType<RedirectToPageResult>(await page.OnPostAsync(Assert.Single(page.Settings).Id, "Updated"));
+                });
+                database.UserClaims.Remove(grant);
+                await database.SaveChangesAsync();
+                await AssertDeniedAsync(member.Id, "/PropertySettings");
+                Assert.Equal("Other property name", (await database.SysPara.AsNoTracking()
+                    .SingleAsync(row => row.Id == otherSetting.Id)).Value);
+
+                async Task RunRateAsync(Guid? tenantId, Guid? hotelId, string currency, decimal rate)
+                {
+                    await using var job = provider.CreateAsyncScope();
+                    var config = new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string, string?>
+                    {
+                        ["ExchangeRates:TenantId"] = tenantId?.ToString(),
+                        ["ExchangeRates:HotelId"] = hotelId?.ToString()
+                    }).Build();
+                    await new PropertyRateJob(job.ServiceProvider.GetRequiredService<RazorPagesMovieContext>(), config)
+                        .ApplyAsync(currency, rate);
+                }
+                await Assert.ThrowsAsync<InvalidOperationException>(() => RunRateAsync(null, null, "USD", 300));
+                await Assert.ThrowsAsync<InvalidOperationException>(() => RunRateAsync(secondTenant.Id, first.Id, "USD", 300));
+                await RunRateAsync(first.TenantId, first.Id, "USD", 300);
+                await RunRateAsync(first.TenantId, first.Id, "LKR", 0.005m);
+                Assert.Equal(1500m, (await database.Room.AsNoTracking().SingleAsync(r => r.Id == firstRoom.Id)).Price);
+                Assert.Equal(0.10m, (await database.Food.AsNoTracking().SingleAsync(r => r.Id == ownFood.Id)).PriceUSD);
+                Assert.Equal(0m, (await database.Food.AsNoTracking().SingleAsync(r => r.Id == otherFood.Id)).PriceUSD);
+                Assert.Equal("101", (await database.Room.AsNoTracking().SingleAsync(r => r.Id == otherRoom.Id)).RoomNo);
+                Assert.Equal(2, await database.ExchangeRate.CountAsync());
+                Assert.Equal(2, await database.ExchangeRate.CountAsync(r => EF.Property<Guid?>(r, "HotelId") == first.Id));
+            }
+
             database.Add(new HotelMembership
             {
                 UserId = member.Id, TenantId = tenant.Id, HotelId = other.Id, IsActive = true

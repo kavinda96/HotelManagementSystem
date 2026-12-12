@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -49,13 +49,12 @@ namespace RazorPagesMovie.Pages.BeverageData
                 return NotFound();
             }
 
-            var beverage = await _context.Beverage.FindAsync(id);
-            if (beverage != null)
-            {
-                Beverage = beverage;
-                _context.Beverage.Remove(Beverage);
-                await _context.SaveChangesAsync();
-            }
+            var beverage = await _context.Beverage.SingleOrDefaultAsync(row => row.Id == id);
+            if (beverage == null)
+                return NotFound();
+            Beverage = beverage;
+            _context.Beverage.Remove(Beverage);
+            await _context.SaveChangesAsync();
 
             return RedirectToPage("./Index");
         }

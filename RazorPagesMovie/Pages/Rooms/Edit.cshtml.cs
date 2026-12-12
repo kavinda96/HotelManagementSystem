@@ -1,4 +1,4 @@
-﻿using System;
+using System;
 using System.Collections.Generic;
 using System.Linq;
 using System.Threading.Tasks;
@@ -50,7 +50,10 @@ namespace RazorPagesMovie.Pages.Rooms
                 return Page();
             }
 
-            _context.Attach(Room).State = EntityState.Modified;
+            var current = await _context.Room.SingleOrDefaultAsync(row => row.Id == Room.Id);
+            if (current == null)
+                return NotFound();
+            _context.Entry(current).CurrentValues.SetValues(Room);
 
             try
             {

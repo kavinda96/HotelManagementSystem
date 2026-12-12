@@ -8,10 +8,20 @@ using RazorPagesMovie.Models;
 
 public sealed record OwnershipRehearsalResult(
     bool Completed, IReadOnlyDictionary<string, long> Audit, IReadOnlyDictionary<string, long>? ScopedRows,
-    int VerifiedPropertyLinks = 0, int VerifiedMemberships = 0, int RequiredScopeTables = 0, int VerifiedUniqueKeys = 0);
+    int VerifiedPropertyLinks = 0, int VerifiedMemberships = 0, int RequiredScopeTables = 0, int VerifiedUniqueKeys = 0, bool RecoveryVerified = false);
 
 internal static class PropertyOwnershipRehearsal
 {
+    internal static async Task<byte[]> RecoveryBaselineAsync(SqlConnection copy)
+    {
+        var options = new DbContextOptionsBuilder<RazorPagesMovieContext>().UseSqlServer(copy).Options;
+        await using var database = new RazorPagesMovieContext(options);
+        var migrations = await database.Database.GetAppliedMigrationsAsync();
+        var counts = await ReadCountsAsync(database);
+        var values = await ReadBookingAndLedgerFingerprintAsync(copy);
+        return System.Text.Json.JsonSerializer.SerializeToUtf8Bytes(new { migrations, counts, values });
+    }
+
     private const string InitialMigration = "20241029101952_InitialCreate";
     private const string OwnershipMigration = "20261211084606_AddPropertyOwnership";
 
