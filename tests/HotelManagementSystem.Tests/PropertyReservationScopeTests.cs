@@ -50,7 +50,18 @@ public sealed class PropertyReservationScopeTests
         try
         {
             if (legacySchema)
-                await database.GetService<IMigrator>().MigrateAsync("20261211084606_AddPropertyOwnership");
+            {
+                var migrator = database.GetService<IMigrator>();
+                await migrator.MigrateAsync("20261211084606_AddPropertyOwnership");
+                // Exercise old mismatched ledger rows without installing the later property FKs.
+                var ddl = migrator.GenerateScript("20261213010000_EnforcePropertyLinks",
+                    "20261213091722_CommercialInventory", MigrationsSqlGenerationOptions.NoTransactions);
+                foreach (var batch in System.Text.RegularExpressions.Regex.Split(ddl, @"(?m)^GO\s*$"))
+                {
+                    if (batch.Contains("-- Property links require")) break;
+                    if (!string.IsNullOrWhiteSpace(batch)) await database.Database.ExecuteSqlRawAsync(batch);
+                }
+            }
             else
                 await database.Database.MigrateAsync();
             var tenant = new Tenant { Code = "scope-test", Name = "Synthetic tenant" };
@@ -179,6 +190,35 @@ public sealed class PropertyReservationScopeTests
                 Assert.Equal(firstRoom.Id, Assert.Single(available).Id);
             });
 
+            var dates = ReservationBookingGuard.HotelToday().AddDays(21);
+            async Task<Guid?> TryHold()
+            {
+                Guid? result = null;
+                await RequestAsync(member.Id, "/Reserve/Create", async (db, _, _) =>
+                {
+                    result = await new RoomHolds(db).Acquire([firstRoom.Id], dates, dates.AddDays(2));
+                });
+                return result;
+            }
+            var contenders = await Task.WhenAll(TryHold(), TryHold());
+            var token = Assert.Single(contenders.Where(t => t.HasValue))!.Value;
+            await RequestAsync(member.Id, "/Reserve/Create", async (db, _, _) =>
+            {
+                Assert.Null(await new RoomHolds(db).Acquire([otherRoom.Id], dates, dates.AddDays(1)));
+                Assert.Empty(await new ReservationService(db).GetAvailableRooms(dates, dates.AddDays(1)));
+                Assert.Single(await new ReservationService(db).GetAvailableRooms(dates.AddDays(2), dates.AddDays(3)));
+                Assert.True(await ReservationBookingGuard.HasConflictAsync(db, [firstRoom.Id], dates, dates.AddDays(1)));
+                Assert.False(await new RoomHolds(db).Release(Guid.NewGuid()));
+            });
+            await database.Holds.Where(h => h.Token == token).ExecuteUpdateAsync(
+                setters => setters.SetProperty(h => h.ExpiresUtc, DateTime.UtcNow.AddMinutes(-1)));
+            await RequestAsync(member.Id, "/Reserve/Create", async (db, _, _) =>
+            {
+                Assert.Single(await new ReservationService(db).GetAvailableRooms(dates, dates.AddDays(1)));
+                await using var tx = await db.Database.BeginTransactionAsync();
+                Assert.Null(await new RoomHolds(db).Claim(token, [firstRoom.Id], dates, dates.AddDays(2)));
+            });
+
             await RequestAsync(member.Id, "/Reserve/Create", async (db, http, users) =>
             {
                 http.Request.Form = Http(member.Id, "/Reserve/Create", otherRoom.Id).Request.Form;
@@ -243,6 +283,12 @@ public sealed class PropertyReservationScopeTests
                 page.Reservations.Id = own.Id;
                 Assert.IsType<RedirectToPageResult>(await page.OnPostAsync());
                 Assert.Equal(50m, await db.RoomReservationcs.Where(r => r.Status == 1).Select(r => r.roomPrice).SingleAsync());
+                Assert.Equal(2, await db.Revisions.CountAsync());
+                Assert.All(await db.Revisions.ToListAsync(), revision =>
+                {
+                    Assert.Equal(member.Id, revision.Actor);
+                    Assert.DoesNotContain("Edited own guest", revision.Snapshot);
+                });
                 Assert.Equal("Edited own guest", await db.Reservations.Select(row => row.CustomerName).SingleAsync());
             });
 
@@ -459,7 +505,7 @@ public sealed class PropertyReservationScopeTests
             http.Request.RouteValues["page"] = path;
             http.Request.Form = new FormCollection(new Dictionary<string, StringValues>
             {
-                ["checkInDate"] = "2035-05-10", ["checkOutDate"] = "2035-05-12", [$"preview-USD-{roomId}"] = "50", ["SelectedRoomIds"] = roomId.ToString()
+                ["checkInDate"] = "2035-05-10", ["checkOutDate"] = "2035-05-12", [$"preview-USD-{roomId}"] = "100", ["SelectedRoomIds"] = roomId.ToString()
             });
             return http;
         }

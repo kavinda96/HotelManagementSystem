@@ -11,10 +11,14 @@
         output.textContent = !rooms.length || !(nights > 0) ? '' :
             cents.some(rate => !(rate > 0)) ? 'A room has no rate for this currency.' :
             rooms.length + ' room(s) × ' + nights + ' night(s) · ' + currency + ' ' +
-            (cents.reduce((sum, rate) => sum + rate, 0) * nights / 100).toFixed(2) +
+            (cents.reduce((sum, rate) => sum + rate, 0) / 100).toFixed(2) +
             ' estimated before discounts and agency adjustments';
     }
-    form.addEventListener('change', update);
+    form.addEventListener('change', event => {
+        if (['checkInDate', 'checkOutDate'].includes(event.target.id))
+            document.getElementById('availableRooms').replaceChildren();
+        update();
+    });
     document.addEventListener('DOMContentLoaded', () => {
         new MutationObserver(update).observe(document.getElementById('availableRooms'), {childList: true});
     });

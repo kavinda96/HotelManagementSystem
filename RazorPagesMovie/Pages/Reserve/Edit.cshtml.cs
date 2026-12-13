@@ -71,9 +71,11 @@ namespace RazorPagesMovie.Pages.Reserve
             var validDates = ReservationBookingGuard.TryReadDates(Request.Form["checkInDate"].ToString(),
                 Request.Form["checkOutDate"].ToString(), out var checkIn, out var checkOut);
             var validRooms = ReservationBookingGuard.TryReadRoomIds(Request.Form["SelectedRoomIds"].ToString(), out var roomIds);
+            if (validDates && (checkOut - checkIn).Days > 366)
+                ModelState.AddModelError(string.Empty, "Select a stay of up to 366 nights.");
             if (!validDates)
                 ModelState.AddModelError(string.Empty, "Check-out must be after check-in. Select valid dates.");
-            if (!validRooms)
+            if (!validRooms || roomIds.Count > 100)
                 ModelState.AddModelError(string.Empty, "Select one or more valid, distinct rooms.");
             if (validDates)
             {
@@ -119,7 +121,9 @@ namespace RazorPagesMovie.Pages.Reserve
                     ModelState.AddModelError(string.Empty, "Select USD or LKR with a positive nightly rate for every room.");
                     return Page();
                 }
-                if (!StayPricing.Matches(Request.Form, Reservations.SelectedCurrency, rates))
+                var book = new StayBook(_context);
+                var quote = await book.Quote(existing.Id, rates, checkIn, checkOut, Reservations.SelectedCurrency!);
+                if (!StayPricing.Matches(Request.Form, Reservations.SelectedCurrency, StayBook.Totals(quote)))
                 {
                     ModelState.AddModelError(string.Empty, "Rates changed. Check availability again and review the updated quote.");
                     return Page();
@@ -159,6 +163,7 @@ namespace RazorPagesMovie.Pages.Reserve
                     });
                 }
 
+                book.Record(existing, "Edit", quote);
                 await _context.SaveChangesAsync();
                 await transaction.CommitAsync();
                 return RedirectToPage("./Index");
@@ -203,6 +208,21 @@ namespace RazorPagesMovie.Pages.Reserve
                     return Content("<div class='alert alert-warning'>No rooms available for the selected dates.</div>", "text/html");
                 }
 
+                if ((parsedCheckOutDate - parsedCheckInDate).Days > 366)
+                    return Content("Select a stay of up to 366 nights.");
+                var book = new StayBook(_context);
+                foreach (var batch in availableRooms.Chunk(100))
+                {
+                    var usd = StayBook.Totals(await book.Quote(reservationId, batch.ToDictionary(r => r.Id, r => r.PriceUSD),
+                        parsedCheckInDate, parsedCheckOutDate, "USD"));
+                    var lkr = StayBook.Totals(await book.Quote(reservationId, batch.ToDictionary(r => r.Id, r => r.Price),
+                        parsedCheckInDate, parsedCheckOutDate, "LKR"));
+                    foreach (var room in batch)
+                    {
+                        room.PriceUSD = usd[room.Id];
+                        room.Price = lkr[room.Id];
+                    }
+                }
                 return Partial("_AvailableRoomsPartial", availableRooms);
             }
             else

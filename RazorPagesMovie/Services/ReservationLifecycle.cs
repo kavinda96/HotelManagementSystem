@@ -96,7 +96,9 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
                             if (assignments.Any(a => a.roomPrice <= 0))
                                 return "Review and save legacy room rates before approving early check-in.";
                             var nights = (arrival - today).Days;
-                            if (approvedNights != nights || approvedCharge != assignments.Sum(a => a.roomPrice) * nights)
+                            if ((departure - today).Days > 366) return "Early arrival exceeds 366 nights.";
+                            var added = await new StayBook(context).ForStay(reservation, assignments, today, arrival);
+                            if (approvedNights != nights || approvedCharge != added.Sum(a => a.Gross))
                                 return "The early arrival quote changed. Refresh and review the new charge.";
                             foreach (var assignment in assignments) assignment.CheckInDate = today;
                             reservation.CheckInDate = today;
@@ -114,6 +116,7 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
                 }
             }
 
+            await new StayBook(context).RecordCurrent(reservation, action.ToString());
             await context.SaveChangesAsync();
             await transaction.CommitAsync();
             return null;
@@ -148,9 +151,11 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
                     return "One or more rooms are booked for the requested dates.";
             }
 
+            if ((newCheckout - reservation.CheckInDate.Date).Days > 366) return "Maximum stay is 366 nights.";
             reservation.ExpectedCheckOutDate = newCheckout;
             foreach (var room in assignments)
                 room.CheckOutDate = newCheckout;
+            await new StayBook(context).RecordCurrent(reservation, "Change departure");
             await context.SaveChangesAsync();
             await transaction.CommitAsync();
             return null;
@@ -171,14 +176,14 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
         if (rooms.Count != roomIds.Count)
             return "One or more assigned rooms are missing.";
 
-        decimal charge = 0;
+        var charge = (await new StayBook(context).ForStay(reservation, assignments)).Sum(n => n.Gross);
         foreach (var assignment in assignments)
         {
             var room = rooms[assignment.RoomId];
             if (assignment.roomPrice == 0)
                 assignment.roomPrice = reservation.SelectedCurrency == "USD" ? room.PriceUSD : room.Price;
             if (assignment.roomPrice < 0) return "Review the invalid room rate before checkout.";
-            charge += StayPricing.Charge(assignment.roomPrice, assignment.CheckInDate, assignment.CheckOutDate);
+
         }
 
         var nights = (reservation.ExpectedCheckOutDate.Date - reservation.CheckInDate.Date).Days;

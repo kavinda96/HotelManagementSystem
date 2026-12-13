@@ -59,7 +59,7 @@ public sealed class SqlServerBookingTests
                 {
                     ["checkInDate"] = start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                     ["checkOutDate"] = end.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
-                    [$"preview-USD-{room.Id}"] = "65",
+                    [$"preview-USD-{room.Id}"] = "130",
                     ["SelectedRoomIds"] = room.Id.ToString(CultureInfo.InvariantCulture)
                 });
                 var page = new CreateModel(context, new ReservationService(context), users)

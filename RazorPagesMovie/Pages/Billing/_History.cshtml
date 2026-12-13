@@ -1,0 +1,30 @@
+@model List<RazorPagesMovie.Models.StayRevision>
+@using RazorPagesMovie.Services
+@if (Model.Count > 0)
+{
+    <details class="border rounded p-2 my-3">
+        <summary>Reservation history · @Model.Count revision(s)</summary>
+        @foreach (var entry in Model)
+        {
+            var stay = System.Text.Json.JsonSerializer.Deserialize<StaySnapshot>(entry.Snapshot)!;
+            <details class="mt-2">
+                <summary>@entry.RecordedUtc.ToString("yyyy-MM-dd HH:mm") UTC · @entry.Action · @stay.Currency @stay.Nights.Sum(n => n.Gross).ToString("N2") gross</summary>
+                <div>Staff ID @entry.Actor · @stay.Guests guest(s) · Discount @stay.Discount% · @(stay.Agency ? "Agency" : "Direct")</div>
+                <small>Changed fields @entry.Fields</small>
+                <div class="table-responsive">
+                    <table class="table table-sm">
+                        <thead><tr><th>Night</th><th>Room ID</th><th>Gross</th><th>Included tax</th><th>LKR per USD</th><th>Rate version</th></tr></thead>
+                        <tbody>
+                        @foreach (var n in stay.Nights)
+                        {
+                            <tr><td>@n.Date.ToString("yyyy-MM-dd")</td><td>@n.RoomId</td><td>@n.Gross.ToString("N2")</td>
+                            <td>@n.IncludedTax.ToString("N2") (@n.TaxPercent%)</td><td>@(n.LkrPerUsd?.ToString("0.######") ?? "Unavailable")</td>
+                            <td>@(n.SeasonId?.ToString() ?? "Standard")</td></tr>
+                        }
+                        </tbody>
+                    </table>
+                </div>
+            </details>
+        }
+    </details>
+}

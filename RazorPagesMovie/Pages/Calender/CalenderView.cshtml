@@ -50,7 +50,11 @@
                         var reservation = Model.ReservationLookup
                         .FirstOrDefault(r => r.RoomId == room.Id && r.CheckInDate.Date <= date && r.CheckOutDate.Date > date);
 
-                        if (reservation != null)
+                        if (reservation == null && Model.Holds.Any(h => h.RoomId == room.Id && h.Start <= date && date < h.End))
+                        {
+                            <td class="table-warning">Held</td>
+                        }
+                        else if (reservation != null)
                         {
                             // Determine the background color based on third-party handler or normal reservation
                             string colorClass = "yellow"; // Default color for normal reservations

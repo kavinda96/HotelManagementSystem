@@ -23,6 +23,7 @@ namespace RazorPagesMovie.Pages.Calender
 
         [BindProperty]
         public List<Room> Rooms { get; set; }
+        public List<RazorPagesMovie.Models.InventoryHold> Holds { get; set; } = [];
         public List<RoomReservationcs> Reservations { get; set; }
         public List<DateTime> DateRange { get; set; }
 
@@ -54,6 +55,7 @@ namespace RazorPagesMovie.Pages.Calender
             DateRange = Enumerable.Range(0, (EndDate - StartDate).Days + 1)
                 .Select(i => StartDate.AddDays(i)).ToList();
 
+            Holds = await new RoomHolds(_context).Active(StartDate, EndDate.AddDays(1)).ToListAsync();
             Rooms = await _context.Room.ToListAsync();
 
             var scoped = _context.RequiresPropertyScope;

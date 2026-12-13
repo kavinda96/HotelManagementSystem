@@ -53,6 +53,7 @@ namespace RazorPagesMovie.Pages.Billing
 
 
 
+        public List<StayRevision> History { get; set; } = [];
         public int ExtraNights { get; private set; }
         public decimal ExtraRoomCharge { get; private set; }
         public bool Manager => _context.CanManageProperty;
@@ -73,16 +74,19 @@ namespace RazorPagesMovie.Pages.Billing
                     return NotFound($"Reservation with ID {id} not found.");
                 }
 
+                History = await _context.Revisions.AsNoTracking().Where(r => r.ReservationId == id)
+                    .OrderByDescending(r => r.Id).ToListAsync();
                 if (Manager && Reservation.status == ReservationLifecycle.Booked && Reservation.validity == 1)
                 {
                     var today = ReservationBookingGuard.HotelToday();
                     ExtraNights = (Reservation.CheckInDate.Date - today).Days;
-                    if (ExtraNights > 0)
+                    if (ExtraNights > 0 && (Reservation.ExpectedCheckOutDate.Date - today).Days <= 366)
                     {
                         var rates = await _context.RoomReservationcs.Where(r => r.ResevationId == id && r.Status == 1)
-                            .Select(r => r.roomPrice).ToListAsync();
-                        if (rates.Count > 0 && rates.All(rate => rate > 0))
-                            ExtraRoomCharge = rates.Sum() * ExtraNights;
+                            .ToListAsync();
+                        if (rates.Count > 0 && rates.All(rate => rate.roomPrice > 0))
+                            ExtraRoomCharge = (await new StayBook(_context).ForStay(Reservation, rates,
+                                today, Reservation.CheckInDate.Date)).Sum(n => n.Gross);
                     }
                 }
 
@@ -224,6 +228,8 @@ namespace RazorPagesMovie.Pages.Billing
                 var error = await update(reservation);
                 if (error != null)
                     return error;
+                if (_context.Entry(reservation).Property(r => r.DiscountRate).OriginalValue != reservation.DiscountRate)
+                    await new StayBook(_context).RecordCurrent(reservation, "Discount");
                 await _context.SaveChangesAsync();
                 await transaction.CommitAsync();
                 return null;

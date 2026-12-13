@@ -38,6 +38,10 @@ namespace RazorPagesMovie.Data
         public DbSet<RazorPagesMovie.Models.ReservationNotes> ReservationNotes { get; set; } = default!;
 
         public DbSet<RoomChargeResult> RoomChargeResults { get; set; }
+        public DbSet<InventoryHold> Holds => Set<InventoryHold>();
+        public DbSet<Season> Seasons => Set<Season>();
+        public DbSet<StayRevision> Revisions => Set<StayRevision>();
+        public string Actor { get; internal set; } = "";
         private bool ScopeRequired { get; set; }
         internal Guid? ActiveTenantId { get; set; }
         internal Guid? ActiveHotelId { get; set; }
@@ -104,6 +108,8 @@ namespace RazorPagesMovie.Data
 
         private void ApplyPropertyScope()
         {
+            if (ChangeTracker.Entries<StayRevision>().Any(e => e.State is EntityState.Modified or EntityState.Deleted))
+                throw new InvalidOperationException("Stay revisions are append-only.");
             if (!ScopeRequired)
                 return;
 
@@ -113,11 +119,12 @@ namespace RazorPagesMovie.Data
             {
                 var allowed = RateJob
                     ? entry.Entity is Models.Room or Models.Food or Models.ExchangeRate
-                    : entry.Entity is (Models.Reservations or Models.RoomReservationcs) &&
+                    : entry.Entity is (Models.Reservations or Models.RoomReservationcs or StayRevision) &&
                       (Access & (StaffAccess.Manager | StaffAccess.Desk | StaffAccess.Cashier)) != 0 ||
+                      entry.Entity is InventoryHold && (Access & (StaffAccess.Manager | StaffAccess.Desk)) != 0 ||
                       entry.Entity is (Bill or Models.ReservationNotes) &&
                       (Access & (StaffAccess.Manager | StaffAccess.Cashier)) != 0 ||
-                      CanManageProperty && entry.Entity is (Models.Room or Models.Food or Models.Beverage or Models.ThirdPartyHandlers or Models.SysPara);
+                      CanManageProperty && entry.Entity is (Season or Models.Room or Models.Food or Models.Beverage or Models.ThirdPartyHandlers or Models.SysPara);
                 if (!ActiveTenantId.HasValue || !ActiveHotelId.HasValue || !allowed)
                     throw new InvalidOperationException("This operation requires verified property scope.");
 
@@ -144,6 +151,9 @@ namespace RazorPagesMovie.Data
         {
             base.OnModelCreating(modelBuilder);
             PropertyOwnershipModel.Configure(modelBuilder);
+            FilterPropertyRows<InventoryHold>(modelBuilder);
+            FilterPropertyRows<Season>(modelBuilder);
+            FilterPropertyRows<StayRevision>(modelBuilder);
             FilterPropertyRows<Room>(modelBuilder);
             FilterPropertyRows<Reservations>(modelBuilder);
             FilterPropertyRows<RoomReservationcs>(modelBuilder);
@@ -169,6 +179,7 @@ namespace RazorPagesMovie.Data
             var assigned = reservations.Where(reservation => RoomReservationcs.Any(room =>
                 room.ResevationId == reservation.Id && room.Status == 1));
             var occupied = ReservationBookingGuard.OccupiedRooms(this);
+            var held = new RoomHolds(this).Active(today, tomorrow);
             var reservedTonight = ReservationBookingGuard.OverlappingRooms(this, today, tomorrow);
 
             var stays = await assigned.GroupBy(_ => 1).Select(group => new
@@ -192,7 +203,7 @@ namespace RazorPagesMovie.Data
                 ActiveReservation = stays?.Active ?? 0,
                 TotalRooms = await Room.CountAsync(),
                 AvailableRoomCountToday = await Room.CountAsync(room => room.IsAvailable == 1 &&
-                    !reservedTonight.Any(stay => stay.RoomId == room.Id)),
+                    !held.Any(h => h.RoomId == room.Id) && !reservedTonight.Any(stay => stay.RoomId == room.Id)),
                 OccupiedRoomCountToday = await Room.CountAsync(room => occupied.Any(stay => stay.RoomId == room.Id)),
                 IntendedCheckinCountToday = stays?.Arrivals ?? 0,
                 IntendedCheckOutCountToday = stays?.Departures ?? 0,
