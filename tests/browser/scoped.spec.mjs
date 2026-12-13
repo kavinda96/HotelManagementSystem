@@ -6,11 +6,15 @@ async function login(page) {
   await page.goto('/Identity/Account/Login');
   await expect(page.locator('.navbar-brand')).toHaveText('KEEPER');
   await expect(page).toHaveTitle(/ - KEEPER$/);
+  await signIn(page);
+  await expect(page).toHaveURL(/\/Homepage\/?$/i);
+}
+
+async function signIn(page) {
   await page.locator('#Input_Email').fill('smoke-admin@example.invalid');
   await page.locator('#Input_Password').fill(process.env.HOTEL_BROWSER_ADMIN_PASSWORD);
   await page.locator('#login-submit').click();
   await authenticate(page);
-  await expect(page).toHaveURL(/\/Homepage\/?$/i);
 }
 
 test('hotel clock, branding and admin links follow the active property', async ({ browser }) => {
@@ -76,6 +80,18 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await expect(page.locator('main')).toContainText('Scoped Guest');
   await expect(page.locator('main')).toContainText('VISIBLE-101');
   const billingUrl = page.url();
+  await page.clock.install();
+  await page.goto('/Reserve');
+  await page.clock.fastForward(11 * 60 * 1000);
+  await row.getByRole('link', { name: 'Billing' }).click();
+  await expect(page).toHaveURL(billingUrl);
+  await page.goto('/Reserve');
+  await page.context().clearCookies();
+  await row.getByRole('link', { name: 'Billing' }).click();
+  await expect(page).toHaveURL(/Account\/Login\?/i);
+  await signIn(page);
+  await expect(page).toHaveURL(billingUrl);
+  await expect(page.locator('main')).toContainText('Scoped Guest');
   await page.goto('/PropertySettings');
   await page.getByRole('button', { name: 'Retire rate' }).click();
   await expect(page.getByRole('button', { name: 'Retire rate' })).toHaveCount(0);

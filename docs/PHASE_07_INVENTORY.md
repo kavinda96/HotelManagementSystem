@@ -33,3 +33,13 @@ Room-night included tax is gross × percentage / (100 + percentage), rounded awa
 ## Acceptance
 
 Run the Windows workflow on disposable LocalDB. Check competing holds, expiry, same-day turnover, out-of-property room IDs, rate changes after confirmation, FX and tax snapshots, invalid early arrival amounts, and duplicate checkout. Check a four-night stay crossing New Year. Confirm the nightly sum equals the posted room charge before discounts and that retired rates still appear in the booking history.
+
+### Staff sessions
+
+The default sliding sign-in and session timeout is 60 minutes. Set
+`StaffSession__IdleMinutes` (1–1440) before startup to change it. Authenticated
+requests renew the session. Typing alone does not renew the server cookie.
+An unattended tab leaves the guest screen without logging out other tabs.
+After expiry, opening Billing from All Reservations requires sign-in and MFA
+and returns to the selected invoice. Never replay a payment or finalization
+request after signing in. Check the saved invoice first.

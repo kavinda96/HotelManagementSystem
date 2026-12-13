@@ -74,6 +74,7 @@ namespace RazorPagesMovie.Areas.Identity.Pages.Account
 
         public async Task<IActionResult> OnPostAsync(string returnUrl = null)
         {
+            ReturnUrl = returnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : Url.Content("~/Homepage");
             if (!ModelState.IsValid)
             {
                 return Page();
@@ -94,7 +95,7 @@ namespace RazorPagesMovie.Areas.Identity.Pages.Account
             if (result.Succeeded)
             {
                 _logger.LogInformation("User with ID '{UserId}' logged in with a recovery code.", user.Id);
-                return LocalRedirect(returnUrl ?? Url.Content("~/"));
+                return LocalRedirect(returnUrl);
             }
             if (result.IsLockedOut)
             {
