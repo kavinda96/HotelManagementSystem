@@ -1076,31 +1076,47 @@ else
             }).then((result) => {
                 if (result.isConfirmed) {
                     showLoader();
-                    // Proceed with AJAX call if confirmed
+                    const button = document.getElementById('finalizeBillBtn');
+                    if (button.disabled) { hideLoader(); return; }
+                    button.disabled = true;
+
+                    // A failed response can follow a successful commit. Only re-read the invoice.
+                    const checkStatus = (message) => Swal.fire({
+                        title: 'Check invoice status',
+                        text: message,
+                        icon: 'warning',
+                        confirmButtonText: 'Reload invoice',
+                        allowOutsideClick: false,
+                        allowEscapeKey: false
+                    }).then(() => window.location.replace('@Url.Page("/Billing/Index", new { id = Model.Reservation.Id })'));
+
                     $.ajax({
-                        url: '/Billing/Index?handler=BillFinalized', // Razor Page URL with the handler
+                        url: '@Url.Page("/Billing/Index", "BillFinalized")',
                         type: 'POST',
+                        dataType: 'json',
+                        timeout: 30000,
                         data: {
-                            __RequestVerificationToken: $('input[name="__RequestVerificationToken"]').val(), // CSRF Token
-                            ReservationId: '@Model.Reservation.Id' // Send reservation ID if required
+                            __RequestVerificationToken: $('input[name="__RequestVerificationToken"]').val(),
+                            ReservationId: '@Model.Reservation.Id'
                         },
                         success: function (response) {
-                            if (response.success) {
-
-                                Swal.fire(
-                                    'Finalized!',
-                                    'The bill has been finalized.',
-                                    'success'
-                                ).then(() => {
-                                    window.location.href = '/Billing?id=@Model.Reservation.Id';  // Redirect to another page
-                                });
+                            if (response?.success === true) {
+                                Swal.fire('Finalized!', 'The bill has been finalized.', 'success')
+                                    .then(() => window.location.replace('@Url.Page("/Billing/Index", new { id = Model.Reservation.Id })'));
                             } else {
-                                Swal.fire('Error!', 'Failed to finalize the bill.', 'error');
+                                checkStatus(response?.message || 'The server did not confirm finalization.');
                             }
                         },
-                        error: function (xhr, status, error) {
-                            console.error('Error finalizing the bill:', error);
-                            Swal.fire('Error!', 'An error occurred. Please try again.', 'error');
+                        error: function (xhr, status) {
+                            const reason = {
+                                400: 'The request was rejected. Refresh the page to renew the form.',
+                                401: 'Your session has expired. Sign in again.',
+                                403: 'Your account does not have access to finalize this invoice.',
+                                200: 'The response was unexpected. You may need to sign in again.'
+                            }[xhr.status] || (status === 'timeout' ? 'The request timed out.' :
+                                xhr.status ? 'Server error.' : 'The connection was interrupted.');
+                            const http = xhr.status ? ' (HTTP ' + xhr.status + ')' : '';
+                            checkStatus(reason + http + ' Reload to check the saved status before trying again.');
                         },
                         complete: hideLoader
                     });

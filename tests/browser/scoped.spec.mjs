@@ -99,4 +99,23 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await expect(page.locator('#invoiceTable')).toContainText('Checkout:Charges for 4 days stay');
   await expect(page.locator('main')).toContainText('USD 14.00 gross');
   await expect(page.locator('main')).toContainText('1.00 (10');
+
+  // Simulate a lost response after the scoped manager's transaction committed.
+  let attempts = 0;
+  await page.route('**/Billing*handler=BillFinalized*', async route => {
+    attempts++;
+    const result = await route.fetch();
+    expect(result.status()).toBe(200);
+    expect((await result.json()).success).toBe(true);
+    await route.abort('connectionreset');
+  });
+  await page.locator('#finalizeBillBtn').click();
+  await page.getByRole('button', { name: 'Yes, finalize it!' }).click();
+  await expect(page.getByText('Check invoice status', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Reload invoice' }).click();
+  await expect(page.getByText('Finalized Invoice', { exact: true }).first()).toBeVisible();
+  await expect(page.locator('#finalizeBillBtn')).toBeDisabled();
+  await expect(page.locator('#invoiceTable tr').filter({ hasText: 'Checkout:Charges for' })).toHaveCount(1);
+  await expect(page.locator('#invoiceTable tr').filter({ hasText: 'Grand Total' })).toContainText('14.00');
+  expect(attempts).toBe(1);
 });
