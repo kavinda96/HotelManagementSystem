@@ -1,5 +1,7 @@
 # Security architecture
 
+See [Phase 6 controls and acceptance checks](PHASE_06_SECURITY.md) for the current implementation. The assessment below describes the original baseline and target architecture.
+
 The current application is single-property. `Program.cs` registers Identity and cookie auth; administration requires `Admin`, beverage maintenance and ordinary front-desk paths require authentication, and billing uses server prices and note attribution. The broad authenticated operations surface, six-character password baseline, scaffolded account pages with inconsistent Identity types, and lack of scoped auditing remain production risks. Historical SMTP and exchange-rate credentials require owner review and rotation where genuine. The authoritative live configuration path is user secrets for development and managed secret storage in hosted environments.
 
 ## Authorization and trust

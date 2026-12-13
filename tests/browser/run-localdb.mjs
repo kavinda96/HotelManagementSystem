@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { readFileSync, readdirSync, cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { createServer } from 'node:net';
@@ -54,7 +54,7 @@ try {
   cpSync(fileURLToPath(new URL('../../global.json', import.meta.url)), join(work, 'global.json'));
   cpSync(source, app, {
     recursive: true,
-    filter: path => !['bin', 'obj', 'appsettings.Development.json'].includes(basename(path)),
+    filter: path => !['bin', 'obj', 'App_Data', 'appsettings.Development.json'].includes(basename(path)),
   });
   run('sqllocaldb', ['start', 'MSSQLLocalDB']);
   run('dotnet', ['build']);
@@ -75,6 +75,22 @@ try {
   });
   if (result.error) throw result.error;
   process.exitCode = result.status ?? 1;
+  if (result.status === 0) {
+    const directory = join(app, 'App_Data', 'audit');
+    const lines = readdirSync(directory).filter(name => name.endsWith('.jsonl'))
+      .flatMap(name => readFileSync(join(directory, name), 'utf8').trim().split(/\r?\n/));
+    const forbidden = [browserEnv.HOTEL_BROWSER_ADMIN_PASSWORD, browserEnv.HOTEL_BROWSER_STAFF_PASSWORD,
+      'smoke-admin@example.invalid', 'Browser Cancellation Guest'];
+    if (lines.some(line => forbidden.some(value => line.includes(value))))
+      throw new Error('Audit redaction failed.');
+    const events = lines.map(line => JSON.parse(line));
+    const change = events.find(e => e.action === 'pending.Added' && e.resource.startsWith('Reservations/')
+      && e.actor && (!scoped || (e.tenant && e.hotel)));
+    if (!change || !['request', 'handler', 'save.completed', 'response'].every(action =>
+      events.some(e => e.correlation === change.correlation && e.action === action)))
+      throw new Error('Missing correlated reservation audit events.');
+    console.log('Reservation audit correlation and redaction passed.');
+  }
 } catch (error) {
   console.error(error.message);
   process.exitCode = 1;

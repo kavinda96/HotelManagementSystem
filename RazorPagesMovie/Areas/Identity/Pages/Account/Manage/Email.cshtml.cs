@@ -19,13 +19,13 @@ namespace RazorPagesMovie.Areas.Identity.Pages.Account.Manage
     [Authorize]
     public class EmailModel : PageModel
     {
-        private readonly UserManager<IdentityUser> _userManager;
-        private readonly SignInManager<IdentityUser> _signInManager;
+        private readonly UserManager<RazorPagesMovie.Models.ApplicationUser> _userManager;
+        private readonly SignInManager<RazorPagesMovie.Models.ApplicationUser> _signInManager;
         private readonly IEmailSender _emailSender;
 
         public EmailModel(
-            UserManager<IdentityUser> userManager,
-            SignInManager<IdentityUser> signInManager,
+            UserManager<RazorPagesMovie.Models.ApplicationUser> userManager,
+            SignInManager<RazorPagesMovie.Models.ApplicationUser> signInManager,
             IEmailSender emailSender)
         {
             _userManager = userManager;
@@ -75,7 +75,7 @@ namespace RazorPagesMovie.Areas.Identity.Pages.Account.Manage
             public string NewEmail { get; set; }
         }
 
-        private async Task LoadAsync(IdentityUser user)
+        private async Task LoadAsync(RazorPagesMovie.Models.ApplicationUser user)
         {
             var email = await _userManager.GetEmailAsync(user);
             Email = email;

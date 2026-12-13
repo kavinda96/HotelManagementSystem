@@ -131,7 +131,10 @@ namespace RazorPagesMovie.Areas.Identity.Pages.Account
 
                 if (result.Succeeded)
                 {
-                    _logger.LogInformation("User created a new account with password.");
+                    var grant = await _userManager.AddClaimAsync(user,
+                        new System.Security.Claims.Claim("legacy:desk", "true"));
+                    if (!grant.Succeeded)
+                        return StatusCode(500, "Account created without access. Review staff permissions.");
 
                     return RedirectToPage("/UserManagement/Index", new { area = "" });
                 }

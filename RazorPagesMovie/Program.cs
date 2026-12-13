@@ -23,11 +23,21 @@ if (useScopedReservations)
 
 // Add services to the container.
 builder.Services.AddRazorPages(options =>
-    options.Conventions.AuthorizeFolder("/BeverageData"));
+{
+    options.Conventions.AuthorizeFolder("/");
+    options.Conventions.AllowAnonymousToPage("/Error");
+}).AddMvcOptions(o => o.Filters.Add(new StaffAuthorization()));
+builder.Services.Configure<SecurityStampValidatorOptions>(o =>
+{
+    o.ValidationInterval = TimeSpan.Zero;
+    o.OnRefreshingPrincipal = StaffPrincipalFactory.Refresh;
+});
 
 // Add DbContext with SQL Server configuration
-builder.Services.AddDbContext<RazorPagesMovieContext>(options =>
-    options.UseSqlServer(
+builder.Services.AddHttpContextAccessor();
+builder.Services.AddScoped<SecurityAudit>();
+builder.Services.AddDbContext<RazorPagesMovieContext>((services, options) =>
+    options.AddInterceptors(services.GetRequiredService<SecurityAudit>()).UseSqlServer(
         builder.Configuration.GetConnectionString("RazorPagesMovieContext")
         ?? throw new InvalidOperationException("Connection string 'RazorPagesMovieContext' not found.")));
 
@@ -59,9 +69,10 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
     options.Password.RequireLowercase = true;
     options.Password.RequireUppercase = true;
     options.Password.RequireNonAlphanumeric = false;
-    options.Password.RequiredLength = 6;
+    options.Password.RequiredLength = 12;
 })
 .AddEntityFrameworkStores<RazorPagesMovieContext>()
+.AddClaimsPrincipalFactory<StaffPrincipalFactory>()
 .AddDefaultTokenProviders();
 
 // Configure cookie authentication for Identity
@@ -121,6 +132,12 @@ app.UseRouting();
 
 app.UseSession(); // Enable session management
 app.UseAuthentication();  // Enable authentication
+app.Use(async (HttpContext http, RequestDelegate next) =>
+{
+    if (http.GetRouteValue("page") == null) await next(http);
+    else await http.RequestServices.GetRequiredService<SecurityAudit>().Track(http,
+        http.RequestServices.GetRequiredService<RazorPagesMovieContext>(), next);
+});
 app.UseAuthorization();   // Enable authorization
 app.Use(async (context, next) =>
 {
@@ -129,8 +146,8 @@ app.Use(async (context, next) =>
     await next();
 });
 
-if (useScopedReservations)
-    app.UseWhen(context => context.Request.Path != "/", branch => branch.UseMiddleware<PropertyReservationScopeMiddleware>());
+app.UseWhen(c => c.GetRouteValue("page") is string page && page != "/Error",
+    branch => branch.UseMiddleware<PropertyReservationScopeMiddleware>(useScopedReservations));
 
 // Redirect to homepage on root access
 app.MapGet("/", context =>

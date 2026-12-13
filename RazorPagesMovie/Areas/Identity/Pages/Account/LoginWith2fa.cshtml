@@ -1,6 +1,7 @@
 ﻿@page
 @model LoginWith2faModel
 @{
+    Layout = "/Areas/Identity/Pages/Account/_FactorLayout.cshtml";
     ViewData["Title"] = "Two-factor authentication";
 }
 
@@ -17,12 +18,6 @@
                 <label asp-for="Input.TwoFactorCode" class="form-label"></label>
                 <span asp-validation-for="Input.TwoFactorCode" class="text-danger"></span>
             </div>
-            <div class="checkbox mb-3">
-                <label asp-for="Input.RememberMachine" class="form-label">
-                    <input asp-for="Input.RememberMachine" />
-                    @Html.DisplayNameFor(m => m.Input.RememberMachine)
-                </label>
-            </div>
             <div>
                 <button type="submit" class="w-100 btn btn-lg btn-primary">Log in</button>
             </div>
@@ -33,7 +28,3 @@
     Don't have access to your authenticator device? You can
     <a id="recovery-code-login" asp-page="./LoginWithRecoveryCode" asp-route-returnUrl="@Model.ReturnUrl">log in with a recovery code</a>.
 </p>
-
-@section Scripts {
-    <partial name="_ValidationScriptsPartial" />
-}

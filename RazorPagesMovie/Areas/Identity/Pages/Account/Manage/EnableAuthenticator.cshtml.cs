@@ -20,19 +20,21 @@ namespace RazorPagesMovie.Areas.Identity.Pages.Account.Manage
     [Authorize]
     public class EnableAuthenticatorModel : PageModel
     {
-        private readonly UserManager<IdentityUser> _userManager;
+        private readonly UserManager<RazorPagesMovie.Models.ApplicationUser> _userManager;
         private readonly ILogger<EnableAuthenticatorModel> _logger;
+        private readonly SignInManager<Models.ApplicationUser> _signIn;
         private readonly UrlEncoder _urlEncoder;
 
         private const string AuthenticatorUriFormat = "otpauth://totp/{0}:{1}?secret={2}&issuer={0}&digits=6";
 
         public EnableAuthenticatorModel(
-            UserManager<IdentityUser> userManager,
+            UserManager<RazorPagesMovie.Models.ApplicationUser> userManager,
             ILogger<EnableAuthenticatorModel> logger,
-            UrlEncoder urlEncoder)
+            SignInManager<Models.ApplicationUser> signIn, UrlEncoder urlEncoder)
         {
             _userManager = userManager;
             _logger = logger;
+            _signIn = signIn;
             _urlEncoder = urlEncoder;
         }
 
@@ -89,6 +91,7 @@ namespace RazorPagesMovie.Areas.Identity.Pages.Account.Manage
         public async Task<IActionResult> OnGetAsync()
         {
             var user = await _userManager.GetUserAsync(User);
+            if (user?.TwoFactorEnabled == true) return Forbid();
             if (user == null)
             {
                 return NotFound($"Unable to load user with ID '{_userManager.GetUserId(User)}'.");
@@ -102,6 +105,7 @@ namespace RazorPagesMovie.Areas.Identity.Pages.Account.Manage
         public async Task<IActionResult> OnPostAsync()
         {
             var user = await _userManager.GetUserAsync(User);
+            if (user?.TwoFactorEnabled == true) return Forbid();
             if (user == null)
             {
                 return NotFound($"Unable to load user with ID '{_userManager.GetUserId(User)}'.");
@@ -126,7 +130,8 @@ namespace RazorPagesMovie.Areas.Identity.Pages.Account.Manage
                 return Page();
             }
 
-            await _userManager.SetTwoFactorEnabledAsync(user, true);
+            if (!(await _userManager.SetTwoFactorEnabledAsync(user, true)).Succeeded)
+                return StatusCode(409);
             var userId = await _userManager.GetUserIdAsync(user);
             _logger.LogInformation("User with ID '{UserId}' has enabled 2FA with an authenticator app.", userId);
 
@@ -136,6 +141,7 @@ namespace RazorPagesMovie.Areas.Identity.Pages.Account.Manage
             {
                 var recoveryCodes = await _userManager.GenerateNewTwoFactorRecoveryCodesAsync(user, 10);
                 RecoveryCodes = recoveryCodes.ToArray();
+                await _signIn.RefreshSignInAsync(user);
                 return RedirectToPage("./ShowRecoveryCodes");
             }
             else
@@ -144,13 +150,15 @@ namespace RazorPagesMovie.Areas.Identity.Pages.Account.Manage
             }
         }
 
-        private async Task LoadSharedKeyAndQrCodeUriAsync(IdentityUser user)
+        private async Task LoadSharedKeyAndQrCodeUriAsync(RazorPagesMovie.Models.ApplicationUser user)
         {
             // Load the authenticator key & QR code URI to display on the form
             var unformattedKey = await _userManager.GetAuthenticatorKeyAsync(user);
             if (string.IsNullOrEmpty(unformattedKey))
             {
-                await _userManager.ResetAuthenticatorKeyAsync(user);
+                if (!(await _userManager.ResetAuthenticatorKeyAsync(user)).Succeeded)
+                    throw new InvalidOperationException("Authenticator setup failed.");
+                await _signIn.RefreshSignInAsync(user);
                 unformattedKey = await _userManager.GetAuthenticatorKeyAsync(user);
             }
 

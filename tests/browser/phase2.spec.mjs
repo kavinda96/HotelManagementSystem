@@ -1,3 +1,4 @@
+import { authenticate } from './authenticator.mjs';
 import { fillReservation as fillRoom } from './booking.mjs';
 import { expect, test } from '@playwright/test';
 
@@ -15,6 +16,13 @@ async function login(page, email, password) {
   await page.locator('#Input_Email').fill(email);
   await page.locator('#Input_Password').fill(password);
   await page.locator('#login-submit').click();
+  if (email !== adminEmail) {
+    await expect(page).toHaveURL(/\/Reserve\/?$/i);
+    for (const path of ['/Billing', '/Rooms', '/PropertySettings', '/Finalized'])
+      expect((await page.request.get(path, { maxRedirects: 0 })).status()).toBe(403);
+    return;
+  }
+  await authenticate(page);
   await expect(page).toHaveURL(/\/Homepage\/?$/i);
   await expect(page.getByRole('heading', { name: /Hotel Management Dashboard/ })).toBeVisible();
 }

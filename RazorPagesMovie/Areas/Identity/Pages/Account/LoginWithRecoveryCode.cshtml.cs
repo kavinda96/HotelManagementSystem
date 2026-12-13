@@ -14,13 +14,13 @@ namespace RazorPagesMovie.Areas.Identity.Pages.Account
 {
     public class LoginWithRecoveryCodeModel : PageModel
     {
-        private readonly SignInManager<IdentityUser> _signInManager;
-        private readonly UserManager<IdentityUser> _userManager;
+        private readonly SignInManager<RazorPagesMovie.Models.ApplicationUser> _signInManager;
+        private readonly UserManager<RazorPagesMovie.Models.ApplicationUser> _userManager;
         private readonly ILogger<LoginWithRecoveryCodeModel> _logger;
 
         public LoginWithRecoveryCodeModel(
-            SignInManager<IdentityUser> signInManager,
-            UserManager<IdentityUser> userManager,
+            SignInManager<RazorPagesMovie.Models.ApplicationUser> signInManager,
+            UserManager<RazorPagesMovie.Models.ApplicationUser> userManager,
             ILogger<LoginWithRecoveryCodeModel> logger)
         {
             _signInManager = signInManager;
@@ -64,7 +64,7 @@ namespace RazorPagesMovie.Areas.Identity.Pages.Account
             var user = await _signInManager.GetTwoFactorAuthenticationUserAsync();
             if (user == null)
             {
-                throw new InvalidOperationException($"Unable to load two-factor authentication user.");
+                return RedirectToPage("./Login");
             }
 
             ReturnUrl = returnUrl;
@@ -82,7 +82,7 @@ namespace RazorPagesMovie.Areas.Identity.Pages.Account
             var user = await _signInManager.GetTwoFactorAuthenticationUserAsync();
             if (user == null)
             {
-                throw new InvalidOperationException($"Unable to load two-factor authentication user.");
+                return RedirectToPage("./Login");
             }
 
             var recoveryCode = Input.RecoveryCode.Replace(" ", string.Empty);

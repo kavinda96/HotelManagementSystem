@@ -13,12 +13,12 @@ namespace RazorPagesMovie.Areas.Identity.Pages.Account.Manage
 {
     public class SetPasswordModel : PageModel
     {
-        private readonly UserManager<IdentityUser> _userManager;
-        private readonly SignInManager<IdentityUser> _signInManager;
+        private readonly UserManager<RazorPagesMovie.Models.ApplicationUser> _userManager;
+        private readonly SignInManager<RazorPagesMovie.Models.ApplicationUser> _signInManager;
 
         public SetPasswordModel(
-            UserManager<IdentityUser> userManager,
-            SignInManager<IdentityUser> signInManager)
+            UserManager<RazorPagesMovie.Models.ApplicationUser> userManager,
+            SignInManager<RazorPagesMovie.Models.ApplicationUser> signInManager)
         {
             _userManager = userManager;
             _signInManager = signInManager;

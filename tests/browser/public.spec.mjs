@@ -9,3 +9,11 @@ test('anonymous visitors are redirected from protected routes', async ({ page })
     expect(destination.searchParams.get('ReturnUrl')).toBe(path);
   }
 });
+
+test('expired MFA challenges return to login without disclosing account state', async ({ request }) => {
+  for (const challenge of ['LoginWith2fa', 'LoginWithRecoveryCode']) {
+    const response = await request.get('/Identity/Account/' + challenge, { maxRedirects: 0 });
+    expect(response.status()).toBe(302);
+    expect(new URL(response.headers().location, response.url()).pathname).toBe('/Identity/Account/Login');
+  }
+});

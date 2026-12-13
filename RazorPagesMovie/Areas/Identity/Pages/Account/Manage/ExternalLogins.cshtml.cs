@@ -18,14 +18,14 @@ namespace RazorPagesMovie.Areas.Identity.Pages.Account.Manage
     [Authorize]
     public class ExternalLoginsModel : PageModel
     {
-        private readonly UserManager<IdentityUser> _userManager;
-        private readonly SignInManager<IdentityUser> _signInManager;
-        private readonly IUserStore<IdentityUser> _userStore;
+        private readonly UserManager<RazorPagesMovie.Models.ApplicationUser> _userManager;
+        private readonly SignInManager<RazorPagesMovie.Models.ApplicationUser> _signInManager;
+        private readonly IUserStore<RazorPagesMovie.Models.ApplicationUser> _userStore;
 
         public ExternalLoginsModel(
-            UserManager<IdentityUser> userManager,
-            SignInManager<IdentityUser> signInManager,
-            IUserStore<IdentityUser> userStore)
+            UserManager<RazorPagesMovie.Models.ApplicationUser> userManager,
+            SignInManager<RazorPagesMovie.Models.ApplicationUser> signInManager,
+            IUserStore<RazorPagesMovie.Models.ApplicationUser> userStore)
         {
             _userManager = userManager;
             _signInManager = signInManager;
@@ -71,7 +71,7 @@ namespace RazorPagesMovie.Areas.Identity.Pages.Account.Manage
                 .ToList();
 
             string passwordHash = null;
-            if (_userStore is IUserPasswordStore<IdentityUser> userPasswordStore)
+            if (_userStore is IUserPasswordStore<RazorPagesMovie.Models.ApplicationUser> userPasswordStore)
             {
                 passwordHash = await userPasswordStore.GetPasswordHashAsync(user, HttpContext.RequestAborted);
             }

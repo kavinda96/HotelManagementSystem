@@ -1,0 +1,32 @@
+@{
+    Layout = null;
+}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width,initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>@ViewData["Title"] - KEEPER</title>
+    <style>
+        * { box-sizing: border-box }
+        body { margin: 0; background: #f3f6f5; color: #173035; font: 1rem/1.55 system-ui, sans-serif }
+        main { width: min(92%, 31rem); margin: 6vh auto; padding: clamp(1rem, 5vw, 2rem); background: white; border: 1px solid #dae3df; border-radius: 1rem }
+        header { color: #176857; letter-spacing: .18em; font-size: .85rem; font-weight: 750 }
+        h1, h3 { font-size: 1.5rem; line-height: 1.25 }
+        a { color: #006655 }
+        input, button, kbd { font: inherit; padding: .75rem; border-radius: .4rem; width: 100%; margin: .5rem 0 }
+        input { border: 1px solid #668481 }
+        button { background: #106454; color: white; border: none; cursor: pointer; font-weight: 650 }
+        code, kbd { font: 1rem/2 monospace; background: #eef5f2; overflow-wrap: anywhere }
+        kbd { display: block }
+        .validation-summary-errors, .field-validation-error { color: #a22525 }
+    </style>
+</head>
+<body>
+<main>
+    <header>KEEPER</header>
+    @RenderBody()
+</main>
+</body>
+</html>
