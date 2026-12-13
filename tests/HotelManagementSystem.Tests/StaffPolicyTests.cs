@@ -22,6 +22,7 @@ public class StaffPolicyTests
         Assert.Equal(allow, StaffPolicy.Allows(StaffPolicy.Grants([claim]), page));
 
     [Theory]
+    [InlineData("OnPostEarlyCheckInAsync")]
     [InlineData("OnPostDiscountAsync")]
     [InlineData("OnPostDeletedddAsync")]
     [InlineData("OnPostSendEmailWithPDF")]

@@ -54,9 +54,26 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   }
   const hotelDate = days => new Date(Date.now() + (330 + days * 1440) * 60000).toISOString().slice(0, 10);
   await fillReservation(page, 'Scoped Guest', hotelDate(3), hotelDate(4), 'VISIBLE-101');
+  await expect(page.locator('#stayQuote')).toContainText('USD 1.00');
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   const row = page.locator('#reservationGrid tr').filter({ hasText: 'Scoped Guest' });
   await row.getByRole('link', { name: 'Billing' }).click();
   await expect(page.locator('main')).toContainText('Scoped Guest');
   await expect(page.locator('main')).toContainText('VISIBLE-101');
+  await page.locator('#checkinBtn').click();
+  await page.getByRole('button', { name: 'Yes, proceed!', exact: true }).click();
+  await expect(page.locator('main')).toContainText('Arrival is booked for');
+  const approve = page.getByRole('button', { name: 'Approve early check-in' });
+  const form = approve.locator('..');
+  const action = await form.getAttribute('action');
+  const post = await form.evaluate(f => Object.fromEntries(new FormData(f)));
+  const changed = await page.request.post(action, { form: { ...post, extra: '0' } });
+  expect(await changed.text()).toContain('early arrival quote changed');
+  page.once('dialog', dialog => dialog.accept());
+  await approve.click();
+  await expect(page.locator('#invoiceTable')).toContainText('Manager early arrival');
+  await expect(approve).toHaveCount(0);
+  await page.locator('#checkOutBtn').click();
+  await page.getByRole('button', { name: 'Yes, proceed!', exact: true }).click();
+  await expect(page.locator('#invoiceTable')).toContainText('Checkout:Charges for 4 days stay');
 });

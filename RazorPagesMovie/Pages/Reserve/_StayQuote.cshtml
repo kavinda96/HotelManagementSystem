@@ -1,0 +1,22 @@
+<output id="stayQuote" class="d-block mb-2 fw-bold" aria-live="polite"></output>
+<script>
+(() => {
+    const output = document.getElementById('stayQuote');
+    const form = output.closest('form');
+    function update() {
+        const currency = form.querySelector('[name="Reservations.SelectedCurrency"]').value;
+        const nights = (Date.parse(form.elements.checkOutDate.value) - Date.parse(form.elements.checkInDate.value)) / 86400000;
+        const rooms = [...form.querySelectorAll('[name="SelectedRoomIds"]:checked')];
+        const cents = rooms.map(r => Math.round(Number(r.dataset[currency.toLowerCase()]) * 100));
+        output.textContent = !rooms.length || !(nights > 0) ? '' :
+            cents.some(rate => !(rate > 0)) ? 'A room has no rate for this currency.' :
+            rooms.length + ' room(s) × ' + nights + ' night(s) · ' + currency + ' ' +
+            (cents.reduce((sum, rate) => sum + rate, 0) * nights / 100).toFixed(2) +
+            ' estimated before discounts and agency adjustments';
+    }
+    form.addEventListener('change', update);
+    document.addEventListener('DOMContentLoaded', () => {
+        new MutationObserver(update).observe(document.getElementById('availableRooms'), {childList: true});
+    });
+})();
+</script>

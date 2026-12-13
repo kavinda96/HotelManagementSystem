@@ -44,7 +44,7 @@ public static class StaffPolicy
         "OnPostAsync" or "OnPostAddAdditionalChargesAsync" or "OnPostAddNoteAsync" or
         "OnPostCheckInAsync" or "OnPostCheckOutAsync" or "OnPostBillFinalizedAsync"
             => (access & (StaffAccess.Manager | StaffAccess.Cashier)) != 0,
-        "OnPostDeletedddAsync" or "OnPostDiscountAsync" or "OnPostEditCheckoutDateAsync" or
+        "OnPostEarlyCheckInAsync" or "OnPostDeletedddAsync" or "OnPostDiscountAsync" or "OnPostEditCheckoutDateAsync" or
         "OnPostSendEmailWithPDF" => access.HasFlag(StaffAccess.Manager),
         _ => false
     };

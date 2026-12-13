@@ -81,6 +81,19 @@ namespace RazorPagesMovie.Pages.Reserve
                 }
 
                 // Construct a new entity rather than accepting server-controlled fields from the form.
+                var rates = rooms.ToDictionary(r => r.Id, r => StayPricing.Rate(r, Reservations.SelectedCurrency));
+                if (rates.Values.Any(rate => rate <= 0))
+                {
+                    ModelState.AddModelError(string.Empty, "Select USD or LKR with a positive nightly rate for every room.");
+                    return Page();
+                }
+                if (!StayPricing.Matches(Request.Form, Reservations.SelectedCurrency, rates))
+                {
+                    ModelState.AddModelError(string.Empty, "Rates changed. Check availability again and review the updated quote.");
+                    return Page();
+                }
+
+
                 var reservation = new Reservations
                 {
                     CustomerName = Reservations.CustomerName,
@@ -111,6 +124,7 @@ namespace RazorPagesMovie.Pages.Reserve
                     {
                         ResevationId = reservation.Id,
                         RoomId = roomId,
+                        roomPrice = rates[roomId],
                         CheckInDate = checkIn,
                         CheckOutDate = checkOut,
                         Status = 1
