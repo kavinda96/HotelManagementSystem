@@ -191,6 +191,22 @@ public sealed class PropertyReservationScopeTests
             });
 
             var dates = ReservationBookingGuard.HotelToday().AddDays(21);
+            var foreignHold = Guid.NewGuid();
+            Stamp(new InventoryHold { Actor = member.Id, Token = foreignHold, RoomId = otherRoom.Id,
+                Start = dates, End = dates.AddDays(1), ExpiresUtc = DateTime.UtcNow.AddMinutes(10) }, other);
+            var foreignSeason = new Season { RoomId = otherRoom.Id, USD = 10, LKR = 3000,
+                Start = dates, End = dates.AddDays(1) };
+            Stamp(foreignSeason, other);
+            Stamp(new StayRevision { ReservationId = otherStay.Id, Snapshot = "{}", Action = "Create",
+                RecordedUtc = DateTime.UtcNow, Actor = outsider.Id }, other);
+            await database.SaveChangesAsync();
+            await RequestAsync(member.Id, "/Reserve/Create", async (db, _, _) =>
+            {
+                Assert.Empty(await db.Holds.ToListAsync());
+                Assert.Empty(await db.Seasons.ToListAsync());
+                Assert.Empty(await db.Revisions.ToListAsync());
+                Assert.False(await new RoomHolds(db).Release(foreignHold));
+            });
             async Task<Guid?> TryHold()
             {
                 Guid? result = null;
@@ -201,7 +217,7 @@ public sealed class PropertyReservationScopeTests
                 return result;
             }
             var contenders = await Task.WhenAll(TryHold(), TryHold());
-            var token = Assert.Single(contenders.Where(t => t.HasValue))!.Value;
+            var token = Assert.Single(contenders, t => t.HasValue)!.Value;
             await RequestAsync(member.Id, "/Reserve/Create", async (db, _, _) =>
             {
                 Assert.Null(await new RoomHolds(db).Acquire([otherRoom.Id], dates, dates.AddDays(1)));
@@ -442,6 +458,8 @@ public sealed class PropertyReservationScopeTests
                 {
                     var page = new RazorPagesMovie.Pages.PropertySettingsModel(db);
                     Assert.IsType<PageResult>(await page.OnGetAsync());
+                    Assert.IsType<NotFoundResult>(await page.OnPostRetireAsync(foreignSeason.Id));
+                    Assert.IsType<NotFoundResult>(await page.OnPostSeasonAsync(otherRoom.Id, dates, dates.AddDays(1), 50, 15000, 0));
                     Assert.IsType<NotFoundResult>(await page.OnPostAsync(otherSetting.Id, "Denied"));
                     Assert.IsType<RedirectToPageResult>(await page.OnPostAsync(Assert.Single(page.Settings).Id, "Updated"));
                 });

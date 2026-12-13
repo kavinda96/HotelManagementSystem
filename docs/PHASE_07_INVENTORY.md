@@ -1,20 +1,35 @@
-# Phase 7 · Reservation pricing and arrival review
+# Phase 7 · Reservation inventory and pricing
 
-## First increment
+## Development database upgrade
 
-Check availability, select rooms and review the estimated gross total in USD or LKR. Confirmation compares each displayed rate with the server rate inside the serializable booking transaction. A stale preview requires a fresh availability search. A preview does not reserve inventory.
+Use a disposable copy first. Stop writers, retain the application version and a verified backup, and confirm the selected database belongs to this development environment. Never run the following against production. From RazorPagesMovie, use the .NET 10 SDK and the existing local user secrets.
 
-Each active room assignment stores one positive nightly rate in roomPrice. All nights use the same rate, including extensions. The checkout date is excluded. Edits retain the original currency and the rate of each retained room. Newly selected rooms use the current property rate. Edits retire previous assignments. Discounts apply to the combined room charge at checkout, rounded to two decimals away from zero. Existing agency billing rules still apply.
+```powershell
+dotnet tool restore
+dotnet ef dbcontext info
+dotnet ef migrations script 20261213010000_EnforcePropertyLinks 20261213091722_CommercialInventory
+```
 
-There is no schema migration. Older zero-rate assignments have no historical quote. Checkout retains the previous catalog fallback for them. Review and save valid rates before early arrival. New zero-rate bookings are rejected. Review complimentary stays separately before rollout.
+Review the SQL and verify the destination before applying the migration to a Phase 6 development copy.
 
-## Acceptance checks
+```powershell
+dotnet ef database update 20261213091722_CommercialInventory
+```
 
-- Change a room price after booking. Edit guest details, check out and confirm that the quoted rate survives. Verify a stale preview is rejected.
-- Book 30 December through 3 January and confirm four nights. A following reservation can arrive on departure day. A room still occupied blocks physical check-in.
-- Attempt normal check-in before arrival. The message shows the arrival date. Only a manager can approve the earlier date. Review the number of added nights and gross amount before confirming. The server rechecks the amount, booking conflicts, physical occupancy and hotel scope. Check the bill history and correlated handler audit.
-- Run the Windows workflow for disposable SQL Server concurrency, scoped access and browser coverage. Keep existing data backups. Avoid using a previous app version to check out new bookings because it ignores the locked rate.
+The migration adds Holds, Seasons and Revisions, scoped keys, indexes and checks. It does not rewrite bookings. Blue Sky startup rejects pending migrations. Rehearse restoration on an independent copy and compare historical bookings, bills and room assignments. Restore the matched backup and previous release to roll back. A down migration would discard commercial history and is blocked.
 
-## Remaining roadmap
+## Staff workflow
 
-Expiring inventory holds, independently versioned nightly prices, tax and FX snapshots and a complete amendment history remain open. The first increment uses the existing Colombo business date. Do not onboard properties in other time zones until the booking clock is property-specific.
+1. In Property Settings, a manager selects a room and an interval from the first night up to, but excluding, departure. Set gross USD and LKR prices and the tax percentage already included. Retire the old rate before replacing overlapping dates.
+2. On Create Reservation, check availability and select rooms. The estimate uses the selected currency. An optional hold reserves inventory for ten minutes. Only its creator with the matching token can release or convert it. Keep the form open. If lost, a hold stops blocking automatically at expiry. An expired row is retained. A hold does not guarantee the price.
+3. Confirmation rechecks room totals, scope and conflicts under serializable isolation. A stale total requires another search. The booking stores individual nights with the rate version, gross amount, included tax and latest available USD to LKR reference. Both prices are set explicitly. Missing FX stays unknown. Standard prices have zero configured tax. No tax is added on top.
+4. Changes preserve locked room and date pairs. Added nights use the active seasonal rate or the retained room's base rate. Newly selected rooms use their current base rates. The original currency stays fixed. New quotes support positive base prices, up to 100 rooms and 366 nights. A manager can approve an earlier arrival after reviewing extra nights and gross charges. The server validates inventory, occupancy and the amount again.
+5. Open Billing → Reservation history to inspect successive commercial snapshots. Times are UTC. The hotel business date still uses Colombo time. The history captures creation, edits, date changes, discounts, early arrival, check-in, checkout, cancellation and finalization. Personal details are recorded only as changed field names. Staff identifiers are sensitive. Restrict and retain these records under the property's approved policy.
+
+## Accounting and limitations
+
+Room-night included tax is gross × percentage / (100 + percentage), rounded away from zero to two decimals. These are pre-discount figures. Checkout discounts apply once to the combined room amount. Agency rules remain in effect. Fiscal reporting and post-discount tax allocation belong to Phase 8. Earlier reservations have no reconstructed history. Preserve an existing positive legacy assignment rate and review zero-rate legacy assignments before checkout. Do not downgrade the running application after accepting new bookings.
+
+## Acceptance
+
+Run the Windows workflow on disposable LocalDB. Check competing holds, expiry, same-day turnover, out-of-property room IDs, rate changes after confirmation, FX and tax snapshots, invalid early arrival amounts, and duplicate checkout. Check a four-night stay crossing New Year. Confirm the nightly sum equals the posted room charge before discounts and that retired rates still appear in the booking history.
