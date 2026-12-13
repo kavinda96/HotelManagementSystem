@@ -1,6 +1,7 @@
 ﻿@page
 @model LoginWith2faModel
 @{
+    Layout = "/Areas/Identity/Pages/Account/_FactorLayout.cshtml";
     ViewData["Title"] = "Two-factor authentication";
 }
 
@@ -27,7 +28,3 @@
     Don't have access to your authenticator device? You can
     <a id="recovery-code-login" asp-page="./LoginWithRecoveryCode" asp-route-returnUrl="@Model.ReturnUrl">log in with a recovery code</a>.
 </p>
-
-@section Scripts {
-    <partial name="_ValidationScriptsPartial" />
-}
