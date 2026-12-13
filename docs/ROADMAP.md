@@ -11,6 +11,7 @@ Build in order. Begin each phase from its verified baseline and use its evidence
 | 05 | Multi-tenancy and database foundation | Audited additive migration and recovery rehearsal; scoped keys, backfill and isolation tests pass. |
 | 06 | Security, authorization and audit | Deny-by-default permissions, MFA for privileged accounts, audit trails and negative access tests. |
 | 07 | Commercial reservation and inventory | Quotes, room-night pricing, amendments, holds and same-day turnover preserve inventory under concurrent requests. |
+| 07B | [Room types and numbered rooms](PHASE_07B_ROOM_TYPES.md) | Book by type or number against shared inventory, assign before check-in and prove migration, pricing, isolation and concurrency safety. |
 | 08 | Financial engine, folios, currencies, tax and night audit | Historical prices reproduce; ledger, reversal, reconciliation and rollover scenarios balance. |
 | 09 | Premium management UI and design system | Incremental React and TypeScript screens meet accessibility and workflow parity with Razor Pages. |
 | 10 | Hotel configuration and onboarding | Onboard two different synthetic properties without code changes and verify their rules remain isolated. |
