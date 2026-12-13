@@ -22,7 +22,7 @@
     };
 }
 <ul class="nav flex-column">
-    @foreach (var link in links.Where(item => item.Visible))
+    @foreach (var link in links.Where(item => item.Visible && RazorPagesMovie.Data.StaffPolicy.Allows(PropertyContext.Access, item.Page)))
     {
         var section = link.Page.Split('/')[1];
         var selected = (pagePath == link.Page || pagePath.StartsWith($"/{section}/", StringComparison.OrdinalIgnoreCase))

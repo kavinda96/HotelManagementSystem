@@ -51,15 +51,28 @@ public static class StaffPolicy
 }
 
 // Use the handler selected by Razor, never a client-supplied permission or handler name.
-public sealed class BillingAuthorization : IPageFilter
+public sealed class StaffAuthorization : IPageFilter
 {
     public void OnPageHandlerSelected(PageHandlerSelectedContext context) { }
     public void OnPageHandlerExecuted(PageHandlerExecutedContext context) { }
     public void OnPageHandlerExecuting(PageHandlerExecutingContext context)
     {
-        if (context.ActionDescriptor.ViewEnginePath != "/Billing/Index") return;
-        var db = context.HttpContext.RequestServices.GetRequiredService<RazorPagesMovieContext>();
-        if (!StaffPolicy.Billing(db.Access, context.HandlerMethod?.MethodInfo.Name))
-            context.Result = new StatusCodeResult(403);
+        var services = context.HttpContext.RequestServices;
+        var db = services.GetRequiredService<RazorPagesMovieContext>();
+        var method = context.HandlerMethod?.MethodInfo.Name;
+        var page = context.ActionDescriptor.ViewEnginePath;
+        var allowed = page switch
+        {
+            "/Billing/Index" => StaffPolicy.Billing(db.Access, method),
+            "/Reserve/Create" or "/Reserve/Edit" => method is "OnGetAsync" or "OnPostAsync" or "OnGetAvailableRoomsAsync",
+            "/Reserve/Delete" or "/PropertySettings" => method is "OnGetAsync" or "OnPostAsync",
+            "/Reserve/Index" or "/Finalized/Index" => method is "OnGetAsync" or "OnGetThirdPartyHandlerNameAsync",
+            "/Reserve/Details" or "/Homepage/Index" or "/Calender/CalenderView" => method == "OnGetAsync",
+            "/Availability/Index" => method == "OnGetAvailableRoomsAsync" ||
+                method == null && HttpMethods.IsGet(context.HttpContext.Request.Method),
+            _ => true // Identity, legacy provisioning and manager-only CRUD have separate page gates.
+        };
+        services.GetRequiredService<SecurityAudit>().Record(db, allowed ? "handler" : "handler.denied", method);
+        if (!allowed) context.Result = new StatusCodeResult(403);
     }
 }

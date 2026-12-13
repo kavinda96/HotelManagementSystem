@@ -26,8 +26,12 @@ builder.Services.AddRazorPages(options =>
 {
     options.Conventions.AuthorizeFolder("/");
     options.Conventions.AllowAnonymousToPage("/Error");
-}).AddMvcOptions(o => o.Filters.Add(new BillingAuthorization()));
-builder.Services.Configure<SecurityStampValidatorOptions>(o => o.ValidationInterval = TimeSpan.Zero);
+}).AddMvcOptions(o => o.Filters.Add(new StaffAuthorization()));
+builder.Services.Configure<SecurityStampValidatorOptions>(o =>
+{
+    o.ValidationInterval = TimeSpan.Zero;
+    o.OnRefreshingPrincipal = StaffPrincipalFactory.Refresh;
+});
 
 // Add DbContext with SQL Server configuration
 builder.Services.AddHttpContextAccessor();
@@ -68,6 +72,7 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
     options.Password.RequiredLength = 12;
 })
 .AddEntityFrameworkStores<RazorPagesMovieContext>()
+.AddClaimsPrincipalFactory<StaffPrincipalFactory>()
 .AddDefaultTokenProviders();
 
 // Configure cookie authentication for Identity

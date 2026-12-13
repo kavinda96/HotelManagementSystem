@@ -54,6 +54,16 @@ public sealed class SecurityAudit(IWebHostEnvironment environment, IHttpContextA
         InterceptionResult<int> result, CancellationToken cancellationToken = default)
         => ValueTask.FromResult(SavingChanges(data, result));
 
+    public override int SavedChanges(SaveChangesCompletedEventData data, int result)
+    {
+        if (data.Context is RazorPagesMovieContext db) Record(db, "save.completed", $"entries/{result}");
+        return result;
+    }
+
+    public override ValueTask<int> SavedChangesAsync(SaveChangesCompletedEventData data,
+        int result, CancellationToken cancellationToken = default)
+        => ValueTask.FromResult(SavedChanges(data, result));
+
     public async Task Track(HttpContext http, RazorPagesMovieContext db, RequestDelegate next)
     {
         http.Response.Headers.CacheControl = "no-store";

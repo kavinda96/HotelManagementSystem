@@ -42,3 +42,25 @@ public class StaffPolicyTests
         Assert.False(StaffPolicy.Privileged(StaffAccess.Desk));
     }
 }
+
+public class SessionEvidenceTests
+{
+    [Theory]
+    [InlineData("mfa", "same", true)]
+    [InlineData("pwd", "same", false)]
+    [InlineData("mfa", "different", false)]
+    public async Task RefreshPreservesMfaOnlyForSameVerifiedUser(string method, string id, bool expected)
+    {
+        var current = new System.Security.Claims.ClaimsIdentity("cookie");
+        current.AddClaim(new(System.Security.Claims.ClaimTypes.NameIdentifier, "same"));
+        current.AddClaim(new("amr", method));
+        var renewed = new System.Security.Claims.ClaimsIdentity("cookie");
+        renewed.AddClaim(new(System.Security.Claims.ClaimTypes.NameIdentifier, id));
+        await StaffPrincipalFactory.Refresh(new Microsoft.AspNetCore.Identity.SecurityStampRefreshingPrincipalContext
+        {
+            CurrentPrincipal = new(current),
+            NewPrincipal = new(renewed)
+        });
+        Assert.Equal(expected, renewed.HasClaim("amr", "mfa"));
+    }
+}
