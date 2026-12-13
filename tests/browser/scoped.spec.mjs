@@ -1,3 +1,4 @@
+import { authenticate } from './authenticator.mjs';
 import { expect, test } from '@playwright/test';
 import { fillReservation } from './booking.mjs';
 
@@ -8,6 +9,7 @@ async function login(page) {
   await page.locator('#Input_Email').fill('smoke-admin@example.invalid');
   await page.locator('#Input_Password').fill(process.env.HOTEL_BROWSER_ADMIN_PASSWORD);
   await page.locator('#login-submit').click();
+  await authenticate(page);
   await expect(page).toHaveURL(/\/Homepage\/?$/i);
 }
 

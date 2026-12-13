@@ -58,7 +58,7 @@ public sealed class PropertyReservationScopeTests
             await database.SaveChangesAsync();
             var first = new Hotel { TenantId = tenant.Id, Code = "first", Name = "First", TimeZoneId = "UTC" };
             var other = new Hotel { TenantId = tenant.Id, Code = "other", Name = "Other", TimeZoneId = "UTC" };
-            var member = new ApplicationUser { UserName = "first-member", SecondaryUserId = 1 };
+            var member = new ApplicationUser { TwoFactorEnabled = true, UserName = "first-member", SecondaryUserId = 1 };
             var outsider = new ApplicationUser { UserName = "outsider", SecondaryUserId = 2 };
             database.AddRange(first, other, member, outsider);
             await database.SaveChangesAsync();
@@ -104,6 +104,7 @@ public sealed class PropertyReservationScopeTests
                 var context = request.ServiceProvider.GetRequiredService<RazorPagesMovieContext>();
                 var users = request.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
                 var http = Http(userId, path, firstRoom.Id);
+                ((ClaimsIdentity)http.User.Identity!).AddClaim(new Claim("amr", "mfa"));
                 var called = false;
                 await new PropertyReservationScopeMiddleware(async _ =>
                 {
@@ -118,11 +119,20 @@ public sealed class PropertyReservationScopeTests
                 await using var context = new RazorPagesMovieContext(
                     new DbContextOptionsBuilder<RazorPagesMovieContext>().UseSqlServer(connection.ConnectionString).Options);
                 var http = Http(userId, path, firstRoom.Id);
+                http.Request.Method = "POST";
+                if (path != "/Billing/Index")
+                    ((ClaimsIdentity)http.User.Identity!).AddClaim(new Claim("amr", "mfa"));
                 await new PropertyReservationScopeMiddleware(_ => throw new InvalidOperationException("Request was admitted."))
                     .InvokeAsync(http, context);
                 Assert.Equal(StatusCodes.Status403Forbidden, http.Response.StatusCode);
             }
 
+            await AssertDeniedAsync(member.Id, "/Reserve/Index");
+            foreach (var grantType in new[] { "hotel:desk", "hotel:cashier", "hotel:finance" })
+                database.UserClaims.Add(new IdentityUserClaim<string>
+                    { UserId = member.Id, ClaimType = grantType, ClaimValue = first.Id.ToString("D") });
+            await database.SaveChangesAsync();
+            await AssertDeniedAsync(member.Id, "/Billing/Index"); // password alone
             await AssertDeniedAsync(outsider.Id, "/Reserve/Index");
             await AssertDeniedAsync("no-membership", "/Reserve/Index");
             var secondTenant = new Tenant { Code = "second", Name = "Second tenant" };

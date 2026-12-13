@@ -1,6 +1,7 @@
 ﻿@page
 @model ShowRecoveryCodesModel
 @{
+    Layout = null;
     ViewData["Title"] = "Recovery codes";
     ViewData["ActivePage"] = "TwoFactorAuthentication";
 }
@@ -23,3 +24,4 @@
         }
     </div>
 </div>
+<a asp-page="../Login">Sign in again with your authenticator</a>

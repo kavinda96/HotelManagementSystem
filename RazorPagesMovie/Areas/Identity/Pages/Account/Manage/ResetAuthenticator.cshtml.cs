@@ -13,13 +13,13 @@ namespace RazorPagesMovie.Areas.Identity.Pages.Account.Manage
 {
     public class ResetAuthenticatorModel : PageModel
     {
-        private readonly UserManager<IdentityUser> _userManager;
-        private readonly SignInManager<IdentityUser> _signInManager;
+        private readonly UserManager<RazorPagesMovie.Models.ApplicationUser> _userManager;
+        private readonly SignInManager<RazorPagesMovie.Models.ApplicationUser> _signInManager;
         private readonly ILogger<ResetAuthenticatorModel> _logger;
 
         public ResetAuthenticatorModel(
-            UserManager<IdentityUser> userManager,
-            SignInManager<IdentityUser> signInManager,
+            UserManager<RazorPagesMovie.Models.ApplicationUser> userManager,
+            SignInManager<RazorPagesMovie.Models.ApplicationUser> signInManager,
             ILogger<ResetAuthenticatorModel> logger)
         {
             _userManager = userManager;

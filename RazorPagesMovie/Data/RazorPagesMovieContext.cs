@@ -39,12 +39,13 @@ namespace RazorPagesMovie.Data
 
         public DbSet<RoomChargeResult> RoomChargeResults { get; set; }
         private bool ScopeRequired { get; set; }
-        private Guid? ActiveTenantId { get; set; }
-        private Guid? ActiveHotelId { get; set; }
+        internal Guid? ActiveTenantId { get; set; }
+        internal Guid? ActiveHotelId { get; set; }
         public bool RequiresPropertyScope => ScopeRequired;
 
         public string HotelTimeZoneId { get; private set; } = "Asia/Colombo";
-        public bool CanManageProperty { get; private set; }
+        public StaffAccess Access { get; internal set; }
+        public bool CanManageProperty => Access.HasFlag(StaffAccess.Manager);
         private bool RateJob { get; set; }
 
         internal async Task RequireRateTargetAsync(Guid tenantId, Guid hotelId, CancellationToken token)
@@ -82,8 +83,10 @@ namespace RazorPagesMovie.Data
             ActiveTenantId = memberships[0].TenantId;
             ActiveHotelId = memberships[0].HotelId;
             var grant = memberships[0].HotelId.ToString("D");
-            CanManageProperty = await UserClaims.AsNoTracking().AnyAsync(c => c.UserId == userId &&
-                c.ClaimType == "hotel:manage" && c.ClaimValue == grant, cancellationToken);
+            var grants = await UserClaims.AsNoTracking()
+                .Where(c => c.UserId == userId && c.ClaimValue == grant)
+                .Select(c => c.ClaimType!).ToListAsync(cancellationToken);
+            Access = StaffPolicy.Grants(grants);
             return true;
         }
 
@@ -110,7 +113,10 @@ namespace RazorPagesMovie.Data
             {
                 var allowed = RateJob
                     ? entry.Entity is Models.Room or Models.Food or Models.ExchangeRate
-                    : entry.Entity is Models.Reservations or Models.RoomReservationcs or Bill or Models.ReservationNotes ||
+                    : entry.Entity is (Models.Reservations or Models.RoomReservationcs) &&
+                      (Access & (StaffAccess.Manager | StaffAccess.Desk | StaffAccess.Cashier)) != 0 ||
+                      entry.Entity is (Bill or Models.ReservationNotes) &&
+                      (Access & (StaffAccess.Manager | StaffAccess.Cashier)) != 0 ||
                       CanManageProperty && entry.Entity is (Models.Room or Models.Food or Models.Beverage or Models.ThirdPartyHandlers or Models.SysPara);
                 if (!ActiveTenantId.HasValue || !ActiveHotelId.HasValue || !allowed)
                     throw new InvalidOperationException("This operation requires verified property scope.");

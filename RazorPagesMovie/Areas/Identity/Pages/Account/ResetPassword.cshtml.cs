@@ -16,9 +16,9 @@ namespace RazorPagesMovie.Areas.Identity.Pages.Account
 {
     public class ResetPasswordModel : PageModel
     {
-        private readonly UserManager<IdentityUser> _userManager;
+        private readonly UserManager<RazorPagesMovie.Models.ApplicationUser> _userManager;
 
-        public ResetPasswordModel(UserManager<IdentityUser> userManager)
+        public ResetPasswordModel(UserManager<RazorPagesMovie.Models.ApplicationUser> userManager)
         {
             _userManager = userManager;
         }

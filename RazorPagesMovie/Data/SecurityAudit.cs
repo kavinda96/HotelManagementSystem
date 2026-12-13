@@ -1,0 +1,69 @@
+using System.Security.Claims;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.EntityFrameworkCore.Diagnostics;
+
+namespace RazorPagesMovie.Data;
+
+// Only server-defined names and opaque identifiers. Never serialize entity values or request data.
+public sealed class SecurityAudit(IWebHostEnvironment environment, IHttpContextAccessor accessor)
+    : SaveChangesInterceptor
+{
+    private static readonly object Gate = new();
+    private readonly string directory = Path.Combine(environment.ContentRootPath, "App_Data", "audit");
+    private readonly string correlation = Guid.NewGuid().ToString("N");
+
+    public void Record(RazorPagesMovieContext db, string action, string? resource = null, int? status = null)
+    {
+        var http = accessor.HttpContext;
+        var now = DateTimeOffset.UtcNow;
+        var line = JsonSerializer.Serialize(new
+        {
+            utc = now, correlation, actor = http?.User.FindFirstValue(ClaimTypes.NameIdentifier),
+            tenant = db.ActiveTenantId, hotel = db.ActiveHotelId,
+            page = http?.GetRouteValue("page"), verb = http?.Request.Method, action, resource, status
+        });
+        lock (Gate)
+        {
+            Directory.CreateDirectory(directory);
+            File.AppendAllText(Path.Combine(directory, $"{now:yyyy-MM-dd}.jsonl"), line + Environment.NewLine);
+        }
+    }
+
+    private void Changes(DbContext? context)
+    {
+        if (context is not RazorPagesMovieContext db) return;
+        foreach (var entry in db.ChangeTracker.Entries().Where(e =>
+            e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted))
+        {
+            var key = entry.Metadata.FindPrimaryKey()?.Properties;
+            var id = key?.Count == 1 && key[0].Name == "Id" && !entry.Property("Id").IsTemporary
+                ? entry.Property("Id").CurrentValue : null;
+            var fields = string.Join(",", entry.Properties.Where(p => p.IsModified).Select(p => p.Metadata.Name));
+            Record(db, $"pending.{entry.State}", $"{entry.Metadata.ClrType.Name}/{id} [{fields}]");
+        }
+    }
+
+    public override InterceptionResult<int> SavingChanges(DbContextEventData data, InterceptionResult<int> result)
+    {
+        Changes(data.Context);
+        return result;
+    }
+
+    public override ValueTask<InterceptionResult<int>> SavingChangesAsync(DbContextEventData data,
+        InterceptionResult<int> result, CancellationToken cancellationToken = default)
+        => ValueTask.FromResult(SavingChanges(data, result));
+
+    public async Task Track(HttpContext http, RazorPagesMovieContext db, RequestDelegate next)
+    {
+        http.Response.Headers.CacheControl = "no-store";
+        Record(db, "request");
+        try { await next(http); }
+        catch
+        {
+            Record(db, "exception");
+            throw;
+        }
+        Record(db, "response", status: http.Response.StatusCode);
+    }
+}

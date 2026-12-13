@@ -1,6 +1,7 @@
 ﻿@page
 @model EnableAuthenticatorModel
 @{
+    Layout = null;
     ViewData["Title"] = "Configure authenticator app";
     ViewData["ActivePage"] = ManageNavPages.TwoFactorAuthentication;
 }
@@ -47,7 +48,3 @@
         </li>
     </ol>
 </div>
-
-@section Scripts {
-    <partial name="_ValidationScriptsPartial" />
-}
