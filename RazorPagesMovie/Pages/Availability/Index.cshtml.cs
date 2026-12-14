@@ -21,9 +21,12 @@ namespace RazorPagesMovie.Pages.Availability
         {
             if (ReservationBookingGuard.TryReadDates(checkInDate, checkOutDate, out var parsedCheckInDate, out var parsedCheckOutDate))
             {
-                var availableRooms = await _reservationService.GetAvailableRooms(parsedCheckInDate, parsedCheckOutDate);
+                if ((parsedCheckOutDate - parsedCheckInDate).Days > 366)
+                    return Content("Select a stay of up to 366 nights.");
+                var (availableRooms, offers) = await _reservationService.Preview(parsedCheckInDate, parsedCheckOutDate);
+                ViewData["LinkedOffers"] = offers;
 
-                if (availableRooms == null || !availableRooms.Any())
+                if (availableRooms.Count == 0 && offers.Count == 0)
                 {
                     return Content("<div class='alert alert-warning'>No rooms available for the selected dates.</div>", "text/html");
                 }

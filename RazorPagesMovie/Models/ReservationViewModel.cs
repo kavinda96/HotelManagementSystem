@@ -21,6 +21,7 @@ namespace RazorPagesMovie.Models
         public string? SelectedRooms { get; set; }
         public string? SelectedRoomsNos { get; set; }
         public long? MasterbillId { get; set; }
+        public bool Linked { get; set; }
         public int Status { get; set; }
         public decimal DiscountRate { get; set; }
         public bool IsThirdPartyBooking { get; set; }

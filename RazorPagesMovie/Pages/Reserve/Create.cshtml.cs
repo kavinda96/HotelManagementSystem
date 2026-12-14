@@ -214,26 +214,10 @@ namespace RazorPagesMovie.Pages.Reserve
         {
             if (ReservationBookingGuard.TryReadDates(checkInDate, checkOutDate, out var parsedCheckInDate, out var parsedCheckOutDate))
             {
-                var availableRooms = await _reservationService.GetAvailableRooms(parsedCheckInDate, parsedCheckOutDate);
-
-                availableRooms ??= [];
-
                 if ((parsedCheckOutDate - parsedCheckInDate).Days > 366)
                     return Content("Select a stay of up to 366 nights.");
-                var book = new StayBook(_context);
-                foreach (var batch in availableRooms.Chunk(100))
-                {
-                    var usd = StayBook.Totals(await book.Quote(0, batch.ToDictionary(r => r.Id, r => r.PriceUSD),
-                        parsedCheckInDate, parsedCheckOutDate, "USD"));
-                    var lkr = StayBook.Totals(await book.Quote(0, batch.ToDictionary(r => r.Id, r => r.Price),
-                        parsedCheckInDate, parsedCheckOutDate, "LKR"));
-                    foreach (var room in batch)
-                    {
-                        room.PriceUSD = usd[room.Id];
-                        room.Price = lkr[room.Id];
-                    }
-                }
-                ViewData["LinkedOffers"] = await new LinkedInventory(_context).Offers(parsedCheckInDate, parsedCheckOutDate, availableRooms);
+                var (availableRooms, offers) = await _reservationService.Preview(parsedCheckInDate, parsedCheckOutDate);
+                ViewData["LinkedOffers"] = offers;
                 return Partial("_AvailableRoomsPartial", availableRooms);
             }
             else

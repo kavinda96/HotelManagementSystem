@@ -96,7 +96,11 @@
                         </td>
 
                         <td>
-                            @if (item.Status == 0)
+                            @if (item.Status == 0 && item.Linked)
+                            {
+                                <span title="Use Billing for departure changes">Linked stay</span>
+                            }
+                            else if (item.Status == 0)
                             {
                                 <a asp-page="./Edit" asp-route-id="@item.Id" class="edit-button">
                                     <i class="fas fa-edit"></i>

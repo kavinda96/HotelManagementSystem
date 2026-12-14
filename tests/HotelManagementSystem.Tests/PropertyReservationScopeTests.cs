@@ -569,6 +569,58 @@ public sealed class PropertyReservationScopeTests
                 var bedRace = await Task.WhenAll(HoldSelection(bedOne, [dorm.Id], 4),
                     HoldSelection(null, [dorm.Id], 4));
                 Assert.Single(bedRace, t => t.HasValue);
+                // Exercise the real reservation writer on separate SQL connections as well as holds.
+                async Task<bool> Sell(Guid? selection, int[] roomIds, int offset, string total)
+                {
+                    bool saved = false;
+                    var arrival = dates.AddDays(offset);
+                    await RequestAsync(member.Id, "/Reserve/Create", async (db, http, users) =>
+                    {
+                        var fields = new Dictionary<string, StringValues>
+                        {
+                            ["checkInDate"] = arrival.ToString("yyyy-MM-dd"),
+                            ["checkOutDate"] = arrival.AddDays(1).ToString("yyyy-MM-dd")
+                        };
+                        if (selection is Guid offer)
+                        {
+                            fields["linkedOffer"] = offer.ToString();
+                            fields[$"members-{offer}"] = string.Join(",", roomIds);
+                            fields[$"offer-USD-{offer}"] = total;
+                        }
+                        else
+                        {
+                            fields["SelectedRoomIds"] = roomIds.Single().ToString();
+                            fields[$"preview-USD-{roomIds.Single()}"] = total;
+                        }
+                        http.Request.Form = new FormCollection(fields);
+                        var page = new CreateModel(db, new ReservationService(db), users)
+                        {
+                            PageContext = new PageContext { HttpContext = http },
+                            Reservations = Guest("Linked sale", arrival)
+                        };
+                        saved = await page.OnPostAsync() is RedirectToPageResult;
+                    });
+                    return saved;
+                }
+                Assert.False(await Sell(villa, [dorm.Id], 6, "50"));
+                Assert.False(await Sell(bedOne, [dorm.Id], 6, "0.01"));
+                Assert.Single(await Task.WhenAll(Sell(villa, [dorm.Id, single.Id], 6, "100"),
+                    Sell(null, [single.Id], 6, "50")), saved => saved);
+                Assert.Single(await Task.WhenAll(Sell(bedOne, [dorm.Id], 7, "10"),
+                    Sell(null, [dorm.Id], 7, "50")), saved => saved);
+                Assert.True(await Sell(bedOne, [dorm.Id], 8, "10"));
+                Assert.True(await Sell(bedTwo, [dorm.Id], 8, "10"));
+                Assert.False(await Sell(bedTwo, [dorm.Id], 8, "10"));
+                Assert.False(await Sell(villa, [dorm.Id, single.Id], 8, "100"));
+                await RequestAsync(member.Id, "/Reserve/Delete", async (db, _, _) =>
+                {
+                    var linked = await db.LinkedClaims.Where(c => c.ProductId == bedOne && c.ReservationId.HasValue)
+                        .Join(db.Reservations, c => c.ReservationId, s => (int?)s.Id, (c, s) => s)
+                        .SingleAsync(s => s.CheckInDate == dates.AddDays(8));
+                    Assert.Null(await new ReservationLifecycle(db).ApplyAsync(linked.Id, ReservationAction.Cancel));
+                });
+                Assert.True(await Sell(bedOne, [dorm.Id], 8, "10"));
+                Assert.False(await Sell(null, [dorm.Id], 8, "50"));
                 database.UserClaims.Remove(grant);
                 await database.SaveChangesAsync();
                 await AssertDeniedAsync(member.Id, "/PropertySettings");

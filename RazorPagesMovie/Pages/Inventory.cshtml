@@ -43,7 +43,7 @@
     {
         <form method="post" class="border-bottom py-2 d-flex justify-content-between align-items-center">
             <input type="hidden" name="id" value="@offer.Id" />
-            <div><strong>@offer.Name</strong> · @string.Join(", ", Model.Members.Where(m => m.ProductId == offer.Id).Select(m => Model.Units.GetValueOrDefault(m.UnitId)))
+            <div><strong>@offer.Name</strong> · @(offer.BedId is Guid bedId ? Model.BedLabels.GetValueOrDefault(bedId) : string.Join(", ", Model.Members.Where(m => m.ProductId == offer.Id).Select(m => Model.Units.GetValueOrDefault(m.UnitId))))
             @(offer.BedId == null ? " · Exclusive" : $" · USD {offer.USD} / LKR {offer.LKR}")</div>
             <button class="btn btn-outline-secondary" name="operation" value="retire">Close offer</button>
         </form>

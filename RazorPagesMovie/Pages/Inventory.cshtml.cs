@@ -13,6 +13,7 @@ public sealed class InventoryModel(RazorPagesMovieContext db) : PageModel
 {
     public List<InventoryProduct> Offers { get; private set; } = [];
     public List<InventoryBlock> Blocks { get; private set; } = [];
+    public Dictionary<Guid,string> BedLabels { get; private set; } = [];
     public Dictionary<Guid,string> Beds { get; private set; } = [];
     public Dictionary<Guid,string> Units { get; private set; } = [];
     public Dictionary<int,string?> Rooms { get; private set; } = [];
@@ -26,9 +27,11 @@ public sealed class InventoryModel(RazorPagesMovieContext db) : PageModel
             .ToDictionaryAsync(u => u.Id, u => u.Number);
         Offers = await db.InventoryProducts.Where(p => !p.Retired).OrderBy(p => p.Name).ToListAsync();
         Members = await db.ProductUnits.ToListAsync();
-        Beds = (await db.PhysicalBeds.OrderBy(b => b.Position).ToListAsync())
-            .Where(b => Units.ContainsKey(b.UnitId) && !Offers.Any(o => o.BedId == b.Id))
+        BedLabels = (await db.PhysicalBeds.OrderBy(b => b.Position).ToListAsync())
+            .Where(b => Units.ContainsKey(b.UnitId))
             .ToDictionary(b => b.Id, b => $"{Units[b.UnitId]} · Bed {b.Position}");
+        var published = Offers.Select(o => o.BedId).ToHashSet();
+        Beds = BedLabels.Where(b => !published.Contains(b.Key)).ToDictionary();
         Blocks = await db.InventoryBlocks.Where(b => b.ReleasedUtc == null).OrderBy(b => b.Start).ToListAsync();
     }
 
