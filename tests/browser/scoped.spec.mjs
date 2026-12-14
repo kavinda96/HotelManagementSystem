@@ -138,8 +138,26 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
 
 test('manager adds a batch and books the same inventory by type and number', async ({ page }) => {
   await login(page);
+  await page.goto('/Rooms');
+  await page.getByRole('link', { name: 'Manage room types' }).click();
+  const addType = async name => {
+    await page.getByLabel('New room type').fill(name);
+    await page.getByRole('button', { name: 'Add room type' }).click();
+  };
+  await addType('Garden Suite');
+  await expect(page.getByLabel('Rename Garden Suite')).toBeVisible();
+  await addType('garden suite');
+  await expect(page.locator('main')).toContainText('already exists');
+  const settings = page.locator('form:has([name="typeName"])').first();
+  const token = await settings.locator('[name="__RequestVerificationToken"]').inputValue();
+  const foreign = await page.request.post('/PropertySettings?handler=RoomType', {
+    form: { __RequestVerificationToken: token, code: 'private', typeName: 'Wrong hotel' }
+  });
+  expect(foreign.status()).toBe(404);
   await page.goto('/Rooms/Create');
-  await page.locator('#Room_RoomType').selectOption('3');
+  await expect(page.locator('#Room_RoomType option')).toHaveCount(2);
+  await expect(page.locator('#Room_RoomType')).not.toContainText('Hidden Lodge');
+  await page.locator('#Room_RoomType').selectOption({ label: 'Garden Suite' });
   await page.locator('#Room_RoomNo').fill('007, 008');
   await page.locator('#Room_Price').fill('30000');
   await page.locator('#Room_PriceUSD').fill('100');
@@ -147,7 +165,13 @@ test('manager adds a batch and books the same inventory by type and number', asy
   await page.getByRole('button', { name: 'Add rooms' }).click();
   await expect(page.locator('tbody')).toContainText('007');
   await expect(page.locator('tbody')).toContainText('008');
+  await page.goto('/PropertySettings');
+  await page.getByLabel('Rename Garden Suite').fill('Courtyard Suite');
+  await page.getByRole('button', { name: 'Rename', exact: true }).click();
+  await expect(page.getByLabel('Rename Courtyard Suite')).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Remove', exact: true })).toHaveCount(0);
   await page.goto('/Rooms/Create');
+  await page.locator('#Room_RoomType').selectOption({ label: 'Courtyard Suite' });
   await page.locator('#Room_RoomNo').fill('008, 009');
   await page.locator('#Room_Price').fill('30000');
   await page.locator('#Room_PriceUSD').fill('100');
@@ -158,6 +182,7 @@ test('manager adds a batch and books the same inventory by type and number', asy
   await fillReservation(page, 'Type Guest', day(20), day(22), '008');
   await expect(page.locator('#availableRooms')).not.toContainText('Room 009 -');
   const group = page.locator('[data-room-group]').filter({ hasText: 'Room 008 -' });
+  await expect(group).toContainText('Courtyard Suite');
   const count = group.locator('select');
   await expect(count).toHaveValue('1');
   await count.selectOption('2');

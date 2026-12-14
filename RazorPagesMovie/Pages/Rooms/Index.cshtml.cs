@@ -16,6 +16,7 @@ namespace RazorPagesMovie.Pages.Rooms
     public class IndexModel : PageModel
     {
         private readonly RazorPagesMovie.Data.RazorPagesMovieContext _context;
+        public Dictionary<string,string> Types { get; private set; } = [];
         public List<SelectListItem> RoomTypeNames { get; set; }
 
         public IndexModel(RazorPagesMovie.Data.RazorPagesMovieContext context)
@@ -39,7 +40,8 @@ namespace RazorPagesMovie.Pages.Rooms
 
         public async Task OnGetAsync()
         {
-            RoomTypeNames = RazorPagesMovie.Models.RoomTypeNames.Options
+            Types = await RazorPagesMovie.Models.RoomTypeNames.Load(_context);
+            RoomTypeNames = Types
                 .Select(t => new SelectListItem(t.Value, t.Key)).ToList();
             IQueryable<string> roomTypeQry = from m in _context.Room
                                             orderby m.RoomType

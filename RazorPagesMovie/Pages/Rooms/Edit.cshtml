@@ -1,5 +1,7 @@
 ﻿@page
 @model RazorPagesMovie.Pages.Rooms.EditModel
+@inject RazorPagesMovie.Data.RazorPagesMovieContext CatalogDatabase
+@{ var typeLabels = await RazorPagesMovie.Models.RoomTypeNames.Load(CatalogDatabase); }
 
 @{
     ViewData["Title"] = "Edit";
@@ -21,12 +23,14 @@
             </div>
             <div class="form-group">
                 <label asp-for="Room.RoomType" class="control-label"></label>
-                <select asp-for="Room.RoomType" class="form-select">
-                    @foreach (var type in RazorPagesMovie.Models.RoomTypeNames.Options)
+                <select asp-for="Room.RoomType" class="form-select" required>
+                    <option value="">Choose a room type</option>
+                    @foreach (var type in typeLabels)
                     {
                         <option value="@type.Key">@type.Value</option>
                     }
                 </select>
+                <a asp-page="/PropertySettings" asp-fragment="room-types">Manage room types</a>
                 <span asp-validation-for="Room.RoomType" class="text-danger"></span>
             </div>
             <div class="form-group">

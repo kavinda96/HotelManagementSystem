@@ -1,4 +1,6 @@
 @model IEnumerable<RazorPagesMovie.Models.Room>
+@inject RazorPagesMovie.Data.RazorPagesMovieContext CatalogDatabase
+@{ var typeLabels = await RazorPagesMovie.Models.RoomTypeNames.Load(CatalogDatabase); }
 @using RazorPagesMovie.Models
 @using System.Globalization
 
@@ -12,7 +14,7 @@ else
     @foreach (var group in Model.GroupBy(r => new { r.RoomType, r.PriceUSD, r.Price, r.BedsCount })
         .OrderBy(g => g.Key.RoomType).ThenBy(g => g.Key.PriceUSD))
     {
-        var type = RoomTypeNames.Display(group.Key.RoomType);
+        var type = RoomTypeNames.Display(typeLabels, group.Key.RoomType);
         var rooms = group.OrderBy(r => r.RoomNo).ToList();
         var count = rooms.Count(r => r.IsSelected);
         <fieldset class="border rounded p-3 mb-3" data-room-group>

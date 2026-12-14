@@ -38,13 +38,18 @@ namespace RazorPagesMovie.Pages.Rooms
             if (numbers.Length > 100 || numbers.Any(n => n.Length is 0 or > 32 || n.Any(char.IsControl)) ||
                 numbers.Distinct(StringComparer.OrdinalIgnoreCase).Count() != numbers.Length)
                 ModelState.AddModelError("Room.RoomNo", "Enter up to 100 distinct room numbers, each 1–32 characters.");
-            if (!RoomTypeNames.Options.ContainsKey(Room.RoomType ?? "") ||
+            if (
                 Room.Price <= 0 || Room.PriceUSD <= 0 || Room.BedsCount is null or <= 0 ||
                 Room.IsAvailable is not (0 or 1))
                 ModelState.AddModelError("", "Select a room type and availability, and enter positive rates and beds.");
             if (!ModelState.IsValid) return Page();
 
             await using var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+            if (!(await RoomTypeNames.Load(_context)).ContainsKey(Room.RoomType ?? ""))
+            {
+                ModelState.AddModelError("Room.RoomType", "Choose a room type from this property.");
+                return Page();
+            }
             var existing = await _context.Room.Select(r => r.RoomNo).ToListAsync();
             if (existing.Any(n => n != null && numbers.Contains(n.Trim(), StringComparer.OrdinalIgnoreCase)))
             {

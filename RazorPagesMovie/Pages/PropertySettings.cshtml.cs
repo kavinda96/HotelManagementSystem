@@ -61,9 +61,55 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
         return RedirectToPage();
     }
 
+    public Dictionary<string,string> Types { get; private set; } = [];
+
+    public async Task<IActionResult> OnPostRoomTypeAsync(string? code, string? typeName, bool remove = false)
+    {
+        if (!database.CanManageProperty) return Forbid();
+        try
+        {
+            await using var tx = await database.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+            var types = await RoomTypeNames.Load(database);
+            if (code != null && !types.ContainsKey(code)) return NotFound();
+            var key = RoomTypeNames.Prefix + (code ?? Guid.NewGuid().ToString("N"));
+            var row = await database.SysPara.SingleOrDefaultAsync(s => s.Key == key);
+            typeName = typeName?.Trim();
+            if (remove)
+            {
+                if (code == null) return BadRequest();
+                if (await database.Room.AnyAsync(r => r.RoomType == code))
+                    Notice = "Reassign all rooms before removing this type.";
+                else if (row != null)
+                {
+                    database.SysPara.Remove(row);
+                    Notice = "Unused room type removed.";
+                }
+            }
+            else if (string.IsNullOrWhiteSpace(typeName) || typeName.Length > 80 || typeName.Any(char.IsControl))
+                Notice = "Enter a room type name of up to 80 characters.";
+            else if (types.Any(t => t.Key != code && string.Equals(t.Value.Trim(), typeName, StringComparison.OrdinalIgnoreCase)))
+                Notice = "That room type already exists at this property.";
+            else
+            {
+                if (row == null)
+                    database.SysPara.Add(new SysPara { Key = key, Value = typeName });
+                else row.Value = typeName;
+                Notice = "Room type saved.";
+            }
+            await database.SaveChangesAsync();
+            await tx.CommitAsync();
+        }
+        catch (Exception ex) when (Services.ReservationBookingGuard.IsConcurrencyConflict(ex))
+        {
+            Notice = "Room types changed. Review the list and try again.";
+        }
+        return RedirectToPage(null, null, null, "room-types");
+    }
+
     public async Task<IActionResult> OnGetAsync()
     {
         if (!database.CanManageProperty) return Forbid();
+        Types = await RoomTypeNames.Load(database);
         Rooms = await database.Room.AsNoTracking().OrderBy(r => r.RoomNo).ToListAsync();
         Seasons = await database.Seasons.AsNoTracking().Where(s => !s.Retired).OrderBy(s => s.Start).ToListAsync();
         Settings = await database.SysPara.AsNoTracking().Where(row => Keys.Contains(row.Key))

@@ -1,5 +1,6 @@
 ﻿@page
 @model RazorPagesMovie.Pages.Rooms.IndexModel
+@{ var typeLabels = Model.Types; }
 @{
     ViewData["Title"] = "Rooms";
 }
@@ -18,6 +19,7 @@
 <p id="exchange-rate" style="font-weight: bold; margin-top: 10px;"></p> *@
 
 <p>
+    <a asp-page="/PropertySettings" asp-fragment="room-types" class="btn btn-outline-primary">Manage room types</a>
     <a asp-page="Create" class="btn btn-success">Add rooms</a>
 </p>
 <form>
@@ -49,7 +51,7 @@
                 <tr>
                     <td>@Html.DisplayFor(modelItem => item.RoomNo)</td>
                     <td>
-                        @RazorPagesMovie.Models.RoomTypeNames.Display(item.RoomType)
+                        @RazorPagesMovie.Models.RoomTypeNames.Display(typeLabels, item.RoomType)
                     </td>
                     <td>@Html.DisplayFor(modelItem => item.Price)</td>
                     <td>@Html.DisplayFor(modelItem => item.PriceUSD)</td>

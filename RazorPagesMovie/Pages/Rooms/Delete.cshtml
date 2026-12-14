@@ -1,5 +1,7 @@
 ﻿@page
 @model RazorPagesMovie.Pages.Rooms.DeleteModel
+@inject RazorPagesMovie.Data.RazorPagesMovieContext CatalogDatabase
+@{ var typeLabels = await RazorPagesMovie.Models.RoomTypeNames.Load(CatalogDatabase); }
 
 @{
     ViewData["Title"] = "Delete";
@@ -22,7 +24,7 @@
             @Html.DisplayNameFor(model => model.Room.RoomType)
         </dt>
         <dd class="col-sm-10">
-            @Html.DisplayFor(model => model.Room.RoomType)
+            @RazorPagesMovie.Models.RoomTypeNames.Display(typeLabels, Model.Room.RoomType)
         </dd>
         <dt class="col-sm-2">
             @Html.DisplayNameFor(model => model.Room.Price)

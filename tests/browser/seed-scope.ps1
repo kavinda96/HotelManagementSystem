@@ -24,6 +24,7 @@ INSERT dbo.Room (TenantId, HotelId, RoomNo, BedsCount, IsAvailable, Price, Price
     (@tenant, @first, 'VISIBLE-101', 1, 1, 100, 1), (@tenant, @other, 'HIDDEN-202', 1, 1, 100, 1);
 INSERT dbo.SysPara (TenantId, HotelId, [Key], [Value], createdDate) VALUES
     (@tenant, @first, 'HOTELNAME', 'First hotel', GETUTCDATE()),
+    (@tenant, @other, 'ROOMTYPE:private', 'Hidden Lodge', GETUTCDATE()),
     (@tenant, @other, 'HOTELNAME', 'Other hotel', GETUTCDATE());
 COMMIT;
 "@
