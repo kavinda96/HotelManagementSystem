@@ -47,21 +47,27 @@ public sealed class PlanPricing(RazorPagesMovieContext db)
     public IQueryable<RatePlan> Latest() => db.RatePlans.AsNoTracking().Where(p =>
         !db.RatePlans.Any(v => v.Code == p.Code && v.Version > p.Version));
 
-    public async Task<PlanQuote?> Resolve(string key, int guests, string? children, DateTime start, DateTime end, bool includeUnits = true)
+    public async Task<PlanQuote?> Resolve(string key, int guests, string? children, DateTime start, DateTime end, bool includeUnits = true, bool explain = false)
     {
         if (!db.RequiresPropertyScope || guests is < 1 or > 10 || !Guid.TryParse(key, out var id)) return null;
         var plan = await Latest().SingleOrDefaultAsync(p => p.Id == id && !p.Closed);
-        if (plan == null) return null;
+        PlanQuote? Reject(string message)
+        {
+            if (explain) throw new PricingUnavailable(message);
+            return null;
+        }
+        if (plan == null) return Reject("Plan closed or superseded. Select the current published version.");
         var zone = db.HotelTimeZoneId;
         var today = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, zone).Date;
         var rules = plan.Terms;
-        if (!rules.Allows(start, end, today)) return null;
+        if (rules.Rejection(start,end,today) is string reason) return Reject(reason);
         var ages = new List<int>();
         if (!string.IsNullOrWhiteSpace(children))
             foreach (var value in children.Split(','))
             {
-                if (!int.TryParse(value, out var age) || age < 0 || age > rules.ChildThrough || ages.Count >= guests-1)
-                    return null;
+                if (!int.TryParse(value, out var age) || age < 0 || age > rules.ChildThrough)
+                    return Reject($"Enter comma-separated child ages from 0 to {rules.ChildThrough}.");
+                if (ages.Count >= guests-1) return Reject("Include children in Guests and allow at least one adult.");
                 ages.Add(age);
             }
         var adults = guests - ages.Count;

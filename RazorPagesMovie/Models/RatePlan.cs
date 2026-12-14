@@ -56,13 +56,17 @@ public sealed class PlanTerms
          || From < Until && From == From?.Date && Until == Until?.Date) &&
         new[] { Nightly, ExtraAdult, Young, Child, Seasonal }.All(m => m.Valid());
 
-    public bool Allows(DateTime start, DateTime end, DateTime today)
+    public bool Allows(DateTime start, DateTime end, DateTime today) => Rejection(start,end,today) == null;
+
+    public string? Rejection(DateTime start, DateTime end, DateTime today)
     {
         int days = (end-start).Days, lead = (start-today).Days;
-        return days >= Minimum && days <= Maximum && lead >= Lead && lead <= Advance &&
-            !(StopSell && start < Until && end > From) &&
-            !(NoArrival && start >= From && start < Until) &&
-            !(NoDeparture && end >= From && end < Until);
+        if (days < Minimum || days > Maximum) return $"This plan requires {Minimum}–{Maximum} nights. You selected {days}.";
+        if (lead < Lead || lead > Advance) return $"Book {Lead}–{Advance} days ahead. Property date is {today:yyyy-MM-dd}, arrival is {start:yyyy-MM-dd}.";
+        if (StopSell && start < Until && end > From) return "Sales are closed for one or more selected nights.";
+        if (NoArrival && start >= From && start < Until) return "This plan is closed to arrivals on the selected date.";
+        if (NoDeparture && end >= From && end < Until) return "This plan is closed to departures on the selected date.";
+        return null;
     }
 }
 public sealed record Money

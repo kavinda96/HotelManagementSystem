@@ -93,10 +93,12 @@ public sealed class TypePricing(RazorPagesMovieContext db)
                 throw new PricingUnavailable("Check adult capacity or select a child rate plan.");
             return nights;
         }
-        var plan = await new PlanPricing(db).Resolve(planId, guests, ages, start, end, false);
-        if (plan == null || !plan.Plan.Terms.Types.Contains(type.Id) ||
-            plan.Adults > type.Adults || plan.Ages.Length > type.Children)
-            throw new PricingUnavailable("Plan, capacity or restrictions exclude this stay.");
+        var plan = await new PlanPricing(db).Resolve(planId, guests, ages, start, end, includeUnits: false, explain: true);
+        if (plan == null) throw new PricingUnavailable("Select a current rate plan.");
+        if (!plan.Plan.Terms.Types.Contains(type.Id))
+            throw new PricingUnavailable($"{plan.Plan.Code} v{plan.Plan.Version} excludes this type. Check eligible types in Plans and restrictions.");
+        if (plan.Adults > type.Adults || plan.Ages.Length > type.Children)
+            throw new PricingUnavailable($"Type capacity is {type.Adults} adults and {type.Children} children. You entered {plan.Adults} adults and {plan.Ages.Length} children.");
         return plan.Apply(nights,currency);
     }
 }

@@ -391,6 +391,15 @@ test('type preview without allocation, revised prices and a same-type move', asy
   await preview.locator('[name=end]').fill(day(14));
   await preview.getByRole('button').click();
   await expect(page.locator('main')).toContainText('Total USD 200.00');
+  await preview.locator('[name=plan]').selectOption({index:1});
+  await preview.locator('[name=guests]').fill('3');
+  await preview.getByRole('button').click();
+  await expect(page.locator('main')).toContainText('Type capacity is');
+  await expect(preview.locator('[name=start]')).toHaveValue(day(12));
+  await expect(preview.locator('[name=guests]')).toHaveValue('3');
+  await preview.locator('[name=ages]').fill('8');
+  await preview.getByRole('button').click();
+  await expect(page.locator('main')).toContainText('Total USD 245.00');
   const tariff = page.locator('section').filter({has:page.getByRole('heading',{name:/Updated Suite/})}).locator('form');
   await tariff.locator('[name="calendar.Base.USD"]').fill('175');
   await tariff.locator('[name="calendar.Decision"]').fill('Future rate test');
