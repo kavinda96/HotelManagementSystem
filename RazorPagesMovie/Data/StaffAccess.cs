@@ -65,7 +65,7 @@ public sealed class StaffAuthorization : IPageFilter
         {
             "/Billing/Index" => StaffPolicy.Billing(db.Access, method),
             "/Reserve/Create" when method is "OnPostHoldAsync" or "OnPostReleaseAsync" => true,
-            "/PropertySettings" when method is "OnPostSeasonAsync" or "OnPostRetireAsync" => db.CanManageProperty,
+            "/PropertySettings" when method is "OnPostSeasonAsync" or "OnPostRetireAsync" or "OnPostRoomTypeAsync" => db.CanManageProperty,
             "/Reserve/Create" or "/Reserve/Edit" => method is "OnGetAsync" or "OnPostAsync" or "OnGetAvailableRoomsAsync",
             "/Reserve/Delete" or "/PropertySettings" => method is "OnGetAsync" or "OnPostAsync",
             "/Reserve/Index" or "/Finalized/Index" => method is "OnGetAsync" or "OnGetThirdPartyHandlerNameAsync",
