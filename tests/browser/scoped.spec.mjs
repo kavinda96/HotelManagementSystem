@@ -242,3 +242,66 @@ test('catalogue preview, replay, stale edits, overrides and retirement', async (
     .getByRole('link', { name: 'Billing' }).click();
   await expect(page.locator('details table').first()).toContainText('Courtyard Suite');
 });
+
+test('linked offers share availability with rooms, holds and maintenance', async ({ page }) => {
+  await login(page);
+  await page.goto('/Inventory');
+  const bed = page.locator('form:has(select[name=bed])');
+  for (const n of [1, 2]) {
+    await bed.locator('[name=name]').fill('Shared ' + n);
+    await bed.locator('[name=bed]').selectOption({ label: '007 · Bed ' + n });
+    await bed.locator('[name=usd]').fill('20');
+    await bed.locator('[name=lkr]').fill('6000');
+    await bed.getByRole('button').click();
+    await expect(page.locator('main')).toContainText('Shared ' + n);
+  }
+  await page.getByLabel('Group name').fill('Garden Villa');
+  await page.getByRole('checkbox', {name:'007'}).check();
+  await page.getByRole('checkbox', {name:'008'}).check();
+  await page.getByRole('button', {name:'Publish group'}).click();
+  await expect(page.locator('main')).toContainText('Garden Villa');
+  const day = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+  const query = async n => (await page.request.get('/Reserve/Create?handler=AvailableRooms&checkInDate=' +
+    day(n) + '&checkOutDate=' + day(n+1))).text();
+  await fillReservation(page, 'Bed Guest', day(5), day(7), '007');
+  await page.getByRole('radio', {name:/Shared 1/}).check();
+  await expect(page.locator('#stayQuote')).toContainText('USD 40.00');
+  await page.locator('#holdRooms').click();
+  await expect(page.locator('#holdStatus')).toContainText('Rooms held');
+  expect(await query(5)).not.toContain('Garden Villa');
+  await page.getByRole('button', {name:'Create', exact:true}).click();
+  await expect(page.locator('#reservationGrid')).toContainText('Shared 1');
+  const occupied = await query(6);
+  expect(occupied).toContain('Shared 2');
+  expect(occupied).not.toContain('Shared 1');
+  expect(occupied).not.toContain('Room 007 -');
+  expect(occupied).not.toContain('Garden Villa');
+  expect(await query(7)).toContain('Garden Villa');
+  await page.goto('/Inventory');
+  const block = page.locator('form:has(select[name=roomId])');
+  await block.locator('select').selectOption({ label: '007' });
+  await block.locator('[name=start]').fill(day(5));
+  await block.locator('[name=end]').fill(day(8));
+  await block.locator('[name=name]').fill('Inspection');
+  await block.getByRole('button').click();
+  await expect(page.locator('main')).toContainText('already booked');
+  await block.locator('select').selectOption({ label: '007' });
+  await block.locator('[name=start]').fill(day(7));
+  await block.locator('[name=end]').fill(day(8));
+  await block.locator('[name=name]').fill('Inspection');
+  await block.getByRole('button').click();
+  await expect(page.locator('main')).toContainText('Inspection');
+  const blocked = await query(7);
+  expect(blocked).not.toContain('Shared 2');
+  expect(blocked).not.toContain('Garden Villa');
+  await page.getByRole('button', {name:'Release block'}).click();
+  await expect(page.locator('main')).not.toContainText('Inspection');
+  await fillReservation(page, 'Villa Guest', day(7), day(8), '007');
+  await page.getByRole('radio', {name:/Garden Villa/}).check();
+  await expect(page.locator('#stayQuote')).toContainText('USD 200.00');
+  await page.getByRole('button', {name:'Create', exact:true}).click();
+  await expect(page.locator('#reservationGrid')).toContainText('Garden Villa');
+  const exclusive = await query(7);
+  for (const label of ['Shared 1', 'Shared 2', 'Room 007 -', 'Room 008 -', 'Garden Villa'])
+    expect(exclusive).not.toContain(label);
+});

@@ -31,14 +31,17 @@ public static class ReservationBookingGuard
     // Call within the same serializable transaction as the subsequent write.
     // Stays use [check-in, check-out): same-day turnover is allowed.
     public static async Task<bool> HasConflictAsync(RazorPagesMovieContext context, List<int> roomIds,
-        DateTime start, DateTime end, int? excludeReservationId = null, Guid? claimed = null)
+        DateTime start, DateTime end, int? excludeReservationId = null, Guid? claimed = null, Guid? bed = null)
     {
         if (context.RequiresPropertyScope && await AccommodationCatalogue.Sellable(context, start, end)
             .CountAsync(r => roomIds.Contains(r.Id)) != roomIds.Count) return true;
         var holds = new RoomHolds(context).Active(start, end);
         if (claimed.HasValue) holds = holds.Where(h => h.Token != claimed.Value);
-        return await holds.AnyAsync(h => roomIds.Contains(h.RoomId)) ||
-            await OverlappingRooms(context, start, end, excludeReservationId)
+        var linked = new LinkedInventory(context);
+        if (excludeReservationId is int existing)
+            bed = (await linked.ProductFor(existing))?.BedId;
+        return await linked.ConflictingHolds(holds, bed).AnyAsync(h => roomIds.Contains(h.RoomId)) ||
+            await linked.ConflictingStays(OverlappingRooms(context, start, end, excludeReservationId), bed)
             .AnyAsync(room => roomIds.Contains(room.RoomId));
     }
 

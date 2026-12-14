@@ -24,6 +24,12 @@
         for (const key of ['checkInDate','checkOutDate']) data.set(key, form.elements[key].value);
         for (const room of form.querySelectorAll('[name="SelectedRoomIds"]:checked'))
             data.append('SelectedRoomIds', room.value);
+        const offer = form.querySelector('[name=linkedOffer]:checked');
+        if (offer) {
+            data.set('linkedOffer', offer.value);
+            const key = 'members-' + offer.value;
+            data.set(key, form.elements[key].value);
+        }
         button.disabled = true;
         try {
             const response = await fetch('?handler=' + (releasing ? 'Release' : 'Hold'), {method:'POST', body:data});

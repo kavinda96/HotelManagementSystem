@@ -299,6 +299,8 @@ public sealed class PropertyOwnershipRehearsalTests
                 RecordedUtc = DateTime.UtcNow, Actor = "fixture", Action = "Create", Snapshot = "{\"gross\":100}" });
             await db.SaveChangesAsync();
             Assert.Contains("independent restore", await LocalDbAudit.CatalogueRehearsal(connection.InitialCatalog));
+            await migrator.MigrateAsync("20261214045638_AccommodationCatalogue");
+            Assert.Contains("independent restore", await LocalDbAudit.CatalogueRehearsal(connection.InitialCatalog));
             Assert.Single(await db.Database.GetPendingMigrationsAsync());
         }
         finally { await db.Database.EnsureDeletedAsync(); }

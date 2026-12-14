@@ -57,6 +57,8 @@ namespace RazorPagesMovie.Pages.Reserve
             {
                 return NotFound();
             }
+            if (await new LinkedInventory(_context).ProductFor(reservations.Id) != null)
+                return BadRequest("Linked stays keep their original allocation. Use Billing for departure changes.");
             Reservations = reservations;
 
 
@@ -92,6 +94,8 @@ namespace RazorPagesMovie.Pages.Reserve
                 if (existing == null || existing.validity != 1 || existing.status != ReservationLifecycle.Booked)
                     return NotFound();
 
+                if (await new LinkedInventory(_context).ProductFor(existing.Id) != null)
+                    return BadRequest("Linked stays keep their original allocation.");
                 var rooms = await _context.Room.Where(r => r.IsAvailable == 1 && roomIds.Contains(r.Id)).ToListAsync();
                 if (_context.RequiresPropertyScope && Reservations.ThirdPartyHandlerId is int handlerId &&
                     !await _context.ThirdPartyHandlers.AnyAsync(handler => handler.Id == handlerId))

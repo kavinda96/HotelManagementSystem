@@ -42,6 +42,10 @@ namespace RazorPagesMovie.Data
         public DbSet<AccommodationUnit> AccommodationUnits => Set<AccommodationUnit>();
         public DbSet<PhysicalBed> PhysicalBeds => Set<PhysicalBed>();
         public DbSet<CatalogueChange> CatalogueChanges => Set<CatalogueChange>();
+        public DbSet<InventoryProduct> InventoryProducts => Set<InventoryProduct>();
+        public DbSet<ProductUnit> ProductUnits => Set<ProductUnit>();
+        public DbSet<LinkedClaim> LinkedClaims => Set<LinkedClaim>();
+        public DbSet<InventoryBlock> InventoryBlocks => Set<InventoryBlock>();
         public DbSet<InventoryHold> Holds => Set<InventoryHold>();
         public DbSet<Season> Seasons => Set<Season>();
         public DbSet<StayRevision> Revisions => Set<StayRevision>();
@@ -125,10 +129,10 @@ namespace RazorPagesMovie.Data
                     ? entry.Entity is Models.Room or Models.Food or Models.ExchangeRate
                     : entry.Entity is (Models.Reservations or Models.RoomReservationcs or StayRevision) &&
                       (Access & (StaffAccess.Manager | StaffAccess.Desk | StaffAccess.Cashier)) != 0 ||
-                      entry.Entity is InventoryHold && (Access & (StaffAccess.Manager | StaffAccess.Desk)) != 0 ||
+                      entry.Entity is (InventoryHold or LinkedClaim) && (Access & (StaffAccess.Manager | StaffAccess.Desk)) != 0 ||
                       entry.Entity is (Bill or Models.ReservationNotes) &&
                       (Access & (StaffAccess.Manager | StaffAccess.Cashier)) != 0 ||
-                      CanManageProperty && entry.Entity is (AccommodationType or AccommodationUnit or PhysicalBed or CatalogueChange or Season or Models.Room or Models.Food or Models.Beverage or Models.ThirdPartyHandlers or Models.SysPara);
+                      CanManageProperty && entry.Entity is (InventoryProduct or ProductUnit or InventoryBlock or AccommodationType or AccommodationUnit or PhysicalBed or CatalogueChange or Season or Models.Room or Models.Food or Models.Beverage or Models.ThirdPartyHandlers or Models.SysPara);
                 if (!ActiveTenantId.HasValue || !ActiveHotelId.HasValue || !allowed)
                     throw new InvalidOperationException("This operation requires verified property scope.");
 
@@ -162,6 +166,10 @@ namespace RazorPagesMovie.Data
             FilterPropertyRows<AccommodationUnit>(modelBuilder);
             FilterPropertyRows<PhysicalBed>(modelBuilder);
             FilterPropertyRows<CatalogueChange>(modelBuilder);
+            FilterPropertyRows<InventoryProduct>(modelBuilder);
+            FilterPropertyRows<ProductUnit>(modelBuilder);
+            FilterPropertyRows<LinkedClaim>(modelBuilder);
+            FilterPropertyRows<InventoryBlock>(modelBuilder);
             FilterPropertyRows<Room>(modelBuilder);
             FilterPropertyRows<Reservations>(modelBuilder);
             FilterPropertyRows<RoomReservationcs>(modelBuilder);

@@ -11,7 +11,7 @@ public sealed class RoomHolds(RazorPagesMovieContext db)
         db.Holds.Where(h => h.ReleasedUtc == null && h.ExpiresUtc > DateTime.UtcNow &&
             h.Start < end && h.End > start);
 
-    public async Task<Guid?> Acquire(List<int> ids, DateTime start, DateTime end)
+    public async Task<Guid?> Acquire(List<int> ids, DateTime start, DateTime end, Guid? productId = null)
     {
         if (!StaffPolicy.Allows(db.Access, "/Reserve/Create") || string.IsNullOrEmpty(db.Actor) ||
             start < ReservationBookingGuard.HotelToday() || start >= end || (end-start).Days > 366 ||
@@ -19,13 +19,17 @@ public sealed class RoomHolds(RazorPagesMovieContext db)
         try
         {
             await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+            var product = productId.HasValue ? await new LinkedInventory(db).Resolve(productId.Value, ids) : null;
+            if (productId.HasValue && product == null) return null;
             if (await db.Room.CountAsync(r => ids.Contains(r.Id) && r.IsAvailable == 1) != ids.Count ||
-                await ReservationBookingGuard.HasConflictAsync(db, ids, start, end)) return null;
+                await ReservationBookingGuard.HasConflictAsync(db, ids, start, end, bed: product?.BedId)) return null;
             var token = Guid.NewGuid();
             var expires = DateTime.UtcNow.AddMinutes(10);
             foreach (var id in ids)
                 db.Holds.Add(new InventoryHold { Token = token, Actor = db.Actor, RoomId = id,
                     Start = start, End = end, ExpiresUtc = expires });
+            if (product != null)
+                db.LinkedClaims.Add(new LinkedClaim { ProductId = product.Id, HoldToken = token });
             await db.SaveChangesAsync();
             await tx.CommitAsync();
             return token;
@@ -40,13 +44,15 @@ public sealed class RoomHolds(RazorPagesMovieContext db)
             .ExecuteUpdateAsync(set => set.SetProperty(h => h.ReleasedUtc, DateTime.UtcNow)) > 0;
     }
 
-    public async Task<List<InventoryHold>?> Claim(Guid token, List<int> ids, DateTime start, DateTime end)
+    public async Task<List<InventoryHold>?> Claim(Guid token, List<int> ids, DateTime start, DateTime end, Guid? productId = null)
     {
         if (db.Database.CurrentTransaction == null || string.IsNullOrEmpty(db.Actor) ||
             !StaffPolicy.Allows(db.Access, "/Reserve/Create")) return null;
         var rows = await Active(start, end).Where(h => h.Token == token && h.Actor == db.Actor).ToListAsync();
         if (rows.Count != ids.Count || rows.Any(h => h.Start != start || h.End != end || !ids.Contains(h.RoomId)))
             return null;
+        if (db.RequiresPropertyScope && await db.LinkedClaims.Where(c => c.HoldToken == token)
+            .Select(c => (Guid?)c.ProductId).SingleOrDefaultAsync() != productId) return null;
         return rows;
     }
 }

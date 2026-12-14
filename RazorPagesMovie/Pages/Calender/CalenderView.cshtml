@@ -50,7 +50,20 @@
                         var reservation = Model.ReservationLookup
                         .FirstOrDefault(r => r.RoomId == room.Id && r.CheckInDate.Date <= date && r.CheckOutDate.Date > date);
 
-                        if (reservation == null && Model.Holds.Any(h => h.RoomId == room.Id && h.Start <= date && date < h.End))
+                        if (Model.Blocks.Any(b => b.RoomId == room.Id && b.Start <= date && date < b.End))
+                        {
+                            <td class="table-secondary">Blocked</td>
+                        }
+                        else if (reservation != null && Model.Products.ContainsKey(reservation.ReservationId))
+                        {
+                            <td class="reserved">
+                            @foreach (var entry in Model.ReservationLookup.Where(r => r.RoomId == room.Id && r.CheckInDate.Date <= date && r.CheckOutDate.Date > date))
+                            {
+                                <a class="d-block" href="/Billing?id=@entry.ReservationId">@Model.Products.GetValueOrDefault(entry.ReservationId, "Stay")</a>
+                            }
+                            </td>
+                        }
+                        else if (reservation == null && Model.Holds.Any(h => h.RoomId == room.Id && h.Start <= date && date < h.End))
                         {
                             <td class="table-warning">Held</td>
                         }

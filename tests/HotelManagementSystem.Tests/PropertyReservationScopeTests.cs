@@ -67,6 +67,10 @@ public sealed class PropertyReservationScopeTests
                 var typeDdl = System.Text.RegularExpressions.Regex.Split(catalog, @"(?m)^GO\s*$")
                     .Single(batch => batch.Contains("CREATE TABLE [AccommodationTypes]"));
                 await database.Database.ExecuteSqlRawAsync(typeDdl);
+                var linked = migrator.GenerateScript("20261214045638_AccommodationCatalogue",
+                    "20261214054354_LinkedInventory", MigrationsSqlGenerationOptions.NoTransactions);
+                foreach (var batch in System.Text.RegularExpressions.Regex.Split(linked, @"(?m)^GO\s*$"))
+                    if (batch.Contains("CREATE TABLE [")) await database.Database.ExecuteSqlRawAsync(batch);
             }
             else
                 await database.Database.MigrateAsync();
@@ -505,6 +509,66 @@ public sealed class PropertyReservationScopeTests
                     Assert.True((await db.AccommodationUnits.SingleAsync()).Retired);
                     Assert.Equal(2, await db.PhysicalBeds.CountAsync());
                 });
+                var dorm = new Room { RoomType = "Wing", RoomNo = "W1", BedsCount = 2, IsAvailable = 1, PriceUSD = 50, Price = 500 };
+                var single = new Room { RoomType = "Wing", RoomNo = "W2", BedsCount = 1, IsAvailable = 1, PriceUSD = 50, Price = 500 };
+                Stamp(dorm, first);
+                Stamp(single, first);
+                var foreign = new InventoryProduct { Name = "Hidden" };
+                Stamp(foreign, other);
+                await database.SaveChangesAsync();
+                Guid villa = default, bedOne = default, bedTwo = default;
+                await RequestAsync(member.Id, "/Inventory", async (db, _, _) =>
+                {
+                    var catalogue = new AccommodationCatalogue(db, new ConfigurationBuilder().Build());
+                    var preview = (await catalogue.Read()).Rows.Single(r => r.Key == "Wing");
+                    Assert.StartsWith("Saved", await catalogue.Apply(new CatalogueCommand { Key = "Wing",
+                        Preview = preview.Preview, RequestId = Guid.NewGuid(), Code = "WING",
+                        Adults = 2, Children = 0, Layout = "Single beds" }));
+                    var stock = new LinkedInventory(db);
+                    var mapped = (await catalogue.Read()).Units;
+                    var w1 = mapped[dorm.Id].Id;
+                    var w2 = mapped[single.Id].Id;
+                    var beds = await db.PhysicalBeds.Where(b => b.UnitId == w1).OrderBy(b => b.Position).ToListAsync();
+                    Assert.Null(await stock.Resolve(foreign.Id, [dorm.Id]));
+                    Assert.Empty(await db.InventoryProducts.ToListAsync());
+                    Assert.StartsWith("Select distinct", await stock.Manage("bundle", "Repeat", [w1, w1]));
+                    Assert.StartsWith("Inventory updated", await stock.Manage("bundle", "Villa", [w1, w2]));
+                    villa = (await db.InventoryProducts.SingleAsync()).Id;
+                    Assert.StartsWith("Select distinct", await stock.Manage("bundle", "Nested", [w1, villa]));
+                    Assert.StartsWith("Inventory updated", await stock.Manage("bed", "First", bed: beds[0].Id, usd: 10, lkr: 100));
+                    Assert.StartsWith("Inventory updated", await stock.Manage("bed", "Second", bed: beds[1].Id, usd: 10, lkr: 100));
+                    bedOne = (await db.InventoryProducts.SingleAsync(p => p.Name == "First")).Id;
+                    bedTwo = (await db.InventoryProducts.SingleAsync(p => p.Name == "Second")).Id;
+                    Assert.Null(await stock.Resolve(villa, [dorm.Id]));
+                    Assert.Null(await stock.Resolve(bedOne, [single.Id]));
+                    Assert.StartsWith("Check room", await stock.Manage("block", "Outage", roomId: otherRoom.Id, start: dates, end: dates.AddDays(1)));
+                });
+                async Task<Guid?> HoldSelection(Guid? sale, int[] rooms, int offset)
+                {
+                    Guid? held = null;
+                    await RequestAsync(member.Id, "/Reserve/Create", async (db, _, _) =>
+                    {
+                        held = await new RoomHolds(db).Acquire(rooms.ToList(), dates.AddDays(offset), dates.AddDays(offset+1), sale);
+                    });
+                    return held;
+                }
+                Assert.NotNull(await HoldSelection(bedOne, [dorm.Id], 0));
+                Assert.NotNull(await HoldSelection(bedTwo, [dorm.Id], 0));
+                Assert.Null(await HoldSelection(bedOne, [dorm.Id], 0));
+                Assert.Null(await HoldSelection(null, [dorm.Id], 0));
+                Assert.Null(await HoldSelection(villa, [dorm.Id, single.Id], 0));
+                Assert.NotNull(await HoldSelection(null, [single.Id], 0));
+                Assert.NotNull(await HoldSelection(villa, [dorm.Id, single.Id], 1));
+                Assert.Null(await HoldSelection(bedTwo, [dorm.Id], 1));
+                Assert.Null(await HoldSelection(null, [single.Id], 1));
+                Assert.NotNull(await HoldSelection(null, [dorm.Id], 2));
+                Assert.Null(await HoldSelection(bedOne, [dorm.Id], 2));
+                var groupRace = await Task.WhenAll(HoldSelection(villa, [dorm.Id, single.Id], 3),
+                    HoldSelection(null, [single.Id], 3));
+                Assert.Single(groupRace, t => t.HasValue);
+                var bedRace = await Task.WhenAll(HoldSelection(bedOne, [dorm.Id], 4),
+                    HoldSelection(null, [dorm.Id], 4));
+                Assert.Single(bedRace, t => t.HasValue);
                 database.UserClaims.Remove(grant);
                 await database.SaveChangesAsync();
                 await AssertDeniedAsync(member.Id, "/PropertySettings");
