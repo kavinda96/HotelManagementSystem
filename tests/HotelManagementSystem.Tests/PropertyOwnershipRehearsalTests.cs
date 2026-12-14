@@ -301,6 +301,24 @@ public sealed class PropertyOwnershipRehearsalTests
             Assert.Contains("independent restore", await LocalDbAudit.CatalogueRehearsal(connection.InitialCatalog));
             await migrator.MigrateAsync("20261214045638_AccommodationCatalogue");
             Assert.Contains("independent restore", await LocalDbAudit.CatalogueRehearsal(connection.InitialCatalog));
+            await migrator.MigrateAsync("20261214054354_LinkedInventory");
+            Assert.Contains("independent restore", await LocalDbAudit.CatalogueRehearsal(connection.InitialCatalog));
+            await migrator.MigrateAsync("20261214064034_RatePlans");
+            room.RoomType = "Audit";
+            db.Room.Add(new Room { RoomNo = "DEV-102", RoomType = "Audit", PriceUSD = 140, Price = 40000,
+                BedsCount = 1, IsAvailable = 1 });
+            await db.SaveChangesAsync();
+            await using (var audit = new SqlConnection(connection.ConnectionString))
+            {
+                await audit.OpenAsync();
+                var path = Path.Combine(AppContext.BaseDirectory,"../../../../../scripts/database/07c-preview.sql");
+                await using var command = new SqlCommand(await File.ReadAllTextAsync(path),audit);
+                await using var result = await command.ExecuteReaderAsync();
+                Assert.True(await result.ReadAsync());
+                Assert.Equal(1,(int)result["HasConflict"]);
+                while (await result.NextResultAsync()) { while (await result.ReadAsync()) { } }
+            }
+            Assert.Contains("independent restore", await LocalDbAudit.CatalogueRehearsal(connection.InitialCatalog));
             Assert.Single(await db.Database.GetPendingMigrationsAsync());
         }
         finally { await db.Database.EnsureDeletedAsync(); }

@@ -1,5 +1,11 @@
 # Feature matrix · V2
 
+## Phase 07C correction under review
+
+07C review scope covers type calendars, bulk publication, explicit plan eligibility, type-only previews, same-type moves and consolidated inventory pages. Bed prices are per type. Bundles sum constituent type nights. Pooled reservations, automated policy enforcement and payment collection remain separate capabilities.
+
+[Decision](adr/0009-type-pricing.md) · [Pricing and upgrade runbook](PHASE_07C_RATE_PLANS.md)
+
 Evidence at 14 December 2026. Merged means present in integration. It does not certify pilot readiness. See [evidence](PROJECT_STATUS.md), [requirements](MASTER_REQUIREMENTS.md), [dependencies](ROADMAP.md) and [release cases](ACCEPTANCE_CRITERIA.md).
 
 | Feature | Release | Integration evidence or gap | Trace |

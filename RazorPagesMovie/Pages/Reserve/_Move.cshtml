@@ -1,0 +1,23 @@
+@model RazorPagesMovie.Pages.Reserve.EditModel.MoveOptions
+@{ Layout = "/Pages/Shared/_Layout.cshtml"; ViewData["Title"] = "Move a reservation"; }
+<h1 class="h3">Change room · reservation @Model.Booking</h1>
+<p>Keep the same accommodation type, booked dates and accepted nightly prices.</p>
+@foreach (var unit in Model.Sources)
+{
+    <form method="post" asp-page="/Reserve/Edit" asp-page-handler="Move" class="card p-3 mb-2">
+        <input name="id" type="hidden" value="@Model.Booking"/>
+        <input name="revision" type="hidden" value="@Model.Revision"/>
+        <input name="source" type="hidden" value="@unit.RoomId"/>
+        <label>Move @unit.Number to
+            <select name="target" class="form-select" required>
+                <option value="">Select a vacant room</option>
+                @foreach (var dest in Model.Targets.Where(u => u.TypeId == unit.TypeId))
+                {
+                    <option value="@dest.RoomId">@dest.Number</option>
+                }
+            </select>
+        </label>
+        <button class="btn btn-primary mt-2">Confirm move</button>
+    </form>
+}
+<a asp-page="/Reserve/Index">Return to reservations</a>

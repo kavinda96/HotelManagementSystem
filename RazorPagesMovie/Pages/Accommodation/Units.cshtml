@@ -1,0 +1,27 @@
+@page
+@using Microsoft.EntityFrameworkCore
+@using RazorPagesMovie.Services
+@inject RazorPagesMovie.Data.RazorPagesMovieContext Db
+@{
+    var rooms = await Db.Room.AsNoTracking().OrderBy(r => r.RoomNo).ToListAsync();
+    var labels = await RazorPagesMovie.Models.RoomTypeNames.Load(Db);
+    var occupied = await ReservationBookingGuard.OccupiedRooms(Db).Select(a => a.RoomId).ToListAsync();
+    var today = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, Db.HotelTimeZoneId).Date;
+    var blocked = await Db.InventoryBlocks.Where(b => b.ReleasedUtc == null && b.Start <= today && b.End > today).Select(b => b.RoomId).ToListAsync();
+    var retired = await Db.AccommodationUnits.Where(u => u.Retired).Select(u => u.RoomId).ToListAsync();
+    var query = Request.Query["q"].ToString().Trim();
+}
+<partial name="_AccommodationNav" />
+<h1 class="h3">Physical rooms and units</h1>
+<a asp-page="Create" class="btn btn-primary">Add rooms</a>
+<form class="input-group my-3" method="get"><input name="q" class="form-control" value="@query" aria-label="Number or type" /><button class="btn btn-outline-primary">Search</button></form>
+<div class="table-responsive"><table class="table"><thead><tr><th>Number</th><th>Type</th><th>Beds</th><th>Today</th><th>Operations</th></tr></thead><tbody>
+@foreach (var r in rooms)
+{
+    var name = RazorPagesMovie.Models.RoomTypeNames.Display(labels,r.RoomType);
+    if (!($"{r.RoomNo} {name}").Contains(query,StringComparison.OrdinalIgnoreCase)) continue;
+    <tr><td>@r.RoomNo</td><td>@name</td><td>@r.BedsCount</td>
+    <td>@(retired.Contains(r.Id) ? "Retired" : blocked.Contains(r.Id) ? "Out of order" : occupied.Contains(r.Id) ? "Occupied" : r.IsAvailable == 1 ? "Vacant" : "Inactive")</td>
+    <td>@if (!retired.Contains(r.Id)) { <a asp-page="Edit" asp-route-id="@r.Id">Edit unit</a> } <a asp-page="/Catalogue" asp-route-search="@r.RoomNo">Mapping and retirement</a></td></tr>
+}
+</tbody></table></div>

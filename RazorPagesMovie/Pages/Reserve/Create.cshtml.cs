@@ -127,19 +127,40 @@ namespace RazorPagesMovie.Pages.Reserve
                 }
 
                 // Construct a new entity rather than accepting server-controlled fields from the form.
-                var rates = rooms.ToDictionary(r => r.Id, r => StayPricing.Rate(r, Reservations.SelectedCurrency));
-                if (product?.BedId != null)
-                    rates[roomIds.Single()] = Reservations.SelectedCurrency switch
-                    {
-                        "USD" => product.USD!.Value, "LKR" => product.LKR!.Value, _ => 0m
-                    };
-                if (rates.Values.Any(rate => rate <= 0))
+                if (Reservations.SelectedCurrency is not ("USD" or "LKR"))
+                    return BadRequest("Choose USD or LKR.");
+                var book = new StayBook(_context);
+                var quote = await book.Quote(0, roomIds, checkIn, checkOut, Reservations.SelectedCurrency!, product);
+                var planId = Request.Form["planId"].ToString();
+                if (planId.Length > 0)
                 {
-                    ModelState.AddModelError(string.Empty, "Select USD or LKR with a positive nightly rate for every room.");
+                    var plan = await _reservationService.Plans.Resolve(planId, Reservations.GuestCount,
+                        Request.Form["ages"], checkIn, checkOut);
+                    if (plan == null || product != null || rooms.Count != 1 || !plan.Eligible.Contains(rooms[0].Id))
+                    {
+                        ModelState.AddModelError("", "Plan changed or unavailable. Select the latest plan and check availability again for one eligible room.");
+                        return Page();
+                    }
+                    quote = plan.Apply(quote, Reservations.SelectedCurrency!);
+                    if (Request.Form[$"stamp-{Reservations.SelectedCurrency}-{rooms[0].Id}"].ToString() != PlanQuote.Stamp(quote))
+                    {
+                        ModelState.AddModelError("", "Plan quote changed. Check availability and confirm again.");
+                        return Page();
+                    }
+                }
+                else if (Request.Form.Keys.Any(k => k.StartsWith("stamp-")))
+                {
+                    ModelState.AddModelError("", "Select a plan and check availability again.");
                     return Page();
                 }
-                var book = new StayBook(_context);
-                var quote = await book.Quote(0, rates, checkIn, checkOut, Reservations.SelectedCurrency!, product);
+                var versionsMatch = product == null
+                    ? quote.GroupBy(n => n.RoomId).All(group => Request.Form[$"version-{group.Key}"].ToString() == TypePricing.VersionStamp(group))
+                    : Request.Form[$"version-{product.Id}"].ToString() == TypePricing.VersionStamp(quote);
+                if (!versionsMatch)
+                {
+                    ModelState.AddModelError("", "Type pricing changed. Refresh availability and review the nightly rates.");
+                    return Page();
+                }
                 if (product == null ? !StayPricing.Matches(Request.Form, Reservations.SelectedCurrency, StayBook.Totals(quote))
                     : !decimal.TryParse(Request.Form[$"offer-{Reservations.SelectedCurrency}-{product.Id}"].ToString(),
                         System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture,
@@ -190,7 +211,7 @@ namespace RazorPagesMovie.Pages.Reserve
                     {
                         ResevationId = reservation.Id,
                         RoomId = roomId,
-                        roomPrice = rates[roomId],
+                        roomPrice = quote.First(n => n.RoomId == roomId).Gross,
                         CheckInDate = checkIn,
                         CheckOutDate = checkOut,
                         Status = 1
@@ -203,6 +224,11 @@ namespace RazorPagesMovie.Pages.Reserve
                 await transaction.CommitAsync();
                 return RedirectToPage("./Index");
             }
+            catch (PricingUnavailable error)
+            {
+                ModelState.AddModelError("", error.Message);
+                return Page();
+            }
             catch (Exception ex) when (ReservationBookingGuard.IsConcurrencyConflict(ex))
             {
                 ModelState.AddModelError(string.Empty, "Another request changed room availability. Please try again.");
@@ -210,15 +236,30 @@ namespace RazorPagesMovie.Pages.Reserve
             }
         }
 
-        public async Task<IActionResult> OnGetAvailableRoomsAsync(string checkInDate, string checkOutDate)
+        public async Task<IActionResult> OnGetAvailableRoomsAsync(string checkInDate, string checkOutDate, string? planId = null, int party = 1, string? ages = null)
         {
             if (ReservationBookingGuard.TryReadDates(checkInDate, checkOutDate, out var parsedCheckInDate, out var parsedCheckOutDate))
             {
                 if ((parsedCheckOutDate - parsedCheckInDate).Days > 366)
                     return Content("Select a stay of up to 366 nights.");
-                var (availableRooms, offers) = await _reservationService.Preview(parsedCheckInDate, parsedCheckOutDate);
+                var stamps = new Dictionary<string,string>();
+                PlanQuote? plan = null;
+                if (!string.IsNullOrEmpty(planId))
+                {
+                    plan = await _reservationService.Plans.Resolve(planId, party, ages, parsedCheckInDate, parsedCheckOutDate);
+                    if (plan == null) return Content("Plan unavailable. Check the latest version, stay restrictions and guest ages.");
+                }
+                List<RazorPagesMovie.Models.Room> availableRooms;
+                List<LinkedOffer> offers;
+                try
+                {
+                    (availableRooms, offers) = await _reservationService.Preview(parsedCheckInDate, parsedCheckOutDate, plan, stamps);
+                }
+                catch (PricingUnavailable error) { return Content(error.Message, "text/plain"); }
                 var result = Partial("_AvailableRoomsPartial", availableRooms);
                 result.ViewData!["LinkedOffers"] = offers;
+                result.ViewData["Plan"] = plan;
+                result.ViewData["Stamps"] = stamps;
                 return result;
             }
             else

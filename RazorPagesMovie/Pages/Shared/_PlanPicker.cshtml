@@ -1,0 +1,54 @@
+@using Microsoft.EntityFrameworkCore
+@using RazorPagesMovie.Services
+@inject RazorPagesMovie.Data.RazorPagesMovieContext Db
+@if (Db.RequiresPropertyScope)
+{
+    var plans = await new PlanPricing(Db).Latest().Where(p => !p.Closed).OrderBy(p => p.Code).ToListAsync();
+    plans.RemoveAll(p => p.Terms.Types.Length == 0);
+    @if (plans.Count > 0)
+    {
+        <div class="border rounded p-3 mb-3">
+            <label for="planId">Rate plan</label>
+            <select id="planId" name="planId" class="form-select">
+                <option value="">Standard rates and linked offers</option>
+                @foreach (var p in plans)
+                {
+                    <option value="@p.Id">@p.Terms.Name · @p.Code v@(p.Version) · @p.Terms.Meals</option>
+                }
+            </select>
+            <div id="planParty" hidden>
+                @if (ViewContext.RouteData.Values["page"]?.ToString() == "/Availability/Index")
+                {
+                    <label>Guests including children<input id="party" type="number" min="1" max="10" value="1" class="form-control" /></label>
+                }
+                <label class="d-block mt-2">Child ages at arrival, separated by commas
+                    <input name="ages" id="ages" class="form-control" placeholder="Leave blank for adults only" maxlength="40" />
+                </label>
+                <small>Include children in the guest count. Select one mapped private room with at least one adult.</small>
+                @foreach (var p in plans)
+                {
+                    var t = p.Terms;
+                    <div hidden data-plan="@p.Id">@t.Minimum–@t.Maximum nights · Book @t.Lead–@t.Advance days ahead · Children through age @t.ChildThrough</div>
+                }
+            </div>
+        </div>
+        <script>
+            (() => {
+                const plan = document.getElementById('planId');
+                document.addEventListener('change', event => {
+                    if (!plan.value || event.target.name !== 'SelectedRoomIds' || !event.target.checked) return;
+                    for (const box of document.querySelectorAll('[name="SelectedRoomIds"]'))
+                        if (box !== event.target) box.checked = false;
+                }, true);
+                function reset() {
+                    document.getElementById('planParty').hidden = !plan.value;
+                    document.querySelectorAll('[data-plan]').forEach(el => el.hidden = el.dataset.plan !== plan.value);
+                    document.getElementById('availableRooms')?.replaceChildren();
+                    document.getElementById('stayQuote')?.replaceChildren();
+                }
+                for (const el of document.querySelectorAll('#planId,#ages,#party,[name="Reservations.GuestCount"]'))
+                    el.addEventListener('input', reset);
+            })();
+        </script>
+    }
+}

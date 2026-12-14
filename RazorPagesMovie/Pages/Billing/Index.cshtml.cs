@@ -84,9 +84,13 @@ namespace RazorPagesMovie.Pages.Billing
                     {
                         var rates = await _context.RoomReservationcs.Where(r => r.ResevationId == id && r.Status == 1)
                             .ToListAsync();
-                        if (rates.Count > 0 && rates.All(rate => rate.roomPrice > 0))
+                        try
+                        {
+                            if (!await new PlanPricing(_context).Locked(Reservation.Id) && rates.Count > 0 && rates.All(rate => rate.roomPrice > 0))
                             ExtraRoomCharge = (await new StayBook(_context).ForStay(Reservation, rates,
                                 today, Reservation.CheckInDate.Date)).Sum(n => n.Gross);
+                        }
+                        catch (PricingUnavailable error) { ModelState.AddModelError("", error.Message); }
                     }
                 }
 

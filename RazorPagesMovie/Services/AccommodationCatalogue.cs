@@ -8,9 +8,9 @@ using RazorPagesMovie.Models;
 namespace RazorPagesMovie.Services;
 
 public sealed record CatalogueRow(string Key, string Name, AccommodationType? Type,
-    Room[] Rooms, string[] Errors, bool MixedRates, string Preview);
+    Room[] Rooms, string[] Errors, string Preview);
 public sealed record CatalogueView(List<CatalogueRow> Rows, Dictionary<int, AccommodationUnit> Units,
-    List<Room> Unclassified, HashSet<int> Seasonal);
+    List<Room> Unclassified);
 public sealed class CatalogueCommand
 {
     public Guid RequestId { get; set; }
@@ -59,7 +59,6 @@ public sealed class AccommodationCatalogue(RazorPagesMovieContext db, IConfigura
         var names = await RoomTypeNames.Load(db);
         var types = await db.AccommodationTypes.ToDictionaryAsync(t => t.LegacyKey);
         var units = await db.AccommodationUnits.ToDictionaryAsync(u => u.RoomId);
-        var seasons = await db.Seasons.AsNoTracking().Where(s => !s.Retired).OrderBy(s => s.Id).ToListAsync();
         var duplicates = rooms.GroupBy(r => r.RoomNo?.Trim() ?? "", StringComparer.OrdinalIgnoreCase)
             .Where(g => g.Count() > 1).Select(g => g.Key).ToHashSet(StringComparer.OrdinalIgnoreCase);
         var rows = new List<CatalogueRow>();
@@ -71,13 +70,11 @@ public sealed class AccommodationCatalogue(RazorPagesMovieContext db, IConfigura
             if (names.Count(n => string.Equals(n.Key.Trim(), key.Trim(), StringComparison.OrdinalIgnoreCase) ||
                 string.Equals(n.Value.Trim(), name.Trim(), StringComparison.OrdinalIgnoreCase)) > 1)
                 errors.Add("Resolve overlapping legacy keys or display names.");
-            var preview = Hash(new { key, name, type, group, units = group.Select(r => units.GetValueOrDefault(r.Id)),
-                rates = seasons.Where(s => group.Any(r => r.Id == s.RoomId)) });
+            var preview = Hash(new { key, name, type, group, units = group.Select(r => units.GetValueOrDefault(r.Id)) });
             rows.Add(new(key, name, type, group, errors.ToArray(),
-                group.Select(r => (r.PriceUSD, r.Price)).Distinct().Skip(1).Any(), preview));
+                preview));
         }
-        return new(rows, units, rooms.Where(r => string.IsNullOrWhiteSpace(r.RoomType)).ToList(),
-            seasons.Select(s => s.RoomId).ToHashSet());
+        return new(rows, units, rooms.Where(r => string.IsNullOrWhiteSpace(r.RoomType)).ToList());
     }
 
     public static bool Valid(CatalogueCommand c) =>
@@ -95,11 +92,10 @@ public sealed class AccommodationCatalogue(RazorPagesMovieContext db, IConfigura
             db.RequiresPropertyScope && !Writable) throw new UnauthorizedAccessException();
         var numbers = (input.RoomNo ?? "").Split(',', StringSplitOptions.TrimEntries);
         if (requestId == Guid.Empty || input.Id != 0 || numbers.Length > 100 ||
-            input.Price <= 0 || input.PriceUSD <= 0 || input.BedsCount is null or < 1 or > 100 ||
-            input.IsAvailable is not (0 or 1) || decimal.Round(input.Price, 2) != input.Price ||
-            decimal.Round(input.PriceUSD, 2) != input.PriceUSD)
-            return "Check batch size (1–100), positive rates with up to two decimals, availability and beds (1–100).";
-        var digest = Hash(new { db.Actor, numbers, input.RoomType, input.Price, input.PriceUSD, input.BedsCount, input.IsAvailable });
+            input.BedsCount is null or < 1 or > 100 ||
+            input.IsAvailable is not (0 or 1))
+            return "Check batch size (1–100), availability and beds (1–100).";
+        var digest = Hash(new { db.Actor, numbers, input.RoomType, input.BedsCount, input.IsAvailable });
         try
         {
             await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
@@ -126,7 +122,7 @@ public sealed class AccommodationCatalogue(RazorPagesMovieContext db, IConfigura
             if (errors.Count > 0) return string.Join(" ", errors) + " No rooms were added.";
             foreach (var number in numbers)
                 db.Room.Add(new Room { RoomNo = number, RoomType = input.RoomType, BedsCount = input.BedsCount,
-                    Price = input.Price, PriceUSD = input.PriceUSD, IsAvailable = input.IsAvailable });
+                    IsAvailable = input.IsAvailable });
             if (db.RequiresPropertyScope)
                 db.CatalogueChanges.Add(new CatalogueChange { RequestId = requestId, TargetId = requestId,
                     Digest = digest, Actor = db.Actor, RecordedUtc = DateTime.UtcNow });

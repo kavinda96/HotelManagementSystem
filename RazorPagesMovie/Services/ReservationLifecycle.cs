@@ -67,6 +67,7 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
                     if (action is ReservationAction.CheckIn or ReservationAction.EarlyCheckIn)
                     {
                         bool early = action == ReservationAction.EarlyCheckIn;
+                        if (early && await new PlanPricing(context).Locked(id)) return "Rebook to change contracted plan dates.";
                         if (early && !context.CanManageProperty)
                             return "A manager must approve early check-in.";
                         var roomIds = assignments.Select(room => room.RoomId).ToList();
@@ -123,6 +124,7 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
             await transaction.CommitAsync();
             return null;
         }
+        catch (PricingUnavailable error) { return error.Message; }
         catch (Exception exception) when (ReservationBookingGuard.IsConcurrencyConflict(exception))
         {
             return "Another request changed the reservation. Refresh and try again.";
@@ -136,6 +138,7 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
         {
             await using var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
             var reservation = await context.Reservations.SingleOrDefaultAsync(row => row.Id == id);
+            if (await new PlanPricing(context).Locked(id)) return "Rebook to change contracted plan dates.";
             if (reservation == null || !CanChangeStay(reservation))
                 return "The reservation no longer allows date changes.";
 
@@ -162,6 +165,7 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
             await transaction.CommitAsync();
             return null;
         }
+        catch (PricingUnavailable error) { return error.Message; }
         catch (Exception exception) when (ReservationBookingGuard.IsConcurrencyConflict(exception))
         {
             return "Another request changed the reservation. Refresh and try again.";
@@ -179,15 +183,6 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
             return "One or more assigned rooms are missing.";
 
         var charge = (await new StayBook(context).ForStay(reservation, assignments)).Sum(n => n.Gross);
-        foreach (var assignment in assignments)
-        {
-            var room = rooms[assignment.RoomId];
-            if (assignment.roomPrice == 0)
-                assignment.roomPrice = reservation.SelectedCurrency == "USD" ? room.PriceUSD : room.Price;
-            if (assignment.roomPrice < 0) return "Review the invalid room rate before checkout.";
-
-        }
-
         var nights = (reservation.ExpectedCheckOutDate.Date - reservation.CheckInDate.Date).Days;
         reservation.status = CheckedOut;
         reservation.RealCheckOutDate = ReservationBookingGuard.HotelToday();

@@ -6,27 +6,18 @@ using RazorPagesMovie.Models;
 namespace RazorPagesMovie.Services;
 
 public record Night(int RoomId, DateTime Date, decimal Gross, decimal TaxPercent,
-    decimal IncludedTax, int? SeasonId, decimal? LkrPerUsd, int? ExchangeRateId, string? SoldType = null);
+    decimal IncludedTax, int? SeasonId, decimal? LkrPerUsd, int? ExchangeRateId, string? SoldType = null, SoldPlan? Plan = null, decimal Supplement = 0,
+    string? TypeKey = null, Guid? Tariff = null, int? TariffVersion = null, string? Source = null);
 public record StaySnapshot(DateTime Arrival, DateTime Departure, string? Currency, int Guests,
     bool Agency, int? Handler, decimal Discount, int Status, int Validity, decimal Final,
     List<Night> Nights);
 
 public sealed class StayBook(RazorPagesMovieContext db)
 {
-    public static Night Price(int roomId, DateTime date, decimal standard, string currency,
-        Season? season, ExchangeRate? fx)
-    {
-        var gross = season == null ? standard : currency == "USD" ? season.USD : season.LKR;
-        var tax = season?.IncludedTaxPercent ?? 0m;
-        return new Night(roomId, date, gross, tax,
-            decimal.Round(gross * tax / (100m + tax), 2, MidpointRounding.AwayFromZero),
-            season?.Id, fx?.ExchangeRateAmount, fx?.Id);
-    }
-
-    public async Task<List<Night>> Quote(int id, Dictionary<int, decimal> standard,
+    public async Task<List<Night>> Quote(int id, IReadOnlyCollection<int> ids,
         DateTime start, DateTime end, string currency, InventoryProduct? product = null)
     {
-        if (end <= start || (end - start).Days > 366 || standard.Count > 100)
+        if (end <= start || (end - start).Days > 366 || ids.Count > 100)
             throw new ArgumentOutOfRangeException(nameof(end));
         if (id != 0) product = await new LinkedInventory(db).ProductFor(id);
         var last = id == 0 ? null : await db.Revisions.Where(r => r.ReservationId == id)
@@ -40,30 +31,59 @@ public sealed class StayBook(RazorPagesMovieContext db)
             locked = new();
             var legacy = await db.RoomReservationcs.AsNoTracking()
                 .Where(a => a.ResevationId == id && a.Status == 1 && a.roomPrice > 0).ToListAsync();
-            foreach (var row in legacy.Where(a => standard.ContainsKey(a.RoomId)))
+            foreach (var row in legacy.Where(a => ids.Contains(a.RoomId)))
             for (var date = start.Date; date < end.Date; date = date.AddDays(1))
                 if (date >= row.CheckInDate.Date && date < row.CheckOutDate.Date)
-                    locked[(row.RoomId, date)] = Price(row.RoomId, date, row.roomPrice, currency, null, null);
+                    locked[(row.RoomId, date)] = new Night(row.RoomId,date,row.roomPrice,0,0,null,null,null);
         }
-        var ids = standard.Keys.ToList();
-        var rules = await db.Seasons.AsNoTracking().Where(s => !s.Retired && ids.Contains(s.RoomId)
-            && s.Start < end && s.End > start).ToListAsync();
+        var tariffs = await new TypePricing(db).Current();
+        var calendars = tariffs.ToDictionary(p => p.Key, p => RateCalendar.Read(p.Value));
         var labels = await RoomTypeNames.Load(db);
         var tokens = await db.Room.AsNoTracking().Where(r => ids.Contains(r.Id))
             .ToDictionaryAsync(r => r.Id, r => r.RoomType);
-        var byRoom = rules.ToLookup(s => s.RoomId);
+        if (tokens.Count != ids.Count) throw new PricingUnavailable("Unknown room for this property.");
+        // Pair displaced assignments with replacements once per type. Retained IDs always win.
+        if (locked != null && prior != null && product == null)
+        {
+            var oldIds = prior.Nights.Select(n => n.RoomId).Distinct().Order().ToList();
+            var oldTypes = await db.Room.AsNoTracking().Where(r => oldIds.Contains(r.Id))
+                .ToDictionaryAsync(r => r.Id, r => r.RoomType);
+            var displaced = prior.Nights.GroupBy(n => n.RoomId).Where(group => !ids.Contains(group.Key))
+                .OrderBy(group => group.Key).ToList();
+            foreach (var target in ids.Order().Where(i => !oldIds.Contains(i)))
+            {
+                var source = displaced.FirstOrDefault(group => (group.First().TypeKey ?? oldTypes.GetValueOrDefault(group.Key)) == tokens[target]);
+                if (source == null || string.IsNullOrWhiteSpace(tokens[target])) continue;
+                displaced.Remove(source);
+                foreach (var night in source)
+                    locked[(target,night.Date)] = night with { RoomId = target };
+            }
+        }
         var fx = await db.ExchangeRate.AsNoTracking().Where(r => r.ExchangeRateName == "USD" &&
             r.ExchangeRateAmount > 0).OrderByDescending(r => r.CreatedDate).ThenByDescending(r => r.Id).FirstOrDefaultAsync();
         var nights = new List<Night>();
-        foreach (var (room, rate) in standard.OrderBy(p => p.Key))
+        foreach (var room in ids.Order())
         for (var date = start.Date; date < end.Date; date = date.AddDays(1))
         {
             if (locked != null && locked.TryGetValue((room, date), out var previous))
                 nights.Add(previous);
             else
-                nights.Add(Price(room, date, rate, currency,
-                    product?.BedId != null ? null : byRoom[room].SingleOrDefault(s => s.Start <= date && date < s.End), fx) with
-                    { SoldType = product?.Name ?? RoomTypeNames.Display(labels, tokens.GetValueOrDefault(room)) });
+            {
+                var key = tokens[room] ?? "";
+                if (!tariffs.TryGetValue(key, out var rate))
+                    throw new PricingUnavailable("Missing accommodation-type pricing. Publish rates before selling.");
+                var calendar = calendars[key];
+                var night = TypePricing.Resolve(rate, calendar, date, currency);
+                if (product?.BedId != null)
+                {
+                    var bed = calendar.Bed.Get(currency);
+                    if (bed <= 0) throw new PricingUnavailable("Publish a bed price for the accommodation type.");
+                    night = night with { Gross = bed, Source = "Bed", TaxPercent = calendar.Tax,
+                        IncludedTax = TypePricing.IncludedTax(bed,calendar.Tax) };
+                }
+                nights.Add(night with { RoomId = room, LkrPerUsd = fx?.ExchangeRateAmount,
+                    ExchangeRateId = fx?.Id, SoldType = product?.Name ?? RoomTypeNames.Display(labels,key) });
+            }
         }
         return nights;
     }
@@ -71,12 +91,9 @@ public sealed class StayBook(RazorPagesMovieContext db)
     public async Task<List<Night>> ForStay(Reservations stay, List<RoomReservationcs> rooms,
         DateTime? arrival = null, DateTime? departure = null)
     {
-        var rates = rooms.ToDictionary(r => r.RoomId, r => r.roomPrice);
-        var missing = rates.Where(r => r.Value == 0).Select(r => r.Key).ToList();
-        if (missing.Count > 0)
-            foreach (var room in await db.Room.Where(r => missing.Contains(r.Id)).ToListAsync())
-                rates[room.Id] = stay.SelectedCurrency == "USD" ? room.PriceUSD : room.Price;
-        return await Quote(stay.Id, rates, arrival ?? stay.CheckInDate.Date,
+        if (rooms.Any(r => r.roomPrice <= 0) && !await db.Revisions.AnyAsync(r => r.ReservationId == stay.Id))
+            throw new PricingUnavailable("Reconcile missing historical room charges before changing this stay.");
+        return await Quote(stay.Id, rooms.Select(r => r.RoomId).ToList(), arrival ?? stay.CheckInDate.Date,
             departure ?? stay.ExpectedCheckOutDate.Date, stay.SelectedCurrency ?? "LKR");
     }
 

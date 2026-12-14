@@ -34,6 +34,28 @@ namespace RazorPagesMovie.Pages.Reserve
 
         public IList<ThirdPartyHandlers> ThirdPartyHandlers { get; set; } = new List<ThirdPartyHandlers>();
 
+        public async Task<IActionResult> OnGetMoveAsync(int id)
+        {
+            var stay = await _context.Reservations.SingleOrDefaultAsync(s => s.Id == id && s.validity == 1 && s.status == ReservationLifecycle.Booked);
+            if (stay == null || !_context.RequiresPropertyScope || await new LinkedInventory(_context).ProductFor(id) != null)
+                return NotFound();
+            var revision = await _context.Revisions.Where(v => v.ReservationId == id).MaxAsync(v => (long?)v.Id);
+            if (revision == null) return BadRequest("Review the historical booking contract first.");
+            var assigned = await _context.RoomReservationcs.Where(a => a.ResevationId == id && a.Status == 1).Select(a => a.RoomId).ToListAsync();
+            var units = await _context.AccommodationUnits.Where(u => !u.Retired).ToListAsync();
+            var available = await _reservationService.GetAvailableRooms(stay.CheckInDate,stay.ExpectedCheckOutDate);
+            return Partial("_Move", new MoveOptions(id,revision.Value,units.Where(u => assigned.Contains(u.RoomId)).ToList(),
+                units.Where(u => available.Any(r => r.Id == u.RoomId)).ToList()));
+        }
+        public record MoveOptions(int Booking, long Revision, List<AccommodationUnit> Sources, List<AccommodationUnit> Targets);
+
+        public async Task<IActionResult> OnPostMoveAsync(int id,int source,int target,long revision)
+        {
+            var error = await new UnitTransfer(_context).Move(id, source, target, revision);
+            if (error != null) return StatusCode(409,error);
+            return RedirectToPage("./Index");
+        }
+
         public async Task<IActionResult> OnGetAsync(int? id)
         {
             //if (id == null)
@@ -57,6 +79,7 @@ namespace RazorPagesMovie.Pages.Reserve
             {
                 return NotFound();
             }
+            if (await new PlanPricing(_context).Locked(reservations.Id)) return await OnGetMoveAsync(reservations.Id);
             if (await new LinkedInventory(_context).ProductFor(reservations.Id) != null)
                 return BadRequest("Linked stays keep their original allocation. Use Billing for departure changes.");
             Reservations = reservations;
@@ -94,6 +117,7 @@ namespace RazorPagesMovie.Pages.Reserve
                 if (existing == null || existing.validity != 1 || existing.status != ReservationLifecycle.Booked)
                     return NotFound();
 
+                if (await new PlanPricing(_context).Locked(existing.Id)) return BadRequest("Rebook to change a contracted rate plan.");
                 if (await new LinkedInventory(_context).ProductFor(existing.Id) != null)
                     return BadRequest("Linked stays keep their original allocation.");
                 var rooms = await _context.Room.Where(r => r.IsAvailable == 1 && roomIds.Contains(r.Id)).ToListAsync();
@@ -118,15 +142,10 @@ namespace RazorPagesMovie.Pages.Reserve
                     ModelState.AddModelError(string.Empty, "Keep the original booking currency to preserve its charges.");
                     return Page();
                 }
-                var rates = rooms.ToDictionary(r => r.Id, r => StayPricing.Rate(r, Reservations.SelectedCurrency,
-                    oldRooms.FirstOrDefault(row => row.RoomId == r.Id)?.roomPrice ?? 0m));
-                if (rates.Values.Any(rate => rate <= 0))
-                {
-                    ModelState.AddModelError(string.Empty, "Select USD or LKR with a positive nightly rate for every room.");
-                    return Page();
-                }
+                if (Reservations.SelectedCurrency is not ("USD" or "LKR"))
+                    return BadRequest("Choose USD or LKR.");
                 var book = new StayBook(_context);
-                var quote = await book.Quote(existing.Id, rates, checkIn, checkOut, Reservations.SelectedCurrency!);
+                var quote = await book.Quote(existing.Id, roomIds, checkIn, checkOut, Reservations.SelectedCurrency!);
                 if (!StayPricing.Matches(Request.Form, Reservations.SelectedCurrency, StayBook.Totals(quote)))
                 {
                     ModelState.AddModelError(string.Empty, "Rates changed. Check availability again and review the updated quote.");
@@ -160,7 +179,7 @@ namespace RazorPagesMovie.Pages.Reserve
                     {
                         ResevationId = existing.Id,
                         RoomId = roomId,
-                        roomPrice = rates[roomId],
+                        roomPrice = quote.First(n => n.RoomId == roomId).Gross,
                         CheckInDate = checkIn,
                         CheckOutDate = checkOut,
                         Status = 1
@@ -171,6 +190,11 @@ namespace RazorPagesMovie.Pages.Reserve
                 await _context.SaveChangesAsync();
                 await transaction.CommitAsync();
                 return RedirectToPage("./Index");
+            }
+            catch (PricingUnavailable error)
+            {
+                ModelState.AddModelError("", error.Message);
+                return Page();
             }
             catch (Exception ex) when (ReservationBookingGuard.IsConcurrencyConflict(ex))
             {
@@ -193,18 +217,10 @@ namespace RazorPagesMovie.Pages.Reserve
 
                 var selected = await _context.RoomReservationcs.AsNoTracking()
                     .Where(r => r.ResevationId == reservationId && r.Status == 1).ToListAsync();
-                var currency = await _context.Reservations.Where(r => r.Id == reservationId)
-                    .Select(r => r.SelectedCurrency).SingleOrDefaultAsync();
+                var configured = await new TypePricing(_context).Current();
+                availableRooms.RemoveAll(r => !configured.ContainsKey(r.RoomType ?? ""));
                 foreach (var room in availableRooms)
-                {
-                    var previous = selected.FirstOrDefault(r => r.RoomId == room.Id);
-                    room.IsSelected = previous != null;
-                    if (previous?.roomPrice > 0)
-                    {
-                        if (currency == "USD") room.PriceUSD = previous.roomPrice;
-                        else room.Price = previous.roomPrice;
-                    }
-                }
+                    room.IsSelected = selected.Any(r => r.RoomId == room.Id);
 
                 // Check if any rooms are available to return
                 if (availableRooms == null || !availableRooms.Any())
@@ -217,14 +233,14 @@ namespace RazorPagesMovie.Pages.Reserve
                 var book = new StayBook(_context);
                 foreach (var batch in availableRooms.Chunk(100))
                 {
-                    var usd = StayBook.Totals(await book.Quote(reservationId, batch.ToDictionary(r => r.Id, r => r.PriceUSD),
+                    var usd = StayBook.Totals(await book.Quote(reservationId, batch.Select(r => r.Id).ToList(),
                         parsedCheckInDate, parsedCheckOutDate, "USD"));
-                    var lkr = StayBook.Totals(await book.Quote(reservationId, batch.ToDictionary(r => r.Id, r => r.Price),
+                    var lkr = StayBook.Totals(await book.Quote(reservationId, batch.Select(r => r.Id).ToList(),
                         parsedCheckInDate, parsedCheckOutDate, "LKR"));
                     foreach (var room in batch)
                     {
-                        room.PriceUSD = usd[room.Id];
-                        room.Price = lkr[room.Id];
+                        room.QuotedUsd = usd[room.Id];
+                        room.QuotedLkr = lkr[room.Id];
                     }
                 }
                 return Partial("_AvailableRoomsPartial", availableRooms);

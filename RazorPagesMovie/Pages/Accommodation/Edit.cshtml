@@ -1,0 +1,26 @@
+@page
+@model RazorPagesMovie.Pages.Accommodation.EditModel
+@inject RazorPagesMovie.Data.RazorPagesMovieContext Db
+@using Microsoft.EntityFrameworkCore
+@{
+    var types = await RazorPagesMovie.Models.RoomTypeNames.Load(Db);
+    var mapped = await Db.AccommodationUnits.AnyAsync(u => u.RoomId == Model.Room.Id);
+}
+<partial name="_AccommodationNav" />
+<h1 class="h3">Edit unit @Model.Room.RoomNo</h1>
+<form method="post" class="row g-3">
+    <div asp-validation-summary="All" class="text-danger"></div>
+    <input asp-for="Room.Id" type="hidden" /><input asp-for="Revision" type="hidden" />
+    <label class="col-md-4">Number or name<input asp-for="Room.RoomNo" class="form-control" required maxlength="32"/></label>
+    <label class="col-md-4">Type<select asp-for="Room.RoomType" class="form-select" required>
+        @foreach (var t in types) { <option value="@t.Key">@t.Value</option> }
+    </select></label>
+    <label class="col-md-4">Beds<input asp-for="Room.BedsCount" readonly="@mapped" class="form-control" /></label>
+    <label class="col-md-4">Building<input asp-for="Info.Building" class="form-control"/></label>
+    <label class="col-md-4">Floor<input asp-for="Info.Floor" class="form-control"/></label>
+    <label class="col-md-4">Wing<input asp-for="Info.Wing" class="form-control"/></label>
+    <label class="col-md-6">Housekeeping status<input asp-for="Info.Housekeeping" class="form-control"/></label>
+    <label class="col-md-6">Status<select asp-for="Room.IsAvailable" class="form-select"><option value="1">Active</option><option value="0">Inactive</option></select></label>
+    <label>Internal notes<textarea asp-for="Info.Notes" class="form-control"></textarea></label>
+    <div><button class="btn btn-primary">Save unit</button></div>
+</form>

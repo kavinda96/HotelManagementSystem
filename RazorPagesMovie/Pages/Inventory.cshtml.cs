@@ -36,10 +36,20 @@ public sealed class InventoryModel(RazorPagesMovieContext db) : PageModel
     }
 
     public async Task<IActionResult> OnPostAsync(string operation, string? name, Guid[]? units,
-        Guid? bed, decimal? usd, decimal? lkr, int roomId, DateTime start, DateTime end, Guid id)
+        Guid? bed, int roomId, DateTime start, DateTime end, Guid id)
     {
+        if (operation == "block" && start < end && db.CanManageProperty && db.RequiresPropertyScope)
+        {
+            var affected = await ReservationBookingGuard.OverlappingRooms(db,start,end)
+                .Where(r => r.RoomId == roomId).Select(r => r.ResevationId).Distinct().Take(25).ToListAsync();
+            if (affected.Count > 0)
+            {
+                Notice = "Room already booked. Affected reservations: " + string.Join(", ",affected) + ". Reassign before blocking.";
+                return RedirectToPage();
+            }
+        }
         Notice = ModelState.IsValid ? await new LinkedInventory(db).Manage(operation, name, units, bed,
-            usd, lkr, roomId, start, end, id) : "Check the submitted values.";
+            roomId, start, end, id) : "Check the submitted values.";
         return RedirectToPage();
     }
 }

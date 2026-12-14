@@ -76,13 +76,15 @@ internal static class DevelopmentSetup
         }
 
         const string roomNumber = "DEMO-101";
+        if (!await context.TypeRates.AnyAsync(r => r.Code == "Double"))
+            context.TypeRates.Add(RateCalendar.Publish("Double", 1, new() { Base = new() { USD = 50, LKR = 15000 } }, "demo"));
         var room = await context.Room.FirstOrDefaultAsync(item => item.RoomNo == roomNumber);
         if (room == null)
         {
             room = new Room
             {
                 RoomNo = roomNumber, RoomType = "Double", BedsCount = 2, IsAvailable = 1,
-                Price = 15000, PriceUSD = 50
+                Price = 0, PriceUSD = 0
             };
             context.Room.Add(room);
         }
@@ -120,7 +122,7 @@ internal static class DevelopmentSetup
         context.RoomReservationcs.Add(new RoomReservationcs
         {
             RoomId = room.Id, ResevationId = reservation.Id,
-            CheckInDate = checkIn, CheckOutDate = checkOut, Status = 1
+            CheckInDate = checkIn, CheckOutDate = checkOut, Status = 1, roomPrice = 15000
         });
         await context.SaveChangesAsync();
     }

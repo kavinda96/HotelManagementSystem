@@ -4,7 +4,7 @@ using Microsoft.AspNetCore.Mvc.RazorPages;
 using RazorPagesMovie.Models;
 using RazorPagesMovie.Services;
 
-namespace RazorPagesMovie.Pages.Rooms;
+namespace RazorPagesMovie.Pages.Accommodation;
 
 [Authorize]
 public class CreateModel(AccommodationCatalogue catalogue) : PageModel
@@ -20,7 +20,7 @@ public class CreateModel(AccommodationCatalogue catalogue) : PageModel
         try
         {
             var error = await catalogue.CreateRooms(Room, RequestId);
-            if (error == null) return RedirectToPage("./Index", new { RoomType = Room.RoomType });
+            if (error == null) return RedirectToPage("./Units", new { RoomType = Room.RoomType });
             ModelState.AddModelError("", error);
             return Page();
         }

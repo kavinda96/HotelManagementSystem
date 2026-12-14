@@ -1,5 +1,11 @@
 # KEEPER implementation status · 14 December 2026
 
+## Phase 07C correction under review
+
+PRs #7 and #8 merged into the integration branch at 826ed9b. PR #9 contains the 07C architecture correction under review. Earlier per-room pricing and Rooms module descriptions are historical. Do not treat the previous 88-test result as verification of this revision. No owner database cutover, production rollout or 07D work is implied.
+
+[Decision](adr/0009-type-pricing.md) · [Pricing and upgrade runbook](PHASE_07C_RATE_PLANS.md)
+
 ## Integration and evidence
 
 Checked remote heads, first-parent history, PR metadata, recorded Windows checks, application sources, model and migrations. Integration is [codex/windows-development-setup](https://github.com/kavinda96/HotelManagementSystem/tree/ade4bbde763b97d94c39c11f80fc0ce3694006f2) at ade4bbd. PRs 2–5 targeted it. The repository default is master. No production or developer database was inspected. No fresh runtime certification or explicit V2 gate approvals are inferred.

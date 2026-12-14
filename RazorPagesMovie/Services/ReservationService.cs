@@ -10,6 +10,8 @@ namespace RazorPagesMovie.Services
 
         private readonly RazorPagesMovieContext _dbContext;
 
+        public PlanPricing Plans => new(_dbContext);
+
         public ReservationService(RazorPagesMovieContext dbContext)
         {
             _dbContext = dbContext;
@@ -38,21 +40,48 @@ namespace RazorPagesMovie.Services
         }
 
 
-        public async Task<(List<Room> Rooms, List<LinkedOffer> Offers)> Preview(DateTime start, DateTime end)
+        public async Task<(List<Room> Rooms, List<LinkedOffer> Offers)> Preview(DateTime start, DateTime end, PlanQuote? plan = null, Dictionary<string,string>? stamps = null)
         {
             var rooms = await GetAvailableRooms(start, end);
+            var tariffs = await new TypePricing(_dbContext).Current();
+            if (rooms.RemoveAll(r => !tariffs.ContainsKey(r.RoomType ?? "")) > 0 && stamps != null)
+                stamps["unconfigured"] = "true";
+            if (plan != null) rooms.RemoveAll(r => !plan.Eligible.Contains(r.Id));
+            foreach (var room in rooms)
+                if (stamps != null) stamps[$"version-{room.Id}"] = tariffs[room.RoomType!].Id.ToString("N");
             var book = new StayBook(_dbContext);
             foreach (var batch in rooms.Chunk(100))
             {
-                var usd = StayBook.Totals(await book.Quote(0, batch.ToDictionary(r => r.Id, r => r.PriceUSD), start, end, "USD"));
-                var lkr = StayBook.Totals(await book.Quote(0, batch.ToDictionary(r => r.Id, r => r.Price), start, end, "LKR"));
+                var usd = await Totals("USD");
+                var lkr = await Totals("LKR");
+                async Task<Dictionary<int,decimal>> Totals(string currency)
+                {
+                    var nights = await book.Quote(0, batch.Select(r => r.Id).ToList(), start, end, currency);
+                    if (plan != null)
+                    {
+                        nights = plan.Apply(nights, currency);
+                        foreach (var group in nights.GroupBy(n => n.RoomId))
+                            stamps![$"stamp-{currency}-{group.Key}"] = PlanQuote.Stamp(group);
+                    }
+                    return StayBook.Totals(nights);
+                }
                 foreach (var room in batch)
                 {
-                    room.PriceUSD = usd[room.Id];
-                    room.Price = lkr[room.Id];
+                    room.QuotedUsd = usd[room.Id];
+                    room.QuotedLkr = lkr[room.Id];
                 }
             }
-            return (rooms, await new LinkedInventory(_dbContext).Offers(start, end, rooms));
+            if (plan != null) return (rooms, []);
+            var offers = await new LinkedInventory(_dbContext).Offers(start, end, rooms, tariffs);
+            if (offers.Count > 0 && stamps != null)
+            {
+                var ids = offers.SelectMany(o => o.Rooms).Distinct().ToList();
+                var map = await _dbContext.Room.Where(r => ids.Contains(r.Id)).ToDictionaryAsync(r => r.Id,r => r.RoomType);
+                foreach (var offer in offers)
+                    stamps[$"version-{offer.Product.Id}"] = string.Join(",",offer.Rooms.Order()
+                        .Select(id => tariffs[map[id]!].Id.ToString("N")).Distinct());
+            }
+            return (rooms, offers);
         }
 
         public Task<List<Room>> GetAvailableRooms(DateTime checkInDate, DateTime checkOutDate) =>

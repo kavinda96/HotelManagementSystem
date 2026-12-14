@@ -54,7 +54,7 @@ public sealed class LinkedInventory(RazorPagesMovieContext db)
             where c.HoldToken == h.Token && p.BedId != null && p.BedId != bed select c.Id).Any());
     }
 
-    public async Task<List<LinkedOffer>> Offers(DateTime start, DateTime end, List<Room> pricedRooms)
+    public async Task<List<LinkedOffer>> Offers(DateTime start, DateTime end, List<Room> pricedRooms, Dictionary<string,TypeRate> tariffs)
     {
         var offers = new List<LinkedOffer>();
         if (!db.RequiresPropertyScope || !StaffPolicy.Allows(db.Access, "/Reserve/Create")) return offers;
@@ -86,18 +86,21 @@ public sealed class LinkedInventory(RazorPagesMovieContext db)
             {
                 if (ids.Length != 1 || !beds.TryGetValue(bed, out var physical) || physical.UnitId != group[0].UnitId ||
                     !rooms.TryGetValue(ids[0], out var room) || busy[room.Id].Any(b => b == null || b == bed)) continue;
+                if (!tariffs.TryGetValue(room.RoomType ?? "", out var tariff)) continue;
+                var amount = RateCalendar.Read(tariff).Bed;
+                if (!RateCalendar.Positive(amount)) continue;
                 var nights = (end-start).Days;
-                offers.Add(new(p, ids, $"Room {room.RoomNo} · Bed {physical.Position}", p.USD!.Value*nights, p.LKR!.Value*nights));
+                offers.Add(new(p, ids, $"Room {room.RoomNo} · Bed {physical.Position}", amount.USD*nights, amount.LKR*nights));
             }
             else if (ids.Length >= 2 && ids.All(full.ContainsKey))
                 offers.Add(new(p, ids, "Exclusive · " + string.Join(", ", ids.Select(i => full[i].RoomNo)),
-                    ids.Sum(i => full[i].PriceUSD), ids.Sum(i => full[i].Price)));
+                    ids.Sum(i => full[i].QuotedUsd), ids.Sum(i => full[i].QuotedLkr)));
         }
         return offers;
     }
 
     public async Task<string> Manage(string operation, string? name = null, Guid[]? units = null,
-        Guid? bed = null, decimal? usd = null, decimal? lkr = null, int roomId = 0,
+        Guid? bed = null, int roomId = 0,
         DateTime start = default, DateTime end = default, Guid id = default)
     {
         if (!db.RequiresPropertyScope || !db.CanManageProperty || string.IsNullOrWhiteSpace(db.Actor))
@@ -142,17 +145,17 @@ public sealed class LinkedInventory(RazorPagesMovieContext db)
                 if (operation == "bed")
                 {
                     var physical = await db.PhysicalBeds.SingleOrDefaultAsync(b => b.Id == bed);
-                    if (physical == null || units?.Length > 0 || !Rate(usd) || !Rate(lkr) ||
+                    if (physical == null || units?.Length > 0 ||
                         await db.InventoryProducts.AnyAsync(p => p.BedId == bed && !p.Retired))
-                        return "Choose an unpublished bed and positive nightly rates with up to two decimals.";
+                        return "Choose an unpublished bed.";
                     units = [physical.UnitId];
                 }
-                else if (bed != null || usd != null || lkr != null || units == null || units.Length < 2)
+                else if (bed != null || units == null || units.Length < 2)
                     return "Select at least two whole rooms.";
                 if (units.Length > 100 || units.Distinct().Count() != units.Length ||
                     await db.AccommodationUnits.CountAsync(u => !u.Retired && units.Contains(u.Id)) != units.Length)
                     return "Select distinct mapped rooms from this property.";
-                var product = new InventoryProduct { Name = name, BedId = bed, USD = usd, LKR = lkr };
+                var product = new InventoryProduct { Name = name, BedId = bed };
                 db.InventoryProducts.Add(product);
                 await db.SaveChangesAsync();
                 foreach (var unit in units)
@@ -170,5 +173,4 @@ public sealed class LinkedInventory(RazorPagesMovieContext db)
         }
     }
 
-    private static bool Rate(decimal? rate) => rate is > 0 and <= 999999999 && decimal.Round(rate.Value,2) == rate;
 }
