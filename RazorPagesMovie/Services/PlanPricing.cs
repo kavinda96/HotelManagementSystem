@@ -22,15 +22,23 @@ public record PlanQuote(RatePlan Plan, int Adults, int[] Ages, HashSet<int> Elig
         return nights.Select(n =>
         {
             var amount = (n.Date >= rules.From && n.Date < rules.Until ? rules.Seasonal : rules.Nightly).Get(currency);
-            var gross = n.Gross + amount + party;
-            return n with { Gross = gross, Plan = contract, Supplement = amount + party,
+            var basis = rules.Mode switch
+            {
+                "Absolute" => amount,
+                "Percent" => decimal.Round(n.Gross * (1 + rules.Percent / 100m), 2, MidpointRounding.AwayFromZero) + amount,
+                "Fixed" => n.Gross + (rules.Subtract ? -amount : amount),
+                _ => throw new PricingUnavailable("Unknown rate calculation.")
+            };
+            if (basis <= 0) throw new PricingUnavailable("Plan adjustment exceeds the type price.");
+            var gross = basis + party + rules.Meal.Get(currency);
+            return n with { Gross = gross, Plan = contract, Supplement = gross - n.Gross,
                 IncludedTax = decimal.Round(gross * n.TaxPercent / (100 + n.TaxPercent), 2, MidpointRounding.AwayFromZero) };
         }).ToList();
     }
 
     public static string Stamp(IEnumerable<Night> nights) => Convert.ToHexString(SHA256.HashData(
         JsonSerializer.SerializeToUtf8Bytes(nights.Select(n => new { n.RoomId, n.Date, n.Gross,
-            n.TaxPercent, n.SeasonId, n.Plan, n.Supplement }))));
+            n.TaxPercent, n.SeasonId, n.Tariff, n.TypeKey, n.Plan, n.Supplement }))));
 }
 
 public sealed class PlanPricing(RazorPagesMovieContext db)
@@ -38,7 +46,7 @@ public sealed class PlanPricing(RazorPagesMovieContext db)
     public IQueryable<RatePlan> Latest() => db.RatePlans.AsNoTracking().Where(p =>
         !db.RatePlans.Any(v => v.Code == p.Code && v.Version > p.Version));
 
-    public async Task<PlanQuote?> Resolve(string key, int guests, string? children, DateTime start, DateTime end)
+    public async Task<PlanQuote?> Resolve(string key, int guests, string? children, DateTime start, DateTime end, bool includeUnits = true)
     {
         if (!db.RequiresPropertyScope || guests is < 1 or > 10 || !Guid.TryParse(key, out var id)) return null;
         var plan = await Latest().SingleOrDefaultAsync(p => p.Id == id && !p.Closed);
@@ -57,8 +65,10 @@ public sealed class PlanPricing(RazorPagesMovieContext db)
             }
         var adults = guests - ages.Count;
         var count = ages.Count;
+        if (!includeUnits) return new(plan, adults, ages.ToArray(), []);
+        var eligible = rules.Types;
         var rooms = await (from u in db.AccommodationUnits join t in db.AccommodationTypes on u.TypeId equals t.Id
-            where !u.Retired && !t.Retired && (u.Adults ?? t.Adults) >= adults && (u.Children ?? t.Children) >= count
+            where eligible.Contains(t.Id) && !u.Retired && !t.Retired && (u.Adults ?? t.Adults) >= adults && (u.Children ?? t.Children) >= count
             select u.RoomId).ToListAsync();
         return new(plan, adults, ages.ToArray(), rooms.ToHashSet());
     }

@@ -120,15 +120,10 @@ namespace RazorPagesMovie.Pages.Reserve
                     ModelState.AddModelError(string.Empty, "Keep the original booking currency to preserve its charges.");
                     return Page();
                 }
-                var rates = rooms.ToDictionary(r => r.Id, r => StayPricing.Rate(r, Reservations.SelectedCurrency,
-                    oldRooms.FirstOrDefault(row => row.RoomId == r.Id)?.roomPrice ?? 0m));
-                if (rates.Values.Any(rate => rate <= 0))
-                {
-                    ModelState.AddModelError(string.Empty, "Select USD or LKR with a positive nightly rate for every room.");
-                    return Page();
-                }
+                if (Reservations.SelectedCurrency is not ("USD" or "LKR"))
+                    return BadRequest("Choose USD or LKR.");
                 var book = new StayBook(_context);
-                var quote = await book.Quote(existing.Id, rates, checkIn, checkOut, Reservations.SelectedCurrency!);
+                var quote = await book.Quote(existing.Id, roomIds, checkIn, checkOut, Reservations.SelectedCurrency!);
                 if (!StayPricing.Matches(Request.Form, Reservations.SelectedCurrency, StayBook.Totals(quote)))
                 {
                     ModelState.AddModelError(string.Empty, "Rates changed. Check availability again and review the updated quote.");
@@ -162,7 +157,7 @@ namespace RazorPagesMovie.Pages.Reserve
                     {
                         ResevationId = existing.Id,
                         RoomId = roomId,
-                        roomPrice = rates[roomId],
+                        roomPrice = quote.First(n => n.RoomId == roomId).Gross,
                         CheckInDate = checkIn,
                         CheckOutDate = checkOut,
                         Status = 1
@@ -173,6 +168,11 @@ namespace RazorPagesMovie.Pages.Reserve
                 await _context.SaveChangesAsync();
                 await transaction.CommitAsync();
                 return RedirectToPage("./Index");
+            }
+            catch (PricingUnavailable error)
+            {
+                ModelState.AddModelError("", error.Message);
+                return Page();
             }
             catch (Exception ex) when (ReservationBookingGuard.IsConcurrencyConflict(ex))
             {
@@ -195,18 +195,10 @@ namespace RazorPagesMovie.Pages.Reserve
 
                 var selected = await _context.RoomReservationcs.AsNoTracking()
                     .Where(r => r.ResevationId == reservationId && r.Status == 1).ToListAsync();
-                var currency = await _context.Reservations.Where(r => r.Id == reservationId)
-                    .Select(r => r.SelectedCurrency).SingleOrDefaultAsync();
+                var configured = await new TypePricing(_context).Current();
+                availableRooms.RemoveAll(r => !configured.ContainsKey(r.RoomType ?? ""));
                 foreach (var room in availableRooms)
-                {
-                    var previous = selected.FirstOrDefault(r => r.RoomId == room.Id);
-                    room.IsSelected = previous != null;
-                    if (previous?.roomPrice > 0)
-                    {
-                        if (currency == "USD") room.PriceUSD = previous.roomPrice;
-                        else room.Price = previous.roomPrice;
-                    }
-                }
+                    room.IsSelected = selected.Any(r => r.RoomId == room.Id);
 
                 // Check if any rooms are available to return
                 if (availableRooms == null || !availableRooms.Any())
@@ -219,14 +211,14 @@ namespace RazorPagesMovie.Pages.Reserve
                 var book = new StayBook(_context);
                 foreach (var batch in availableRooms.Chunk(100))
                 {
-                    var usd = StayBook.Totals(await book.Quote(reservationId, batch.ToDictionary(r => r.Id, r => r.PriceUSD),
+                    var usd = StayBook.Totals(await book.Quote(reservationId, batch.Select(r => r.Id).ToList(),
                         parsedCheckInDate, parsedCheckOutDate, "USD"));
-                    var lkr = StayBook.Totals(await book.Quote(reservationId, batch.ToDictionary(r => r.Id, r => r.Price),
+                    var lkr = StayBook.Totals(await book.Quote(reservationId, batch.Select(r => r.Id).ToList(),
                         parsedCheckInDate, parsedCheckOutDate, "LKR"));
                     foreach (var room in batch)
                     {
-                        room.PriceUSD = usd[room.Id];
-                        room.Price = lkr[room.Id];
+                        room.QuotedUsd = usd[room.Id];
+                        room.QuotedLkr = lkr[room.Id];
                     }
                 }
                 return Partial("_AvailableRoomsPartial", availableRooms);

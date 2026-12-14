@@ -127,19 +127,10 @@ namespace RazorPagesMovie.Pages.Reserve
                 }
 
                 // Construct a new entity rather than accepting server-controlled fields from the form.
-                var rates = rooms.ToDictionary(r => r.Id, r => StayPricing.Rate(r, Reservations.SelectedCurrency));
-                if (product?.BedId != null)
-                    rates[roomIds.Single()] = Reservations.SelectedCurrency switch
-                    {
-                        "USD" => product.USD!.Value, "LKR" => product.LKR!.Value, _ => 0m
-                    };
-                if (rates.Values.Any(rate => rate <= 0))
-                {
-                    ModelState.AddModelError(string.Empty, "Select USD or LKR with a positive nightly rate for every room.");
-                    return Page();
-                }
+                if (Reservations.SelectedCurrency is not ("USD" or "LKR"))
+                    return BadRequest("Choose USD or LKR.");
                 var book = new StayBook(_context);
-                var quote = await book.Quote(0, rates, checkIn, checkOut, Reservations.SelectedCurrency!, product);
+                var quote = await book.Quote(0, roomIds, checkIn, checkOut, Reservations.SelectedCurrency!, product);
                 var planId = Request.Form["planId"].ToString();
                 if (planId.Length > 0)
                 {
@@ -212,7 +203,7 @@ namespace RazorPagesMovie.Pages.Reserve
                     {
                         ResevationId = reservation.Id,
                         RoomId = roomId,
-                        roomPrice = rates[roomId],
+                        roomPrice = quote.First(n => n.RoomId == roomId).Gross,
                         CheckInDate = checkIn,
                         CheckOutDate = checkOut,
                         Status = 1
@@ -224,6 +215,11 @@ namespace RazorPagesMovie.Pages.Reserve
                 await _context.SaveChangesAsync();
                 await transaction.CommitAsync();
                 return RedirectToPage("./Index");
+            }
+            catch (PricingUnavailable error)
+            {
+                ModelState.AddModelError("", error.Message);
+                return Page();
             }
             catch (Exception ex) when (ReservationBookingGuard.IsConcurrencyConflict(ex))
             {

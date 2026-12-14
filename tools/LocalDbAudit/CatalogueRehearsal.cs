@@ -17,8 +17,8 @@ public static partial class LocalDbAudit
                 .UseSqlServer(target).Options);
             var applied = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
             var known = db.Database.GetMigrations().ToArray();
-            if (applied.Length is not (3 or 4 or 5 or 6) || !known.Take(applied.Length).SequenceEqual(applied) ||
-                known.Last() != "20261214064034_RatePlans")
+            if (applied.Length is not (3 or 4 or 5 or 6 or 7) || !known.Take(applied.Length).SequenceEqual(applied) ||
+                known.Last() != "20261214081500_TypePricing")
                 throw new InvalidOperationException("Unexpected migration history.");
             var before = await Capture(target);
             await db.Database.MigrateAsync();
@@ -37,7 +37,7 @@ public static partial class LocalDbAudit
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         foreach (var table in new[] { "Room", "RoomReservationcs", "Reservations", "SysPara",
                      "BillingTransactions", "Holds", "Seasons", "Revisions", "AccommodationTypes",
-                     "PhysicalBeds", "CatalogueChanges", "AccommodationUnits", "InventoryProducts", "ProductUnits", "LinkedClaims", "InventoryBlocks" })
+                     "PhysicalBeds", "CatalogueChanges", "AccommodationUnits", "InventoryProducts", "ProductUnits", "LinkedClaims", "InventoryBlocks", "RatePlans" })
         {
             hash.AppendData(JsonSerializer.SerializeToUtf8Bytes(table));
             await using var command = Command(copy, $"IF OBJECT_ID('dbo.{table}') IS NOT NULL SELECT * FROM dbo.[{table}] ORDER BY Id;");

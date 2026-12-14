@@ -28,7 +28,7 @@
 }
 @if (Model == null || !Model.Any())
 {
-    @if (offers.Count == 0) { <div class="alert alert-warning">No rooms available for the selected dates.</div> }
+    @if (offers.Count == 0) { <div class="alert alert-warning">No rooms available for these dates. Check type pricing and capacity.</div> }
 }
 else
 {
@@ -40,8 +40,8 @@ else
     {
     <p class="text-muted">Choose a quantity to select room numbers automatically, or tick specific rooms. Prices cover the full stay per room.</p>
     }
-    @foreach (var group in Model.GroupBy(r => new { r.RoomType, r.PriceUSD, r.Price, r.BedsCount })
-        .OrderBy(g => g.Key.RoomType).ThenBy(g => g.Key.PriceUSD))
+    @foreach (var group in Model.GroupBy(r => new { r.RoomType, r.QuotedUsd, r.QuotedLkr, r.BedsCount })
+        .OrderBy(g => g.Key.RoomType).ThenBy(g => g.Key.QuotedUsd))
     {
         var type = RoomTypeNames.Display(typeLabels, group.Key.RoomType);
         var rooms = group.OrderBy(r => r.RoomNo).ToList();
@@ -50,7 +50,7 @@ else
             <legend class="float-none w-auto px-2 fs-5 fw-semibold">@type</legend>
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
                 <div>
-                    <strong>USD @group.Key.PriceUSD.ToString("N2") · LKR @group.Key.Price.ToString("N2")</strong>
+                    <strong>USD @group.Key.QuotedUsd.ToString("N2") · LKR @group.Key.QuotedLkr.ToString("N2")</strong>
                     <div class="text-muted">@rooms.Count available · Beds per room @(group.Key.BedsCount?.ToString() ?? "unspecified")</div>
                 </div>
                 <label hidden="@(ViewData["Plan"] != null)">Quantity
@@ -65,8 +65,8 @@ else
             <div class="d-flex flex-wrap gap-2">
                 @foreach (var room in rooms)
                 {
-                    var usd = room.PriceUSD.ToString(CultureInfo.InvariantCulture);
-                    var lkr = room.Price.ToString(CultureInfo.InvariantCulture);
+                    var usd = room.QuotedUsd.ToString(CultureInfo.InvariantCulture);
+                    var lkr = room.QuotedLkr.ToString(CultureInfo.InvariantCulture);
                     <input type="hidden" name="preview-USD-@room.Id" value="@usd" />
                     <input type="hidden" name="preview-LKR-@room.Id" value="@lkr" />
                     <label class="border rounded px-3 py-2">

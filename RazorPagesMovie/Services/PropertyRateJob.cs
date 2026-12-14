@@ -33,12 +33,7 @@ public sealed class PropertyRateJob(RazorPagesMovieContext database, IConfigurat
         {
             CreatedDate = DateTime.UtcNow, ExchangeRateName = currency, ExchangeRateAmount = rate
         });
-        if (currency == "USD")
-        {
-            foreach (var room in await database.Room.ToListAsync(token))
-                room.Price = decimal.Round(room.PriceUSD * rate, 2, MidpointRounding.AwayFromZero);
-        }
-        else
+        if (currency == "LKR")
         {
             foreach (var food in await database.Food.ToListAsync(token))
                 food.PriceUSD = decimal.Round(food.Price * rate, 2, MidpointRounding.AwayFromZero);

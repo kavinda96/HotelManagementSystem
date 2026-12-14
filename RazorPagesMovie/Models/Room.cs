@@ -15,7 +15,7 @@ public class Room
     [Display(Name = "Room Type")]
     public string? RoomType { get; set; }
 
-    [Display(Name = "Price in LKR")]
+    [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever]
     [Column(TypeName = "decimal(18, 2)")]
     [Required]
     [RegularExpression(@"^\d+(\.\d+)?$", ErrorMessage = "Please enter a valid number.")]
@@ -29,9 +29,12 @@ public class Room
     public int? IsAvailable { get; set; }
 
     [NotMapped]
+    public decimal QuotedUsd { get; set; }
+    [NotMapped] public decimal QuotedLkr { get; set; }
+    [NotMapped]
     public bool IsSelected { get; set; }
 
-    [Display(Name = "Price in USD")]
+    [Microsoft.AspNetCore.Mvc.ModelBinding.BindNever]
     [Column(TypeName = "decimal(18, 2)")]
     [Required]
     [RegularExpression(@"^\d+(\.\d+)?$", ErrorMessage = "Please enter a valid number.")]

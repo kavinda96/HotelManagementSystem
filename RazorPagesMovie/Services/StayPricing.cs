@@ -4,15 +4,6 @@ namespace RazorPagesMovie.Services;
 
 public static class StayPricing
 {
-    // Existing assignments use zero until checkout. Only positive rates are new quotes.
-    public static decimal Rate(Room room, string? currency, decimal locked = 0m) =>
-        currency switch
-        {
-            "USD" => locked > 0 ? locked : room.PriceUSD,
-            "LKR" => locked > 0 ? locked : room.Price,
-            _ => 0m
-        };
-
     // Compare the preview with the authoritative rates under the booking transaction.
     public static bool Matches(IFormCollection form, string? currency, Dictionary<int, decimal> rates)
         => rates.All(pair => decimal.TryParse(form[$"preview-{currency}-{pair.Key}"].ToString(),

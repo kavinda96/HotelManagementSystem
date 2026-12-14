@@ -30,6 +30,11 @@ public sealed class PlanTerms
     [Range(1,366)] public int Maximum { get; set; } = 366;
     [Range(0,3650)] public int Lead { get; set; }
     [Range(0,3650)] public int Advance { get; set; } = 3650;
+    public Guid[] Types { get; set; } = [];
+    public string Mode { get; set; } = "Fixed";
+    public decimal Percent { get; set; }
+    public bool Subtract { get; set; }
+    public Money Meal { get; set; } = new();
     public Money Nightly { get; set; } = new();
     public Money ExtraAdult { get; set; } = new();
     public Money Young { get; set; } = new();
@@ -41,7 +46,12 @@ public sealed class PlanTerms
     public bool NoArrival { get; set; }
     public bool NoDeparture { get; set; }
 
-    public bool Valid() => Minimum <= Maximum && Lead <= Advance && YoungThrough < ChildThrough &&
+    public bool Valid() => Mode is "Absolute" or "Fixed" or "Percent" &&
+        Percent is > -100 and <= 1000 && decimal.Round(Percent,2) == Percent &&
+        (Mode == "Percent" || Percent == 0) && (Mode == "Fixed" || !Subtract) &&
+        (Mode != "Absolute" || Nightly.USD > 0 && Nightly.LKR > 0 &&
+            (From == null || Seasonal.USD > 0 && Seasonal.LKR > 0)) &&
+        Meal.Valid() && Minimum <= Maximum && Lead <= Advance && YoungThrough < ChildThrough &&
         (From == null && Until == null && !StopSell && !NoArrival && !NoDeparture && Seasonal == new Money()
          || From < Until && From == From?.Date && Until == Until?.Date) &&
         new[] { Nightly, ExtraAdult, Young, Child, Seasonal }.All(m => m.Valid());

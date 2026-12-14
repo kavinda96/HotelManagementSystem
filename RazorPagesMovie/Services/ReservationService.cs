@@ -43,15 +43,17 @@ namespace RazorPagesMovie.Services
         public async Task<(List<Room> Rooms, List<LinkedOffer> Offers)> Preview(DateTime start, DateTime end, PlanQuote? plan = null, Dictionary<string,string>? stamps = null)
         {
             var rooms = await GetAvailableRooms(start, end);
+            var tariffs = await new TypePricing(_dbContext).Current();
+            rooms.RemoveAll(r => !tariffs.ContainsKey(r.RoomType ?? ""));
             if (plan != null) rooms.RemoveAll(r => !plan.Eligible.Contains(r.Id));
             var book = new StayBook(_dbContext);
             foreach (var batch in rooms.Chunk(100))
             {
-                var usd = await Totals("USD", r => r.PriceUSD);
-                var lkr = await Totals("LKR", r => r.Price);
-                async Task<Dictionary<int,decimal>> Totals(string currency, Func<Room,decimal> rate)
+                var usd = await Totals("USD");
+                var lkr = await Totals("LKR");
+                async Task<Dictionary<int,decimal>> Totals(string currency)
                 {
-                    var nights = await book.Quote(0, batch.ToDictionary(r => r.Id, rate), start, end, currency);
+                    var nights = await book.Quote(0, batch.Select(r => r.Id).ToList(), start, end, currency);
                     if (plan != null)
                     {
                         nights = plan.Apply(nights, currency);
@@ -62,8 +64,8 @@ namespace RazorPagesMovie.Services
                 }
                 foreach (var room in batch)
                 {
-                    room.PriceUSD = usd[room.Id];
-                    room.Price = lkr[room.Id];
+                    room.QuotedUsd = usd[room.Id];
+                    room.QuotedLkr = lkr[room.Id];
                 }
             }
             if (plan != null) return (rooms, []);
