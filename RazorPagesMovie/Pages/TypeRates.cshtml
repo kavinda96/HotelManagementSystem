@@ -43,7 +43,7 @@
             @foreach (var w in Model.Seasons.Where(s => s.RoomId == r.Id)) { <div>@w.Start.ToShortDateString() – @w.End.ToShortDateString() · @w.USD / @w.LKR · @w.IncludedTaxPercent%</div> }
         }
         </details>
-        <form method="post">
+        <form method="post" asp-page="/TypeRates">
             <input type="hidden" name="key" value="@pair.Key" />
             <input type="hidden" name="version" value="@(rate?.Version ?? 0)" />
             <div class="row g-2">
