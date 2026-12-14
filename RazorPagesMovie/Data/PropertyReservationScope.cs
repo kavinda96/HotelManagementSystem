@@ -26,6 +26,7 @@ public sealed class PropertyReservationScopeMiddleware(RequestDelegate next, boo
             return;
         }
 
+        database.Actor = id;
         var admin = http.User.IsInRole("Admin");
         if (scoped)
         {

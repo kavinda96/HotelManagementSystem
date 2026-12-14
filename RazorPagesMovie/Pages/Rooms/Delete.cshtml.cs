@@ -55,9 +55,13 @@ namespace RazorPagesMovie.Pages.Rooms
             var room = await _context.Room.SingleOrDefaultAsync(row => row.Id == id);
             if (room == null)
                 return NotFound();
-            if (await _context.RoomReservationcs.AnyAsync(assignment => assignment.RoomId == id))
-                return BadRequest("This room has reservation history. Mark it unavailable instead.");
+            if (await _context.RoomReservationcs.AnyAsync(assignment => assignment.RoomId == id) ||
+                await _context.Holds.AnyAsync(h => h.RoomId == id) ||
+                await _context.Seasons.AnyAsync(s => s.RoomId == id))
+                return BadRequest("This room has inventory history. Mark it unavailable instead.");
 
+            if (_context.RequiresPropertyScope && await _context.AccommodationUnits.AnyAsync(u => u.RoomId == id))
+                return BadRequest("Retire mapped rooms in Accommodation.");
             _context.Room.Remove(room);
             await _context.SaveChangesAsync();
 

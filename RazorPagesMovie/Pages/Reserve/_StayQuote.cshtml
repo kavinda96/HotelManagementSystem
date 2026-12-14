@@ -1,0 +1,38 @@
+<output id="stayQuote" class="d-block mb-2 fw-bold" aria-live="polite"></output>
+<script>
+(() => {
+    const output = document.getElementById('stayQuote');
+    const form = output.closest('form');
+    function update() {
+        const currency = form.querySelector('[name="Reservations.SelectedCurrency"]').value;
+        const nights = (Date.parse(form.elements.checkOutDate.value) - Date.parse(form.elements.checkInDate.value)) / 86400000;
+        const rooms = [...form.querySelectorAll('[name="SelectedRoomIds"]:checked')];
+        const cents = rooms.map(r => Math.round(Number(r.dataset[currency.toLowerCase()]) * 100));
+        output.textContent = !rooms.length || !(nights > 0) ? '' :
+            cents.some(rate => !(rate > 0)) ? 'A room has no rate for this currency.' :
+            rooms.length + ' room(s) × ' + nights + ' night(s) · ' + currency + ' ' +
+            (cents.reduce((sum, rate) => sum + rate, 0) / 100).toFixed(2) +
+            ' estimated before discounts and agency adjustments';
+    }
+    form.addEventListener('change', event => {
+        const group = event.target.closest('[data-room-group]');
+        if (group) {
+            const quantity = group.querySelector('[data-room-count]');
+            const boxes = [...group.querySelectorAll('[name="SelectedRoomIds"]')];
+            if (event.target === quantity) {
+                // Keep manual choices first when the requested quantity changes.
+                const ordered = boxes.sort((a, b) => Number(b.checked) - Number(a.checked));
+                ordered.forEach((box, index) => box.checked = index < Number(quantity.value));
+            } else {
+                quantity.value = String(boxes.filter(box => box.checked).length);
+            }
+        }
+        if (['checkInDate', 'checkOutDate'].includes(event.target.id))
+            document.getElementById('availableRooms').replaceChildren();
+        update();
+    });
+    document.addEventListener('DOMContentLoaded', () => {
+        new MutationObserver(update).observe(document.getElementById('availableRooms'), {childList: true});
+    });
+})();
+</script>

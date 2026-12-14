@@ -28,7 +28,7 @@ public static class StaffPolicy
             "/Homepage/Index" or "/Finalized/Index" => StaffAccess.Finance,
             "/Reserve/Index" or "/Reserve/Details" => StaffAccess.Desk | StaffAccess.Cashier,
             "/Reserve/Create" or "/Reserve/Edit" or "/Reserve/Delete" or
-                "/Availability/Index" or "/Calender/CalenderView" => StaffAccess.Desk,
+                "/Catalogue" or "/Availability/Index" or "/Calender/CalenderView" => StaffAccess.Desk,
             "/Billing/Index" => StaffAccess.Cashier,
             "/PropertySettings" => StaffAccess.Manager,
             _ when page?.Split('/') is ["", "Rooms" or "FoodData" or "BeverageData" or "ThirdParty",
@@ -44,7 +44,7 @@ public static class StaffPolicy
         "OnPostAsync" or "OnPostAddAdditionalChargesAsync" or "OnPostAddNoteAsync" or
         "OnPostCheckInAsync" or "OnPostCheckOutAsync" or "OnPostBillFinalizedAsync"
             => (access & (StaffAccess.Manager | StaffAccess.Cashier)) != 0,
-        "OnPostDeletedddAsync" or "OnPostDiscountAsync" or "OnPostEditCheckoutDateAsync" or
+        "OnPostEarlyCheckInAsync" or "OnPostDeletedddAsync" or "OnPostDiscountAsync" or "OnPostEditCheckoutDateAsync" or
         "OnPostSendEmailWithPDF" => access.HasFlag(StaffAccess.Manager),
         _ => false
     };
@@ -63,7 +63,11 @@ public sealed class StaffAuthorization : IPageFilter
         var page = context.ActionDescriptor.ViewEnginePath;
         var allowed = page switch
         {
+            "/Catalogue" => db.RequiresPropertyScope &&
+                (method == "OnGetAsync" || method == "OnPostAsync" && db.CanManageProperty),
             "/Billing/Index" => StaffPolicy.Billing(db.Access, method),
+            "/Reserve/Create" when method is "OnPostHoldAsync" or "OnPostReleaseAsync" => true,
+            "/PropertySettings" when method is "OnPostSeasonAsync" or "OnPostRetireAsync" or "OnPostRoomTypeAsync" => db.CanManageProperty,
             "/Reserve/Create" or "/Reserve/Edit" => method is "OnGetAsync" or "OnPostAsync" or "OnGetAvailableRoomsAsync",
             "/Reserve/Delete" or "/PropertySettings" => method is "OnGetAsync" or "OnPostAsync",
             "/Reserve/Index" or "/Finalized/Index" => method is "OnGetAsync" or "OnGetThirdPartyHandlerNameAsync",

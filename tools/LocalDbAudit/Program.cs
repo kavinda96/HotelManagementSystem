@@ -23,6 +23,20 @@ if (args is ["HotelManagementDev", "--prepare-blue-sky"])
     }
 }
 
+if (args is [var catalogueSource, "--catalogue-rehearsal"])
+{
+    try
+    {
+        Console.WriteLine(JsonSerializer.Serialize(await LocalDbAudit.CatalogueRehearsal(catalogueSource)));
+        return 0;
+    }
+    catch (Exception ex)
+    {
+        Console.Error.WriteLine($"Rehearsal stopped ({ex.GetType().Name}). Check database history, LocalDB and disk space. Do not upgrade.");
+        return 1;
+    }
+}
+
 var memberships = args is [_, "--rehearse", "--members-stdin"];
 var rehearse = memberships || args is [_, "--rehearse"];
 if (args.Length != 1 && !rehearse)
@@ -95,7 +109,7 @@ public static partial class LocalDbAudit
         });
     }
 
-    private static async Task<T> OnCopyAsync<T>(string source, Func<SqlConnection, Func<Task<byte[]>>, Task<T>> run)
+    private static async Task<T> OnCopyAsync<T>(string source, Func<SqlConnection, Func<Task<byte[]>>, Task<T>> run, Func<SqlConnection, Task<byte[]>>? fingerprint = null)
     {
         if (!Regex.IsMatch(source, @"\A[A-Za-z0-9_][A-Za-z0-9_-]{0,127}\z") ||
             source.StartsWith(CopyPrefix, StringComparison.OrdinalIgnoreCase))
@@ -126,7 +140,7 @@ public static partial class LocalDbAudit
 
             Task<byte[]> RestoreBaselineAsync() => WithRestoreAsync(control,
                 CopyPrefix + Guid.NewGuid().ToString("N"), backup, folder.CreateSubdirectory("recovery").FullName,
-                PropertyOwnershipRehearsal.RecoveryBaselineAsync);
+                fingerprint ?? PropertyOwnershipRehearsal.RecoveryBaselineAsync);
 
             return await WithRestoreAsync(control, copy, backup, folder.FullName,
                 target => run(target, RestoreBaselineAsync));

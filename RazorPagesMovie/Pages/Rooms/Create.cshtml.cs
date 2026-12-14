@@ -1,48 +1,29 @@
-using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using Microsoft.AspNetCore.Mvc.Rendering;
-using RazorPagesMovie.Data;
 using RazorPagesMovie.Models;
+using RazorPagesMovie.Services;
 
-namespace RazorPagesMovie.Pages.Rooms
+namespace RazorPagesMovie.Pages.Rooms;
+
+[Authorize]
+public class CreateModel(AccommodationCatalogue catalogue) : PageModel
 {
-    [Authorize]
-    public class CreateModel : PageModel
+    [BindProperty] public Room Room { get; set; } = default!;
+    [BindProperty] public Guid RequestId { get; set; }
+
+    public void OnGet() => RequestId = Guid.NewGuid();
+
+    public async Task<IActionResult> OnPostAsync()
     {
-        private readonly RazorPagesMovie.Data.RazorPagesMovieContext _context;
-
-        public CreateModel(RazorPagesMovie.Data.RazorPagesMovieContext context)
+        if (!ModelState.IsValid) return Page();
+        try
         {
-            _context = context;
-        }
-
-        public IActionResult OnGet()
-        {
+            var error = await catalogue.CreateRooms(Room, RequestId);
+            if (error == null) return RedirectToPage("./Index", new { RoomType = Room.RoomType });
+            ModelState.AddModelError("", error);
             return Page();
         }
-
-        [BindProperty]
-        public Room Room { get; set; } = default!;
-
-        // To protect from overposting attacks, see https://aka.ms/RazorPagesCRUD
-        public async Task<IActionResult> OnPostAsync()
-        {
-            if (!ModelState.IsValid)
-            {
-                return Page();
-            }
-            //Room.IsAvailable = 1;
-            if (Room.Id != 0)
-                return BadRequest();
-            _context.Room.Add(Room);
-            await _context.SaveChangesAsync();
-
-            return RedirectToPage("./Index");
-        }
+        catch (UnauthorizedAccessException) { return Forbid(); }
     }
 }

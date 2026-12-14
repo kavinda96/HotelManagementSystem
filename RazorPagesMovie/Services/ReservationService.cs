@@ -43,9 +43,10 @@ namespace RazorPagesMovie.Services
 
         public Task<List<Room>> GetAvailableRoomsEdit(DateTime checkInDate, DateTime checkOutDate, int? resId)
         {
+            var held = new RoomHolds(_dbContext).Active(checkInDate, checkOutDate);
             var occupied = ReservationBookingGuard.OverlappingRooms(_dbContext, checkInDate, checkOutDate, resId);
-            return _dbContext.Room.AsNoTracking()
-                .Where(room => room.IsAvailable == 1 && !occupied.Any(stay => stay.RoomId == room.Id))
+            return AccommodationCatalogue.Sellable(_dbContext, checkInDate, checkOutDate).AsNoTracking()
+                .Where(room => room.IsAvailable == 1 && !held.Any(h => h.RoomId == room.Id) && !occupied.Any(stay => stay.RoomId == room.Id))
                 .ToListAsync();
         }
     }

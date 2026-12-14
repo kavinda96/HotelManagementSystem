@@ -12,6 +12,10 @@ Build a configurable hospitality SaaS for independent hotels, guesthouses, resor
 | Restaurant and property operations | Run POS, kitchens, stock, procurement, room cleaning, and maintenance. |
 | Platform operations | Onboard tenants, manage subscriptions and entitlements, diagnose incidents, and audit exceptional access. |
 
+## Room inventory
+
+Hotels configure room types and add numbered rooms within each type. Guests book by type. Staff can reserve a specific number or assign one before check-in. All sales channels share the same availability and booked prices survive assignment. See [Phase 7B](PHASE_07B_ROOM_TYPES.md).
+
 ## Delivery shape
 
 Begin with an accurate PMS and reservation engine. Establish isolation, permissions, price snapshots, and financial traceability before external sales. Add a secure booking API and reusable, SEO-friendly hotel websites with configurable content and themes. Integrate payments and channels through approved adapters. Add guest communications and prove reliability in the pilot before scaling SaaS administration, POS and inventory, housekeeping and maintenance, analytics, CRM, and AI-assisted operations. AI access must use the same scoped permissions and require human confirmation for consequential actions.

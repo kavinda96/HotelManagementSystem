@@ -1,85 +1,53 @@
-﻿@model IEnumerable<RazorPagesMovie.Models.Room>
+@model IEnumerable<RazorPagesMovie.Models.Room>
+@inject RazorPagesMovie.Data.RazorPagesMovieContext CatalogDatabase
+@{ var typeLabels = await RazorPagesMovie.Models.RoomTypeNames.Load(CatalogDatabase); }
+@using RazorPagesMovie.Models
+@using System.Globalization
 
-@if (Model != null && Model.Any())
-{
-    <div class="container">
-        @for (var i = 0; i < Model.Count(); i += 2) // Iterate in steps of 2 to group rooms in pairs
-        {
-            <div class="row">
-                @* First room in the row *@
-                <div class="col-sm-12 col-md-6">
-                    <div class="card mb-3" style="cursor: pointer;" onclick="toggleCardDetails(@Model.ElementAt(i).Id)">
-                        <div class="card-header d-flex justify-content-between align-items-center">
-                            <span>Room @Model.ElementAt(i).RoomNo - @GetRoomTypeName(Model.ElementAt(i).RoomType)</span>
-                            <input type="checkbox" class="form-check-input"
-                                   name="SelectedRoomIds"
-                                   id="selected-room-@Model.ElementAt(i).Id"
-                                   value="@Model.ElementAt(i).Id"
-                            @(Model.ElementAt(i).IsSelected ? "checked='checked'" : "") />
-                        </div>
-                        <div class="card-body collapse" id="roomDetails-@Model.ElementAt(i).Id">
-                            <p>Details about Room @Model.ElementAt(i).RoomNo</p>
-                            <p>Room Type: @GetRoomTypeName(Model.ElementAt(i).RoomType)</p>
-                            <p>Price: @Model.ElementAt(i).Price</p>
-                        </div>
-                    </div>
-                </div>
-
-                @* Check if there's a second room to add in the same row *@
-                @if (i + 1 < Model.Count())
-                {
-                    <div class="col-sm-12 col-md-6">
-                        <div class="card mb-3" style="cursor: pointer;" onclick="toggleCardDetails(@Model.ElementAt(i + 1).Id)">
-                            <div class="card-header d-flex justify-content-between align-items-center">
-                                <span>Room @Model.ElementAt(i + 1).RoomNo - @GetRoomTypeName(Model.ElementAt(i + 1).RoomType)</span>
-                                <input type="checkbox" class="form-check-input"
-                                       name="SelectedRoomIds"
-                                       id="selected-room-@Model.ElementAt(i + 1).Id"
-                                       value="@Model.ElementAt(i + 1).Id"
-                                @(Model.ElementAt(i + 1).IsSelected ? "checked='checked'" : "") />
-                            </div>
-                            <div class="card-body collapse" id="roomDetails-@Model.ElementAt(i + 1).Id">
-                                <p>Details about Room @Model.ElementAt(i + 1).RoomNo</p>
-                                <p>Room Type: @GetRoomTypeName(Model.ElementAt(i + 1).RoomType)</p>
-                                <p>Price: @Model.ElementAt(i + 1).Price</p>
-                            </div>
-                        </div>
-                    </div>
-                }
-            </div>
-        }
-    </div>
-}
-else
+@if (Model == null || !Model.Any())
 {
     <div class="alert alert-warning">No rooms available for the selected dates.</div>
 }
-
-@functions {
-    // Method to convert room type number to room type name
-    private string GetRoomTypeName(string roomTypeId)
+else
+{
+    <p class="text-muted">Choose a quantity to select room numbers automatically, or tick specific rooms. Prices cover the full stay per room.</p>
+    @foreach (var group in Model.GroupBy(r => new { r.RoomType, r.PriceUSD, r.Price, r.BedsCount })
+        .OrderBy(g => g.Key.RoomType).ThenBy(g => g.Key.PriceUSD))
     {
-        return roomTypeId switch
-        {
-            "1" => "Standard Double",
-            "2" => "Standard Triple",
-            "3" => "Deluxe A/C Double",
-            "4" => "Deluxe A/C Triple",
-            "5" => "Deluxe A/C Double Sea View Common Balcony",
-            "6" => "Deluxe A/C Triple Sea View Common Balcony",
-            "7" => "Deluxe A/C Double Sea View Private Balcony",
-            "8" => "Deluxe A/C Triple Sea View Private Balcony",
-            _ => "Unknown Room Type"
-        };
-
-
-       
+        var type = RoomTypeNames.Display(typeLabels, group.Key.RoomType);
+        var rooms = group.OrderBy(r => r.RoomNo).ToList();
+        var count = rooms.Count(r => r.IsSelected);
+        <fieldset class="border rounded p-3 mb-3" data-room-group>
+            <legend class="float-none w-auto px-2 fs-5 fw-semibold">@type</legend>
+            <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
+                <div>
+                    <strong>USD @group.Key.PriceUSD.ToString("N2") · LKR @group.Key.Price.ToString("N2")</strong>
+                    <div class="text-muted">@rooms.Count available · Beds per room @(group.Key.BedsCount?.ToString() ?? "unspecified")</div>
+                </div>
+                <label>Quantity
+                    <select class="form-select" data-room-count>
+                        @for (var i = 0; i <= rooms.Count; i++)
+                        {
+                            <option value="@i" selected="@(i == count)">@i</option>
+                        }
+                    </select>
+                </label>
+            </div>
+            <div class="d-flex flex-wrap gap-2">
+                @foreach (var room in rooms)
+                {
+                    var usd = room.PriceUSD.ToString(CultureInfo.InvariantCulture);
+                    var lkr = room.Price.ToString(CultureInfo.InvariantCulture);
+                    <input type="hidden" name="preview-USD-@room.Id" value="@usd" />
+                    <input type="hidden" name="preview-LKR-@room.Id" value="@lkr" />
+                    <label class="border rounded px-3 py-2">
+                        <input type="checkbox" class="form-check-input me-1" name="SelectedRoomIds"
+                               id="selected-room-@room.Id" value="@room.Id" checked="@room.IsSelected"
+                               data-usd="@usd" data-lkr="@lkr" />
+                        <span>Room @room.RoomNo - @type</span>
+                    </label>
+                }
+            </div>
+        </fieldset>
     }
 }
-
-<script>
-    function toggleCardDetails(roomId) {
-        var roomDetails = document.getElementById('roomDetails-' + roomId);
-        roomDetails.classList.toggle('show');
-    }
-</script>

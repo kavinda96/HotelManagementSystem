@@ -1,6 +1,6 @@
 # Phase 07 implementation plan · R07 / G07
 
-Proposed only. Start after V2 review. Preserve [branch evidence](PROJECT_STATUS.md) and reconcile its old 07B label with these milestones. Treat the earlier type selector as numbered-room assistance. It immediately chooses room IDs. Pooled reservations require separate evidence.
+The [07A development branch](PHASE_07A_CATALOGUE.md) is under review. Later milestones remain proposed. Preserve [branch evidence](PROJECT_STATUS.md) and reconcile its old 07B label with these milestones. Treat the earlier type selector as numbered-room assistance. It immediately chooses room IDs. Pooled reservations require separate evidence.
 
 ## 07A · Establish a trustworthy catalogue
 

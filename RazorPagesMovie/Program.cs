@@ -36,6 +36,7 @@ builder.Services.Configure<SecurityStampValidatorOptions>(o =>
 // Add DbContext with SQL Server configuration
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<SecurityAudit>();
+builder.Services.AddScoped<AccommodationCatalogue>();
 builder.Services.AddDbContext<RazorPagesMovieContext>((services, options) =>
     options.AddInterceptors(services.GetRequiredService<SecurityAudit>()).UseSqlServer(
         builder.Configuration.GetConnectionString("RazorPagesMovieContext")
@@ -75,12 +76,15 @@ builder.Services.AddIdentity<ApplicationUser, IdentityRole>(options =>
 .AddClaimsPrincipalFactory<StaffPrincipalFactory>()
 .AddDefaultTokenProviders();
 
-// Configure cookie authentication for Identity
+var idleMinutes = builder.Configuration.GetValue("StaffSession:IdleMinutes", 60);
+if (idleMinutes is < 1 or > 1440)
+    throw new InvalidOperationException("StaffSession:IdleMinutes must be between 1 and 1440.");
+var staffTimeout = TimeSpan.FromMinutes(idleMinutes);
 builder.Services.ConfigureApplicationCookie(options =>
 {
     options.LoginPath = "/Identity/Account/Login";           // Correct login path
     options.AccessDeniedPath = "/Identity/Account/AccessDenied"; // Custom access denied page (optional)
-    options.ExpireTimeSpan = TimeSpan.FromMinutes(10);  // Set session timeout
+    options.ExpireTimeSpan = staffTimeout;
     options.SlidingExpiration = true; // Extend session on activity
     //options.LogoutPath = "Identity/Account/Logout"; // Set your logout path
 
@@ -89,7 +93,7 @@ builder.Services.ConfigureApplicationCookie(options =>
 // Enable session management
 builder.Services.AddSession(options =>
 {
-    options.IdleTimeout = TimeSpan.FromMinutes(10); // Set idle timeout
+    options.IdleTimeout = staffTimeout;
     options.Cookie.HttpOnly = true; // Make the session cookie HttpOnly
 });
 

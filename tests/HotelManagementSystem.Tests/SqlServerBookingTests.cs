@@ -37,7 +37,7 @@ public sealed class SqlServerBookingTests
         try
         {
             await database.Database.MigrateAsync();
-            var room = new Room { RoomNo = "TEST-101", BedsCount = 1, IsAvailable = 1 };
+            var room = new Room { RoomNo = "TEST-101", PriceUSD = 65, BedsCount = 1, IsAvailable = 1 };
             var user = new ApplicationUser { UserName = "booking-test", SecondaryUserId = 1 };
             database.AddRange(room, user);
             await database.SaveChangesAsync();
@@ -59,6 +59,7 @@ public sealed class SqlServerBookingTests
                 {
                     ["checkInDate"] = start.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
                     ["checkOutDate"] = end.ToString("yyyy-MM-dd", CultureInfo.InvariantCulture),
+                    [$"preview-USD-{room.Id}"] = "130",
                     ["SelectedRoomIds"] = room.Id.ToString(CultureInfo.InvariantCulture)
                 });
                 var page = new CreateModel(context, new ReservationService(context), users)
@@ -66,7 +67,7 @@ public sealed class SqlServerBookingTests
                     PageContext = new PageContext { HttpContext = http },
                     Reservations = new Reservations
                     {
-                        CustomerName = guest, NIN = "TEST-001", Address = "Example Street",
+                        SelectedCurrency = "USD", CustomerName = guest, NIN = "TEST-001", Address = "Example Street",
                         Country = "Example", Mobile = "+1 202-555-0100", GuestCount = 1
                     }
                 };
@@ -84,6 +85,11 @@ public sealed class SqlServerBookingTests
             var booking = Assert.Single(await database.RoomReservationcs.AsNoTracking().ToListAsync());
             Assert.Equal(reservation.Id, booking.ResevationId);
             Assert.Equal(room.Id, booking.RoomId);
+            Assert.Equal(65m, booking.roomPrice);
+            Assert.Contains("Arrival is booked", await new ReservationLifecycle(database)
+                .ApplyAsync(reservation.Id, ReservationAction.CheckIn));
+            Assert.Contains("manager", await new ReservationLifecycle(database)
+                .ApplyAsync(reservation.Id, ReservationAction.EarlyCheckIn, 1, 65));
             Assert.False(await ReservationBookingGuard.HasConflictAsync(database, [room.Id], end, end.AddDays(1)));
         }
         finally
@@ -125,6 +131,7 @@ public sealed class SqlServerBookingTests
                     database.RoomReservationcs.Add(new RoomReservationcs
                     {
                         RoomId = room.Id, ResevationId = reservation.Id, Status = 1,
+                        roomPrice = room.PriceUSD,
                         CheckInDate = reservation.CheckInDate, CheckOutDate = reservation.ExpectedCheckOutDate
                     });
                 }
@@ -175,6 +182,8 @@ public sealed class SqlServerBookingTests
             Assert.Equal(2, dashboard.OccupiedRoomCountToday);
             Assert.Equal(0, dashboard.AvailableRoomCountToday);
 
+            rooms[0].PriceUSD = 999;
+            await database.SaveChangesAsync();
             var results = await Task.WhenAll(ApplyAsync(stay.Id, ReservationAction.CheckOut),
                 ApplyAsync(stay.Id, ReservationAction.CheckOut));
             Assert.Single(results, result => result == null);

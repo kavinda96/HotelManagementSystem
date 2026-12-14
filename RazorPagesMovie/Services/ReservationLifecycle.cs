@@ -5,7 +5,7 @@ using RazorPagesMovie.Models;
 
 namespace RazorPagesMovie.Services;
 
-public enum ReservationAction { CheckIn, CheckOut, Finalize, Cancel }
+public enum ReservationAction { CheckIn, CheckOut, Finalize, Cancel, EarlyCheckIn }
 
 public sealed class ReservationLifecycle(RazorPagesMovieContext context)
 {
@@ -17,7 +17,7 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
     public static bool CanApply(int validity, int status, ReservationAction action) =>
         validity == 1 && status == (action switch
         {
-            ReservationAction.CheckIn or ReservationAction.Cancel => Booked,
+            ReservationAction.CheckIn or ReservationAction.EarlyCheckIn or ReservationAction.Cancel => Booked,
             ReservationAction.CheckOut => CheckedIn,
             ReservationAction.Finalize => CheckedOut,
             _ => -1
@@ -29,7 +29,7 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
     public static bool CanChangeBill(Reservations reservation) =>
         reservation.validity == 1 && reservation.status is Booked or CheckedIn or CheckedOut;
 
-    public async Task<string?> ApplyAsync(int id, ReservationAction action)
+    public async Task<string?> ApplyAsync(int id, ReservationAction action, int approvedNights = 0, decimal approvedCharge = 0)
     {
         try
         {
@@ -64,15 +64,46 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
                         assignments.Any(room => room.CheckOutDate.Date <= room.CheckInDate.Date))
                         return "The reservation needs valid room assignments before this action.";
 
-                    if (action == ReservationAction.CheckIn)
+                    if (action is ReservationAction.CheckIn or ReservationAction.EarlyCheckIn)
                     {
+                        bool early = action == ReservationAction.EarlyCheckIn;
+                        if (early && !context.CanManageProperty)
+                            return "A manager must approve early check-in.";
                         var roomIds = assignments.Select(room => room.RoomId).ToList();
                         var today = ReservationBookingGuard.HotelToday();
-                        if (assignments.Any(room => today < room.CheckInDate.Date || today >= room.CheckOutDate.Date) ||
-                            await context.Room.CountAsync(room => roomIds.Contains(room.Id)) != roomIds.Count ||
-                            await ReservationBookingGuard.OccupiedRooms(context).AnyAsync(room => roomIds.Contains(room.RoomId)))
-                            return "Check-in requires assigned, unoccupied rooms within the booked stay dates.";
-
+                        var arrival = reservation.CheckInDate.Date;
+                        var departure = reservation.ExpectedCheckOutDate.Date;
+                        if (assignments.Any(a => a.CheckInDate.Date != arrival || a.CheckOutDate.Date != departure))
+                            return "Room dates differ from the reservation. Review the assignments.";
+                        if (today >= departure)
+                            return $"The booked stay ended on {departure:dd MMM yyyy}.";
+                        if (today < arrival && !early)
+                            return $"Arrival is booked for {arrival:dd MMM yyyy}. Early check-in requires manager approval.";
+                        if (early && today >= arrival)
+                            return "Refresh the booking and use regular check-in.";
+                        var rooms = await context.Room.Where(r => roomIds.Contains(r.Id) && r.IsAvailable == 1)
+                            .ToDictionaryAsync(r => r.Id);
+                        if (rooms.Count != roomIds.Count)
+                            return "An assigned room is missing or unavailable. Review the room assignment.";
+                        var occupied = await ReservationBookingGuard.OccupiedRooms(context)
+                            .FirstOrDefaultAsync(r => roomIds.Contains(r.RoomId));
+                        if (occupied != null)
+                            return $"Room {rooms[occupied.RoomId].RoomNo} is still occupied.";
+                        if (await ReservationBookingGuard.HasConflictAsync(context, roomIds, today, departure, id))
+                            return "Another booking overlaps the requested stay. Choose different rooms.";
+                        if (early)
+                        {
+                            if (assignments.Any(a => a.roomPrice <= 0))
+                                return "Review and save legacy room rates before approving early check-in.";
+                            var nights = (arrival - today).Days;
+                            if ((departure - today).Days > 366) return "Early arrival exceeds 366 nights.";
+                            var added = await new StayBook(context).ForStay(reservation, assignments, today, arrival);
+                            if (approvedNights != nights || approvedCharge != added.Sum(a => a.Gross))
+                                return "The early arrival quote changed. Refresh and review the new charge.";
+                            foreach (var assignment in assignments) assignment.CheckInDate = today;
+                            reservation.CheckInDate = today;
+                            AddBill(id, $"Manager early arrival: {arrival:yyyy-MM-dd} to {today:yyyy-MM-dd}");
+                        }
                         reservation.status = CheckedIn;
                         AddBill(id, $"Check In : Date: {reservation.CheckInDate:yyyy-MM-dd}");
                     }
@@ -85,6 +116,7 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
                 }
             }
 
+            await new StayBook(context).RecordCurrent(reservation, action.ToString());
             await context.SaveChangesAsync();
             await transaction.CommitAsync();
             return null;
@@ -119,9 +151,11 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
                     return "One or more rooms are booked for the requested dates.";
             }
 
+            if ((newCheckout - reservation.CheckInDate.Date).Days > 366) return "Maximum stay is 366 nights.";
             reservation.ExpectedCheckOutDate = newCheckout;
             foreach (var room in assignments)
                 room.CheckOutDate = newCheckout;
+            await new StayBook(context).RecordCurrent(reservation, "Change departure");
             await context.SaveChangesAsync();
             await transaction.CommitAsync();
             return null;
@@ -142,12 +176,14 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
         if (rooms.Count != roomIds.Count)
             return "One or more assigned rooms are missing.";
 
-        decimal charge = 0;
+        var charge = (await new StayBook(context).ForStay(reservation, assignments)).Sum(n => n.Gross);
         foreach (var assignment in assignments)
         {
             var room = rooms[assignment.RoomId];
-            assignment.roomPrice = reservation.SelectedCurrency == "USD" ? room.PriceUSD : room.Price;
-            charge += assignment.roomPrice * (assignment.CheckOutDate.Date - assignment.CheckInDate.Date).Days;
+            if (assignment.roomPrice == 0)
+                assignment.roomPrice = reservation.SelectedCurrency == "USD" ? room.PriceUSD : room.Price;
+            if (assignment.roomPrice < 0) return "Review the invalid room rate before checkout.";
+
         }
 
         var nights = (reservation.ExpectedCheckOutDate.Date - reservation.CheckInDate.Date).Days;
