@@ -1,32 +1,40 @@
-# Master development roadmap
+# KEEPER Master Roadmap V2.0
 
-Build in order. Begin each phase from its verified baseline and use its evidence and owner review as the exit gate. The target product is described in [Product vision](PRODUCT_VISION.md).
+Owner review draft · 14 December 2026 · documentation only
 
-| Phase | Scope | Acceptance gate |
-| --- | --- | --- |
-| 01 | Development environment | Fresh Windows LocalDB setup, build, first administrator and clean disposable smoke run. |
-| 02 | Core system stabilization | PR #2 merged into `codex/windows-development-setup`; booking, lifecycle, billing, staff and Windows smoke verified. |
-| 03 | Product foundation and architecture | Owner reviews current assessment, decisions, baseline evidence, risks and phase gates. Documentation only. |
-| 04 | .NET 10 LTS technology upgrade | Pinned toolchain, compatible runtime/dependencies, advisory disposition and parity across unit, SQL Server and Playwright checks. |
-| 05 | Multi-tenancy and database foundation | Audited additive migration and recovery rehearsal; scoped keys, backfill and isolation tests pass. |
-| 06 | Security, authorization and audit | Deny-by-default permissions, MFA for privileged accounts, audit trails and negative access tests. |
-| 07 | Commercial reservation and inventory | Quotes, room-night pricing, amendments, holds and same-day turnover preserve inventory under concurrent requests. |
-| 08 | Financial engine, folios, currencies, tax and night audit | Historical prices reproduce; ledger, reversal, reconciliation and rollover scenarios balance. |
-| 09 | Premium management UI and design system | Incremental React and TypeScript screens meet accessibility and workflow parity with Razor Pages. |
-| 10 | Hotel configuration and onboarding | Onboard two different synthetic properties without code changes and verify their rules remain isolated. |
-| 11 | Secure public booking API | Independent deployment, restricted SQL grants, hold expiry and concurrency, contract and abuse tests pass. |
-| 12 | Dynamic hotel customer websites | Configurable pages, accessible localized templates, SEO metadata and booking integration verified. |
-| 13 | Payment gateway integration | Approved sandbox passes merchant routing, webhook validation, replay, late payments, refund and settlement tests. |
-| 14 | Channel Manager integration | Commercial access confirmed; mapping, imports, restrictions, inventory/rate updates, retries and reconciliation verified. |
-| 15 | Guest communication and notifications | Scoped templates and preferences with durable delivery, retries and redacted diagnostics. |
-| 16 | Production readiness, security and performance | Security review, load results, observability, recovery rehearsal and operational sign-off. |
-| 17 | Azure deployment and Hotel Blue Sky pilot | Approved deployment and rollback, staging drill, pilot onboarding, staff sign-off and support ownership. |
-| 18 | Commercial SaaS administration and subscriptions | Isolated subscriptions, entitlement checks, lifecycle and support auditing. |
-| 19 | Restaurant POS, inventory, kitchen display, housekeeping and maintenance | Auditable tickets and stock, retry-safe folio posting, operational assignments and end-to-end parity. |
-| 20 | Revenue management, advanced analytics, CRM, AI and international expansion | Scoped and reproducible analytics, consent and human review, local compliance and locale-specific acceptance. |
+The 20 phase numbers are stable. Letters are delivery increments inside a phase. Dependencies govern release order. Discovery, API contracts and design work may start earlier. [Status](PROJECT_STATUS.md) distinguishes merged evidence from proposals. [Vision](PRODUCT_VISION.md) defines users and product outcomes.
+
+**P** is the mandatory pilot baseline. **C** is commercial scope, mandatory before selling that capability. **F** is optional expansion. If the owner enables direct sales, payments, OTA or portal during the pilot, promote the corresponding C gates and prerequisites to P before 16. Disabled integrations must be unreachable. Start provider feasibility during 07A under [integration controls](INTEGRATIONS.md).
+
+| Phase | Outcome | Priority | Requires | Independently reviewable increments in order |
+|---|---|---|---|---|
+| 01 | Development environment | P | — | A. Reproduce the pinned build in a clean profile. B. Provision the first administrator with setup disabled after use. |
+| 02 | Core system stabilisation | P | 01 | A. Preserve reservation CRUD, availability and calendar. B. Exercise arrival, billing, checkout, finalisation and staff permissions. |
+| 03 | Product foundation and architecture | P | 02 | A. Map actors, trust boundaries and data ownership. B. Review architecture decisions, debt and phase dependencies. |
+| 04 | .NET 10 LTS upgrade | P | 03 | A. Pin SDK, EF, Identity and SQL tooling. B. Check upgrade compatibility and advisories. |
+| 05 | Multi-tenancy and database foundation | P | 04 | A. Expand ownership keys and rehearse backfill. B. Validate relationships and independent restore. |
+| 06 | Security, authorisation, MFA and audit | P | 05 | A. Enforce membership, least privilege and privileged MFA. B. Correlate operations, recovery and revocation. |
+| 07 | Commercial accommodation, reservations, pricing, inventory, guest profiles and basic housekeeping | P | 05,06 | [07A–H](PHASE_07_IMPLEMENTATION_PLAN.md) |
+| 08 | Financial engine, folios, cashier management, currencies, taxes, receivables, night audit and financial reporting | P | 07 | A. Post split folios, deposits, tender, reversals and receivables. B. Close shifts and business dates with reconciled reports. |
+| 09 | Complete premium SaaS UI transformation | P | 07,08 | A. Ship React shell, design system and management contracts. B. Replace each staff route with accessible operational screens. |
+| 10 | Hotel onboarding, configuration, property switching, staff and import | P | 06,09 | A. Configure inventory, policies, users and scoped switching. B. Preview, validate and reconcile staged imports. |
+| 11 | Secure public booking API | C | 07,08,10 | A. Publish constrained search, quote and hold contracts. B. Confirm and retrieve via scoped capabilities. |
+| 12 | Dynamic customer websites and direct booking | C | 11 | A. Publish accessible localised templates with verified domains. B. Complete quote, checkout and confirmation. |
+| 13 | Payment gateway integration | C | 08,11,12 | A. Certify hosted collection and merchant routing. B. Reconcile deposits, late events, refunds and disputes. |
+| 14 | Channel manager and OTA integration | C | 07,10,11 | A. Certify category, rate and restriction mappings. B. Import changes and reconcile outbound availability. |
+| 15 | Guest communication, portal and digital check-in | C | 07,10,11 | A. Manage consent, templates and delivery receipts. B. Offer expiring stay access and registration review. |
+| 16 | Production security, privacy, accessibility, performance and disaster recovery | P | 06–10 and enabled 11–15 | A. Threat review, privacy review, accessibility and load verification. B. Exercise incident response, restoration and failover. |
+| 17 | Azure deployment and Hotel Blue Sky pilot | P | 16 | A. Rehearse staging deployment, cutover and rollback. B. Train staff and supervise pilot close. |
+| 18 | Commercial SaaS administration and subscriptions | C | 17 | A. Provision plans, entitlements, trials and metering. B. Manage dunning, suspension, export and offboarding. |
+| 19 | Restaurant POS, kitchen displays, procurement, inventory and advanced operations | C | 08,09,10,18 | A. Route tickets, recipes, stock and room postings. B. Reconcile purchasing, waste, assets, housekeeping and maintenance. |
+| 20 | Revenue management, analytics, CRM, loyalty, AI, events and international expansion | F | 18 and relevant 19 data | A. Deliver governed BI, CRM, loyalty and event allocation. B. Evaluate forecasts, supervised AI and additional jurisdiction packs. |
+
+## Change control
+
+The owner owns release scope. Architecture maintains [ADRs](adr/0006-linked-inventory.md) and the [backlog](PRODUCT_BACKLOG.md). Product triages each idea with a requirement, feature row, priority, dependency, acceptance case and decision owner. Add a milestone under the existing phase first. Renumbering or changing a release boundary requires a versioned owner decision and a migration map for previous IDs. Preserve old evidence. No implementation starts from a roadmap entry alone.
+
+Each milestone needs a reviewable diff, tests and rollback notes. Exit requires [G01–G20](ACCEPTANCE_CRITERIA.md), operational evidence, closed blockers and explicit owner review. Phase 09 owns the complete visual replacement of existing staff surfaces. Later phases reuse its components for new workflows.
 
 ## Phase 04 implementation scope
 
-Create a dedicated upgrade branch. Pin a supported .NET 10 SDK and align both app and test target frameworks, ASP.NET Core/Identity, EF provider and tools, scaffolding and test dependencies. Evaluate Sqlite, web scaffolding and Newtonsoft.Json usage before retaining or removing them. Compare EF 8 to 10 behavior through documented breaking changes, query translation, SQL Server engine and compatibility level, compiled Razor, Identity cookies and account flows, and background service startup. Confirm the Windows IDE, CI images, and SDK runtimes support the chosen patch. Re-audit transitives rather than selecting the newest unfiltered major.
-
-Validate generated model compatibility, fresh isolated initialization, existing-copy compatibility, SQL locking, Windows LocalDB and browser parity. Review dependency advisories with owner-visible decisions. Keep the existing migration history and UI; defer tenant schema, payment and provider work to their phases. See [platform ADR](adr/0005-supported-dotnet-platform.md).
+Historical upgrade details and evidence live in [upgrade notes](DOTNET_10_UPGRADE.md).

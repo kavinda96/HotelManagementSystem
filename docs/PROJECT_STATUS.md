@@ -1,11 +1,46 @@
-# Project status and Phase 03 assessment
+# KEEPER implementation status · 14 December 2026
+
+## Integration and evidence
+
+Checked remote heads, first-parent history, PR metadata, recorded Windows checks, application sources, model and migrations. Integration is [codex/windows-development-setup](https://github.com/kavinda96/HotelManagementSystem/tree/ade4bbde763b97d94c39c11f80fc0ce3694006f2) at ade4bbd. PRs 2–5 targeted it. The repository default is master. No production or developer database was inspected. No fresh runtime certification or explicit V2 gate approvals are inferred.
+
+| Phase | Observed evidence | Still required |
+|---|---|---|
+| 01 | Setup files and Windows instructions on integration. [PR 1](https://github.com/kavinda96/HotelManagementSystem/pull/1) remains open against feature/reservation-engine. | Reconfirm clean setup and decide original PR disposition. |
+| 02 | [PR 2](https://github.com/kavinda96/HotelManagementSystem/pull/2) merged 0e00e74. Historical report below records owner smoke and SQL skips. | Retain lifecycle regression evidence and resolve remaining debt. |
+| 03 | [PR 3](https://github.com/kavinda96/HotelManagementSystem/pull/3) merged 43733a0 including foundation docs and ADRs. | V2 owner decisions open. |
+| 04 | Same PR, net10.0, SDK 10.0.405, [recorded success](https://github.com/kavinda96/HotelManagementSystem/actions/runs/48740344506). | Refresh advisory and warning review at next release. |
+| 05 | [PR 4](https://github.com/kavinda96/HotelManagementSystem/pull/4) merged 5fb1308. [Windows result](https://github.com/kavinda96/HotelManagementSystem/actions/runs/49008306933). Ownership model, scoped filters and rehearsal tooling exist. | Confirm actual database constraints, scoped jobs, restore evidence and hosted isolation. |
+| 06 | [PR 5](https://github.com/kavinda96/HotelManagementSystem/pull/5) merged ade4bbd. [Windows result](https://github.com/kavinda96/HotelManagementSystem/actions/runs/49080682083). Staff policy, privileged MFA and local audit present. | Review recovery, grants, tamper resistance and hosted security. |
+
+## Subsequent work to preserve
+
+[Phase 7 comparison](https://github.com/kavinda96/HotelManagementSystem/compare/ade4bbd...50008fa) contains nine commits outside integration. f21815c through 2695e39 cover pricing, early arrival, holds, revisions, migration and isolation. 13d30ba and c31fcf1 cover invoice recovery, session extension and return after MFA. 3888f57 through 50008fa cover plans, batch room creation, quantity selection and manager-configured labels. [Historical check](https://github.com/kavinda96/HotelManagementSystem/actions/runs/49213271949) succeeded at 50008fa. No open Phase 7 PR appeared in the reviewed list. Branch-only behaviour must be reverified against the future combined head.
+
+An owner development screenshot showed CommercialInventory applied. Integration ends at EnforcePropertyLinks. Preserve the versioned branch and backup. Never assume schemas are interchangeable or replay the migration blindly. Compare migration history and reconcile on a disposable copy first.
+
+## Current risk register
+
+| Priority | Source and impact | Owner and next evidence |
+|---|---|---|
+| P0 | Program.cs limits scoped operation to approved development LocalDB. PropertyOwnershipModel allows null pairs. Ambiguous memberships fail closed. | Platform, G05/G10/G16. Prove required ownership and explicit switching before hosting. |
+| P0 | Reserve handlers write EF entities. Comma-separated selections and per-room holds cannot express linked inventory safely. | Inventory, G07. Introduce one allocation boundary and race tests. |
+| P0 | Billing transactions and checkout totals lack a balanced immutable subledger. | Finance, G08. Reconcile by business date before cutover. |
+| P1 | Process-local exchange refresh and local audit files risk lost work or evidence across instances. | Operations, G06/G16. Verify durable delivery, monitoring and failover. |
+| P1 | Razor handlers bind UI to persistence. Duplicate labels and currency assumptions hinder localisation. | UX and application leads, G07/G09. Compare contract fixtures and accessibility journeys. |
+| P1 | Shared SQL contention, dashboard queries and slow external retries can degrade other hotels. | Platform, G16. Measure hot property and neighbouring latency, partition queues and enforce quotas. |
+
+## Historical Phase 03 assessment
+
+The remaining material is retained as a dated baseline. Its versions, next steps and findings do not describe today's integration head.
+
 
 Phase 04 implementation and current validation are recorded in the [upgrade notes](DOTNET_10_UPGRADE.md). The rest of this document records the Phase 03 baseline and assessment.
-## Executive summary
+### Executive summary
 
 The verified Phase 02 implementation is PR #2, merged into `codex/windows-development-setup` at `0e00e74015fd1ce16dc72109054be9704b9e31e5`. It contains the tested `codex/core-system-stabilisation` head `cddf5d3`. The Phase 03 branch, `codex/phase-03-product-foundation`, began at that merge with a clean working tree. The repository is still a local single-property PMS. The next delivery should move it to supported .NET 10 LTS and resolve the package advisories before introducing tenancy. See [PR #2](https://github.com/kavinda96/HotelManagementSystem/pull/2) and the [roadmap](ROADMAP.md).
 
-## Existing implementation
+### Existing implementation
 
 | Area | Current evidence |
 | --- | --- |
@@ -17,7 +52,7 @@ The verified Phase 02 implementation is PR #2, merged into `codex/windows-develo
 | External operations | Optional SMTP and FX use application configuration. FX uses a process-local timer and updates current catalog amounts. No durable jobs, provider adapters, public booking host, hosted observability or production deployment exist. |
 | Frontend | Razor Pages, Bootstrap, locally vendored assets and CDN scripts coexist. The layout loads jQuery 3.5.1, jQuery UI 1.12.1, Bootstrap 5.1.3 and html2pdf 0.9.3 from CDNs. npm audit covers the Playwright package tree only. |
 
-## Prioritized debt register
+### Prioritized debt register
 
 | Priority | Risk and action | Target |
 | --- | --- | --- |
@@ -32,7 +67,7 @@ The verified Phase 02 implementation is PR #2, merged into `codex/windows-develo
 
 See [Phase 2 technical audit](core-system-audit.md), [security assessment](SECURITY.md) and [database risk and recovery plan](DATABASE_DESIGN.md).
 
-## Baseline checks on the Phase 02 merge
+### Baseline checks on the Phase 02 merge
 
 | Check | Result |
 | --- | --- |
@@ -53,6 +88,6 @@ See [Phase 2 technical audit](core-system-audit.md), [security assessment](SECUR
 
 The scan identifies vulnerable dependency versions. Runtime reachability, dev-only exposure and exploitability were not assessed. No package, migration, application behavior, or hosted resource changed in this phase.
 
-## Owner review
+### Owner review
 
 Review the diagrams and proposed ADRs against the approved product, especially payment settlement ownership, public API SQL permissions, property-specific configuration and the cutover order. The [testing strategy](TESTING_STRATEGY.md) has exact Windows commands and expected isolation. Re-run the appropriate checks on a disposable LocalDB instance when comparing baselines. Approve the [Phase 04 scope](ROADMAP.md#phase-04-implementation-scope) before implementation.
