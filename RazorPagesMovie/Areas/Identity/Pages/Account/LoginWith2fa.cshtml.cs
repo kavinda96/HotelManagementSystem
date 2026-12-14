@@ -91,12 +91,12 @@ namespace RazorPagesMovie.Areas.Identity.Pages.Account
 
         public async Task<IActionResult> OnPostAsync(bool rememberMe, string returnUrl = null)
         {
+            ReturnUrl = returnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : Url.Content("~/Homepage");
             if (!ModelState.IsValid)
             {
                 return Page();
             }
 
-            returnUrl = returnUrl ?? Url.Content("~/");
 
             var user = await _signInManager.GetTwoFactorAuthenticationUserAsync();
             if (user == null)

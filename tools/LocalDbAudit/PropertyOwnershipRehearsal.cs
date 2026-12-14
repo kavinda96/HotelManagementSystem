@@ -47,6 +47,7 @@ internal static class PropertyOwnershipRehearsal
 
         var counts = await BackfillAsync(database, copy, before, approvedIds);
         await database.GetService<IMigrator>().MigrateAsync(LinkMigration);
+        await database.Database.MigrateAsync();
 
         await using var check = new SqlCommand("""
             SELECT COUNT(*) FROM sys.foreign_keys

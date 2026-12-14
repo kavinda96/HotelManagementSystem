@@ -94,7 +94,7 @@ namespace RazorPagesMovie.Areas.Identity.Pages.Account
                 ModelState.AddModelError(string.Empty, ErrorMessage);
             }
 
-            returnUrl ??= Url.Content("~/");
+            returnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : Url.Content("~/Homepage");
 
             // Clear the existing external cookie to ensure a clean login process
             await HttpContext.SignOutAsync(IdentityConstants.ExternalScheme);
@@ -106,8 +106,7 @@ namespace RazorPagesMovie.Areas.Identity.Pages.Account
 
         public async Task<IActionResult> OnPostAsync(string returnUrl = null)
         {
-            // Set default returnUrl to homepage if not provided
-            returnUrl = Url.Content("~/Homepage");
+            ReturnUrl = returnUrl = Url.IsLocalUrl(returnUrl) ? returnUrl : Url.Content("~/Homepage");
 
             ExternalLogins = (await _signInManager.GetExternalAuthenticationSchemesAsync()).ToList();
 
@@ -119,7 +118,7 @@ namespace RazorPagesMovie.Areas.Identity.Pages.Account
                 if (result.Succeeded)
                 {
                     _logger.LogInformation("User logged in.");
-                    return LocalRedirect(returnUrl); // Redirect to homepage
+                    return LocalRedirect(returnUrl);
                 }
                 if (result.RequiresTwoFactor)
                 {

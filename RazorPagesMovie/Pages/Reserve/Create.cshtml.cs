@@ -40,15 +40,29 @@ namespace RazorPagesMovie.Pages.Reserve
             return Page();
         }
 
+        public async Task<IActionResult> OnPostHoldAsync(string checkInDate, string checkOutDate)
+        {
+            if (!ReservationBookingGuard.TryReadDates(checkInDate, checkOutDate, out var start, out var end) ||
+                !ReservationBookingGuard.TryReadRoomIds(Request.Form["SelectedRoomIds"].ToString(), out var ids))
+                return BadRequest();
+            var token = await new RoomHolds(_context).Acquire(ids, start, end);
+            return token == null ? StatusCode(409) : new JsonResult(new { token });
+        }
+
+        public async Task<IActionResult> OnPostReleaseAsync(Guid token) =>
+            await new RoomHolds(_context).Release(token) ? new OkResult() : NotFound();
+
         public async Task<IActionResult> OnPostAsync()
         {
             ThirdPartyHandlers = await _context.ThirdPartyHandlers.ToListAsync();
             var validDates = ReservationBookingGuard.TryReadDates(Request.Form["checkInDate"].ToString(),
                 Request.Form["checkOutDate"].ToString(), out var checkIn, out var checkOut);
             var validRooms = ReservationBookingGuard.TryReadRoomIds(Request.Form["SelectedRoomIds"].ToString(), out var roomIds);
+            if (validDates && (checkOut - checkIn).Days > 366)
+                ModelState.AddModelError(string.Empty, "Select a stay of up to 366 nights.");
             if (!validDates)
                 ModelState.AddModelError(string.Empty, "Check-out must be after check-in. Select valid dates.");
-            if (!validRooms)
+            if (!validRooms || roomIds.Count > 100)
                 ModelState.AddModelError(string.Empty, "Select one or more valid, distinct rooms.");
             if (validDates)
             {
@@ -73,14 +87,42 @@ namespace RazorPagesMovie.Pages.Reserve
                     return Page();
                 }
 
+                Guid? claimed = null;
+                List<InventoryHold> holds = [];
+                if (!string.IsNullOrWhiteSpace(Request.Form["holdToken"]))
+                {
+                    if (!Guid.TryParse(Request.Form["holdToken"], out var token) ||
+                        await new RoomHolds(_context).Claim(token, roomIds, checkIn, checkOut) is not { } owned)
+                    {
+                        ModelState.AddModelError(string.Empty, "Hold expired or selection changed. Check availability again.");
+                        return Page();
+                    }
+                    claimed = token;
+                    holds = owned;
+                }
                 if (rooms.Count != roomIds.Count ||
-                    await ReservationBookingGuard.HasConflictAsync(_context, roomIds, checkIn, checkOut))
+                    await ReservationBookingGuard.HasConflictAsync(_context, roomIds, checkIn, checkOut, claimed: claimed))
                 {
                     ModelState.AddModelError(string.Empty, "One or more selected rooms are no longer available. Refresh availability and select again.");
                     return Page();
                 }
 
                 // Construct a new entity rather than accepting server-controlled fields from the form.
+                var rates = rooms.ToDictionary(r => r.Id, r => StayPricing.Rate(r, Reservations.SelectedCurrency));
+                if (rates.Values.Any(rate => rate <= 0))
+                {
+                    ModelState.AddModelError(string.Empty, "Select USD or LKR with a positive nightly rate for every room.");
+                    return Page();
+                }
+                var book = new StayBook(_context);
+                var quote = await book.Quote(0, rates, checkIn, checkOut, Reservations.SelectedCurrency!);
+                if (!StayPricing.Matches(Request.Form, Reservations.SelectedCurrency, StayBook.Totals(quote)))
+                {
+                    ModelState.AddModelError(string.Empty, "Rates changed. Check availability again and review the updated quote.");
+                    return Page();
+                }
+
+
                 var reservation = new Reservations
                 {
                     CustomerName = Reservations.CustomerName,
@@ -105,17 +147,29 @@ namespace RazorPagesMovie.Pages.Reserve
                 _context.Reservations.Add(reservation);
                 await _context.SaveChangesAsync();
 
+                if (holds.Any(h => h.ExpiresUtc <= DateTime.UtcNow))
+                {
+                    ModelState.AddModelError(string.Empty, "Hold expired. Check availability again.");
+                    return Page();
+                }
+                foreach (var hold in holds)
+                {
+                    hold.ReservationId = reservation.Id;
+                    hold.ReleasedUtc = DateTime.UtcNow;
+                }
                 foreach (var roomId in roomIds)
                 {
                     _context.RoomReservationcs.Add(new RoomReservationcs
                     {
                         ResevationId = reservation.Id,
                         RoomId = roomId,
+                        roomPrice = rates[roomId],
                         CheckInDate = checkIn,
                         CheckOutDate = checkOut,
                         Status = 1
                     });
                 }
+                book.Record(reservation, "Create", quote);
                 await _context.SaveChangesAsync();
                 await transaction.CommitAsync();
                 return RedirectToPage("./Index");
@@ -138,6 +192,21 @@ namespace RazorPagesMovie.Pages.Reserve
                     return Content("<div class='alert alert-warning'>No rooms available for the selected dates.</div>", "text/html");
                 }
 
+                if ((parsedCheckOutDate - parsedCheckInDate).Days > 366)
+                    return Content("Select a stay of up to 366 nights.");
+                var book = new StayBook(_context);
+                foreach (var batch in availableRooms.Chunk(100))
+                {
+                    var usd = StayBook.Totals(await book.Quote(0, batch.ToDictionary(r => r.Id, r => r.PriceUSD),
+                        parsedCheckInDate, parsedCheckOutDate, "USD"));
+                    var lkr = StayBook.Totals(await book.Quote(0, batch.ToDictionary(r => r.Id, r => r.Price),
+                        parsedCheckInDate, parsedCheckOutDate, "LKR"));
+                    foreach (var room in batch)
+                    {
+                        room.PriceUSD = usd[room.Id];
+                        room.Price = lkr[room.Id];
+                    }
+                }
                 return Partial("_AvailableRoomsPartial", availableRooms);
             }
             else

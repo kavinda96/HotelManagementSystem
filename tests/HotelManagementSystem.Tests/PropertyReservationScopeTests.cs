@@ -50,7 +50,18 @@ public sealed class PropertyReservationScopeTests
         try
         {
             if (legacySchema)
-                await database.GetService<IMigrator>().MigrateAsync("20261211084606_AddPropertyOwnership");
+            {
+                var migrator = database.GetService<IMigrator>();
+                await migrator.MigrateAsync("20261211084606_AddPropertyOwnership");
+                // Exercise old mismatched ledger rows without installing the later property FKs.
+                var ddl = migrator.GenerateScript("20261213010000_EnforcePropertyLinks",
+                    "20261213091722_CommercialInventory", MigrationsSqlGenerationOptions.NoTransactions);
+                foreach (var batch in System.Text.RegularExpressions.Regex.Split(ddl, @"(?m)^GO\s*$"))
+                {
+                    if (batch.Contains("-- Property links require")) break;
+                    if (!string.IsNullOrWhiteSpace(batch)) await database.Database.ExecuteSqlRawAsync(batch);
+                }
+            }
             else
                 await database.Database.MigrateAsync();
             var tenant = new Tenant { Code = "scope-test", Name = "Synthetic tenant" };
@@ -65,7 +76,7 @@ public sealed class PropertyReservationScopeTests
             database.AddRange(
                 new HotelMembership { UserId = member.Id, TenantId = tenant.Id, HotelId = first.Id, IsActive = true },
                 new HotelMembership { UserId = outsider.Id, TenantId = tenant.Id, HotelId = other.Id, IsActive = false });
-            var firstRoom = new Room { RoomNo = "101", BedsCount = 1, IsAvailable = 1 };
+            var firstRoom = new Room { PriceUSD = 50, RoomNo = "101", BedsCount = 1, IsAvailable = 1 };
             var otherRoom = new Room { RoomNo = "101", BedsCount = 1, IsAvailable = 1 };
             var otherStay = Guest("Other property guest", start);
             var otherFood = new Food { FoodName = "Other property dish", FoodType = 1, IsAvailable = 1, Price = 100 };
@@ -179,6 +190,51 @@ public sealed class PropertyReservationScopeTests
                 Assert.Equal(firstRoom.Id, Assert.Single(available).Id);
             });
 
+            var dates = ReservationBookingGuard.HotelToday().AddDays(21);
+            var foreignHold = Guid.NewGuid();
+            Stamp(new InventoryHold { Actor = member.Id, Token = foreignHold, RoomId = otherRoom.Id,
+                Start = dates, End = dates.AddDays(1), ExpiresUtc = DateTime.UtcNow.AddMinutes(10) }, other);
+            var foreignSeason = new Season { RoomId = otherRoom.Id, USD = 10, LKR = 3000,
+                Start = dates, End = dates.AddDays(1) };
+            Stamp(foreignSeason, other);
+            Stamp(new StayRevision { ReservationId = otherStay.Id, Snapshot = "{}", Action = "Create",
+                RecordedUtc = DateTime.UtcNow, Actor = outsider.Id }, other);
+            await database.SaveChangesAsync();
+            await RequestAsync(member.Id, "/Reserve/Create", async (db, _, _) =>
+            {
+                Assert.Empty(await db.Holds.ToListAsync());
+                Assert.Empty(await db.Seasons.ToListAsync());
+                Assert.Empty(await db.Revisions.ToListAsync());
+                Assert.False(await new RoomHolds(db).Release(foreignHold));
+            });
+            async Task<Guid?> TryHold()
+            {
+                Guid? result = null;
+                await RequestAsync(member.Id, "/Reserve/Create", async (db, _, _) =>
+                {
+                    result = await new RoomHolds(db).Acquire([firstRoom.Id], dates, dates.AddDays(2));
+                });
+                return result;
+            }
+            var contenders = await Task.WhenAll(TryHold(), TryHold());
+            var token = Assert.Single(contenders, t => t.HasValue)!.Value;
+            await RequestAsync(member.Id, "/Reserve/Create", async (db, _, _) =>
+            {
+                Assert.Null(await new RoomHolds(db).Acquire([otherRoom.Id], dates, dates.AddDays(1)));
+                Assert.Empty(await new ReservationService(db).GetAvailableRooms(dates, dates.AddDays(1)));
+                Assert.Single(await new ReservationService(db).GetAvailableRooms(dates.AddDays(2), dates.AddDays(3)));
+                Assert.True(await ReservationBookingGuard.HasConflictAsync(db, [firstRoom.Id], dates, dates.AddDays(1)));
+                Assert.False(await new RoomHolds(db).Release(Guid.NewGuid()));
+            });
+            await database.Holds.Where(h => h.Token == token).ExecuteUpdateAsync(
+                setters => setters.SetProperty(h => h.ExpiresUtc, DateTime.UtcNow.AddMinutes(-1)));
+            await RequestAsync(member.Id, "/Reserve/Create", async (db, _, _) =>
+            {
+                Assert.Single(await new ReservationService(db).GetAvailableRooms(dates, dates.AddDays(1)));
+                await using var tx = await db.Database.BeginTransactionAsync();
+                Assert.Null(await new RoomHolds(db).Claim(token, [firstRoom.Id], dates, dates.AddDays(2)));
+            });
+
             await RequestAsync(member.Id, "/Reserve/Create", async (db, http, users) =>
             {
                 http.Request.Form = Http(member.Id, "/Reserve/Create", otherRoom.Id).Request.Form;
@@ -217,6 +273,8 @@ public sealed class PropertyReservationScopeTests
                 Assert.Empty(await new ReservationService(db).GetAvailableRooms(start, start.AddDays(2)));
             });
 
+            firstRoom.PriceUSD = 80;
+            await database.SaveChangesAsync();
             await RequestAsync(member.Id, "/Reserve/Edit", async (db, http, _) =>
             {
                 var page = new EditModel(db, new ReservationService(db))
@@ -240,6 +298,13 @@ public sealed class PropertyReservationScopeTests
                 };
                 page.Reservations.Id = own.Id;
                 Assert.IsType<RedirectToPageResult>(await page.OnPostAsync());
+                Assert.Equal(50m, await db.RoomReservationcs.Where(r => r.Status == 1).Select(r => r.roomPrice).SingleAsync());
+                Assert.Equal(2, await db.Revisions.CountAsync());
+                Assert.All(await db.Revisions.ToListAsync(), revision =>
+                {
+                    Assert.Equal(member.Id, revision.Actor);
+                    Assert.DoesNotContain("Edited own guest", revision.Snapshot);
+                });
                 Assert.Equal("Edited own guest", await db.Reservations.Select(row => row.CustomerName).SingleAsync());
             });
 
@@ -393,6 +458,8 @@ public sealed class PropertyReservationScopeTests
                 {
                     var page = new RazorPagesMovie.Pages.PropertySettingsModel(db);
                     Assert.IsType<PageResult>(await page.OnGetAsync());
+                    Assert.IsType<NotFoundResult>(await page.OnPostRetireAsync(foreignSeason.Id));
+                    Assert.IsType<NotFoundResult>(await page.OnPostSeasonAsync(otherRoom.Id, dates, dates.AddDays(1), 50, 15000, 0));
                     Assert.IsType<NotFoundResult>(await page.OnPostAsync(otherSetting.Id, "Denied"));
                     Assert.IsType<RedirectToPageResult>(await page.OnPostAsync(Assert.Single(page.Settings).Id, "Updated"));
                 });
@@ -456,7 +523,7 @@ public sealed class PropertyReservationScopeTests
             http.Request.RouteValues["page"] = path;
             http.Request.Form = new FormCollection(new Dictionary<string, StringValues>
             {
-                ["checkInDate"] = "2035-05-10", ["checkOutDate"] = "2035-05-12", ["SelectedRoomIds"] = roomId.ToString()
+                ["checkInDate"] = "2035-05-10", ["checkOutDate"] = "2035-05-12", [$"preview-USD-{roomId}"] = "100", ["SelectedRoomIds"] = roomId.ToString()
             });
             return http;
         }
@@ -472,6 +539,6 @@ public sealed class PropertyReservationScopeTests
     private static Reservations Guest(string name, DateTime start) => new()
     {
         CustomerName = name, NIN = "SCOPE-001", Address = "Example", Country = "Example",
-        Mobile = "+1 202-555-0100", GuestCount = 1, CheckInDate = start, ExpectedCheckOutDate = start.AddDays(2)
+        Mobile = "+1 202-555-0100", SelectedCurrency = "USD", GuestCount = 1, CheckInDate = start, ExpectedCheckOutDate = start.AddDays(2)
     };
 }

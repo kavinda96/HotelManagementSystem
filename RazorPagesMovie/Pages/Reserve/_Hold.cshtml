@@ -1,0 +1,44 @@
+<div class="mb-3">
+    <input type="hidden" name="holdToken" id="holdToken" />
+    <button type="button" id="holdRooms" class="btn btn-outline-primary">Hold rooms for 10 minutes</button>
+    <span role="status" id="holdStatus" class="ms-2"></span>
+</div>
+<script>
+(() => {
+    const button = document.getElementById('holdRooms');
+    const token = document.getElementById('holdToken');
+    const status = document.getElementById('holdStatus');
+    const form = button.form;
+    let timer;
+    function clearHold(message) {
+        clearTimeout(timer);
+        token.value = '';
+        status.textContent = message;
+        button.textContent = 'Hold rooms for 10 minutes';
+    }
+    button.addEventListener('click', async () => {
+        const releasing = !!token.value;
+        const data = new FormData();
+        data.set('__RequestVerificationToken', form.elements.__RequestVerificationToken.value);
+        data.set('token', token.value);
+        for (const key of ['checkInDate','checkOutDate']) data.set(key, form.elements[key].value);
+        for (const room of form.querySelectorAll('[name="SelectedRoomIds"]:checked'))
+            data.append('SelectedRoomIds', room.value);
+        button.disabled = true;
+        try {
+            const response = await fetch('?handler=' + (releasing ? 'Release' : 'Hold'), {method:'POST', body:data});
+            if (!response.ok || response.redirected) {
+                status.textContent = 'Cannot update hold. Check your session, dates and room selection.';
+                return;
+            }
+            if (releasing) return clearHold('Hold released.');
+            token.value = (await response.json()).token;
+            button.textContent = 'Release hold';
+            status.textContent = 'Rooms held for 10 minutes. Release before changing rooms or dates.';
+            timer = setTimeout(() => status.textContent = 'Hold expired. Release and check availability again.', 600000);
+        } catch {
+            status.textContent = 'Could not verify hold. Check availability before continuing.';
+        } finally { button.disabled = false; }
+    });
+})();
+</script>

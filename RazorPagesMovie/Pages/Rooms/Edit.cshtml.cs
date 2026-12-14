@@ -50,14 +50,22 @@ namespace RazorPagesMovie.Pages.Rooms
                 return Page();
             }
 
+            await using var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
             var current = await _context.Room.SingleOrDefaultAsync(row => row.Id == Room.Id);
             if (current == null)
                 return NotFound();
+            if (current.RoomType != Room.RoomType &&
+                !(await RoomTypeNames.Load(_context)).ContainsKey(Room.RoomType ?? ""))
+            {
+                ModelState.AddModelError("Room.RoomType", "Choose a room type from this property.");
+                return Page();
+            }
             _context.Entry(current).CurrentValues.SetValues(Room);
 
             try
             {
                 await _context.SaveChangesAsync();
+                await transaction.CommitAsync();
             }
             catch (DbUpdateConcurrencyException)
             {

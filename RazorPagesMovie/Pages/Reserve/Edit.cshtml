@@ -122,11 +122,7 @@
                                     <td>
                                         <div class="form-group">
                                             <label asp-for="Reservations.SelectedCurrency" class="control-label">Currency </label>
-                                            <select asp-for="Reservations.SelectedCurrency" class="form-control">
-                                                <option value="LKR">LKR</option>
-                                                <option value="USD">USD</option>
-
-                                            </select>
+                                            <input asp-for="Reservations.SelectedCurrency" class="form-control" readonly />
                                             <span asp-validation-for="Reservations.SelectedCurrency" class="text-danger"></span>
                                         </div>
                                     </td>
@@ -168,6 +164,7 @@
                         </div>
 
                         <div class="control-label" style="margin-top:20px; margin-bottom:10px;">Available Rooms</div>
+                        <partial name="_StayQuote" />
                         <div id="availableRooms">
                             <p>Select check-in and check-out dates to see available rooms.</p>
                         </div>

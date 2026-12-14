@@ -16,6 +16,7 @@ namespace RazorPagesMovie.Pages.Rooms
     public class IndexModel : PageModel
     {
         private readonly RazorPagesMovie.Data.RazorPagesMovieContext _context;
+        public Dictionary<string,string> Types { get; private set; } = [];
         public List<SelectListItem> RoomTypeNames { get; set; }
 
         public IndexModel(RazorPagesMovie.Data.RazorPagesMovieContext context)
@@ -39,19 +40,9 @@ namespace RazorPagesMovie.Pages.Rooms
 
         public async Task OnGetAsync()
         {
-            RoomTypeNames = new List<SelectListItem>
-            {
-            new SelectListItem { Value = "1", Text = "Standard Double"},
-            new SelectListItem { Value = "2", Text = "Standard Triple" },
-            new SelectListItem { Value = "3", Text = "Deluxe A/C Double" },
-            new SelectListItem { Value = "4", Text = "Deluxe A/C Triple" },
-            new SelectListItem { Value = "5", Text = "Deluxe A/C Double Sea View Common Balcony" },
-            new SelectListItem { Value = "6", Text = "Deluxe A/C Triple Sea View Common Balcony" },
-            new SelectListItem { Value = "7", Text = "Deluxe A/C Double Sea View Private Balcony" },
-            new SelectListItem { Value = "8", Text = "Deluxe A/C Triple Sea View Private Balcony" }
-
-             };
-
+            Types = await RazorPagesMovie.Models.RoomTypeNames.Load(_context);
+            RoomTypeNames = Types
+                .Select(t => new SelectListItem(t.Value, t.Key)).ToList();
             IQueryable<string> roomTypeQry = from m in _context.Room
                                             orderby m.RoomType
                                             select m.RoomType;
@@ -77,7 +68,7 @@ namespace RazorPagesMovie.Pages.Rooms
             .ToListAsync();
 
             RoomTypes = new SelectList(await roomTypeQry.Distinct().ToListAsync());
-            Room = await rooms.ToListAsync();
+            Room = await rooms.OrderBy(r => r.RoomType).ThenBy(r => r.RoomNo).ToListAsync();
         }
     }
 }

@@ -1,3 +1,4 @@
+@inject Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.Builder.SessionOptions> StaffSession
 @inject IHotelInfoService HotelInfoService
 @{
     var signedIn = User.Identity?.IsAuthenticated == true;
@@ -156,46 +157,29 @@
         });
     });
 
-    const inactivityTimeLimit = 600000; // 10 minutes
-    let inactivityTimer;
-
-    // Function to reset the timer
-    function resetInactivityTimer() {
-        clearTimeout(inactivityTimer);
-        inactivityTimer = setTimeout(logoutUser, inactivityTimeLimit);
-    }
-
-    // Function to log out the user
-    function logoutUser() {
-        // Check if we're already on the logout page
-        if (window.location.pathname !== "/Identity/Account/Logout") {
-            // Store a flag in session storage to indicate logout
-            sessionStorage.setItem('loggedOut', 'true');
-            window.location.href = "/Identity/Account/Logout"; // Adjust to your logout page URL
-        }
-    }
-
-    // Check if the user is logged out
-    if (sessionStorage.getItem('loggedOut') === 'true') {
-        // Clear the session storage flag
-        sessionStorage.removeItem('loggedOut');
-        // Stop tracking inactivity on the logout/login page
-        clearTimeout(inactivityTimer);
-    } else {
-        // Add event listeners to reset the timer on user activity
-        window.onload = resetInactivityTimer;
-        document.onmousemove = resetInactivityTimer;
-        document.onkeydown = resetInactivityTimer;
-        document.onscroll = resetInactivityTimer;
-    }
-
-    // Optional: Stop tracking inactivity on the logout and login pages
-    if (window.location.pathname === "/Identity/Account/Logout" || window.location.pathname === "/Identity/Account/Login") {
-        clearTimeout(inactivityTimer);
-    }
-
 </script>
-
+@if (signedIn && ViewContext.RouteData.Values["area"]?.ToString() != "Identity")
+{
+    <script>
+        // Clear unattended screens without signing out other tabs or replaying a POST.
+        (() => {
+            const timeout = @((long)StaffSession.Value.IdleTimeout.TotalMilliseconds);
+            let timer;
+            function reset() {
+                clearTimeout(timer);
+                timer = setTimeout(() => {
+                    const login = new URL('@Url.Content("~/Identity/Account/Login")', location.origin);
+                    if (location.pathname.toLowerCase().endsWith('/billing'))
+                        login.searchParams.set('returnUrl', location.pathname + location.search);
+                    location.replace(login);
+                }, timeout);
+            }
+            for (const event of ['pointerdown', 'keydown', 'scroll', 'input'])
+                document.addEventListener(event, reset, { passive: true });
+            reset();
+        })();
+    </script>
+}
 <style>
     .sidebar-left { padding-bottom: 4rem; }
     .sidebar-left .nav-link {
