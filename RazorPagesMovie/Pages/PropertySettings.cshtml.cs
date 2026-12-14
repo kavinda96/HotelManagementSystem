@@ -77,7 +77,9 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
             if (remove)
             {
                 if (code == null) return BadRequest();
-                if (await database.Room.AnyAsync(r => r.RoomType == code))
+                if (database.RequiresPropertyScope && await database.AccommodationTypes.AnyAsync(t => t.LegacyKey == code))
+                    Notice = "Mapped types retain their history. Use Accommodation to retire them.";
+                else if (await database.Room.AnyAsync(r => r.RoomType == code))
                     Notice = "Reassign all rooms before removing this type.";
                 else if (row != null)
                 {

@@ -193,3 +193,32 @@ test('manager adds a batch and books the same inventory by type and number', asy
   await expect(row).toContainText('007');
   await expect(row).toContainText('008');
 });
+
+test('catalogue preview, replay, stale edits, overrides and retirement', async ({ page }) => {
+  await login(page);
+  await page.goto('/Catalogue');
+  const form = page.locator('section').filter({ hasText: 'Courtyard Suite' }).locator('form').first();
+  await form.locator('[name=code]').fill('COURT');
+  await form.locator('[name=adults]').fill('2');
+  await form.locator('[name=children]').fill('1');
+  await form.locator('[name=layout]').fill('Twin');
+  const original = await form.evaluate(el => Object.fromEntries(new FormData(el)));
+  await form.getByRole('button', { name: 'Save defaults and map 2 rooms' }).click();
+  await expect(page.locator('main')).toContainText('Newly mapped rooms: 2');
+  const replay = await page.request.post('/Catalogue', { form: original });
+  expect(await replay.text()).toContain('Already saved');
+  const stale = await page.request.post('/Catalogue', {
+    form: { ...original, requestId: '44fff1cb-8cee-4e6f-9233-d893de6accfa' }
+  });
+  expect(await stale.text()).toContain('Catalogue changed');
+  await page.reload();
+  const first = page.locator('details').first();
+  await first.locator('summary').click();
+  await first.locator('[name=amenities]').fill('Garden terrace');
+  await first.getByRole('button', { name: 'Save overrides' }).click();
+  await expect(page.locator('main')).toContainText('Garden terrace');
+  await first.locator('summary').click();
+  page.once('dialog', dialog => dialog.accept());
+  await first.getByRole('button', { name: 'Retire room' }).click();
+  await expect(page.locator('main')).toContainText('Release holds or reassign active stays');
+});

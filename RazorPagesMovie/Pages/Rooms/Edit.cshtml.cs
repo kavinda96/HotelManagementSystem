@@ -60,6 +60,22 @@ namespace RazorPagesMovie.Pages.Rooms
                 ModelState.AddModelError("Room.RoomType", "Choose a room type from this property.");
                 return Page();
             }
+            if (_context.RequiresPropertyScope)
+            {
+                var unit = await _context.AccommodationUnits.SingleOrDefaultAsync(u => u.RoomId == Room.Id);
+                var structural = current.RoomNo != Room.RoomNo || current.RoomType != Room.RoomType ||
+                    current.BedsCount != Room.BedsCount;
+                if (unit != null && (unit.Retired || structural))
+                    return BadRequest("Mapped room identities are protected. Use Accommodation for overrides.");
+                if (await _context.AccommodationTypes.AnyAsync(t => t.LegacyKey == Room.RoomType && t.Retired))
+                    return BadRequest("Choose an active type.");
+                if ((structural || Room.IsAvailable == 0) &&
+                    await Services.AccommodationCatalogue.HasCommitments(_context, Room.Id))
+                    return BadRequest("Reassign active stays and release holds before changing room inventory.");
+                if (current.RoomNo != Room.RoomNo && (string.IsNullOrWhiteSpace(Room.RoomNo) ||
+                    Room.RoomNo.Contains(',') || await _context.Room.AnyAsync(r => r.Id != Room.Id && r.RoomNo == Room.RoomNo.Trim())))
+                    return BadRequest("Choose a unique room number.");
+            }
             _context.Entry(current).CurrentValues.SetValues(Room);
 
             try

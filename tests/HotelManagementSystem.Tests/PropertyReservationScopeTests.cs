@@ -463,6 +463,16 @@ public sealed class PropertyReservationScopeTests
                     Assert.IsType<NotFoundResult>(await page.OnPostAsync(otherSetting.Id, "Denied"));
                     Assert.IsType<RedirectToPageResult>(await page.OnPostAsync(Assert.Single(page.Settings).Id, "Updated"));
                 });
+                var foreignType = new AccommodationType { Code = "TEST", LegacyKey = "foreign", Adults = 2 };
+                Stamp(foreignType, other);
+                await database.SaveChangesAsync();
+                await RequestAsync(member.Id, "/Catalogue", async (db, _, _) =>
+                {
+                    Assert.Empty(await db.AccommodationTypes.ToListAsync());
+                    var wrong = new AccommodationUnit { TypeId = foreignType.Id, RoomId = firstRoom.Id, Number = "102" };
+                    db.AccommodationUnits.Add(wrong);
+                    await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
+                });
                 database.UserClaims.Remove(grant);
                 await database.SaveChangesAsync();
                 await AssertDeniedAsync(member.Id, "/PropertySettings");

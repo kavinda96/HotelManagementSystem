@@ -38,6 +38,10 @@ namespace RazorPagesMovie.Data
         public DbSet<RazorPagesMovie.Models.ReservationNotes> ReservationNotes { get; set; } = default!;
 
         public DbSet<RoomChargeResult> RoomChargeResults { get; set; }
+        public DbSet<AccommodationType> AccommodationTypes => Set<AccommodationType>();
+        public DbSet<AccommodationUnit> AccommodationUnits => Set<AccommodationUnit>();
+        public DbSet<PhysicalBed> PhysicalBeds => Set<PhysicalBed>();
+        public DbSet<CatalogueChange> CatalogueChanges => Set<CatalogueChange>();
         public DbSet<InventoryHold> Holds => Set<InventoryHold>();
         public DbSet<Season> Seasons => Set<Season>();
         public DbSet<StayRevision> Revisions => Set<StayRevision>();
@@ -124,7 +128,7 @@ namespace RazorPagesMovie.Data
                       entry.Entity is InventoryHold && (Access & (StaffAccess.Manager | StaffAccess.Desk)) != 0 ||
                       entry.Entity is (Bill or Models.ReservationNotes) &&
                       (Access & (StaffAccess.Manager | StaffAccess.Cashier)) != 0 ||
-                      CanManageProperty && entry.Entity is (Season or Models.Room or Models.Food or Models.Beverage or Models.ThirdPartyHandlers or Models.SysPara);
+                      CanManageProperty && entry.Entity is (AccommodationType or AccommodationUnit or PhysicalBed or CatalogueChange or Season or Models.Room or Models.Food or Models.Beverage or Models.ThirdPartyHandlers or Models.SysPara);
                 if (!ActiveTenantId.HasValue || !ActiveHotelId.HasValue || !allowed)
                     throw new InvalidOperationException("This operation requires verified property scope.");
 
@@ -154,6 +158,10 @@ namespace RazorPagesMovie.Data
             FilterPropertyRows<InventoryHold>(modelBuilder);
             FilterPropertyRows<Season>(modelBuilder);
             FilterPropertyRows<StayRevision>(modelBuilder);
+            FilterPropertyRows<AccommodationType>(modelBuilder);
+            FilterPropertyRows<AccommodationUnit>(modelBuilder);
+            FilterPropertyRows<PhysicalBed>(modelBuilder);
+            FilterPropertyRows<CatalogueChange>(modelBuilder);
             FilterPropertyRows<Room>(modelBuilder);
             FilterPropertyRows<Reservations>(modelBuilder);
             FilterPropertyRows<RoomReservationcs>(modelBuilder);

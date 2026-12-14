@@ -50,6 +50,8 @@ namespace RazorPagesMovie.Pages.Rooms
                 ModelState.AddModelError("Room.RoomType", "Choose a room type from this property.");
                 return Page();
             }
+            if (_context.RequiresPropertyScope && await _context.AccommodationTypes.AnyAsync(t => t.LegacyKey == Room.RoomType && t.Retired))
+                return BadRequest("Choose an active accommodation type.");
             var existing = await _context.Room.Select(r => r.RoomNo).ToListAsync();
             if (existing.Any(n => n != null && numbers.Contains(n.Trim(), StringComparer.OrdinalIgnoreCase)))
             {

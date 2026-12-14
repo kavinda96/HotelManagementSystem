@@ -28,7 +28,7 @@ public static class StaffPolicy
             "/Homepage/Index" or "/Finalized/Index" => StaffAccess.Finance,
             "/Reserve/Index" or "/Reserve/Details" => StaffAccess.Desk | StaffAccess.Cashier,
             "/Reserve/Create" or "/Reserve/Edit" or "/Reserve/Delete" or
-                "/Availability/Index" or "/Calender/CalenderView" => StaffAccess.Desk,
+                "/Catalogue" or "/Availability/Index" or "/Calender/CalenderView" => StaffAccess.Desk,
             "/Billing/Index" => StaffAccess.Cashier,
             "/PropertySettings" => StaffAccess.Manager,
             _ when page?.Split('/') is ["", "Rooms" or "FoodData" or "BeverageData" or "ThirdParty",
@@ -63,6 +63,8 @@ public sealed class StaffAuthorization : IPageFilter
         var page = context.ActionDescriptor.ViewEnginePath;
         var allowed = page switch
         {
+            "/Catalogue" => db.RequiresPropertyScope &&
+                (method == "OnGetAsync" || method == "OnPostAsync" && db.CanManageProperty),
             "/Billing/Index" => StaffPolicy.Billing(db.Access, method),
             "/Reserve/Create" when method is "OnPostHoldAsync" or "OnPostReleaseAsync" => true,
             "/PropertySettings" when method is "OnPostSeasonAsync" or "OnPostRetireAsync" or "OnPostRoomTypeAsync" => db.CanManageProperty,

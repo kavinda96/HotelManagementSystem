@@ -13,11 +13,11 @@
                 <small>Changed fields @entry.Fields</small>
                 <div class="table-responsive">
                     <table class="table table-sm">
-                        <thead><tr><th>Night</th><th>Room ID</th><th>Gross</th><th>Included tax</th><th>LKR per USD</th><th>Rate version</th></tr></thead>
+                        <thead><tr><th>Night</th><th>Room ID</th><th>Sold type</th><th>Gross</th><th>Included tax</th><th>LKR per USD</th><th>Rate version</th></tr></thead>
                         <tbody>
                         @foreach (var n in stay.Nights)
                         {
-                            <tr><td>@n.Date.ToString("yyyy-MM-dd")</td><td>@n.RoomId</td><td>@n.Gross.ToString("N2")</td>
+                            <tr><td>@n.Date.ToString("yyyy-MM-dd")</td><td>@n.RoomId</td><td>@(n.SoldType ?? "Not recorded")</td><td>@n.Gross.ToString("N2")</td>
                             <td>@n.IncludedTax.ToString("N2") (@n.TaxPercent%)</td><td>@(n.LkrPerUsd?.ToString("0.######") ?? "Unavailable")</td>
                             <td>@(n.SeasonId?.ToString() ?? "Standard")</td></tr>
                         }

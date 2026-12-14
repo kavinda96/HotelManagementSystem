@@ -36,6 +36,7 @@ builder.Services.Configure<SecurityStampValidatorOptions>(o =>
 // Add DbContext with SQL Server configuration
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<SecurityAudit>();
+builder.Services.AddScoped<AccommodationCatalogue>();
 builder.Services.AddDbContext<RazorPagesMovieContext>((services, options) =>
     options.AddInterceptors(services.GetRequiredService<SecurityAudit>()).UseSqlServer(
         builder.Configuration.GetConnectionString("RazorPagesMovieContext")

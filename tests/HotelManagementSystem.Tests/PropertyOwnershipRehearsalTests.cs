@@ -274,6 +274,36 @@ public sealed class PropertyOwnershipRehearsalTests
         }
     }
 
+    [Phase05LocalDbFact]
+    public async Task CatalogueUpgradePreservesBothStartingPoints()
+    {
+        var connection = new SqlConnectionStringBuilder(
+            Environment.GetEnvironmentVariable(LocalSqlServerFactAttribute.ConnectionVariable))
+            { InitialCatalog = $"HotelPhase05Tenancy_{Guid.NewGuid():N}" };
+        await using var db = new RazorPagesMovieContext(new DbContextOptionsBuilder<RazorPagesMovieContext>()
+            .UseSqlServer(connection.ConnectionString).Options);
+        try
+        {
+            var migrator = db.GetService<IMigrator>();
+            await migrator.MigrateAsync("20241029101952_InitialCreate");
+            await SeedLegacyDatabaseAsync(db);
+            await migrator.MigrateAsync("20261213010000_EnforcePropertyLinks");
+            Assert.Contains("independent restore", await LocalDbAudit.CatalogueRehearsal(connection.InitialCatalog));
+            await migrator.MigrateAsync("20261213091722_CommercialInventory");
+            var room = await db.Room.SingleAsync();
+            db.Holds.Add(new InventoryHold { RoomId = room.Id, Token = Guid.NewGuid(), Actor = "fixture",
+                Start = DateTime.Today, End = DateTime.Today.AddDays(1), ExpiresUtc = DateTime.UtcNow.AddMinutes(10) });
+            db.Seasons.Add(new Season { RoomId = room.Id, Start = DateTime.Today, End = DateTime.Today.AddDays(1),
+                USD = 100, LKR = 30000, IncludedTaxPercent = 10 });
+            db.Revisions.Add(new StayRevision { ReservationId = (await db.Reservations.SingleAsync()).Id,
+                RecordedUtc = DateTime.UtcNow, Actor = "fixture", Action = "Create", Snapshot = "{\"gross\":100}" });
+            await db.SaveChangesAsync();
+            Assert.Contains("independent restore", await LocalDbAudit.CatalogueRehearsal(connection.InitialCatalog));
+            Assert.Single(await db.Database.GetPendingMigrationsAsync());
+        }
+        finally { await db.Database.EnsureDeletedAsync(); }
+    }
+
     private static Task<int> SeedLegacyDatabaseAsync(RazorPagesMovieContext database) =>
         database.Database.ExecuteSqlRawAsync("""
             INSERT INTO dbo.AspNetUsers

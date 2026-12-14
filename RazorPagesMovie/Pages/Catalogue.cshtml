@@ -1,0 +1,96 @@
+@page
+@model RazorPagesMovie.Pages.CatalogueModel
+@{ ViewData["Title"] = "Accommodation"; var data = Model.Inventory; }
+<div class="container py-4">
+    <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
+        <h1 class="h3">Accommodation</h1>
+        @if (Model.Writable)
+        {
+            <div><a class="btn btn-outline-primary" asp-page="/PropertySettings" asp-fragment="room-types">Manage room types</a>
+            <a class="btn btn-primary" asp-page="/Rooms/Create">Add rooms</a></div>
+        }
+    </div>
+    @if (Model.Message != null) { <p class="alert alert-info" role="status">@Model.Message</p> }
+    <p>@data.Rows.Count types · @data.Units.Count mapped rooms · @data.Unclassified.Count unclassified</p>
+    @if (Model.Writable)
+    {
+        <p>Review each type before mapping its numbered rooms. Rates and existing stays remain unchanged. Capacity is recorded for planning and does not yet restrict sales.</p>
+    }
+    <form method="get" class="input-group mb-3">
+        <input asp-for="Search" class="form-control" aria-label="Find a type, code or room" placeholder="Find a type, code or room" />
+        <button class="btn btn-outline-secondary">Search</button>
+    </form>
+    @if (data.Unclassified.Count > 0)
+    {
+        <p class="alert alert-warning">Assign a type in Rooms before mapping @string.Join(", ", data.Unclassified.Select(r => r.RoomNo ?? $"ID {r.Id}")).</p>
+    }
+    @foreach (var row in data.Rows)
+    {
+        var type = row.Type;
+        var pending = row.Rooms.Count(r => !data.Units.ContainsKey(r.Id));
+        if (!string.IsNullOrWhiteSpace(Model.Search) &&
+            !string.Join(" ", row.Rooms.Select(r => r.RoomNo).Append(row.Name).Append(type?.Code))
+                .Contains(Model.Search.Trim(), StringComparison.OrdinalIgnoreCase)) continue;
+        <section class="card p-3 mb-3">
+            <h2 class="h5">@row.Name <small class="text-muted">@type?.Code</small></h2>
+            <p>@row.Rooms.Length rooms · @pending awaiting mapping @(type?.Retired == true ? "· Retired" : "")</p>
+            @foreach (var issue in row.Errors) { <p class="text-danger">@issue</p> }
+            @if (row.MixedRates) { <p class="text-warning-emphasis">Different room prices within this type. Review each rate below.</p> }
+            @if (type != null)
+            {
+                <p>Defaults · @type.Adults adults · @type.Children children · @type.Layout · @type.Amenities · @type.Accessibility</p>
+            }
+            @if (Model.Writable && row.Errors.Length == 0 && type?.Retired != true)
+            {
+                <form method="post" class="row g-2 mb-3">
+                    <input type="hidden" name="key" value="@row.Key" />
+                    <input type="hidden" name="preview" value="@row.Preview" />
+                    <input type="hidden" name="requestId" value="@Guid.NewGuid()" />
+                    <label class="col-md-4">Type code<input class="form-control" name="code" value="@type?.Code" maxlength="32" pattern="[A-Za-z0-9_\-]+" required /></label>
+                    <label class="col-md-2">Adults<input class="form-control" name="adults" type="number" min="1" max="999" value="@type?.Adults" required /></label>
+                    <label class="col-md-2">Children<input class="form-control" name="children" type="number" min="0" max="999" value="@type?.Children" required /></label>
+                    <label class="col-md-4">Bed layout<input class="form-control" name="layout" maxlength="120" value="@type?.Layout" required /></label>
+                    <label class="col-md-6">Amenities<input class="form-control" name="amenities" maxlength="400" value="@type?.Amenities" /></label>
+                    <label class="col-md-6">Accessibility<input class="form-control" name="accessibility" maxlength="400" value="@type?.Accessibility" /></label>
+                    <div><button class="btn btn-primary">Save defaults and map @pending rooms</button>
+                    @if (type != null && row.Rooms.All(r => data.Units.GetValueOrDefault(r.Id)?.Retired == true))
+                    {
+                        <button class="btn btn-outline-danger" name="retire" value="true">Retire type</button>
+                    }</div>
+                </form>
+            }
+            @foreach (var room in row.Rooms)
+            {
+                var unit = data.Units.GetValueOrDefault(room.Id);
+                <div class="border-top py-2">
+                    <strong>Room @room.RoomNo</strong> · @room.BedsCount beds · USD @room.PriceUSD / LKR @room.Price
+                    @(data.Seasonal.Contains(room.Id) ? "· Seasonal rates" : "")
+                    @(unit == null ? "· Pending" : unit.Retired ? "· Retired" : "· Mapped")
+                    @if (unit != null && type != null)
+                    {
+                        <p class="mb-1">@(unit.Adults ?? type.Adults) adults · @(unit.Children ?? type.Children) children · @(unit.Layout ?? type.Layout) · @(unit.Amenities ?? type.Amenities) · @(unit.Accessibility ?? type.Accessibility)</p>
+                        @if (Model.Writable && !unit.Retired)
+                        {
+                            <details><summary>Room overrides and retirement</summary>
+                                <p>Leave a field empty to inherit its type default. Retirement removes the room from sale permanently.</p>
+                                <form method="post" class="row g-2">
+                                    <input type="hidden" name="key" value="@row.Key" />
+                                    <input type="hidden" name="preview" value="@row.Preview" />
+                                    <input type="hidden" name="requestId" value="@Guid.NewGuid()" />
+                                    <input type="hidden" name="roomId" value="@room.Id" />
+                                    <label class="col-md-2">Adults<input class="form-control" type="number" name="adults" min="1" max="999" value="@unit.Adults" /></label>
+                                    <label class="col-md-2">Children<input class="form-control" type="number" name="children" min="0" max="999" value="@unit.Children" /></label>
+                                    <label class="col-md-3">Bed layout<input class="form-control" name="layout" maxlength="120" value="@unit.Layout" /></label>
+                                    <label class="col-md-3">Amenities<input class="form-control" name="amenities" maxlength="400" value="@unit.Amenities" /></label>
+                                    <label class="col-md-2">Accessibility<input class="form-control" name="accessibility" maxlength="400" value="@unit.Accessibility" /></label>
+                                    <div><button class="btn btn-outline-primary">Save overrides</button>
+                                    <button name="retire" value="true" class="btn btn-outline-danger" onclick="return confirm('Permanently retire this room?')">Retire room</button></div>
+                                </form>
+                            </details>
+                        }
+                    }
+                </div>
+            }
+        </section>
+    }
+</div>

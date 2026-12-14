@@ -6,7 +6,7 @@ using RazorPagesMovie.Models;
 namespace RazorPagesMovie.Services;
 
 public record Night(int RoomId, DateTime Date, decimal Gross, decimal TaxPercent,
-    decimal IncludedTax, int? SeasonId, decimal? LkrPerUsd, int? ExchangeRateId);
+    decimal IncludedTax, int? SeasonId, decimal? LkrPerUsd, int? ExchangeRateId, string? SoldType = null);
 public record StaySnapshot(DateTime Arrival, DateTime Departure, string? Currency, int Guests,
     bool Agency, int? Handler, decimal Discount, int Status, int Validity, decimal Final,
     List<Night> Nights);
@@ -47,6 +47,9 @@ public sealed class StayBook(RazorPagesMovieContext db)
         var ids = standard.Keys.ToList();
         var rules = await db.Seasons.AsNoTracking().Where(s => !s.Retired && ids.Contains(s.RoomId)
             && s.Start < end && s.End > start).ToListAsync();
+        var labels = await RoomTypeNames.Load(db);
+        var tokens = await db.Room.AsNoTracking().Where(r => ids.Contains(r.Id))
+            .ToDictionaryAsync(r => r.Id, r => r.RoomType);
         var byRoom = rules.ToLookup(s => s.RoomId);
         var fx = await db.ExchangeRate.AsNoTracking().Where(r => r.ExchangeRateName == "USD" &&
             r.ExchangeRateAmount > 0).OrderByDescending(r => r.CreatedDate).ThenByDescending(r => r.Id).FirstOrDefaultAsync();
@@ -58,7 +61,8 @@ public sealed class StayBook(RazorPagesMovieContext db)
                 nights.Add(previous);
             else
                 nights.Add(Price(room, date, rate, currency,
-                    byRoom[room].SingleOrDefault(s => s.Start <= date && date < s.End), fx));
+                    byRoom[room].SingleOrDefault(s => s.Start <= date && date < s.End), fx) with
+                    { SoldType = RoomTypeNames.Display(labels, tokens.GetValueOrDefault(room)) });
         }
         return nights;
     }
