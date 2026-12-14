@@ -210,7 +210,7 @@ namespace RazorPagesMovie.Data
                 UpcomingReservation = stays?.Upcoming ?? 0,
                 ActiveReservation = stays?.Active ?? 0,
                 TotalRooms = await Room.CountAsync(),
-                AvailableRoomCountToday = await Room.CountAsync(room => room.IsAvailable == 1 &&
+                AvailableRoomCountToday = await AccommodationCatalogue.Sellable(this, today, tomorrow).CountAsync(room => room.IsAvailable == 1 &&
                     !held.Any(h => h.RoomId == room.Id) && !reservedTonight.Any(stay => stay.RoomId == room.Id)),
                 OccupiedRoomCountToday = await Room.CountAsync(room => occupied.Any(stay => stay.RoomId == room.Id)),
                 IntendedCheckinCountToday = stays?.Arrivals ?? 0,

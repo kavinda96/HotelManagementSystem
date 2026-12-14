@@ -11,6 +11,8 @@ public sealed class AccommodationType
     public Guid Id { get; set; } = Guid.NewGuid();
     [MaxLength(80)] public string LegacyKey { get; set; } = "";
     [MaxLength(32)] public string Code { get; set; } = "";
+    public DateTime? ActiveFrom { get; set; }
+    public DateTime? ActiveUntil { get; set; }
     public int Adults { get; set; }
     public int Children { get; set; }
     [MaxLength(120)] public string Layout { get; set; } = "";

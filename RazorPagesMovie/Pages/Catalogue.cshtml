@@ -39,6 +39,7 @@
             @if (type != null)
             {
                 <p>Defaults · @type.Adults adults · @type.Children children · @type.Layout · @type.Amenities · @type.Accessibility</p>
+                <p>First night @(type.ActiveFrom?.ToString("yyyy-MM-dd") ?? "unrestricted") · Last departure @(type.ActiveUntil?.ToString("yyyy-MM-dd") ?? "unrestricted")</p>
             }
             @if (Model.Writable && row.Errors.Length == 0 && type?.Retired != true)
             {
@@ -50,6 +51,8 @@
                     <label class="col-md-2">Adults<input class="form-control" name="adults" type="number" min="1" max="999" value="@type?.Adults" required /></label>
                     <label class="col-md-2">Children<input class="form-control" name="children" type="number" min="0" max="999" value="@type?.Children" required /></label>
                     <label class="col-md-4">Bed layout<input class="form-control" name="layout" maxlength="120" value="@type?.Layout" required /></label>
+                    <label class="col-md-6">First night (optional)<input class="form-control" type="date" name="activeFrom" value="@(type?.ActiveFrom?.ToString("yyyy-MM-dd"))" /></label>
+                    <label class="col-md-6">Last departure (optional)<input class="form-control" type="date" name="activeUntil" value="@(type?.ActiveUntil?.ToString("yyyy-MM-dd"))" /></label>
                     <label class="col-md-6">Amenities<input class="form-control" name="amenities" maxlength="400" value="@type?.Amenities" /></label>
                     <label class="col-md-6">Accessibility<input class="form-control" name="accessibility" maxlength="400" value="@type?.Accessibility" /></label>
                     <div><button class="btn btn-primary">Save defaults and map @pending rooms</button>

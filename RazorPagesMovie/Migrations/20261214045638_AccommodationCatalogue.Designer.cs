@@ -177,6 +177,12 @@ namespace RazorPagesMovie.Migrations
                         .HasMaxLength(400)
                         .HasColumnType("nvarchar(400)");
 
+                    b.Property<DateTime?>("ActiveFrom")
+                        .HasColumnType("datetime2");
+
+                    b.Property<DateTime?>("ActiveUntil")
+                        .HasColumnType("datetime2");
+
                     b.Property<int>("Adults")
                         .HasColumnType("int");
 

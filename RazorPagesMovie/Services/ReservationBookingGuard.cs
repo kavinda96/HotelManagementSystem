@@ -33,6 +33,8 @@ public static class ReservationBookingGuard
     public static async Task<bool> HasConflictAsync(RazorPagesMovieContext context, List<int> roomIds,
         DateTime start, DateTime end, int? excludeReservationId = null, Guid? claimed = null)
     {
+        if (context.RequiresPropertyScope && await AccommodationCatalogue.Sellable(context, start, end)
+            .CountAsync(r => roomIds.Contains(r.Id)) != roomIds.Count) return true;
         var holds = new RoomHolds(context).Active(start, end);
         if (claimed.HasValue) holds = holds.Where(h => h.Token != claimed.Value);
         return await holds.AnyAsync(h => roomIds.Contains(h.RoomId)) ||

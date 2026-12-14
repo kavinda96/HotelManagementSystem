@@ -162,8 +162,11 @@ test('manager adds a batch and books the same inventory by type and number', asy
   await page.locator('#Room_Price').fill('30000');
   await page.locator('#Room_PriceUSD').fill('100');
   await page.locator('#Room_BedsCount').fill('2');
+  const batch = await page.locator('form:has(#Room_RoomNo)').evaluate(el => Object.fromEntries(new FormData(el)));
   await page.getByRole('button', { name: 'Add rooms' }).click();
   await expect(page.locator('tbody')).toContainText('007');
+  const retried = await page.request.post('/Rooms/Create', { form: batch, maxRedirects: 0 });
+  expect(retried.status()).toBe(302);
   await expect(page.locator('tbody')).toContainText('008');
   await page.goto('/PropertySettings');
   await page.getByLabel('Rename Garden Suite').fill('Courtyard Suite');
@@ -202,6 +205,8 @@ test('catalogue preview, replay, stale edits, overrides and retirement', async (
   await form.locator('[name=adults]').fill('2');
   await form.locator('[name=children]').fill('1');
   await form.locator('[name=layout]').fill('Twin');
+  const date = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+  await form.locator('[name=activeUntil]').fill(date(30));
   const original = await form.evaluate(el => Object.fromEntries(new FormData(el)));
   await form.getByRole('button', { name: 'Save defaults and map 2 rooms' }).click();
   await expect(page.locator('main')).toContainText('Newly mapped rooms: 2');
@@ -212,6 +217,13 @@ test('catalogue preview, replay, stale edits, overrides and retirement', async (
   });
   expect(await stale.text()).toContain('Catalogue changed');
   await page.reload();
+  await form.locator('[name=activeUntil]').fill(date(10));
+  await form.getByRole('button', { name: 'Save defaults and map 0 rooms' }).click();
+  await expect(page.locator('main')).toContainText('Active dates would exclude');
+  const query = async n => (await page.request.get('/Reserve/Create?handler=AvailableRooms&checkInDate=' +
+    date(n) + '&checkOutDate=' + date(n + 1))).text();
+  expect(await query(29)).toContain('Room 007 -');
+  expect(await query(30)).not.toContain('Room 007 -');
   const first = page.locator('details').first();
   await first.locator('summary').click();
   await first.locator('[name=amenities]').fill('Garden terrace');

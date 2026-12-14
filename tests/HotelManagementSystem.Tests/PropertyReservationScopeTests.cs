@@ -61,6 +61,12 @@ public sealed class PropertyReservationScopeTests
                     if (batch.Contains("-- Property links require")) break;
                     if (!string.IsNullOrWhiteSpace(batch)) await database.Database.ExecuteSqlRawAsync(batch);
                 }
+                // Provision the type lookup only. Legacy fixtures deliberately omit the property link keys.
+                var catalog = migrator.GenerateScript("20261213091722_CommercialInventory",
+                    "20261214045638_AccommodationCatalogue", MigrationsSqlGenerationOptions.NoTransactions);
+                var typeDdl = System.Text.RegularExpressions.Regex.Split(catalog, @"(?m)^GO\s*$")
+                    .Single(batch => batch.Contains("CREATE TABLE [AccommodationTypes]"));
+                await database.Database.ExecuteSqlRawAsync(typeDdl);
             }
             else
                 await database.Database.MigrateAsync();

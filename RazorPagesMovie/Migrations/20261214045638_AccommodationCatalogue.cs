@@ -18,6 +18,8 @@ namespace RazorPagesMovie.Migrations
                     Id = table.Column<Guid>(type: "uniqueidentifier", nullable: false),
                     LegacyKey = table.Column<string>(type: "nvarchar(80)", maxLength: 80, nullable: false),
                     Code = table.Column<string>(type: "nvarchar(32)", maxLength: 32, nullable: false),
+                    ActiveFrom = table.Column<DateTime>(type: "datetime2", nullable: true),
+                    ActiveUntil = table.Column<DateTime>(type: "datetime2", nullable: true),
                     Adults = table.Column<int>(type: "int", nullable: false),
                     Children = table.Column<int>(type: "int", nullable: false),
                     Layout = table.Column<string>(type: "nvarchar(120)", maxLength: 120, nullable: false),
@@ -177,7 +179,7 @@ namespace RazorPagesMovie.Migrations
                     REFERENCES dbo.Room(PropertyLinkScope, Id);
                 ALTER TABLE dbo.PhysicalBeds ADD CONSTRAINT FK_Bed_Unit FOREIGN KEY (PropertyLinkScope, UnitId)
                     REFERENCES dbo.AccommodationUnits(PropertyLinkScope, Id);
-                ALTER TABLE dbo.AccommodationTypes ADD CONSTRAINT CK_Type_Limits CHECK (Adults BETWEEN 1 AND 999 AND Children BETWEEN 0 AND 999);
+                ALTER TABLE dbo.AccommodationTypes ADD CONSTRAINT CK_Type_Limits CHECK (Adults BETWEEN 1 AND 999 AND Children BETWEEN 0 AND 999 AND ActiveFrom < ActiveUntil);
                 ALTER TABLE dbo.AccommodationUnits ADD CONSTRAINT CK_Unit_Limits CHECK (Adults BETWEEN 1 AND 999 AND Children BETWEEN 0 AND 999);
                 ALTER TABLE dbo.PhysicalBeds ADD CONSTRAINT CK_Bed_Position CHECK (Position BETWEEN 1 AND 100);
                 """);

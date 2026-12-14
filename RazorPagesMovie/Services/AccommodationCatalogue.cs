@@ -16,6 +16,8 @@ public sealed class CatalogueCommand
     public Guid RequestId { get; set; }
     public string Key { get; set; } = "";
     public string Preview { get; set; } = "";
+    public DateTime? ActiveFrom { get; set; }
+    public DateTime? ActiveUntil { get; set; }
     public string? Code { get; set; }
     public int? RoomId { get; set; }
     public int? Adults { get; set; }
@@ -79,13 +81,65 @@ public sealed class AccommodationCatalogue(RazorPagesMovieContext db, IConfigura
     }
 
     public static bool Valid(CatalogueCommand c) =>
-        c.Adults is not (< 1 or > 999) && c.Children is not (< 0 or > 999) &&
+        !(c.ActiveFrom?.Date >= c.ActiveUntil?.Date) && c.Adults is not (< 1 or > 999) && c.Children is not (< 0 or > 999) &&
         (c.Layout?.Length ?? 0) <= 120 && (c.Amenities?.Length ?? 0) <= 400 &&
         (c.Accessibility?.Length ?? 0) <= 400 &&
         !new[] { c.Layout, c.Amenities, c.Accessibility }.Any(v => v?.Any(char.IsControl) == true) &&
         (c.RoomId.HasValue || (c.Adults.HasValue && c.Children.HasValue &&
             !string.IsNullOrWhiteSpace(c.Layout) && !string.IsNullOrWhiteSpace(c.Code) &&
             c.Code.Length <= 32 && c.Code.All(ch => char.IsAsciiLetterOrDigit(ch) || ch is '-' or '_')));
+
+    public async Task<string?> CreateRooms(Room input, Guid requestId)
+    {
+        if (!db.CanManageProperty || string.IsNullOrWhiteSpace(db.Actor) ||
+            db.RequiresPropertyScope && !Writable) throw new UnauthorizedAccessException();
+        var numbers = (input.RoomNo ?? "").Split(',', StringSplitOptions.TrimEntries);
+        if (requestId == Guid.Empty || input.Id != 0 || numbers.Length > 100 ||
+            input.Price <= 0 || input.PriceUSD <= 0 || input.BedsCount is null or < 1 or > 100 ||
+            input.IsAvailable is not (0 or 1) || decimal.Round(input.Price, 2) != input.Price ||
+            decimal.Round(input.PriceUSD, 2) != input.PriceUSD)
+            return "Check batch size (1–100), positive rates with up to two decimals, availability and beds (1–100).";
+        var digest = Hash(new { db.Actor, numbers, input.RoomType, input.Price, input.PriceUSD, input.BedsCount, input.IsAvailable });
+        try
+        {
+            await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+            if (db.RequiresPropertyScope)
+            {
+                var prior = await db.CatalogueChanges.SingleOrDefaultAsync(c => c.RequestId == requestId);
+                if (prior != null) return prior.Digest == digest ? null : "Request conflict. Reload before submitting a new batch.";
+                if (await db.AccommodationTypes.AnyAsync(t => t.LegacyKey == input.RoomType && t.Retired))
+                    return "Choose an active accommodation type.";
+            }
+            if (!(await RoomTypeNames.Load(db)).ContainsKey(input.RoomType ?? ""))
+                return "Choose a room type from this property.";
+            var used = (await db.Room.Select(r => r.RoomNo).ToListAsync())
+                .Select(n => n?.Trim()).ToHashSet(StringComparer.OrdinalIgnoreCase);
+            var errors = new List<string>();
+            for (int i = 0; i < numbers.Length; i++)
+            {
+                var number = numbers[i];
+                if (number.Length is 0 or > 32 || number.Any(char.IsControl))
+                    errors.Add($"Entry {i+1} needs 1–32 characters.");
+                else if (!used.Add(number))
+                    errors.Add($"Entry {i+1} duplicates a room number.");
+            }
+            if (errors.Count > 0) return string.Join(" ", errors) + " No rooms were added.";
+            foreach (var number in numbers)
+                db.Room.Add(new Room { RoomNo = number, RoomType = input.RoomType, BedsCount = input.BedsCount,
+                    Price = input.Price, PriceUSD = input.PriceUSD, IsAvailable = input.IsAvailable });
+            if (db.RequiresPropertyScope)
+                db.CatalogueChanges.Add(new CatalogueChange { RequestId = requestId, TargetId = requestId,
+                    Digest = digest, Actor = db.Actor, RecordedUtc = DateTime.UtcNow });
+            await db.SaveChangesAsync();
+            await tx.CommitAsync();
+            return null;
+        }
+        catch (Exception ex) when (ReservationBookingGuard.IsConcurrencyConflict(ex) ||
+            ex.InnerException is Microsoft.Data.SqlClient.SqlException { Number: 2601 or 2627 })
+        {
+            return "Room numbers changed. Check existing rooms before retrying.";
+        }
+    }
 
     public async Task<string> Apply(CatalogueCommand command)
     {
@@ -141,6 +195,21 @@ public sealed class AccommodationCatalogue(RazorPagesMovieContext db, IConfigura
                 else
                 {
                     if (row.Type == null) db.AccommodationTypes.Add(type);
+                    var from = command.ActiveFrom?.Date;
+                    var until = command.ActiveUntil?.Date;
+                    if (from != type.ActiveFrom || until != type.ActiveUntil)
+                    {
+                        var ids = row.Rooms.Select(r => r.Id).ToList();
+                        if (await db.Holds.AnyAsync(h => ids.Contains(h.RoomId) && h.ReleasedUtc == null &&
+                            h.ExpiresUtc > DateTime.UtcNow && (h.Start < from || h.End > until)) ||
+                            await db.RoomReservationcs.AnyAsync(a => ids.Contains(a.RoomId) && a.Status == 1 &&
+                                (a.CheckInDate < from || a.CheckOutDate > until) &&
+                                db.Reservations.Any(s => s.Id == a.ResevationId && s.validity == 1 &&
+                                    (s.status == ReservationLifecycle.Booked || s.status == ReservationLifecycle.CheckedIn))))
+                            return "Active dates would exclude a hold or existing stay.";
+                    }
+                    type.ActiveFrom = from;
+                    type.ActiveUntil = until;
                     type.Code = code;
                     type.Adults = command.Adults!.Value;
                     type.Children = command.Children!.Value;
@@ -172,6 +241,14 @@ public sealed class AccommodationCatalogue(RazorPagesMovieContext db, IConfigura
         {
             return "Concurrent change or duplicate identifier. Refresh and review.";
         }
+    }
+
+    public static IQueryable<Room> Sellable(RazorPagesMovieContext db, DateTime start, DateTime end)
+    {
+        var rooms = db.Room.Where(r => r.IsAvailable == 1);
+        return !db.RequiresPropertyScope ? rooms : rooms.Where(r =>
+            !db.AccommodationTypes.Any(t => t.LegacyKey == r.RoomType &&
+                (t.Retired || t.ActiveFrom > start || t.ActiveUntil < end)));
     }
 
     public static async Task<bool> HasCommitments(RazorPagesMovieContext db, int id) =>
