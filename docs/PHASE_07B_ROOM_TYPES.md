@@ -1,6 +1,6 @@
 # Phase 7B · Book by room type
 
-Planned after the verified Phase 7 inventory baseline and before Phase 8 finance. This document defines acceptance criteria. The current app still sells numbered rooms.
+First increment on the Phase 7 branch. Managers can add a comma-separated batch under an existing type. Create and Edit group available numbers by type, bed count and both stay totals. Quantity immediately selects numbered rooms for review and the existing booking transaction checks them. Custom catalogs, pooled inventory and deferred assignment below remain planned before Phase 8.
 
 ## Front desk workflow
 

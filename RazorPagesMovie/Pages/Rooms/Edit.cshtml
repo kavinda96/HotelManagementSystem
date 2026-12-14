@@ -21,16 +21,11 @@
             </div>
             <div class="form-group">
                 <label asp-for="Room.RoomType" class="control-label"></label>
-                <select asp-for="Room.RoomType" class="form-control">
-                    <option value="1">Standard Double</option>
-                    <option value="2">Standard Triple</option>
-                    <option value="3">Deluxe A/C Double</option>
-                    <option value="4">Deluxe A/C Triple</option>
-                    <option value="5">Deluxe A/C Double Sea View Common Balcony</option>
-                    <option value="6">Deluxe A/C Triple Sea View Common Balcony</option>
-                    <option value="7">Deluxe A/C Double Sea View Private Balcony</option>
-                    <option value="8">Deluxe A/C Triple Sea View Private Balcony</option>
-
+                <select asp-for="Room.RoomType" class="form-select">
+                    @foreach (var type in RazorPagesMovie.Models.RoomTypeNames.Options)
+                    {
+                        <option value="@type.Key">@type.Value</option>
+                    }
                 </select>
                 <span asp-validation-for="Room.RoomType" class="text-danger"></span>
             </div>

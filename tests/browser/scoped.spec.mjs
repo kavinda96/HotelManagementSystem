@@ -135,3 +135,36 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await expect(page.locator('#invoiceTable tr').filter({ hasText: 'Grand Total' })).toContainText('14.00');
   expect(attempts).toBe(1);
 });
+
+test('manager adds a batch and books the same inventory by type and number', async ({ page }) => {
+  await login(page);
+  await page.goto('/Rooms/Create');
+  await page.locator('#Room_RoomType').selectOption('3');
+  await page.locator('#Room_RoomNo').fill('007, 008');
+  await page.locator('#Room_Price').fill('30000');
+  await page.locator('#Room_PriceUSD').fill('100');
+  await page.locator('#Room_BedsCount').fill('2');
+  await page.getByRole('button', { name: 'Add rooms' }).click();
+  await expect(page.locator('tbody')).toContainText('007');
+  await expect(page.locator('tbody')).toContainText('008');
+  await page.goto('/Rooms/Create');
+  await page.locator('#Room_RoomNo').fill('008, 009');
+  await page.locator('#Room_Price').fill('30000');
+  await page.locator('#Room_PriceUSD').fill('100');
+  await page.locator('#Room_BedsCount').fill('2');
+  await page.getByRole('button', { name: 'Add rooms' }).click();
+  await expect(page.locator('main')).toContainText('No rooms were added');
+  const day = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+  await fillReservation(page, 'Type Guest', day(20), day(22), '008');
+  await expect(page.locator('#availableRooms')).not.toContainText('Room 009 -');
+  const group = page.locator('[data-room-group]').filter({ hasText: 'Room 008 -' });
+  const count = group.locator('select');
+  await expect(count).toHaveValue('1');
+  await count.selectOption('2');
+  await expect(group.locator(':checked[type=checkbox]')).toHaveCount(2);
+  await expect(page.locator('#stayQuote')).toContainText('USD 400.00');
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  const row = page.locator('#reservationGrid tr').filter({ hasText: 'Type Guest' });
+  await expect(row).toContainText('007');
+  await expect(row).toContainText('008');
+});

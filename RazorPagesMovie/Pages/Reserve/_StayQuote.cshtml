@@ -15,6 +15,18 @@
             ' estimated before discounts and agency adjustments';
     }
     form.addEventListener('change', event => {
+        const group = event.target.closest('[data-room-group]');
+        if (group) {
+            const quantity = group.querySelector('[data-room-count]');
+            const boxes = [...group.querySelectorAll('[name="SelectedRoomIds"]')];
+            if (event.target === quantity) {
+                // Keep manual choices first when the requested quantity changes.
+                const ordered = boxes.sort((a, b) => Number(b.checked) - Number(a.checked));
+                ordered.forEach((box, index) => box.checked = index < Number(quantity.value));
+            } else {
+                quantity.value = String(boxes.filter(box => box.checked).length);
+            }
+        }
         if (['checkInDate', 'checkOutDate'].includes(event.target.id))
             document.getElementById('availableRooms').replaceChildren();
         update();
