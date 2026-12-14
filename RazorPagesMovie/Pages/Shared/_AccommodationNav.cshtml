@@ -1,0 +1,13 @@
+@inject RazorPagesMovie.Data.RazorPagesMovieContext Property
+<nav aria-label="Accommodation sections" class="nav nav-pills gap-2 py-3">
+    <a class="nav-link" asp-page="/Catalogue">Overview and mapping</a>
+    @if (Property.CanManageProperty)
+    {
+        <a class="nav-link" asp-page="/Accommodation/Types">Types</a>
+        <a class="nav-link" asp-page="/Accommodation/Units">Physical units</a>
+        <a class="nav-link" asp-page="/Accommodation/Facilities">Amenities</a>
+        <a class="nav-link" asp-page="/Inventory">Beds and linked inventory</a>
+        <a class="nav-link" asp-page="/Inventory" asp-fragment="maintenance">Maintenance</a>
+        <a class="nav-link" asp-page="/TypeRates">Type pricing</a>
+    }
+</nav>

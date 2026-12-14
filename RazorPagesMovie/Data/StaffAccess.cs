@@ -30,8 +30,8 @@ public static class StaffPolicy
             "/Reserve/Create" or "/Reserve/Edit" or "/Reserve/Delete" or
                 "/Catalogue" or "/Availability/Index" or "/Calender/CalenderView" => StaffAccess.Desk,
             "/Billing/Index" => StaffAccess.Cashier,
-            "/RatePlans" or "/Inventory" or "/PropertySettings" => StaffAccess.Manager,
-            _ when page?.Split('/') is ["", "Rooms" or "FoodData" or "BeverageData" or "ThirdParty",
+            "/Accommodation/Legacy" or "/Accommodation/Types" or "/Accommodation/Edit" or "/Accommodation/Create" or "/Accommodation/Units" or "/Accommodation/Facilities" or "/TypeRates" or "/RatePlans" or "/Inventory" or "/PropertySettings" => StaffAccess.Manager,
+            _ when page?.Split('/') is ["", "FoodData" or "BeverageData" or "ThirdParty",
                 "Index" or "Create" or "Edit" or "Details" or "Delete"] => StaffAccess.Manager,
             _ => StaffAccess.None
         };
@@ -68,7 +68,8 @@ public sealed class StaffAuthorization : IPageFilter
                 (method == "OnGetAsync" || method == "OnPostAsync" && db.CanManageProperty),
             "/Billing/Index" => StaffPolicy.Billing(db.Access, method),
             "/Reserve/Create" when method is "OnPostHoldAsync" or "OnPostReleaseAsync" => true,
-            "/PropertySettings" when method is "OnPostSeasonAsync" or "OnPostRetireAsync" or "OnPostRoomTypeAsync" => db.CanManageProperty,
+            "/Accommodation/Types" or "/Accommodation/Edit" or "/Accommodation/Create" or "/Accommodation/Units" or "/Accommodation/Facilities" or "/TypeRates"
+                => db.RequiresPropertyScope && db.CanManageProperty && (method == null && HttpMethods.IsGet(context.HttpContext.Request.Method) || method is "OnGet" or "OnGetAsync" or "OnPostAsync" or "OnPostRoomTypeAsync" or "OnPostPreviewAsync"),
             "/Reserve/Create" or "/Reserve/Edit" => method is "OnGetAsync" or "OnPostAsync" or "OnGetAvailableRoomsAsync",
             "/Reserve/Delete" or "/PropertySettings" => method is "OnGetAsync" or "OnPostAsync",
             "/Reserve/Index" or "/Finalized/Index" => method is "OnGetAsync" or "OnGetThirdPartyHandlerNameAsync",

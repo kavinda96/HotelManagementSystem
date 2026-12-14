@@ -2,7 +2,14 @@
 @model RazorPagesMovie.Pages.RatePlansModel
 @{ ViewData["Title"] = "Rate plans"; }
 <div class="container py-4 mb-5">
-<h1 class="h3">Rate plans</h1>
+<h1 class="h3">Rates and pricing</h1>
+<a class="btn btn-outline-primary mb-3" asp-page="/TypeRates">Type rates, calendar and previews</a>
+<details><summary>Publication history</summary>
+@foreach (var v in Model.History)
+{
+    <p>@v.Code v@(v.Version) · @v.PublishedUtc UTC · @v.Terms.Name · @v.Terms.Mode · @v.Terms.Deposit · @v.Terms.Cancellation</p>
+}
+</details>
 <p>Optional rates for mapped private rooms. Standard rates, beds and groups remain available separately.</p>
 @if (Model.Notice != null) { <div role="status" class="alert alert-success">@Model.Notice</div> }
 @foreach (var p in Model.Plans)
@@ -17,6 +24,22 @@
     <h2 class="h5">@(Model.Version == 0 ? "New plan" : $"Revise {Model.Code}")</h2>
     <div asp-validation-summary="All" role="alert" class="text-danger"></div>
     <input type="hidden" asp-for="Version" />
+    <fieldset class="mb-3"><legend class="h5">Eligible accommodation types</legend>
+        @foreach (var type in Model.Types)
+        {
+            <label class="me-3"><input type="checkbox" name="Terms.Types" value="@type.Id" checked="@Model.Terms.Types.Contains(type.Id)" /> @type.Code</label>
+        }
+        <a asp-page="/Catalogue">Review mapping</a>
+    </fieldset>
+    <div class="row g-3 mb-3">
+        <label class="col-md-5">Calculation<select asp-for="Terms.Mode" class="form-select">
+            <option value="Fixed">Type price plus or minus fixed amount</option>
+            <option value="Percent">Type price adjusted by % plus fixed amount</option>
+            <option value="Absolute">Absolute nightly price</option>
+        </select></label>
+        <label class="col-md-4">Signed adjustment %<input asp-for="Terms.Percent" type="number" step="0.01" class="form-control" /></label>
+        <label class="col-md-3"><input asp-for="Terms.Subtract" /> Subtract fixed adjustment</label>
+    </div>
     <div class="row g-3">
         <label class="col-md-4">Code<input asp-for="Code" readonly="@(Model.Version > 0)" class="form-control" /></label>
         <label class="col-md-8">Plan name<input asp-for="Terms.Name" class="form-control" /></label>
@@ -35,13 +58,14 @@
         <label class="col-md-4">Maximum lead days<input asp-for="Terms.Advance" class="form-control" required /></label>
     </div>
     <h3 class="h5 mt-4">Nightly supplements</h3>
-    <p>Added to each room’s season or standard price. The seasonal supplement replaces the plan’s regular supplement inside the window. Occupancy charges still apply.</p>
+    <p>Regular and seasonal amounts follow the selected calculation. Meals apply once per room per night. The seasonal supplement replaces the plan’s regular supplement inside the window. Occupancy charges still apply.</p>
     <table class="table"><thead><tr><th>Charge</th><th>USD</th><th>LKR</th></tr></thead><tbody>
     <tr><th>Regular per room</th><td><input aria-label="Regular per room USD" asp-for="Terms.Nightly.USD" type="number" min="0" step="0.01" required class="form-control" /></td><td><input aria-label="Regular per room LKR" asp-for="Terms.Nightly.LKR" type="number" min="0" step="0.01" required class="form-control" /></td></tr>
     <tr><th>Seasonal per room</th><td><input aria-label="Seasonal per room USD" asp-for="Terms.Seasonal.USD" type="number" min="0" step="0.01" required class="form-control" /></td><td><input aria-label="Seasonal per room LKR" asp-for="Terms.Seasonal.LKR" type="number" min="0" step="0.01" required class="form-control" /></td></tr>
     <tr><th>Per extra adult</th><td><input aria-label="Per extra adult USD" asp-for="Terms.ExtraAdult.USD" type="number" min="0" step="0.01" required class="form-control" /></td><td><input aria-label="Per extra adult LKR" asp-for="Terms.ExtraAdult.LKR" type="number" min="0" step="0.01" required class="form-control" /></td></tr>
     <tr><th>Per younger child</th><td><input aria-label="Per younger child USD" asp-for="Terms.Young.USD" type="number" min="0" step="0.01" required class="form-control" /></td><td><input aria-label="Per younger child LKR" asp-for="Terms.Young.LKR" type="number" min="0" step="0.01" required class="form-control" /></td></tr>
     <tr><th>Per older child</th><td><input aria-label="Per older child USD" asp-for="Terms.Child.USD" type="number" min="0" step="0.01" required class="form-control" /></td><td><input aria-label="Per older child LKR" asp-for="Terms.Child.LKR" type="number" min="0" step="0.01" required class="form-control" /></td></tr>
+    <tr><th>Meals per room</th><td><input aria-label="Meals USD" asp-for="Terms.Meal.USD" type="number" step="0.01" class="form-control"/></td><td><input aria-label="Meals LKR" asp-for="Terms.Meal.LKR" type="number" step="0.01" class="form-control"/></td></tr>
     </tbody></table>
     <h3 class="h5 mt-3">Optional date window</h3>
     <div class="d-flex flex-wrap gap-3">

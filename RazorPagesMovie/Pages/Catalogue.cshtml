@@ -1,20 +1,36 @@
 @page
 @model RazorPagesMovie.Pages.CatalogueModel
 @{ ViewData["Title"] = "Accommodation"; var data = Model.Inventory; }
+@using Microsoft.EntityFrameworkCore
+@using RazorPagesMovie.Services
+@inject RazorPagesMovie.Data.RazorPagesMovieContext Db
+@{
+    var rates = await new TypePricing(Db).Current();
+    var plans = await new PlanPricing(Db).Latest().Where(p => !p.Closed).ToListAsync();
+    var total = await Db.Room.CountAsync();
+    var active = await Db.Room.CountAsync(r => r.IsAvailable == 1);
+    var today = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, Db.HotelTimeZoneId).Date;
+    var down = await Db.InventoryBlocks.Where(b => b.ReleasedUtc == null && b.Start <= today && today < b.End).Select(b => b.RoomId).Distinct().CountAsync();
+    var facilities = await Db.SysPara.Where(x => x.Key.StartsWith("AMENITY:")).Select(x => x.Value).ToListAsync();
+    var descriptions = await Db.SysPara.Where(x => x.Key.StartsWith("DESCRIPTION:")).ToDictionaryAsync(x => x.Key,x => x.Value);
+}
+<partial name="_AccommodationNav" />
+<datalist id="amenity-list">@foreach (var item in facilities) { <option value="@item"></option> }</datalist>
 <div class="container py-4">
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
         <h1 class="h3">Accommodation</h1>
         @if (Model.Writable)
         {
-            <div><a class="btn btn-outline-primary" asp-page="/PropertySettings" asp-fragment="room-types">Manage room types</a>
-            <a class="btn btn-primary" asp-page="/Rooms/Create">Add rooms</a></div>
+            <div><a class="btn btn-outline-primary" asp-page="/Accommodation/Types" asp-fragment="room-types">Manage room types</a>
+            <a class="btn btn-primary" asp-page="/Accommodation/Create">Add rooms</a></div>
         }
     </div>
     @if (Model.Message != null) { <p class="alert alert-info" role="status">@Model.Message</p> }
+    <p>@total units · @active active · @(total-active) inactive · @down out of order today</p>
     <p>@data.Rows.Count types · @data.Units.Count mapped rooms · @data.Unclassified.Count unclassified</p>
     @if (Model.Writable)
     {
-        <p>Review each type before mapping its numbered rooms. Rates and existing stays remain unchanged. Capacity is recorded for planning and does not yet restrict sales.</p>
+        <p>Review each type before mapping its numbered rooms. Rates and existing stays remain unchanged. Rate plans check the mapped capacity.</p>
     }
     <form method="get" class="input-group mb-3">
         <input asp-for="Search" class="form-control" aria-label="Find a type, code or room" placeholder="Find a type, code or room" />
@@ -22,7 +38,7 @@
     </form>
     @if (data.Unclassified.Count > 0)
     {
-        <p class="alert alert-warning">Assign a type in Rooms before mapping @string.Join(", ", data.Unclassified.Select(r => r.RoomNo ?? $"ID {r.Id}")).</p>
+        <p class="alert alert-warning">Assign a type in Physical units before mapping @string.Join(", ", data.Unclassified.Select(r => r.RoomNo ?? $"ID {r.Id}")).</p>
     }
     @foreach (var row in data.Rows)
     {
@@ -35,7 +51,18 @@
             <h2 class="h5">@row.Name <small class="text-muted">@type?.Code</small></h2>
             <p>@row.Rooms.Length rooms · @pending awaiting mapping @(type?.Retired == true ? "· Retired" : "")</p>
             @foreach (var issue in row.Errors) { <p class="text-danger">@issue</p> }
-            @if (row.MixedRates) { <p class="text-warning-emphasis">Different room prices within this type. Review each rate below.</p> }
+            <p>@descriptions.GetValueOrDefault("DESCRIPTION:" + row.Key)</p>
+            @if (rates.TryGetValue(row.Key, out var rate))
+            {
+                var value = RateCalendar.Read(rate);
+                <p>Default nightly · USD @value.Base.USD / LKR @value.Base.LKR · v@(rate.Version)</p>
+            }
+            else { <p class="alert alert-warning">Pricing missing. Publish type rates before selling.</p> }
+            @if (Model.Writable)
+            {
+                <a asp-page="/TypeRates" asp-route-key="@row.Key">Manage pricing</a>
+                <p>Plans · @string.Join(", ", plans.Where(p => type != null && p.Terms.Types.Contains(type.Id)).Select(p => p.Code))</p>
+            }
             @if (type != null)
             {
                 <p>Defaults · @type.Adults adults · @type.Children children · @type.Layout · @type.Amenities · @type.Accessibility</p>
@@ -53,7 +80,7 @@
                     <label class="col-md-4">Bed layout<input class="form-control" name="layout" maxlength="120" value="@type?.Layout" required /></label>
                     <label class="col-md-6">First night (optional)<input class="form-control" type="date" name="activeFrom" value="@(type?.ActiveFrom?.ToString("yyyy-MM-dd"))" /></label>
                     <label class="col-md-6">Last departure (optional)<input class="form-control" type="date" name="activeUntil" value="@(type?.ActiveUntil?.ToString("yyyy-MM-dd"))" /></label>
-                    <label class="col-md-6">Amenities<input class="form-control" name="amenities" maxlength="400" value="@type?.Amenities" /></label>
+                    <label class="col-md-6">Amenities<input class="form-control" name="amenities" list="amenity-list" maxlength="400" value="@type?.Amenities" /></label>
                     <label class="col-md-6">Accessibility<input class="form-control" name="accessibility" maxlength="400" value="@type?.Accessibility" /></label>
                     <div><button class="btn btn-primary">Save defaults and map @pending rooms</button>
                     @if (type != null && row.Rooms.All(r => data.Units.GetValueOrDefault(r.Id)?.Retired == true))
@@ -66,8 +93,7 @@
             {
                 var unit = data.Units.GetValueOrDefault(room.Id);
                 <div class="border-top py-2">
-                    <strong>Room @room.RoomNo</strong> · @room.BedsCount beds · USD @room.PriceUSD / LKR @room.Price
-                    @(data.Seasonal.Contains(room.Id) ? "· Seasonal rates" : "")
+                    <strong>Room @room.RoomNo</strong> · @room.BedsCount beds
                     @(unit == null ? "· Pending" : unit.Retired ? "· Retired" : "· Mapped")
                     @if (unit != null && type != null)
                     {
@@ -84,7 +110,7 @@
                                     <label class="col-md-2">Adults<input class="form-control" type="number" name="adults" min="1" max="999" value="@unit.Adults" /></label>
                                     <label class="col-md-2">Children<input class="form-control" type="number" name="children" min="0" max="999" value="@unit.Children" /></label>
                                     <label class="col-md-3">Bed layout<input class="form-control" name="layout" maxlength="120" value="@unit.Layout" /></label>
-                                    <label class="col-md-3">Amenities<input class="form-control" name="amenities" maxlength="400" value="@unit.Amenities" /></label>
+                                    <label class="col-md-3">Amenities<input class="form-control" name="amenities" list="amenity-list" maxlength="400" value="@unit.Amenities" /></label>
                                     <label class="col-md-2">Accessibility<input class="form-control" name="accessibility" maxlength="400" value="@unit.Accessibility" /></label>
                                     <div><button class="btn btn-outline-primary">Save overrides</button>
                                     <button name="retire" value="true" class="btn btn-outline-danger" onclick="return confirm('Permanently retire this room?')">Retire room</button></div>

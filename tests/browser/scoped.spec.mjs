@@ -28,7 +28,8 @@ test('hotel clock, branding and admin links follow the active property', async (
   await expect(page.locator('#greetingMessage')).toHaveText('Good Morning');
 
   const desktop = page.getByRole('navigation', { name: 'Main navigation' });
-  await desktop.getByRole('link', { name: 'Rooms', exact: true }).click();
+  await expect(desktop.getByRole('link', { name: 'Rooms', exact: true })).toHaveCount(0);
+  await desktop.getByRole('link', { name: 'Accommodation', exact: true }).click();
   await expect(page.locator('body')).toContainText('VISIBLE-101');
   await expect(page.locator('body')).not.toContainText('HIDDEN-202');
   await desktop.getByRole('link', { name: 'Beverages' }).click();
@@ -57,15 +58,18 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
     await expect(page.locator('body')).not.toContainText('HIDDEN-202');
   }
   const hotelDate = days => new Date(Date.now() + (330 + days * 1440) * 60000).toISOString().slice(0, 10);
-  await page.goto('/PropertySettings');
+  await page.goto('/TypeRates');
   const season = page.locator('form:has(input[name=usd])');
+  await season.locator('[name="calendar.Base.USD"]').fill('1');
+  await season.locator('[name="calendar.Base.LKR"]').fill('100');
+  await season.locator('[name="calendar.Decision"]').fill('Approved smoke type');
   await season.locator('[name=start]').fill(hotelDate(3));
   await season.locator('[name=end]').fill(hotelDate(4));
   await season.locator('[name=usd]').fill('11');
   await season.locator('[name=lkr]').fill('3300');
   await season.locator('[name=tax]').fill('10');
   await season.getByRole('button').click();
-  await expect(page.locator('main')).toContainText('Seasonal rate saved');
+  await expect(page.locator('main')).toContainText('Published pricing');
   await fillReservation(page, 'Scoped Guest', hotelDate(3), hotelDate(4), 'VISIBLE-101');
   await page.locator('#holdRooms').click();
   await expect(page.locator('#holdStatus')).toContainText('Rooms held');
@@ -92,7 +96,8 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await signIn(page);
   await expect(page).toHaveURL(billingUrl);
   await expect(page.locator('main')).toContainText('Scoped Guest');
-  await page.goto('/PropertySettings');
+  await page.goto('/TypeRates');
+  await page.locator('[name="calendar.Decision"]').fill('End seasonal promotion');
   await page.getByRole('button', { name: 'Retire rate' }).click();
   await expect(page.getByRole('button', { name: 'Retire rate' })).toHaveCount(0);
   await page.goto(billingUrl);
@@ -150,38 +155,42 @@ test('manager adds a batch and books the same inventory by type and number', asy
   await expect(page.locator('main')).toContainText('already exists');
   const settings = page.locator('form:has([name="typeName"])').first();
   const token = await settings.locator('[name="__RequestVerificationToken"]').inputValue();
-  const foreign = await page.request.post('/PropertySettings?handler=RoomType', {
+  const foreign = await page.request.post('/Accommodation/Types?handler=RoomType', {
     form: { __RequestVerificationToken: token, code: 'private', typeName: 'Wrong hotel' }
   });
   expect(foreign.status()).toBe(404);
-  await page.goto('/Rooms/Create');
-  await expect(page.locator('#Room_RoomType option')).toHaveCount(2);
+  await page.goto('/Accommodation/Create');
+  await expect(page.locator('#Room_RoomType option')).toHaveCount(3);
   await expect(page.locator('#Room_RoomType')).not.toContainText('Hidden Lodge');
   await page.locator('#Room_RoomType').selectOption({ label: 'Garden Suite' });
   await page.locator('#Room_RoomNo').fill('007, 008');
-  await page.locator('#Room_Price').fill('30000');
-  await page.locator('#Room_PriceUSD').fill('100');
   await page.locator('#Room_BedsCount').fill('2');
   const batch = await page.locator('form:has(#Room_RoomNo)').evaluate(el => Object.fromEntries(new FormData(el)));
   await page.getByRole('button', { name: 'Add rooms' }).click();
   await expect(page.locator('tbody')).toContainText('007');
-  const retried = await page.request.post('/Rooms/Create', { form: batch, maxRedirects: 0 });
+  const retried = await page.request.post('/Accommodation/Create', { form: batch, maxRedirects: 0 });
   expect(retried.status()).toBe(302);
   await expect(page.locator('tbody')).toContainText('008');
-  await page.goto('/PropertySettings');
+  await page.goto('/Accommodation/Types');
   await page.getByLabel('Rename Garden Suite').fill('Courtyard Suite');
   await page.getByRole('button', { name: 'Rename', exact: true }).click();
   await expect(page.getByLabel('Rename Courtyard Suite')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Remove', exact: true })).toHaveCount(0);
-  await page.goto('/Rooms/Create');
+  await page.goto('/Accommodation/Create');
   await page.locator('#Room_RoomType').selectOption({ label: 'Courtyard Suite' });
   await page.locator('#Room_RoomNo').fill('008, 009');
-  await page.locator('#Room_Price').fill('30000');
-  await page.locator('#Room_PriceUSD').fill('100');
   await page.locator('#Room_BedsCount').fill('2');
   await page.getByRole('button', { name: 'Add rooms' }).click();
   await expect(page.locator('main')).toContainText('No rooms were added');
   const day = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+  await expect(page.locator('#Room_Price,#Room_PriceUSD')).toHaveCount(0);
+  await page.goto('/TypeRates');
+  const tariff = page.locator('section').filter({hasText:'Courtyard Suite'}).locator('form');
+  for (const [field, amount] of Object.entries({'Base.USD':100,'Base.LKR':30000,'Bed.USD':20,'Bed.LKR':6000}))
+    await tariff.locator('[name="calendar.'+field+'"]').fill(String(amount));
+  await tariff.locator('[name="calendar.Decision"]').fill('Approved suite pricing');
+  await tariff.getByRole('button',{name:'Publish type pricing'}).click();
+  await expect(page.locator('main')).toContainText('Published pricing');
   await fillReservation(page, 'Type Guest', day(20), day(22), '008');
   await expect(page.locator('#availableRooms')).not.toContainText('Room 009 -');
   const group = page.locator('[data-room-group]').filter({ hasText: 'Room 008 -' });
@@ -233,7 +242,7 @@ test('catalogue preview, replay, stale edits, overrides and retirement', async (
   page.once('dialog', dialog => dialog.accept());
   await first.getByRole('button', { name: 'Retire room' }).click();
   await expect(page.locator('main')).toContainText('Release holds or reassign active stays');
-  await page.goto('/PropertySettings');
+  await page.goto('/Accommodation/Types');
   await page.getByLabel('Rename Courtyard Suite').fill('Updated Suite');
   await page.getByRole('button', { name: 'Rename', exact: true }).click();
   await expect(page.getByLabel('Rename Updated Suite')).toBeVisible();
@@ -250,8 +259,6 @@ test('linked offers share availability with rooms, holds and maintenance', async
   for (const n of [1, 2]) {
     await bed.locator('[name=name]').fill('Shared ' + n);
     await bed.locator('[name=bed]').selectOption({ label: '007 · Bed ' + n });
-    await bed.locator('[name=usd]').fill('20');
-    await bed.locator('[name=lkr]').fill('6000');
     await bed.getByRole('button').click();
     await expect(page.locator('main')).toContainText('Shared ' + n);
   }
@@ -331,6 +338,7 @@ test('mixed plan nights, stale terms, capacity and original contract', async ({p
     Terms_Nightly_USD: '10', Terms_Seasonal_USD: '25', Terms_Child_USD: '5',
     Terms_From: day(13), Terms_Until: day(16)
   })) await page.locator('#' + field).fill(value);
+  await page.locator('[name="Terms.Types"]').first().check();
   await page.getByRole('button', {name:'Publish version'}).click();
   await expect(page.locator('main')).toContainText('Saved FLEX version 1');
   const manager = await page.context().newPage();

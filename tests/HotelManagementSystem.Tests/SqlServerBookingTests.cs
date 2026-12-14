@@ -37,9 +37,9 @@ public sealed class SqlServerBookingTests
         try
         {
             await database.Database.MigrateAsync();
-            var room = new Room { RoomNo = "TEST-101", PriceUSD = 65, BedsCount = 1, IsAvailable = 1 };
+            var room = new Room { RoomNo = "TEST-101", RoomType = "Test", PriceUSD = 999, BedsCount = 1, IsAvailable = 1 };
             var user = new ApplicationUser { UserName = "booking-test", SecondaryUserId = 1 };
-            database.AddRange(room, user);
+            database.AddRange(room, user, RateCalendar.Publish("Test", 1, new() { Base = new() { USD = 65, LKR = 19500 } }, "fixture"));
             await database.SaveChangesAsync();
 
             var start = new DateTime(2035, 5, 10);

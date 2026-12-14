@@ -22,6 +22,7 @@ INSERT dbo.AspNetUserClaims (UserId, ClaimType, ClaimValue)
     VALUES (@account, 'hotel:manage', LOWER(CONVERT(nvarchar(36), @first)));
 INSERT dbo.Room (TenantId, HotelId, RoomNo, BedsCount, IsAvailable, Price, PriceUSD) VALUES
     (@tenant, @first, 'VISIBLE-101', 1, 1, 100, 1), (@tenant, @other, 'HIDDEN-202', 1, 1, 100, 1);
+UPDATE dbo.Room SET RoomType='Smoke' WHERE HotelId=@first;
 INSERT dbo.SysPara (TenantId, HotelId, [Key], [Value], createdDate) VALUES
     (@tenant, @first, 'HOTELNAME', 'First hotel', GETUTCDATE()),
     (@tenant, @other, 'ROOMTYPE:private', 'Hidden Lodge', GETUTCDATE()),

@@ -1,27 +1,30 @@
 ﻿@page
-@model RazorPagesMovie.Pages.Rooms.EditModel
+@model RazorPagesMovie.Pages.Accommodation.CreateModel
 @inject RazorPagesMovie.Data.RazorPagesMovieContext CatalogDatabase
-@{ var typeLabels = await RazorPagesMovie.Models.RoomTypeNames.Load(CatalogDatabase); }
-
+@using Microsoft.EntityFrameworkCore
 @{
-    ViewData["Title"] = "Edit";
+    var typeLabels = await RazorPagesMovie.Models.RoomTypeNames.Load(CatalogDatabase);
+    if (CatalogDatabase.RequiresPropertyScope)
+    {
+        foreach (var key in await CatalogDatabase.AccommodationTypes.Where(t => t.Retired).Select(t => t.LegacyKey).ToListAsync())
+            typeLabels.Remove(key);
+    }
 }
 
-<h1>Edit</h1>
+@{
+    ViewData["Title"] = "Create";
+}
 
-<h4>Room</h4>
+<partial name="_AccommodationNav" />
+<h1>Add rooms</h1>
+<p>Choose a type, then add one or more rooms with the same bed count.</p>
 <hr />
 <div class="row">
-    <div class="col-md-4">
+    <div class="col-md-6">
         <form method="post">
+            <input type="hidden" asp-for="RequestId" />
             <div asp-validation-summary="ModelOnly" class="text-danger"></div>
-            <input type="hidden" asp-for="Room.Id" />
-            <div class="form-group">
-                <label asp-for="Room.RoomNo" class="control-label"></label>
-                <input asp-for="Room.RoomNo" class="form-control" />
-                <span asp-validation-for="Room.RoomNo" class="text-danger"></span>
-            </div>
-            <div class="form-group">
+            <div class="mb-3">
                 <label asp-for="Room.RoomType" class="control-label"></label>
                 <select asp-for="Room.RoomType" class="form-select" required>
                     <option value="">Choose a room type</option>
@@ -30,26 +33,26 @@
                         <option value="@type.Key">@type.Value</option>
                     }
                 </select>
-                <a asp-page="/PropertySettings" asp-fragment="room-types">Manage room types</a>
+                <a asp-page="/Accommodation/Types" asp-fragment="room-types">Manage room types</a>
                 <span asp-validation-for="Room.RoomType" class="text-danger"></span>
             </div>
-            <div class="form-group">
-                <label asp-for="Room.Price" class="control-label"></label>
-                <input asp-for="Room.Price" class="form-control" />
-                <span asp-validation-for="Room.Price" class="text-danger"></span>
+            <div class="mb-3">
+                <label asp-for="Room.RoomNo" class="control-label">Room numbers</label>
+                <input asp-for="Room.RoomNo" class="form-control" required placeholder="001, 002, A-12" />
+                <small>Separate numbers with commas. Leading zeros are kept.</small>
+                <span asp-validation-for="Room.RoomNo" class="text-danger"></span>
             </div>
-            <div class="form-group">
-                <label asp-for="Room.PriceUSD" class="control-label"></label>
-                <input asp-for="Room.PriceUSD" class="form-control" />
-                <span asp-validation-for="Room.PriceUSD" class="text-danger"></span>
-            </div>
-            <div class="form-group">
+
+
+            <div class="mb-3">
                 <label asp-for="Room.BedsCount" class="control-label"></label>
                 <input asp-for="Room.BedsCount" class="form-control" />
                 <span asp-validation-for="Room.BedsCount" class="text-danger"></span>
             </div>
 
-              <div class="form-group">
+
+
+            <div class="mb-3">
                 <label asp-for="Room.IsAvailable" class="control-label">Is Available? </label>
                 <select asp-for="Room.IsAvailable" class="form-control">
                     <option value="1">Yes</option>
@@ -59,15 +62,16 @@
                 <span asp-validation-for="Room.IsAvailable" class="text-danger"></span>
             </div>
 
-            <div class="form-group">
-                <input type="submit" value="Save" class="btn btn-secondary" />
+
+            <div class="mb-3">
+                <input type="submit" value="Add rooms" class="btn btn-primary " />
             </div>
         </form>
     </div>
 </div>
 
 <div>
-    <a asp-page="./Index">Back to List</a>
+    <a asp-page="Units">Back to List</a>
 </div>
 
 @section Scripts {

@@ -36,10 +36,10 @@ public sealed class InventoryModel(RazorPagesMovieContext db) : PageModel
     }
 
     public async Task<IActionResult> OnPostAsync(string operation, string? name, Guid[]? units,
-        Guid? bed, decimal? usd, decimal? lkr, int roomId, DateTime start, DateTime end, Guid id)
+        Guid? bed, int roomId, DateTime start, DateTime end, Guid id)
     {
         Notice = ModelState.IsValid ? await new LinkedInventory(db).Manage(operation, name, units, bed,
-            usd, lkr, roomId, start, end, id) : "Check the submitted values.";
+            roomId, start, end, id) : "Check the submitted values.";
         return RedirectToPage();
     }
 }

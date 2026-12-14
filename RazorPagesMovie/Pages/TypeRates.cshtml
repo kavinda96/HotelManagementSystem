@@ -1,0 +1,90 @@
+@page
+@model RazorPagesMovie.Pages.TypeRatesModel
+@using RazorPagesMovie.Services
+@using RazorPagesMovie.Models
+@{ ViewData["Title"] = "Type rates"; }
+<div class="container py-4 mb-5">
+<h1 class="h3">Type rates and calendar</h1>
+<a asp-page="/RatePlans">Plans and restrictions</a> · <a asp-page="/Catalogue">Accommodation</a>
+@if (Model.Notice != null) { <p class="alert alert-success">@Model.Notice</p> }
+<div asp-validation-summary="All" class="text-danger"></div>
+<form method="post" asp-page-handler="Preview" class="card p-3 my-3">
+    <h2 class="h5">Preview a stay without allocating a room</h2>
+    <div class="row g-2">
+        <label class="col-md-4">Type<select class="form-select" name="key">@foreach (var pair in Model.Names) { <option value="@pair.Key">@pair.Value</option> }</select></label>
+        <label class="col-md-4">Plan<select class="form-select" name="plan"><option value="">Standard</option>@foreach (var plan in Model.Plans) { <option value="@plan.Id">@plan.Terms.Name</option> }</select></label>
+        <label class="col-md-4">Currency<select class="form-select" name="currency"><option>USD</option><option>LKR</option></select></label>
+        <label class="col-md-3">Arrival<input type="date" name="start" required class="form-control"/></label>
+        <label class="col-md-3">Departure<input type="date" name="end" required class="form-control"/></label>
+        <label class="col-md-3">Guests<input type="number" min="1" max="10" name="guests" required value="1" class="form-control"/></label>
+        <label class="col-md-3">Child ages<input name="ages" class="form-control"/></label>
+    </div>
+    <button class="btn btn-outline-primary mt-3">Preview nightly prices</button>
+</form>
+@if (Model.Preview.Count > 0)
+{
+    <table class="table"><thead><tr><th>Night</th><th>Source</th><th>Plan change</th><th>Included tax</th><th>Gross</th></tr></thead><tbody>
+    @foreach (var n in Model.Preview) { <tr><td>@n.Date.ToString("yyyy-MM-dd")</td><td>@n.Source v@(n.TariffVersion)</td><td>@n.Supplement</td><td>@n.IncludedTax</td><td>@n.Gross</td></tr> }
+    </tbody></table>
+    <p>Total @Request.Form["currency"] @Model.Preview.Sum(n => n.Gross).ToString("N2")</p>
+}
+<p>Publish both currencies explicitly. Bed and weekend prices are optional pairs. Enter zero in both to disable. Date ranges exclude departure. Single nights override seasons.</p>
+@foreach (var pair in Model.Names.OrderByDescending(x => x.Key == Request.Query["key"].ToString()))
+{
+    var rate = Model.Current.GetValueOrDefault(pair.Key);
+    var c = rate == null ? new RateCalendar() : RateCalendar.Read(rate);
+    var legacy = Model.Legacy.Where(r => r.RoomType == pair.Key).ToList();
+    <section class="card p-3 mb-3">
+        <h2 class="h5">@pair.Value · @(rate == null ? "Not configured" : $"v{rate.Version}")</h2>
+        <details><summary>Legacy reconciliation · @(legacy.Select(r => (r.Price,r.PriceUSD)).Distinct().Count() > 1 ? "Conflicting prices" : "Review")</summary>
+        @foreach (var r in legacy)
+        {
+            <div>@r.RoomNo · USD @r.PriceUSD / LKR @r.Price</div>
+            @foreach (var w in Model.Seasons.Where(s => s.RoomId == r.Id)) { <div>@w.Start.ToShortDateString() – @w.End.ToShortDateString() · @w.USD / @w.LKR · @w.IncludedTaxPercent%</div> }
+        }
+        </details>
+        <form method="post">
+            <input type="hidden" name="key" value="@pair.Key" />
+            <input type="hidden" name="version" value="@(rate?.Version ?? 0)" />
+            <div class="row g-2">
+            @foreach (var (label,money) in new[] { ("Base",c.Base), ("Weekend",c.Weekend), ("Bed",c.Bed) })
+            {
+                <label class="col-md-2">@label USD<input name="calendar.@(label).USD" type="number" required step="0.01" min="0" value="@money.USD" class="form-control" /></label>
+                <label class="col-md-2">@label LKR<input name="calendar.@(label).LKR" type="number" required step="0.01" min="0" value="@money.LKR" class="form-control" /></label>
+            }
+            <label class="col-md-3">Included tax %<input required name="calendar.Tax" value="@c.Tax" type="number" step="0.001" min="0" max="100" class="form-control" /></label>
+            <fieldset class="col-md-9"><legend class="fs-6">Weekend days</legend>
+            @foreach (var d in Enum.GetValues<DayOfWeek>()) { <label class="me-2"><input name="days" value="@d" type="checkbox" checked="@c.WeekendDays.Contains(d)"/> @d</label> }
+            </fieldset></div>
+            <h3 class="h6 mt-3">Calendar overrides</h3>
+            @foreach (var w in c.Windows.OrderBy(x => x.Start))
+            {
+                <div>@w.Start.ToString("yyyy-MM-dd") – @w.End.ToString("yyyy-MM-dd") · USD @w.Amount.USD / LKR @w.Amount.LKR · @w.Tax%
+                <button class="btn btn-link" name="remove" value="@(w.Start.ToString("yyyyMMdd") + "-" + w.End.ToString("yyyyMMdd"))">Retire rate</button></div>
+            }
+            <div class="row g-2">
+            <label class="col-md-3">First night<input type="date" name="start" class="form-control"/></label>
+            <label class="col-md-3">End date<input type="date" name="end" class="form-control"/></label>
+            <label class="col-md-2">USD<input type="number" step="0.01" name="usd" class="form-control"/></label>
+            <label class="col-md-2">LKR<input type="number" step="0.01" name="lkr" class="form-control"/></label>
+            <label class="col-md-2">Tax %<input type="number" step="0.001" name="tax" class="form-control"/></label>
+            </div>
+            <details class="my-2"><summary>Apply these defaults and entered override to other types</summary>
+            @foreach (var other in Model.Names.Where(x => x.Key != pair.Key))
+            {
+                <label><input name="also" type="checkbox" value="@(Model.Current.GetValueOrDefault(other.Key)?.Version ?? 0):@other.Key" /> @other.Value</label>
+            }
+            </details>
+            <label class="w-100">Decision or conflict resolution<input name="calendar.Decision" required maxlength="240" class="form-control"/></label>
+            <button class="btn btn-primary mt-2">Publish type pricing</button>
+        </form>
+        <details class="mt-2"><summary>History</summary>
+        @foreach (var v in Model.History.Where(v => v.Code == pair.Key))
+        {
+            var past = RateCalendar.Read(v);
+            <div>v@(v.Version) · @v.PublishedUtc UTC · @past.Base.USD / @past.Base.LKR · @past.Decision</div>
+        }
+        </details>
+    </section>
+}
+</div>

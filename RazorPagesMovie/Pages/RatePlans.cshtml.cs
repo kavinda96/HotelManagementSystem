@@ -13,6 +13,13 @@ namespace RazorPagesMovie.Pages;
 [Authorize]
 public sealed class RatePlansModel(RazorPagesMovieContext db) : PageModel
 {
+    public List<AccommodationType> Types { get; set; } = [];
+    public List<RatePlan> History { get; set; } = [];
+    private async Task Load()
+    {
+        Types = await db.AccommodationTypes.Where(t => !t.Retired).OrderBy(t => t.Code).ToListAsync();
+        History = await db.RatePlans.OrderByDescending(p => p.PublishedUtc).ToListAsync();
+    }
     public List<RatePlan> Plans { get; set; } = [];
     [BindProperty, Required, RegularExpression("[A-Za-z0-9_-]{1,24}")] public string Code { get; set; } = "";
     [BindProperty] public PlanTerms Terms { get; set; } = new();
@@ -23,6 +30,7 @@ public sealed class RatePlansModel(RazorPagesMovieContext db) : PageModel
     public async Task<IActionResult> OnGetAsync(Guid? revise)
     {
         if (!db.RequiresPropertyScope || !db.CanManageProperty) return Forbid();
+        await Load();
         Plans = await new PlanPricing(db).Latest().OrderBy(p => p.Code).ToListAsync();
         if (revise.HasValue)
         {
@@ -36,12 +44,16 @@ public sealed class RatePlansModel(RazorPagesMovieContext db) : PageModel
     public async Task<IActionResult> OnPostAsync()
     {
         if (!db.RequiresPropertyScope || !db.CanManageProperty) return Forbid();
+        await Load();
         Plans = await new PlanPricing(db).Latest().OrderBy(p => p.Code).ToListAsync();
         if (!ModelState.IsValid) return Page();
         Code = Code.ToUpperInvariant();
         var prior = Plans.SingleOrDefault(p => p.Code == Code);
         if ((prior?.Version ?? 0) != Version)
             ModelState.AddModelError("", "Plan already exists or changed. Open the latest version to revise it.");
+        if (!Closed && (Terms.Types.Length == 0 || Terms.Types.Distinct().Count() != Terms.Types.Length ||
+            Terms.Types.Any(id => !Types.Any(t => t.Id == id))))
+            ModelState.AddModelError("", "Select one or more active accommodation types from this property.");
         if (!Terms.Valid())
             ModelState.AddModelError("", "Check age and stay limits, prices (two decimals) and the date window for seasonal amounts or closures.");
         if (!ModelState.IsValid) return Page();

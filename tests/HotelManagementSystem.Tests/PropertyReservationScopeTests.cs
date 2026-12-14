@@ -68,7 +68,7 @@ public sealed class PropertyReservationScopeTests
                     .Single(batch => batch.Contains("CREATE TABLE [AccommodationTypes]"));
                 await database.Database.ExecuteSqlRawAsync(typeDdl);
                 var linked = migrator.GenerateScript("20261214045638_AccommodationCatalogue",
-                    "20261214064034_RatePlans", MigrationsSqlGenerationOptions.NoTransactions);
+                    "20261214081500_TypePricing", MigrationsSqlGenerationOptions.NoTransactions);
                 foreach (var batch in System.Text.RegularExpressions.Regex.Split(linked, @"(?m)^GO\s*$"))
                     if (batch.Contains("CREATE TABLE [")) await database.Database.ExecuteSqlRawAsync(batch);
             }
@@ -86,7 +86,7 @@ public sealed class PropertyReservationScopeTests
             database.AddRange(
                 new HotelMembership { UserId = member.Id, TenantId = tenant.Id, HotelId = first.Id, IsActive = true },
                 new HotelMembership { UserId = outsider.Id, TenantId = tenant.Id, HotelId = other.Id, IsActive = false });
-            var firstRoom = new Room { PriceUSD = 50, RoomNo = "101", BedsCount = 1, IsAvailable = 1 };
+            var firstRoom = new Room { RoomType = "Test", PriceUSD = 50, RoomNo = "101", BedsCount = 1, IsAvailable = 1 };
             var otherRoom = new Room { RoomNo = "101", BedsCount = 1, IsAvailable = 1 };
             var otherStay = Guest("Other property guest", start);
             var otherFood = new Food { FoodName = "Other property dish", FoodType = 1, IsAvailable = 1, Price = 100 };
@@ -96,6 +96,8 @@ public sealed class PropertyReservationScopeTests
                 CompanyName = "Synthetic agency", Address = "Example", ContactNo = "555-0100", Email = "agency@example.test"
             };
             Stamp(firstRoom, first);
+            Stamp(RateCalendar.Publish("Test", 1, new() { Base = new() { USD = 50, LKR = 15000 } }, "fixture"), first);
+            Stamp(RateCalendar.Publish("Test", 2, new() { Base = new() { USD = 999, LKR = 999 } }, "fixture"), other);
             Stamp(otherRoom, other);
             Stamp(otherStay, other);
             Stamp(handler, other);
@@ -416,7 +418,7 @@ public sealed class PropertyReservationScopeTests
 
             if (!legacySchema)
             {
-                foreach (var path in new[] { "/Rooms/Edit", "/ThirdParty/Delete", "/FoodData/Index",
+                foreach (var path in new[] { "/Accommodation/Edit", "/ThirdParty/Delete", "/FoodData/Index",
                              "/BeverageData/Create", "/RatePlans", "/PropertySettings" })
                     await AssertDeniedAsync(member.Id, path);
 
@@ -426,19 +428,19 @@ public sealed class PropertyReservationScopeTests
                 };
                 database.UserClaims.Add(grant);
                 await database.SaveChangesAsync();
-                await AssertDeniedAsync(member.Id, "/Rooms/Index");
+                await AssertDeniedAsync(member.Id, "/Accommodation/Units");
                 grant.ClaimValue = first.Id.ToString("D");
                 var foreignDrink = new Beverage { BeverageName = "Other drink" };
                 Stamp(foreignDrink, other);
                 await database.SaveChangesAsync();
 
-                await RequestAsync(member.Id, "/Rooms/Edit", async (db, _, _) =>
+                await RequestAsync(member.Id, "/Accommodation/Edit", async (db, _, _) =>
                 {
-                    var edit = new RazorPagesMovie.Pages.Rooms.EditModel(db);
+                    var edit = new RazorPagesMovie.Pages.Accommodation.EditModel(db);
                     Assert.IsType<NotFoundResult>(await edit.OnGetAsync(otherRoom.Id));
                     edit.Room = new Room { Id = otherRoom.Id, RoomNo = "Denied" };
                     Assert.IsType<NotFoundResult>(await edit.OnPostAsync());
-                    edit.Room = new Room { Id = firstRoom.Id, RoomNo = "102", BedsCount = 1, PriceUSD = 5 };
+                    edit.Room = new Room { Id = firstRoom.Id, RoomNo = "102", RoomType = "Test", IsAvailable = 1, BedsCount = 1, PriceUSD = 5 };
                     Assert.IsType<RedirectToPageResult>(await edit.OnPostAsync());
                 });
                 await RequestAsync(member.Id, "/FoodData/Index", async (db, _, _) =>
@@ -468,8 +470,6 @@ public sealed class PropertyReservationScopeTests
                 {
                     var page = new RazorPagesMovie.Pages.PropertySettingsModel(db);
                     Assert.IsType<PageResult>(await page.OnGetAsync());
-                    Assert.IsType<NotFoundResult>(await page.OnPostRetireAsync(foreignSeason.Id));
-                    Assert.IsType<NotFoundResult>(await page.OnPostSeasonAsync(otherRoom.Id, dates, dates.AddDays(1), 50, 15000, 0));
                     Assert.IsType<NotFoundResult>(await page.OnPostAsync(otherSetting.Id, "Denied"));
                     Assert.IsType<RedirectToPageResult>(await page.OnPostAsync(Assert.Single(page.Settings).Id, "Updated"));
                 });
@@ -528,6 +528,7 @@ public sealed class PropertyReservationScopeTests
                 });
                 var dorm = new Room { RoomType = "Wing", RoomNo = "W1", BedsCount = 2, IsAvailable = 1, PriceUSD = 50, Price = 500 };
                 var single = new Room { RoomType = "Wing", RoomNo = "W2", BedsCount = 1, IsAvailable = 1, PriceUSD = 50, Price = 500 };
+                Stamp(RateCalendar.Publish("Wing", 1, new() { Base = new() { USD = 50, LKR = 500 }, Bed = new() { USD = 10, LKR = 100 } }, "fixture"), first);
                 Stamp(dorm, first);
                 Stamp(single, first);
                 var foreign = new InventoryProduct { Name = "Hidden" };
@@ -552,8 +553,8 @@ public sealed class PropertyReservationScopeTests
                     Assert.StartsWith("Inventory updated", await stock.Manage("bundle", "Villa", [w1, w2]));
                     villa = (await db.InventoryProducts.SingleAsync()).Id;
                     Assert.StartsWith("Select distinct", await stock.Manage("bundle", "Nested", [w1, villa]));
-                    Assert.StartsWith("Inventory updated", await stock.Manage("bed", "First", bed: beds[0].Id, usd: 10, lkr: 100));
-                    Assert.StartsWith("Inventory updated", await stock.Manage("bed", "Second", bed: beds[1].Id, usd: 10, lkr: 100));
+                    Assert.StartsWith("Inventory updated", await stock.Manage("bed", "First", bed: beds[0].Id));
+                    Assert.StartsWith("Inventory updated", await stock.Manage("bed", "Second", bed: beds[1].Id));
                     bedOne = (await db.InventoryProducts.SingleAsync(p => p.Name == "First")).Id;
                     bedTwo = (await db.InventoryProducts.SingleAsync(p => p.Name == "Second")).Id;
                     Assert.Null(await stock.Resolve(villa, [dorm.Id]));
@@ -659,7 +660,7 @@ public sealed class PropertyReservationScopeTests
                 await Assert.ThrowsAsync<InvalidOperationException>(() => RunRateAsync(secondTenant.Id, first.Id, "USD", 300));
                 await RunRateAsync(first.TenantId, first.Id, "USD", 300);
                 await RunRateAsync(first.TenantId, first.Id, "LKR", 0.005m);
-                Assert.Equal(1500m, (await database.Room.AsNoTracking().SingleAsync(r => r.Id == firstRoom.Id)).Price);
+                Assert.Equal(0m, (await database.Room.AsNoTracking().SingleAsync(r => r.Id == firstRoom.Id)).Price);
                 Assert.Equal(0.10m, (await database.Food.AsNoTracking().SingleAsync(r => r.Id == ownFood.Id)).PriceUSD);
                 Assert.Equal(0m, (await database.Food.AsNoTracking().SingleAsync(r => r.Id == otherFood.Id)).PriceUSD);
                 Assert.Equal("101", (await database.Room.AsNoTracking().SingleAsync(r => r.Id == otherRoom.Id)).RoomNo);

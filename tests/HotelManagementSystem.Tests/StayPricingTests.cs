@@ -12,12 +12,16 @@ public class StayPricingTests
     [InlineData("EUR", 0)]
     [InlineData(null, 0)]
     public void SelectsOnlySupportedCurrency(string? currency, int expected)
-        => Assert.Equal(expected, StayPricing.Rate(new Room { PriceUSD = 50, Price = 15000 }, currency));
+    {
+        var price = new Money { USD = 50, LKR = 15000 };
+        if (expected == 0) Assert.Throws<ArgumentException>(() => price.Get(currency!));
+        else Assert.Equal(expected, price.Get(currency!));
+    }
 
     [Fact]
     public void CrossYearKeepsBookedRateAndExcludesDeparture()
     {
-        var rate = StayPricing.Rate(new Room { PriceUSD = 200 }, "USD", 52.25m);
+        const decimal rate = 52.25m;
         var arrival = new DateTime(2026, 12, 30);
         Assert.Equal(209m, StayPricing.Charge(rate, arrival, new DateTime(2027, 1, 3)));
         Assert.Throws<ArgumentOutOfRangeException>(() => StayPricing.Charge(rate, arrival, arrival));
