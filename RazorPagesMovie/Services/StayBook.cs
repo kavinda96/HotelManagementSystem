@@ -14,16 +14,6 @@ public record StaySnapshot(DateTime Arrival, DateTime Departure, string? Currenc
 
 public sealed class StayBook(RazorPagesMovieContext db)
 {
-    public static Night Price(int roomId, DateTime date, decimal standard, string currency,
-        Season? season, ExchangeRate? fx)
-    {
-        var gross = season == null ? standard : currency == "USD" ? season.USD : season.LKR;
-        var tax = season?.IncludedTaxPercent ?? 0m;
-        return new Night(roomId, date, gross, tax,
-            decimal.Round(gross * tax / (100m + tax), 2, MidpointRounding.AwayFromZero),
-            season?.Id, fx?.ExchangeRateAmount, fx?.Id);
-    }
-
     public async Task<List<Night>> Quote(int id, IReadOnlyCollection<int> ids,
         DateTime start, DateTime end, string currency, InventoryProduct? product = null)
     {
@@ -44,7 +34,7 @@ public sealed class StayBook(RazorPagesMovieContext db)
             foreach (var row in legacy.Where(a => ids.Contains(a.RoomId)))
             for (var date = start.Date; date < end.Date; date = date.AddDays(1))
                 if (date >= row.CheckInDate.Date && date < row.CheckOutDate.Date)
-                    locked[(row.RoomId, date)] = Price(row.RoomId, date, row.roomPrice, currency, null, null);
+                    locked[(row.RoomId, date)] = new Night(row.RoomId,date,row.roomPrice,0,0,null,null,null);
         }
         var tariffs = await new TypePricing(db).Current();
         var calendars = tariffs.ToDictionary(p => p.Key, p => RateCalendar.Read(p.Value));

@@ -122,7 +122,7 @@ internal static class DevelopmentSetup
         context.RoomReservationcs.Add(new RoomReservationcs
         {
             RoomId = room.Id, ResevationId = reservation.Id,
-            CheckInDate = checkIn, CheckOutDate = checkOut, Status = 1, roomPrice = 50
+            CheckInDate = checkIn, CheckOutDate = checkOut, Status = 1, roomPrice = 15000
         });
         await context.SaveChangesAsync();
     }

@@ -30,11 +30,17 @@ namespace RazorPagesMovie.Pages.Availability
                     plan = await _reservationService.Plans.Resolve(planId, party, ages, parsedCheckInDate, parsedCheckOutDate);
                     if (plan == null) return Content("Plan unavailable. Check the latest version, stay restrictions and guest ages.");
                 }
-                var (availableRooms, offers) = await _reservationService.Preview(parsedCheckInDate, parsedCheckOutDate, plan, stamps);
-
-                if (availableRooms.Count == 0 && offers.Count == 0)
+                List<RazorPagesMovie.Models.Room> availableRooms;
+                List<LinkedOffer> offers;
+                try
                 {
-                    return Content("<div class='alert alert-warning'>No rooms available for the selected dates.</div>", "text/html");
+                    (availableRooms, offers) = await _reservationService.Preview(parsedCheckInDate, parsedCheckOutDate, plan, stamps);
+                }
+                catch (PricingUnavailable error) { return Content(error.Message, "text/plain"); }
+
+                if (availableRooms.Count == 0 && offers.Count == 0 && !stamps.ContainsKey("unconfigured"))
+                {
+                    return Content("<div class='alert alert-warning'>No rooms available. Check type pricing, capacity and the selected dates.</div>", "text/html");
                 }
 
                 // Group rooms by room type

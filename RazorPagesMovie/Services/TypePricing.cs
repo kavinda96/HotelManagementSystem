@@ -48,7 +48,10 @@ public sealed class TypePricing(RazorPagesMovieContext db)
 {
     public async Task<Dictionary<string,TypeRate>> Current()
     {
-        var rates = await db.TypeRates.AsNoTracking().Where(r => !db.TypeRates.Any(x =>
+        var source = db.TypeRates.AsNoTracking();
+        if (!db.RequiresPropertyScope)
+            source = source.Where(r => EF.Property<Guid?>(r,"TenantId") == null && EF.Property<Guid?>(r,"HotelId") == null);
+        var rates = await source.Where(r => !source.Any(x =>
             x.Code == r.Code && x.Version > r.Version)).ToListAsync();
         return rates.Where(r => RateCalendar.Read(r).Valid()).ToDictionary(r => r.Code);
     }
@@ -75,6 +78,8 @@ public sealed class TypePricing(RazorPagesMovieContext db)
         if (start != start.Date || end != end.Date || end <= start || (end-start).Days > 366 ||
             currency is not ("USD" or "LKR") || guests is < 1 or > 10)
             throw new PricingUnavailable("Check dates, guests and currency.");
+        if (!db.RequiresPropertyScope || !StaffPolicy.Allows(db.Access,"/Availability/Index"))
+            throw new UnauthorizedAccessException();
         var type = await db.AccommodationTypes.AsNoTracking().SingleOrDefaultAsync(t => t.LegacyKey == key && !t.Retired);
         if (type == null || type.ActiveFrom > start || type.ActiveUntil < end ||
             !(await Current()).TryGetValue(key,out var rate))

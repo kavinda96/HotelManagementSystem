@@ -4,6 +4,7 @@
 @if (Db.RequiresPropertyScope)
 {
     var plans = await new PlanPricing(Db).Latest().Where(p => !p.Closed).OrderBy(p => p.Code).ToListAsync();
+    plans.RemoveAll(p => p.Terms.Types.Length == 0);
     @if (plans.Count > 0)
     {
         <div class="border rounded p-3 mb-3">

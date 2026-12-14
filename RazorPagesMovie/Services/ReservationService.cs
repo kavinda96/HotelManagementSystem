@@ -44,7 +44,8 @@ namespace RazorPagesMovie.Services
         {
             var rooms = await GetAvailableRooms(start, end);
             var tariffs = await new TypePricing(_dbContext).Current();
-            rooms.RemoveAll(r => !tariffs.ContainsKey(r.RoomType ?? ""));
+            if (rooms.RemoveAll(r => !tariffs.ContainsKey(r.RoomType ?? "")) > 0 && stamps != null)
+                stamps["unconfigured"] = "true";
             if (plan != null) rooms.RemoveAll(r => !plan.Eligible.Contains(r.Id));
             foreach (var room in rooms)
                 if (stamps != null) stamps[$"version-{room.Id}"] = tariffs[room.RoomType!].Id.ToString("N");
@@ -71,7 +72,7 @@ namespace RazorPagesMovie.Services
                 }
             }
             if (plan != null) return (rooms, []);
-            var offers = await new LinkedInventory(_dbContext).Offers(start, end, rooms);
+            var offers = await new LinkedInventory(_dbContext).Offers(start, end, rooms, tariffs);
             if (offers.Count > 0 && stamps != null)
             {
                 var ids = offers.SelectMany(o => o.Rooms).Distinct().ToList();

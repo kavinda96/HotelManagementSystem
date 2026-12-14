@@ -61,8 +61,9 @@ public sealed class TypeRatesModel(RazorPagesMovieContext db) : PageModel
             if (parts.Length != 2 || !int.TryParse(parts[0],out var basis) || !keys.TryAdd(parts[1],basis))
                 return BadRequest();
         }
+        var selected = keys.Keys.ToArray();
         if (keys.Count > 100 || keys.Keys.Any(k => !names.ContainsKey(k)) ||
-            await db.AccommodationTypes.AnyAsync(t => keys.Keys.ToArray().Contains(t.LegacyKey) && t.Retired))
+            await db.AccommodationTypes.AnyAsync(t => selected.Contains(t.LegacyKey) && t.Retired))
             return BadRequest("Choose active accommodation types in this property.");
         if (string.IsNullOrWhiteSpace(calendar.Decision) || calendar.Decision.Length > 240)
             return BadRequest("Record the reason for this price decision.");

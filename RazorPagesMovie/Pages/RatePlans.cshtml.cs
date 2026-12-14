@@ -51,8 +51,8 @@ public sealed class RatePlansModel(RazorPagesMovieContext db) : PageModel
         var prior = Plans.SingleOrDefault(p => p.Code == Code);
         if ((prior?.Version ?? 0) != Version)
             ModelState.AddModelError("", "Plan already exists or changed. Open the latest version to revise it.");
-        if (!Closed && (Terms.Types.Length == 0 || Terms.Types.Distinct().Count() != Terms.Types.Length ||
-            Terms.Types.Any(id => !Types.Any(t => t.Id == id))))
+        if ((!Closed && Terms.Types.Length == 0) || Terms.Types.Distinct().Count() != Terms.Types.Length ||
+            Terms.Types.Any(id => !Types.Any(t => t.Id == id)))
             ModelState.AddModelError("", "Select one or more active accommodation types from this property.");
         if (!Terms.Valid())
             ModelState.AddModelError("", "Check age and stay limits, prices (two decimals) and the date window for seasonal amounts or closures.");

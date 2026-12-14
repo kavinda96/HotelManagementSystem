@@ -18,7 +18,8 @@ public record PlanQuote(RatePlan Plan, int Adults, int[] Ages, HashSet<int> Elig
         var rules = Plan.Terms;
         var party = Math.Max(0, Adults - rules.IncludedAdults) * rules.ExtraAdult.Get(currency) +
             Ages.Sum(age => (age <= rules.YoungThrough ? rules.Young : rules.Child).Get(currency));
-        var contract = Contract;
+        var contract = new SoldPlan(Plan.Id,Plan.Code,Plan.Version,rules.Name,rules.Meals,rules.Deposit,
+            rules.Cancellation,Adults,Ages);
         return nights.Select(n =>
         {
             var amount = (n.Date >= rules.From && n.Date < rules.Until ? rules.Seasonal : rules.Nightly).Get(currency);
@@ -32,7 +33,7 @@ public record PlanQuote(RatePlan Plan, int Adults, int[] Ages, HashSet<int> Elig
             if (basis <= 0) throw new PricingUnavailable("Plan adjustment exceeds the type price.");
             var gross = basis + party + rules.Meal.Get(currency);
             return n with { Gross = gross, Plan = contract, Supplement = gross - n.Gross,
-                IncludedTax = decimal.Round(gross * n.TaxPercent / (100 + n.TaxPercent), 2, MidpointRounding.AwayFromZero) };
+                IncludedTax = TypePricing.IncludedTax(gross,n.TaxPercent) };
         }).ToList();
     }
 

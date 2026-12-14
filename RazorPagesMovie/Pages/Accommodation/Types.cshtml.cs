@@ -31,6 +31,8 @@ public sealed class TypesModel(RazorPagesMovieContext database) : PageModel
                 if (code == null) return BadRequest();
                 if (database.RequiresPropertyScope && await database.AccommodationTypes.AnyAsync(t => t.LegacyKey == code))
                     Notice = "Mapped types retain their history. Use Accommodation to retire them.";
+                else if (await database.TypeRates.AnyAsync(r => r.Code == code))
+                    Notice = "Priced types retain their identity. Retire through Accommodation.";
                 else if (await database.Room.AnyAsync(r => r.RoomType == code))
                     Notice = "Reassign all rooms before removing this type.";
                 else if (row != null)

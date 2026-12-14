@@ -16,7 +16,7 @@
 {
     <div class="d-flex flex-wrap justify-content-between border-bottom py-2">
         <strong>@p.Terms.Name · @p.Code v@(p.Version)</strong>
-        <span>@p.Terms.Meals · @(p.Closed ? "Closed" : "Published")</span>
+        <span>@(p.Terms.Types.Length == 0 ? "Associate types before selling · " : "")@p.Terms.Meals · @(p.Closed ? "Closed" : "Published")</span>
         <a asp-page="/RatePlans" asp-route-revise="@p.Id">Revise @p.Code</a>
     </div>
 }

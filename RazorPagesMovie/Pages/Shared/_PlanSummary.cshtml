@@ -9,7 +9,11 @@
 }
 @if (ViewData["Stamps"] is Dictionary<string,string> values)
 {
-    @foreach (var stamp in values)
+    @if (values.ContainsKey("unconfigured"))
+    {
+        <p role="status" class="alert alert-warning">Some units have no published type prices and cannot be sold. Ask a manager to configure Rates and pricing.</p>
+    }
+    @foreach (var stamp in values.Where(x => x.Key != "unconfigured"))
     {
         <input type="hidden" name="@stamp.Key" value="@stamp.Value" />
     }

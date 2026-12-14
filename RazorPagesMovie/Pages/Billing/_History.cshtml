@@ -14,7 +14,7 @@
                 {
                     <p>@sold.Name · @sold.Code v@(sold.Version) · @sold.Meals · @sold.Adults adult(s) · Children @sold.Ages.Length<br />
                     Deposit — @sold.Deposit<br />Cancellation — @sold.Cancellation<br />
-                    Included plan supplements @stay.Nights.Sum(n => n.Supplement).ToString("N2") @stay.Currency</p>
+                    Included plan adjustment @stay.Nights.Sum(n => n.Supplement).ToString("N2") @stay.Currency</p>
                 }
                 <small>Changed fields @entry.Fields</small>
                 <div class="table-responsive">
@@ -25,7 +25,7 @@
                         {
                             <tr><td>@n.Date.ToString("yyyy-MM-dd")</td><td>@n.RoomId</td><td>@(n.SoldType ?? "Not recorded")</td><td>@n.Gross.ToString("N2")</td>
                             <td>@n.IncludedTax.ToString("N2") (@n.TaxPercent%)</td><td>@(n.LkrPerUsd?.ToString("0.######") ?? "Unavailable")</td>
-                            <td>@(n.SeasonId?.ToString() ?? "Standard")</td></tr>
+                            <td>@(n.TariffVersion.HasValue ? $"{n.Source} v{n.TariffVersion}" : n.SeasonId?.ToString() ?? "Historical")</td></tr>
                         }
                         </tbody>
                     </table>

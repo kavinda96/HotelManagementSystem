@@ -39,6 +39,7 @@ test('hotel clock, branding and admin links follow the active property', async (
   await page.getByRole('button', { name: 'Toggle navigation' }).click();
   const mobile = page.getByRole('navigation', { name: 'Mobile navigation' });
   await expect(mobile.getByRole('link', { name: 'Beverages' })).toBeVisible();
+  await expect(mobile.getByRole('link', {name:'Rooms', exact:true})).toHaveCount(0);
   await mobile.getByRole('link', { name: 'Property Settings' }).click();
   const name = page.locator('input[name=value]');
   await expect(name).toHaveValue('First hotel');
@@ -185,7 +186,7 @@ test('manager adds a batch and books the same inventory by type and number', asy
   const day = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
   await expect(page.locator('#Room_Price,#Room_PriceUSD')).toHaveCount(0);
   await page.goto('/TypeRates');
-  const tariff = page.locator('section').filter({hasText:'Courtyard Suite'}).locator('form');
+  const tariff = page.locator('section').filter({has:page.getByRole('heading',{name:/Courtyard Suite/})}).locator('form');
   for (const [field, amount] of Object.entries({'Base.USD':100,'Base.LKR':30000,'Bed.USD':20,'Bed.LKR':6000}))
     await tariff.locator('[name="calendar.'+field+'"]').fill(String(amount));
   await tariff.locator('[name="calendar.Decision"]').fill('Approved suite pricing');
@@ -375,4 +376,32 @@ test('mixed plan nights, stale terms, capacity and original contract', async ({p
   await expect(page.locator('main')).toContainText('USD 245.00 gross');
   await expect(page.locator('main')).toContainText('Policy 2');
   await expect(page.locator('main')).not.toContainText('Policy 3');
+});
+
+test('type preview without allocation, revised prices and a same-type move', async ({page}) => {
+  await login(page);
+  const day = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+  await page.goto('/TypeRates');
+  const preview = page.locator('form:has(select[name=plan])');
+  await preview.locator('select[name=key]').selectOption({label:'Updated Suite'});
+  await preview.locator('[name=start]').fill(day(12));
+  await preview.locator('[name=end]').fill(day(14));
+  await preview.getByRole('button').click();
+  await expect(page.locator('main')).toContainText('Total USD 200.00');
+  const tariff = page.locator('section').filter({has:page.getByRole('heading',{name:/Updated Suite/})}).locator('form');
+  await tariff.locator('[name="calendar.Base.USD"]').fill('175');
+  await tariff.locator('[name="calendar.Decision"]').fill('Future rate test');
+  const stale = await tariff.evaluate(el => Object.fromEntries(new FormData(el)));
+  await tariff.getByRole('button',{name:'Publish type pricing'}).click();
+  await expect(page.locator('main')).toContainText('Published pricing');
+  expect((await page.request.post('/TypeRates',{form:stale})).status()).toBe(409);
+  await page.goto('/Reserve');
+  const guest = page.locator('#reservationGrid tr').filter({hasText:'Plan Guest'});
+  await guest.getByRole('link',{name:'Move',exact:true}).click();
+  await page.locator('select[name=target]').selectOption({label:'007'});
+  await page.getByRole('button',{name:'Confirm move'}).click();
+  await expect(guest).toContainText('007');
+  await guest.getByRole('link',{name:'Billing'}).click();
+  await expect(page.locator('main')).toContainText('Reassign · USD 245.00 gross');
+  await expect(page.locator('main')).toContainText('Policy 2');
 });

@@ -54,10 +54,9 @@ public sealed class LinkedInventory(RazorPagesMovieContext db)
             where c.HoldToken == h.Token && p.BedId != null && p.BedId != bed select c.Id).Any());
     }
 
-    public async Task<List<LinkedOffer>> Offers(DateTime start, DateTime end, List<Room> pricedRooms)
+    public async Task<List<LinkedOffer>> Offers(DateTime start, DateTime end, List<Room> pricedRooms, Dictionary<string,TypeRate> tariffs)
     {
         var offers = new List<LinkedOffer>();
-        var tariffs = await new TypePricing(db).Current();
         if (!db.RequiresPropertyScope || !StaffPolicy.Allows(db.Access, "/Reserve/Create")) return offers;
         var products = await db.InventoryProducts.AsNoTracking().Where(p => !p.Retired).OrderBy(p => p.Name).ToListAsync();
         if (products.Count == 0) return offers;
@@ -146,7 +145,7 @@ public sealed class LinkedInventory(RazorPagesMovieContext db)
                 if (operation == "bed")
                 {
                     var physical = await db.PhysicalBeds.SingleOrDefaultAsync(b => b.Id == bed);
-                    if (physical == null || units?.Length > 0 || 
+                    if (physical == null || units?.Length > 0 ||
                         await db.InventoryProducts.AnyAsync(p => p.BedId == bed && !p.Retired))
                         return "Choose an unpublished bed.";
                     units = [physical.UnitId];

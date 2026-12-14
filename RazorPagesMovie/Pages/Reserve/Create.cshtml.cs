@@ -249,7 +249,13 @@ namespace RazorPagesMovie.Pages.Reserve
                     plan = await _reservationService.Plans.Resolve(planId, party, ages, parsedCheckInDate, parsedCheckOutDate);
                     if (plan == null) return Content("Plan unavailable. Check the latest version, stay restrictions and guest ages.");
                 }
-                var (availableRooms, offers) = await _reservationService.Preview(parsedCheckInDate, parsedCheckOutDate, plan, stamps);
+                List<RazorPagesMovie.Models.Room> availableRooms;
+                List<LinkedOffer> offers;
+                try
+                {
+                    (availableRooms, offers) = await _reservationService.Preview(parsedCheckInDate, parsedCheckOutDate, plan, stamps);
+                }
+                catch (PricingUnavailable error) { return Content(error.Message, "text/plain"); }
                 var result = Partial("_AvailableRoomsPartial", availableRooms);
                 result.ViewData!["LinkedOffers"] = offers;
                 result.ViewData["Plan"] = plan;
