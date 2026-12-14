@@ -217,8 +217,9 @@ namespace RazorPagesMovie.Pages.Reserve
                 if ((parsedCheckOutDate - parsedCheckInDate).Days > 366)
                     return Content("Select a stay of up to 366 nights.");
                 var (availableRooms, offers) = await _reservationService.Preview(parsedCheckInDate, parsedCheckOutDate);
-                ViewData["LinkedOffers"] = offers;
-                return Partial("_AvailableRoomsPartial", availableRooms);
+                var result = Partial("_AvailableRoomsPartial", availableRooms);
+                result.ViewData!["LinkedOffers"] = offers;
+                return result;
             }
             else
             {

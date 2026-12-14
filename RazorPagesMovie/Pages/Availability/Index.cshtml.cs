@@ -24,7 +24,6 @@ namespace RazorPagesMovie.Pages.Availability
                 if ((parsedCheckOutDate - parsedCheckInDate).Days > 366)
                     return Content("Select a stay of up to 366 nights.");
                 var (availableRooms, offers) = await _reservationService.Preview(parsedCheckInDate, parsedCheckOutDate);
-                ViewData["LinkedOffers"] = offers;
 
                 if (availableRooms.Count == 0 && offers.Count == 0)
                 {
@@ -35,7 +34,9 @@ namespace RazorPagesMovie.Pages.Availability
                 var roomsByType = availableRooms.GroupBy(r => r.RoomType ?? "Unspecified")
                                                 .ToDictionary(g => g.Key, g => g.ToList());
 
-                return Partial("_availabilityPartial", roomsByType);
+                var result = Partial("_availabilityPartial", roomsByType);
+                result.ViewData!["LinkedOffers"] = offers;
+                return result;
             }
             else
             {

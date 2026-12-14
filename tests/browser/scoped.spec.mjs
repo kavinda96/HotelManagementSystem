@@ -263,6 +263,8 @@ test('linked offers share availability with rooms, holds and maintenance', async
   const day = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
   const query = async n => (await page.request.get('/Reserve/Create?handler=AvailableRooms&checkInDate=' +
     day(n) + '&checkOutDate=' + day(n+1))).text();
+  const availability = await page.request.get('/Availability?handler=AvailableRooms&checkInDate=' + day(5) + '&checkOutDate=' + day(7));
+  expect(await availability.text()).toMatch(/Shared 1[\s\S]*?USD 40.00/);
   await fillReservation(page, 'Bed Guest', day(5), day(7), '007');
   await page.getByRole('radio', {name:/Shared 1/}).check();
   await expect(page.locator('#stayQuote')).toContainText('USD 40.00');
