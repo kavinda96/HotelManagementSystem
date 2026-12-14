@@ -270,7 +270,20 @@ test('linked offers share availability with rooms, holds and maintenance', async
   await expect(page.locator('#stayQuote')).toContainText('USD 40.00');
   await page.locator('#holdRooms').click();
   await expect(page.locator('#holdStatus')).toContainText('Rooms held');
-  expect(await query(5)).not.toContain('Garden Villa');
+  const second = await page.context().newPage();
+  try {
+    await second.goto('/Reserve/Create');
+    await second.locator('#checkInDate').fill(day(5));
+    await second.locator('#checkOutDate').fill(day(7));
+    await second.getByRole('button', { name: 'Check Availability' }).click();
+    const results = second.locator('#availableRooms');
+    await expect(results.getByRole('radio', { name: /Shared 2/ })).toBeVisible();
+    await expect(results.getByText('Room 008 -')).toBeVisible();
+    for (const unavailable of ['Shared 1', 'Room 007 -', 'Garden Villa'])
+      await expect(results).not.toContainText(unavailable);
+  } finally {
+    await second.close();
+  }
   await page.getByRole('button', {name:'Create', exact:true}).click();
   await expect(page.locator('#reservationGrid')).toContainText('Shared 1');
   const occupied = await query(6);
