@@ -52,6 +52,23 @@ public sealed class StayBook(RazorPagesMovieContext db)
         var tokens = await db.Room.AsNoTracking().Where(r => ids.Contains(r.Id))
             .ToDictionaryAsync(r => r.Id, r => r.RoomType);
         if (tokens.Count != ids.Count) throw new PricingUnavailable("Unknown room for this property.");
+        // Pair displaced assignments with replacements once per type. Retained IDs always win.
+        if (locked != null && prior != null && product == null)
+        {
+            var oldIds = prior.Nights.Select(n => n.RoomId).Distinct().Order().ToList();
+            var oldTypes = await db.Room.AsNoTracking().Where(r => oldIds.Contains(r.Id))
+                .ToDictionaryAsync(r => r.Id, r => r.RoomType);
+            var displaced = prior.Nights.GroupBy(n => n.RoomId).Where(group => !ids.Contains(group.Key))
+                .OrderBy(group => group.Key).ToList();
+            foreach (var target in ids.Order().Where(i => !oldIds.Contains(i)))
+            {
+                var source = displaced.FirstOrDefault(group => (group.First().TypeKey ?? oldTypes.GetValueOrDefault(group.Key)) == tokens[target]);
+                if (source == null || string.IsNullOrWhiteSpace(tokens[target])) continue;
+                displaced.Remove(source);
+                foreach (var night in source)
+                    locked[(target,night.Date)] = night with { RoomId = target };
+            }
+        }
         var fx = await db.ExchangeRate.AsNoTracking().Where(r => r.ExchangeRateName == "USD" &&
             r.ExchangeRateAmount > 0).OrderByDescending(r => r.CreatedDate).ThenByDescending(r => r.Id).FirstOrDefaultAsync();
         var nights = new List<Night>();

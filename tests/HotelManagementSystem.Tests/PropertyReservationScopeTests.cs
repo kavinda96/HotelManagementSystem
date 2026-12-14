@@ -132,6 +132,12 @@ public sealed class PropertyReservationScopeTests
                 await new PropertyReservationScopeMiddleware(async _ =>
                 {
                     called = true;
+                    if (path == "/Reserve/Create")
+                    {
+                        var fields = http.Request.Form.ToDictionary(k => k.Key,k => k.Value);
+                        fields[$"version-{firstRoom.Id}"] = (await context.TypeRates.SingleAsync(v => v.Code == "Test")).Id.ToString("N");
+                        http.Request.Form = new FormCollection(fields);
+                    }
                     await run(context, http, users);
                 }).InvokeAsync(http, context);
                 Assert.True(called);
@@ -610,6 +616,8 @@ public sealed class PropertyReservationScopeTests
                             fields["SelectedRoomIds"] = roomIds.Single().ToString();
                             fields[$"preview-USD-{roomIds.Single()}"] = total;
                         }
+                        var selectionKey = selection?.ToString() ?? roomIds.Single().ToString();
+                        fields[$"version-{selectionKey}"] = (await db.TypeRates.SingleAsync(v => v.Code == "Wing")).Id.ToString("N");
                         http.Request.Form = new FormCollection(fields);
                         var page = new CreateModel(db, new ReservationService(db), users)
                         {
@@ -639,6 +647,31 @@ public sealed class PropertyReservationScopeTests
                 });
                 Assert.True(await Sell(bedOne, [dorm.Id], 8, "10"));
                 Assert.False(await Sell(null, [dorm.Id], 8, "50"));
+                Assert.True(await Sell(null, [single.Id], 12, "50"));
+                await RequestAsync(member.Id, "/Reserve/Edit", async (db, _, _) =>
+                {
+                    var date = dates.AddDays(12);
+                    var stay = await db.Reservations.SingleAsync(r => r.CheckInDate == date && r.CustomerName == "Linked sale");
+                    var revision = await db.Revisions.SingleAsync(v => v.ReservationId == stay.Id);
+                    var pricing = new TypePricing(db);
+                    Assert.Equal(50m,(await pricing.QuoteType("Wing",date,date.AddDays(1),"USD")).Single().Gross);
+                    Assert.Null(await new PlanPricing(db).Resolve(foreignPlan.Id.ToString(),1,null,date,date.AddDays(1)));
+                    await Assert.ThrowsAsync<PricingUnavailable>(() => pricing.QuoteType("foreign",date,date.AddDays(1),"USD"));
+                    db.TypeRates.Add(RateCalendar.Publish("Wing",2,new() { Base = new() { USD = 90, LKR = 900 } },db.Actor));
+                    await db.SaveChangesAsync();
+                    var future = await new StayBook(db).Quote(0,[dorm.Id,single.Id],date,date.AddDays(1),"USD");
+                    Assert.Equal(2,future.Count);
+                    Assert.All(future,n => Assert.Equal(90m,n.Gross));
+                    var transfer = new UnitTransfer(db);
+                    Assert.NotNull(await transfer.Move(stay.Id,single.Id,otherRoom.Id,revision.Id));
+                    Assert.Null(await transfer.Move(stay.Id,single.Id,dorm.Id,revision.Id));
+                    Assert.NotNull(await transfer.Move(stay.Id,single.Id,dorm.Id,revision.Id));
+                    var old = await db.RoomReservationcs.SingleAsync(a => a.ResevationId == stay.Id && a.Status == 2);
+                    Assert.Equal(single.Id,old.RoomId);
+                    var moved = await db.RoomReservationcs.SingleAsync(a => a.ResevationId == stay.Id && a.Status == 1);
+                    Assert.Equal(dorm.Id,moved.RoomId);
+                    Assert.Equal(50m,(await new StayBook(db).ForStay(stay,[moved])).Single().Gross);
+                });
                 database.UserClaims.Remove(grant);
                 await database.SaveChangesAsync();
                 await AssertDeniedAsync(member.Id, "/PropertySettings");

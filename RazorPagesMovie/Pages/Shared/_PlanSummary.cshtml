@@ -6,7 +6,10 @@
         @plan.Adults adult(s) · @plan.Ages.Length child(ren) · Supplements included<br />
         Deposit — @plan.Deposit<br />Cancellation — @plan.Cancellation
     </div>
-    @foreach (var stamp in (Dictionary<string,string>)ViewData["Stamps"]!)
+}
+@if (ViewData["Stamps"] is Dictionary<string,string> values)
+{
+    @foreach (var stamp in values)
     {
         <input type="hidden" name="@stamp.Key" value="@stamp.Value" />
     }

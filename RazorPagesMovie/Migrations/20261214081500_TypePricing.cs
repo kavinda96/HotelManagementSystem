@@ -11,6 +11,13 @@ namespace RazorPagesMovie.Migrations
         /// <inheritdoc />
         protected override void Up(MigrationBuilder migrationBuilder)
         {
+            // Keep historical published bed amounts intact. New offers inherit a type price.
+            migrationBuilder.Sql("""
+                ALTER TABLE dbo.InventoryProducts DROP CONSTRAINT CK_Offer_Rates;
+                ALTER TABLE dbo.InventoryProducts WITH CHECK ADD CONSTRAINT CK_Offer_Rates CHECK
+                  ((USD IS NULL AND LKR IS NULL) OR
+                   (BedId IS NOT NULL AND USD IS NOT NULL AND LKR IS NOT NULL AND USD > 0 AND LKR > 0));
+                """);
             migrationBuilder.CreateTable(
                 name: "TypeRates",
                 columns: table => new

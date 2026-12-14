@@ -34,6 +34,28 @@ namespace RazorPagesMovie.Pages.Reserve
 
         public IList<ThirdPartyHandlers> ThirdPartyHandlers { get; set; } = new List<ThirdPartyHandlers>();
 
+        public async Task<IActionResult> OnGetMoveAsync(int id)
+        {
+            var stay = await _context.Reservations.SingleOrDefaultAsync(s => s.Id == id && s.validity == 1 && s.status == ReservationLifecycle.Booked);
+            if (stay == null || !_context.RequiresPropertyScope || await new LinkedInventory(_context).ProductFor(id) != null)
+                return NotFound();
+            var revision = await _context.Revisions.Where(v => v.ReservationId == id).MaxAsync(v => (long?)v.Id);
+            if (revision == null) return BadRequest("Review the historical booking contract first.");
+            var assigned = await _context.RoomReservationcs.Where(a => a.ResevationId == id && a.Status == 1).Select(a => a.RoomId).ToListAsync();
+            var units = await _context.AccommodationUnits.Where(u => !u.Retired).ToListAsync();
+            var available = await _reservationService.GetAvailableRooms(stay.CheckInDate,stay.ExpectedCheckOutDate);
+            return Partial("_Move", new MoveOptions(id,revision.Value,units.Where(u => assigned.Contains(u.RoomId)).ToList(),
+                units.Where(u => available.Any(r => r.Id == u.RoomId)).ToList()));
+        }
+        public record MoveOptions(int Booking, long Revision, List<AccommodationUnit> Sources, List<AccommodationUnit> Targets);
+
+        public async Task<IActionResult> OnPostMoveAsync(int id,int source,int target,long revision)
+        {
+            var error = await new UnitTransfer(_context).Move(id, source, target, revision);
+            if (error != null) return StatusCode(409,error);
+            return RedirectToPage("./Index");
+        }
+
         public async Task<IActionResult> OnGetAsync(int? id)
         {
             //if (id == null)
@@ -57,7 +79,7 @@ namespace RazorPagesMovie.Pages.Reserve
             {
                 return NotFound();
             }
-            if (await new PlanPricing(_context).Locked(reservations.Id)) return BadRequest("Rebook to change a contracted rate plan.");
+            if (await new PlanPricing(_context).Locked(reservations.Id)) return await OnGetMoveAsync(reservations.Id);
             if (await new LinkedInventory(_context).ProductFor(reservations.Id) != null)
                 return BadRequest("Linked stays keep their original allocation. Use Billing for departure changes.");
             Reservations = reservations;

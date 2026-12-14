@@ -62,6 +62,9 @@ public sealed class TypePricing(RazorPagesMovieContext db)
             TypeKey:rate.Code, Tariff:rate.Id, TariffVersion:rate.Version, Source:source);
     }
 
+    public static string VersionStamp(IEnumerable<Night> nights) => string.Join(",",
+        nights.OrderBy(n => n.RoomId).Select(n => n.Tariff).Distinct().Select(id => id?.ToString("N") ?? "historical"));
+
     public static decimal IncludedTax(decimal gross, decimal percent) =>
         decimal.Round(gross * percent / (100m + percent), 2, MidpointRounding.AwayFromZero);
 

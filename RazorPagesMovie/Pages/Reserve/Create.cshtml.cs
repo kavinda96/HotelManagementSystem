@@ -153,6 +153,14 @@ namespace RazorPagesMovie.Pages.Reserve
                     ModelState.AddModelError("", "Select a plan and check availability again.");
                     return Page();
                 }
+                var versionsMatch = product == null
+                    ? quote.GroupBy(n => n.RoomId).All(group => Request.Form[$"version-{group.Key}"].ToString() == TypePricing.VersionStamp(group))
+                    : Request.Form[$"version-{product.Id}"].ToString() == TypePricing.VersionStamp(quote);
+                if (!versionsMatch)
+                {
+                    ModelState.AddModelError("", "Type pricing changed. Refresh availability and review the nightly rates.");
+                    return Page();
+                }
                 if (product == null ? !StayPricing.Matches(Request.Form, Reservations.SelectedCurrency, StayBook.Totals(quote))
                     : !decimal.TryParse(Request.Form[$"offer-{Reservations.SelectedCurrency}-{product.Id}"].ToString(),
                         System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture,

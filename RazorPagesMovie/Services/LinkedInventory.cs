@@ -174,5 +174,4 @@ public sealed class LinkedInventory(RazorPagesMovieContext db)
         }
     }
 
-    private static bool Rate(decimal? rate) => rate is > 0 and <= 999999999 && decimal.Round(rate.Value,2) == rate;
 }

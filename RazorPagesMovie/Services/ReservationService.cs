@@ -46,6 +46,8 @@ namespace RazorPagesMovie.Services
             var tariffs = await new TypePricing(_dbContext).Current();
             rooms.RemoveAll(r => !tariffs.ContainsKey(r.RoomType ?? ""));
             if (plan != null) rooms.RemoveAll(r => !plan.Eligible.Contains(r.Id));
+            foreach (var room in rooms)
+                if (stamps != null) stamps[$"version-{room.Id}"] = tariffs[room.RoomType!].Id.ToString("N");
             var book = new StayBook(_dbContext);
             foreach (var batch in rooms.Chunk(100))
             {
@@ -69,7 +71,16 @@ namespace RazorPagesMovie.Services
                 }
             }
             if (plan != null) return (rooms, []);
-            return (rooms, await new LinkedInventory(_dbContext).Offers(start, end, rooms));
+            var offers = await new LinkedInventory(_dbContext).Offers(start, end, rooms);
+            if (offers.Count > 0 && stamps != null)
+            {
+                var ids = offers.SelectMany(o => o.Rooms).Distinct().ToList();
+                var map = await _dbContext.Room.Where(r => ids.Contains(r.Id)).ToDictionaryAsync(r => r.Id,r => r.RoomType);
+                foreach (var offer in offers)
+                    stamps[$"version-{offer.Product.Id}"] = string.Join(",",offer.Rooms.Order()
+                        .Select(id => tariffs[map[id]!].Id.ToString("N")).Distinct());
+            }
+            return (rooms, offers);
         }
 
         public Task<List<Room>> GetAvailableRooms(DateTime checkInDate, DateTime checkOutDate) =>
