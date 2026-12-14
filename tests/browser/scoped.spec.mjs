@@ -2,6 +2,9 @@ import { authenticate } from './authenticator.mjs';
 import { expect, test } from '@playwright/test';
 import { fillReservation } from './booking.mjs';
 
+// Surface a missing control early so subsequent inventory checks have useful diagnostics.
+test.use({ actionTimeout: 15000 });
+
 async function login(page) {
   await page.goto('/Identity/Account/Login');
   await expect(page.locator('.navbar-brand')).toHaveText('KEEPER');
@@ -174,7 +177,7 @@ test('manager adds a batch and books the same inventory by type and number', asy
   await expect(page.locator('tbody')).toContainText('008');
   await page.goto('/Accommodation/Types');
   await page.getByLabel('Rename Garden Suite').fill('Courtyard Suite');
-  await page.getByRole('button', { name: 'Rename', exact: true }).click();
+  await page.getByLabel('Rename Garden Suite').locator('..').getByRole('button', { name: 'Rename', exact: true }).click();
   await expect(page.getByLabel('Rename Courtyard Suite')).toBeVisible();
   await expect(page.getByRole('button', { name: 'Remove', exact: true })).toHaveCount(0);
   await page.goto('/Accommodation/Create');
@@ -245,7 +248,7 @@ test('catalogue preview, replay, stale edits, overrides and retirement', async (
   await expect(page.locator('main')).toContainText('Release holds or reassign active stays');
   await page.goto('/Accommodation/Types');
   await page.getByLabel('Rename Courtyard Suite').fill('Updated Suite');
-  await page.getByRole('button', { name: 'Rename', exact: true }).click();
+  await page.getByLabel('Rename Courtyard Suite').locator('..').getByRole('button', { name: 'Rename', exact: true }).click();
   await expect(page.getByLabel('Rename Updated Suite')).toBeVisible();
   await page.goto('/Reserve');
   await page.locator('#reservationGrid tr').filter({ hasText: 'Type Guest' })

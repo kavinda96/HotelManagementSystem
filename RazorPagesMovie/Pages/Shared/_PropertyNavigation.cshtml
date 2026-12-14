@@ -26,7 +26,8 @@
     @foreach (var link in links.Where(item => item.Visible && RazorPagesMovie.Data.StaffPolicy.Allows(PropertyContext.Access, item.Page)))
     {
         var section = link.Page.Split('/')[1];
-        var selected = (pagePath == link.Page || pagePath.StartsWith($"/{section}/", StringComparison.OrdinalIgnoreCase))
+        var selected = (link.Page == "/Catalogue" && (pagePath.StartsWith("/Accommodation/") || pagePath == "/Inventory") ||
+            link.Page == "/RatePlans" && pagePath == "/TypeRates" || pagePath == link.Page || pagePath.StartsWith($"/{section}/", StringComparison.OrdinalIgnoreCase))
             && (section != "Reserve" || link.Filter == filter);
         var route = new Dictionary<string, string>();
         if (link.Filter != null) route.Add(link.Filter, "true");

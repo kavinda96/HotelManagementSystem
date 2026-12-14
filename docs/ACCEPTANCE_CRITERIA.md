@@ -1,5 +1,11 @@
 # Acceptance criteria · V2
 
+## Phase 07C correction under review
+
+G07C requires identical nightly prices across two units, mixed periods, explicit eligibility, missing-rate rejection, stale publication rejection, equal-price agreement checks, tenant isolation, preserved charged nights after a move and a successful upgrade and independent restore. Check standalone Rooms navigation is absent on desktop and mobile. Test a conflict in the preflight report and confirm that migration creates no rates.
+
+[Decision](adr/0009-type-pricing.md) · [Pricing and upgrade runbook](PHASE_07C_RATE_PLANS.md)
+
 For each increment demonstrate its [roadmap](ROADMAP.md) action against a synthetic fixture, record before and after state, and show a rejected action leaves state unchanged. In addition, run the phase gate below. Attach commit, environment, fixture version, commands, results including skips, unresolved risks, reviewer and dated owner decision. A skipped critical case blocks release. Existing merges are historical evidence only.
 
 | Gate | Required observable evidence |

@@ -1,5 +1,11 @@
 # KEEPER UI and UX strategy · R09
 
+## Phase 07C correction under review
+
+Accommodation is the single inventory entry on both navigation surfaces. Expose type, physical unit, amenities, linked inventory and maintenance workflows there. Show read-only rates with direct links to Rates and pricing. Managers publish prices and inspect previews. Keep Razor Pages until the scheduled Phase 09 transformation.
+
+[Decision](adr/0009-type-pricing.md) · [Pricing and upgrade runbook](PHASE_07C_RATE_PLANS.md)
+
 Proposed. During 07–08 define [management contracts](ARCHITECTURE.md), journey fixtures and [tokens](DESIGN_SYSTEM.md). During 09 replace the complete existing Razor and Bootstrap visual surface with React and strict TypeScript. Keep Identity, server validation and verified business services. Use a same-origin shell with route ownership flags, generated typed clients after review, a scoped query cache, route-level loading boundaries and local draft state. No dependency is installed or approved by this plan.
 
 ## Migration and operating journeys

@@ -1,5 +1,11 @@
 # Target architecture
 
+## Phase 07C correction under review
+
+Accommodation owns physical inventory and mapping. Rates and pricing owns immutable calendar and plan versions. TypePricing resolves commercial nights without an allocation. StayBook adds room identity, locks accepted nights and records financial history. UnitTransfer moves eligible pre-arrival allocations transactionally.
+
+[Decision](adr/0009-type-pricing.md) · [Pricing and upgrade runbook](PHASE_07C_RATE_PLANS.md)
+
 The current host is `RazorPagesMovie`, a .NET 10 Razor Pages project. `Program.cs` wires Identity, EF SQL Server, development setup, and optional exchange-rate polling. Page handlers in `Pages/Reserve` and `Pages/Billing` still write persistence models directly. `ReservationBookingGuard` and `ReservationLifecycle` already centralize parts of overlap and status handling. `RazorPagesMovieContext` owns both Identity and operations, including dashboard queries. Preserve these paths while extracting application use cases.
 
 ```mermaid

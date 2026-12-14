@@ -1,6 +1,6 @@
 # Phase 07 implementation plan · R07 / G07
 
-[07A](PHASE_07A_CATALOGUE.md) and [07B linked inventory](PHASE_07B_LINKED_INVENTORY.md) are under review. Later milestones remain proposed. Preserve [branch evidence](PROJECT_STATUS.md) and reconcile its old 07B label with these milestones. Treat the earlier type selector as numbered-room assistance. It immediately chooses room IDs. Pooled reservations require separate evidence.
+07A and 07B are integrated. [07C](PHASE_07C_RATE_PLANS.md) is under review. Verify [ADR 0009](adr/0009-type-pricing.md) and reconciliation before pooled inventory. Type quotes do not hold or assign rooms.
 
 ## 07A · Establish a trustworthy catalogue
 
@@ -17,7 +17,7 @@ Exit with a reviewed data dictionary, mapping report, tested compatibility switc
 | ID | Depends | Deliverable | Exit case |
 |---|---|---|---|
 | 07B | A | Physical resources, sellable types, exclusive bundles and dated blocks | A villa and a child room racing for the same night cannot both win. A private dorm conflicts with a bed in either direction. Reject cycles and duplicate leaves. |
-| 07C | A,B | Versioned plans, seasonal overrides, occupancy supplements, child bands, meal inclusions, cancellation/deposit terms and restrictions | Compare a mixed-season stay with manual totals. Enforce minimum/maximum stay, closed arrival/departure, stop-sell and lead time. A stale offer needs reconfirmation. |
+| 07C | A,B | Central type calendars, consolidated accommodation operations, explicit eligible types, absolute and derived versioned plans, seasonal overrides, occupancy supplements, child bands, meal inclusions, cancellation/deposit terms and restrictions | Compare a mixed-season stay with manual totals. Enforce minimum/maximum stay, closed arrival/departure, stop-sell and lead time. A stale offer needs reconfirmation. |
 | 07D | B,C | Shared quote, expiring hold, allocation and confirmation commands for type and exact sales | Two desks contend for the last room. Exactly one succeeds. Expiry versus confirmation has one terminal outcome. No partial multi-unit sale. |
 | 07E | D | Amendments, partial cancellation, no-show, extensions, moves, early arrival, group blocks, company and agent contracts | Release unused block at cutoff, count pickup once, preserve commission basis, reject failed moves atomically and retain original rates on unchanged nights. |
 | 07F | A,D | Property guest profiles, duplicate review, party members, registration, contact preferences and stay links | Match suggestions require confirmation. Prevent cross-property search, audit merge and correction, keep guest names out of diagnostic logs. |

@@ -1,5 +1,11 @@
 # Database design
 
+## Phase 07C correction under review
+
+TypeRates and UnitRecords are append-only with property, code, version, actor, UTC and JSON payload. Code holds a stable type key for tariffs or the server-resolved Room.Id text for unit records. Application checks resolve scoped operational references before publication. The unique scoped version index rejects competing revisions. Existing Room.Price, Room.PriceUSD, InventoryProducts.USD/LKR and Seasons are retained read-only for reconciliation. RoomReservationcs.roomPrice is historical contract data. Revisions hold authoritative nightly amounts. See the upgrade runbook before applying the additive migration.
+
+[Decision](adr/0009-type-pricing.md) · [Pricing and upgrade runbook](PHASE_07C_RATE_PLANS.md)
+
 ## Historical schema before Phase 05
 
 The single `RazorPagesMovieContext` uses SQL Server and Identity. The restored `InitialCreate` migration and model snapshot defined the original baseline. Its foreign keys and secondary indexes are largely for Identity. Verify actual deployed definitions before onboarding an existing database. Operational links such as `RoomReservationcs.ResevationId`, `Bill.InvoiceNo`, note IDs, and third-party references lack the same constraints. Reservations duplicate room IDs and numbers in comma-separated strings. Integer status and validity flags, nullable fields, keyless `RoomChargeResult`, checkout-time prices, and ambiguous `SecondaryUserId` audit references need reconciliation. Preserve existing invoice totals.

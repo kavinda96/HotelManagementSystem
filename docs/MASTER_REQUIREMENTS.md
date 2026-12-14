@@ -1,5 +1,11 @@
 # Master requirements · V2
 
+## Phase 07C correction under review
+
+R07 requires a single Accommodation module and a single commercial pricing authority. Equivalent units inherit the same applicable price. Separate enduring price classes into distinct types. Forbid sales without published pricing. Preserve physical identifiers and accepted prices on same-type transfers.
+
+[Decision](adr/0009-type-pricing.md) · [Pricing and upgrade runbook](PHASE_07C_RATE_PLANS.md)
+
 Proposed obligations. Each R number owns the matching roadmap phase, feature matrix row and G gate. The suffixes A and B are independently demonstrable slices. For R07 the [detailed plan](PHASE_07_IMPLEMENTATION_PLAN.md) controls A–H. Carry security, accessibility and isolation forward with every increment.
 
 | ID | Required capability | Operational safeguard |
