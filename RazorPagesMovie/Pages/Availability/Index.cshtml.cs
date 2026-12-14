@@ -17,13 +17,20 @@ namespace RazorPagesMovie.Pages.Availability
           
             _reservationService = reservationService;
         }
-        public async Task<IActionResult> OnGetAvailableRoomsAsync(string checkInDate, string checkOutDate)
+        public async Task<IActionResult> OnGetAvailableRoomsAsync(string checkInDate, string checkOutDate, string? planId = null, int party = 1, string? ages = null)
         {
             if (ReservationBookingGuard.TryReadDates(checkInDate, checkOutDate, out var parsedCheckInDate, out var parsedCheckOutDate))
             {
                 if ((parsedCheckOutDate - parsedCheckInDate).Days > 366)
                     return Content("Select a stay of up to 366 nights.");
-                var (availableRooms, offers) = await _reservationService.Preview(parsedCheckInDate, parsedCheckOutDate);
+                var stamps = new Dictionary<string,string>();
+                PlanQuote? plan = null;
+                if (!string.IsNullOrEmpty(planId))
+                {
+                    plan = await _reservationService.Plans.Resolve(planId, party, ages, parsedCheckInDate, parsedCheckOutDate);
+                    if (plan == null) return Content("Plan unavailable. Check the latest version, stay restrictions and guest ages.");
+                }
+                var (availableRooms, offers) = await _reservationService.Preview(parsedCheckInDate, parsedCheckOutDate, plan, stamps);
 
                 if (availableRooms.Count == 0 && offers.Count == 0)
                 {
@@ -36,6 +43,8 @@ namespace RazorPagesMovie.Pages.Availability
 
                 var result = Partial("_availabilityPartial", roomsByType);
                 result.ViewData!["LinkedOffers"] = offers;
+                result.ViewData["Plan"] = plan;
+                result.ViewData["Stamps"] = stamps;
                 return result;
             }
             else

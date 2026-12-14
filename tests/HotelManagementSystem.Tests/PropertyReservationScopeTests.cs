@@ -68,7 +68,7 @@ public sealed class PropertyReservationScopeTests
                     .Single(batch => batch.Contains("CREATE TABLE [AccommodationTypes]"));
                 await database.Database.ExecuteSqlRawAsync(typeDdl);
                 var linked = migrator.GenerateScript("20261214045638_AccommodationCatalogue",
-                    "20261214054354_LinkedInventory", MigrationsSqlGenerationOptions.NoTransactions);
+                    "20261214064034_RatePlans", MigrationsSqlGenerationOptions.NoTransactions);
                 foreach (var batch in System.Text.RegularExpressions.Regex.Split(linked, @"(?m)^GO\s*$"))
                     if (batch.Contains("CREATE TABLE [")) await database.Database.ExecuteSqlRawAsync(batch);
             }

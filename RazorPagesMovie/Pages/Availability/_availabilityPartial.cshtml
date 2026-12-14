@@ -1,4 +1,5 @@
 ﻿@model Dictionary<string, List<RazorPagesMovie.Models.Room>>
+<partial name="_PlanSummary" />
 @inject RazorPagesMovie.Data.RazorPagesMovieContext CatalogDatabase
 @{ var typeLabels = await RazorPagesMovie.Models.RoomTypeNames.Load(CatalogDatabase); }
 

@@ -67,6 +67,7 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
                     if (action is ReservationAction.CheckIn or ReservationAction.EarlyCheckIn)
                     {
                         bool early = action == ReservationAction.EarlyCheckIn;
+                        if (early && await new PlanPricing(context).Locked(id)) return "Rebook to change contracted plan dates.";
                         if (early && !context.CanManageProperty)
                             return "A manager must approve early check-in.";
                         var roomIds = assignments.Select(room => room.RoomId).ToList();
@@ -136,6 +137,7 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
         {
             await using var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
             var reservation = await context.Reservations.SingleOrDefaultAsync(row => row.Id == id);
+            if (await new PlanPricing(context).Locked(id)) return "Rebook to change contracted plan dates.";
             if (reservation == null || !CanChangeStay(reservation))
                 return "The reservation no longer allows date changes.";
 

@@ -320,3 +320,51 @@ test('linked offers share availability with rooms, holds and maintenance', async
   for (const label of ['Shared 1', 'Shared 2', 'Room 007 -', 'Room 008 -', 'Garden Villa'])
     expect(exclusive).not.toContain(label);
 });
+
+test('mixed plan nights, stale terms, capacity and original contract', async ({page}) => {
+  await login(page);
+  const day = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+  await page.goto('/RatePlans');
+  for (const [field, value] of Object.entries({
+    Code: 'FLEX', Terms_Name: 'Garden flexible', Terms_Meals: 'Breakfast',
+    Terms_Cancellation: 'Free up to two days', Terms_Deposit: 'One night',
+    Terms_Nightly_USD: '10', Terms_Seasonal_USD: '25', Terms_Child_USD: '5',
+    Terms_From: day(13), Terms_Until: day(16)
+  })) await page.locator('#' + field).fill(value);
+  await page.getByRole('button', {name:'Publish version'}).click();
+  await expect(page.locator('main')).toContainText('Saved FLEX version 1');
+  const manager = await page.context().newPage();
+  const revise = async version => {
+    await manager.goto('/RatePlans');
+    await manager.getByText('Revise FLEX').click();
+    await manager.locator('#Terms_Deposit').fill('Policy ' + version);
+    await manager.getByRole('button', {name:'Publish version'}).click();
+    await expect(manager.locator('main')).toContainText('Saved FLEX version ' + version);
+  };
+  const search = async () => {
+    await fillReservation(page, 'Plan Guest', day(12), day(14), '008');
+    await page.locator('#planId').selectOption({index:1});
+    await page.locator('#Reservations_GuestCount').fill('3');
+    const check = page.getByRole('button', {name:'Check Availability'});
+    await check.click();
+    await expect(page.locator('#availableRooms')).toContainText('No rooms available');
+    await page.locator('#ages').fill('8');
+    await check.click();
+    await page.getByText('Room 008 -').locator('..').getByRole('checkbox').check();
+    await expect(page.locator('#stayQuote')).toContainText('USD 245.00');
+  };
+  await search();
+  await revise(2);
+  await page.getByRole('button', {name:'Create', exact:true}).click();
+  await expect(page.locator('main')).toContainText('Plan changed or unavailable');
+  await search();
+  await page.getByRole('button', {name:'Create', exact:true}).click();
+  const row = page.locator('#reservationGrid tr').filter({hasText:'Plan Guest'});
+  await expect(row).toBeVisible();
+  await revise(3);
+  await manager.close();
+  await row.getByRole('link', {name:'Billing'}).click();
+  await expect(page.locator('main')).toContainText('USD 245.00 gross');
+  await expect(page.locator('main')).toContainText('Policy 2');
+  await expect(page.locator('main')).not.toContainText('Policy 3');
+});

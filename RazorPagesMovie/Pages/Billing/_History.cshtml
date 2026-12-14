@@ -10,6 +10,12 @@
             <details class="mt-2">
                 <summary>@entry.RecordedUtc.ToString("yyyy-MM-dd HH:mm") UTC · @entry.Action · @stay.Currency @stay.Nights.Sum(n => n.Gross).ToString("N2") gross</summary>
                 <div>Staff ID @entry.Actor · @stay.Guests guest(s) · Discount @stay.Discount% · @(stay.Agency ? "Agency" : "Direct")</div>
+                @if (stay.Nights.FirstOrDefault()?.Plan is { } sold)
+                {
+                    <p>@sold.Name · @sold.Code v@(sold.Version) · @sold.Meals · @sold.Adults adult(s) · Children @sold.Ages.Length<br />
+                    Deposit — @sold.Deposit<br />Cancellation — @sold.Cancellation<br />
+                    Included plan supplements @stay.Nights.Sum(n => n.Supplement).ToString("N2") @stay.Currency</p>
+                }
                 <small>Changed fields @entry.Fields</small>
                 <div class="table-responsive">
                     <table class="table table-sm">

@@ -10,6 +10,8 @@ namespace RazorPagesMovie.Services
 
         private readonly RazorPagesMovieContext _dbContext;
 
+        public PlanPricing Plans => new(_dbContext);
+
         public ReservationService(RazorPagesMovieContext dbContext)
         {
             _dbContext = dbContext;
@@ -38,20 +40,33 @@ namespace RazorPagesMovie.Services
         }
 
 
-        public async Task<(List<Room> Rooms, List<LinkedOffer> Offers)> Preview(DateTime start, DateTime end)
+        public async Task<(List<Room> Rooms, List<LinkedOffer> Offers)> Preview(DateTime start, DateTime end, PlanQuote? plan = null, Dictionary<string,string>? stamps = null)
         {
             var rooms = await GetAvailableRooms(start, end);
+            if (plan != null) rooms.RemoveAll(r => !plan.Eligible.Contains(r.Id));
             var book = new StayBook(_dbContext);
             foreach (var batch in rooms.Chunk(100))
             {
-                var usd = StayBook.Totals(await book.Quote(0, batch.ToDictionary(r => r.Id, r => r.PriceUSD), start, end, "USD"));
-                var lkr = StayBook.Totals(await book.Quote(0, batch.ToDictionary(r => r.Id, r => r.Price), start, end, "LKR"));
+                var usd = await Totals("USD", r => r.PriceUSD);
+                var lkr = await Totals("LKR", r => r.Price);
+                async Task<Dictionary<int,decimal>> Totals(string currency, Func<Room,decimal> rate)
+                {
+                    var nights = await book.Quote(0, batch.ToDictionary(r => r.Id, rate), start, end, currency);
+                    if (plan != null)
+                    {
+                        nights = plan.Apply(nights, currency);
+                        foreach (var group in nights.GroupBy(n => n.RoomId))
+                            stamps![$"stamp-{currency}-{group.Key}"] = PlanQuote.Stamp(group);
+                    }
+                    return StayBook.Totals(nights);
+                }
                 foreach (var room in batch)
                 {
                     room.PriceUSD = usd[room.Id];
                     room.Price = lkr[room.Id];
                 }
             }
+            if (plan != null) return (rooms, []);
             return (rooms, await new LinkedInventory(_dbContext).Offers(start, end, rooms));
         }
 

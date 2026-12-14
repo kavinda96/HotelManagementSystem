@@ -301,6 +301,8 @@ public sealed class PropertyOwnershipRehearsalTests
             Assert.Contains("independent restore", await LocalDbAudit.CatalogueRehearsal(connection.InitialCatalog));
             await migrator.MigrateAsync("20261214045638_AccommodationCatalogue");
             Assert.Contains("independent restore", await LocalDbAudit.CatalogueRehearsal(connection.InitialCatalog));
+            await migrator.MigrateAsync("20261214054354_LinkedInventory");
+            Assert.Contains("independent restore", await LocalDbAudit.CatalogueRehearsal(connection.InitialCatalog));
             Assert.Single(await db.Database.GetPendingMigrationsAsync());
         }
         finally { await db.Database.EnsureDeletedAsync(); }

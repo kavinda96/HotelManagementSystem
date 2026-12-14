@@ -1,0 +1,59 @@
+@page
+@model RazorPagesMovie.Pages.RatePlansModel
+@{ ViewData["Title"] = "Rate plans"; }
+<div class="container py-4 mb-5">
+<h1 class="h3">Rate plans</h1>
+<p>Optional rates for mapped private rooms. Standard rates, beds and groups remain available separately.</p>
+@if (Model.Notice != null) { <div role="status" class="alert alert-success">@Model.Notice</div> }
+@foreach (var p in Model.Plans)
+{
+    <div class="d-flex flex-wrap justify-content-between border-bottom py-2">
+        <strong>@p.Terms.Name · @p.Code v@(p.Version)</strong>
+        <span>@p.Terms.Meals · @(p.Closed ? "Closed" : "Published")</span>
+        <a asp-page="/RatePlans" asp-route-revise="@p.Id">Revise @p.Code</a>
+    </div>
+}
+<form method="post" class="card p-4 mt-4">
+    <h2 class="h5">@(Model.Version == 0 ? "New plan" : $"Revise {Model.Code}")</h2>
+    <div asp-validation-summary="All" role="alert" class="text-danger"></div>
+    <input type="hidden" asp-for="Version" />
+    <div class="row g-3">
+        <label class="col-md-4">Code<input asp-for="Code" readonly="@(Model.Version > 0)" class="form-control" /></label>
+        <label class="col-md-8">Plan name<input asp-for="Terms.Name" class="form-control" /></label>
+        <label class="col-12">Meal inclusions<input asp-for="Terms.Meals" class="form-control" /></label>
+        <label class="col-md-6">Deposit terms<textarea asp-for="Terms.Deposit" class="form-control"></textarea></label>
+        <label class="col-md-6">Cancellation terms<textarea asp-for="Terms.Cancellation" class="form-control"></textarea></label>
+    </div>
+    <h3 class="h5 mt-4">Guests and restrictions</h3>
+    <div class="row g-3">
+        <label class="col-md-4">Adults included<input asp-for="Terms.IncludedAdults" class="form-control" required /></label>
+        <label class="col-md-4">Younger children through age<input asp-for="Terms.YoungThrough" class="form-control" required /></label>
+        <label class="col-md-4">Older children through age<input asp-for="Terms.ChildThrough" class="form-control" required /></label>
+        <label class="col-md-4">Minimum nights<input asp-for="Terms.Minimum" class="form-control" required /></label>
+        <label class="col-md-4">Maximum nights<input asp-for="Terms.Maximum" class="form-control" required /></label>
+        <label class="col-md-4">Minimum lead days<input asp-for="Terms.Lead" class="form-control" required /></label>
+        <label class="col-md-4">Maximum lead days<input asp-for="Terms.Advance" class="form-control" required /></label>
+    </div>
+    <h3 class="h5 mt-4">Nightly supplements</h3>
+    <p>Added to each room’s season or standard price. The seasonal supplement replaces the plan’s regular supplement inside the window. Occupancy charges still apply.</p>
+    <table class="table"><thead><tr><th>Charge</th><th>USD</th><th>LKR</th></tr></thead><tbody>
+    <tr><th>Regular per room</th><td><input aria-label="Regular per room USD" asp-for="Terms.Nightly.USD" type="number" min="0" step="0.01" required class="form-control" /></td><td><input aria-label="Regular per room LKR" asp-for="Terms.Nightly.LKR" type="number" min="0" step="0.01" required class="form-control" /></td></tr>
+    <tr><th>Seasonal per room</th><td><input aria-label="Seasonal per room USD" asp-for="Terms.Seasonal.USD" type="number" min="0" step="0.01" required class="form-control" /></td><td><input aria-label="Seasonal per room LKR" asp-for="Terms.Seasonal.LKR" type="number" min="0" step="0.01" required class="form-control" /></td></tr>
+    <tr><th>Per extra adult</th><td><input aria-label="Per extra adult USD" asp-for="Terms.ExtraAdult.USD" type="number" min="0" step="0.01" required class="form-control" /></td><td><input aria-label="Per extra adult LKR" asp-for="Terms.ExtraAdult.LKR" type="number" min="0" step="0.01" required class="form-control" /></td></tr>
+    <tr><th>Per younger child</th><td><input aria-label="Per younger child USD" asp-for="Terms.Young.USD" type="number" min="0" step="0.01" required class="form-control" /></td><td><input aria-label="Per younger child LKR" asp-for="Terms.Young.LKR" type="number" min="0" step="0.01" required class="form-control" /></td></tr>
+    <tr><th>Per older child</th><td><input aria-label="Per older child USD" asp-for="Terms.Child.USD" type="number" min="0" step="0.01" required class="form-control" /></td><td><input aria-label="Per older child LKR" asp-for="Terms.Child.LKR" type="number" min="0" step="0.01" required class="form-control" /></td></tr>
+    </tbody></table>
+    <h3 class="h5 mt-3">Optional date window</h3>
+    <div class="d-flex flex-wrap gap-3">
+        <label>First date<input type="date" asp-for="Terms.From" class="form-control" /></label>
+        <label>End date (excluded)<input type="date" asp-for="Terms.Until" class="form-control" /></label>
+    </div>
+    <div class="d-flex flex-wrap gap-3 my-3">
+        <label><input asp-for="Terms.StopSell" /> Stop sales on these nights</label>
+        <label><input asp-for="Terms.NoArrival" /> Close arrivals</label>
+        <label><input asp-for="Terms.NoDeparture" /> Close departures</label>
+    </div>
+    <label><input asp-for="Closed" /> Close this plan for all new bookings</label>
+    <div class="mt-4"><button class="btn btn-primary">Publish version</button> <a asp-page="/RatePlans" class="btn btn-link">New plan</a></div>
+</form>
+</div>

@@ -159,7 +159,8 @@
                             </tbody>
                         </table>
 
-                        <!-- Check Availability Form -->
+                        <partial name="_PlanPicker" />
+        <!-- Check Availability Form -->
                         <div class="form-group">
                             <button type="button" onclick="checkAvailability()" class="btn btn-warning">Check Availability</button>
                         </div>
@@ -215,7 +216,10 @@
                     type: 'GET',
                     data: {
                         checkInDate: checkInDate,
-                        checkOutDate: checkOutDate
+                        planId: document.getElementById('planId')?.value,
+                    ages: document.getElementById('ages')?.value,
+                    party: document.querySelector('[name="Reservations.GuestCount"], #party')?.value,
+                    checkOutDate: checkOutDate
                     },
                     success: function (result) {
                         $('#availableRooms').html(result);

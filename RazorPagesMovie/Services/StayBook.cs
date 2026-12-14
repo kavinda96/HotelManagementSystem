@@ -6,7 +6,7 @@ using RazorPagesMovie.Models;
 namespace RazorPagesMovie.Services;
 
 public record Night(int RoomId, DateTime Date, decimal Gross, decimal TaxPercent,
-    decimal IncludedTax, int? SeasonId, decimal? LkrPerUsd, int? ExchangeRateId, string? SoldType = null);
+    decimal IncludedTax, int? SeasonId, decimal? LkrPerUsd, int? ExchangeRateId, string? SoldType = null, SoldPlan? Plan = null, decimal Supplement = 0);
 public record StaySnapshot(DateTime Arrival, DateTime Departure, string? Currency, int Guests,
     bool Agency, int? Handler, decimal Discount, int Status, int Validity, decimal Final,
     List<Night> Nights);

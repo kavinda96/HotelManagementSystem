@@ -11,7 +11,7 @@ internal static class PropertyOwnershipModel
         typeof(Bill), typeof(SysPara), typeof(ExchangeRate), typeof(Food),
         typeof(Beverage), typeof(ThirdPartyHandlers), typeof(InventoryHold), typeof(Season), typeof(StayRevision),
         typeof(AccommodationType), typeof(AccommodationUnit), typeof(PhysicalBed), typeof(CatalogueChange),
-        typeof(InventoryProduct), typeof(ProductUnit), typeof(LinkedClaim), typeof(InventoryBlock)
+        typeof(InventoryProduct), typeof(ProductUnit), typeof(LinkedClaim), typeof(InventoryBlock), typeof(RatePlan)
     ];
 
     internal static void Configure(ModelBuilder model)

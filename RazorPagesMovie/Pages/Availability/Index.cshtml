@@ -37,7 +37,8 @@
 
 
   @*   <h3 class="mt-5">Available Rooms</h3> *@
-    <div id="availableRooms" class="row">
+    <partial name="_PlanPicker" />
+        <div id="availableRooms" class="row">
         <p>Select check-in and check-out dates to see available rooms.</p>
     </div>
 </div>
@@ -80,6 +81,9 @@
                 type: 'GET',
                 data: {
                     checkInDate: checkInDate,
+                    planId: document.getElementById('planId')?.value,
+                    ages: document.getElementById('ages')?.value,
+                    party: document.querySelector('[name="Reservations.GuestCount"], #party')?.value,
                     checkOutDate: checkOutDate
                 },
                 success: function (result) {

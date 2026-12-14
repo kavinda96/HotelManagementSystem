@@ -12,6 +12,8 @@ public class StaffPolicyTests
     [InlineData("hotel:finance", "/Finalized/Index", true)]
     [InlineData("hotel:finance", "/Billing/Index", false)]
     [InlineData("hotel:finance", "/PropertySettings", false)]
+    [InlineData("hotel:desk", "/RatePlans", false)]
+    [InlineData("hotel:manage", "/RatePlans", true)]
     [InlineData("hotel:manage", "/Rooms/Edit", true)]
     [InlineData("hotel:manage", "/Rooms/Unknown", false)]
     [InlineData("hotel:manage", "/UserManagement/Index", false)]

@@ -140,6 +140,28 @@ namespace RazorPagesMovie.Pages.Reserve
                 }
                 var book = new StayBook(_context);
                 var quote = await book.Quote(0, rates, checkIn, checkOut, Reservations.SelectedCurrency!, product);
+                var planId = Request.Form["planId"].ToString();
+                if (planId.Length > 0)
+                {
+                    var plan = await _reservationService.Plans.Resolve(planId, Reservations.GuestCount,
+                        Request.Form["ages"], checkIn, checkOut);
+                    if (plan == null || product != null || rooms.Count != 1 || !plan.Eligible.Contains(rooms[0].Id))
+                    {
+                        ModelState.AddModelError("", "Plan changed or unavailable. Check availability again for one eligible room.");
+                        return Page();
+                    }
+                    quote = plan.Apply(quote, Reservations.SelectedCurrency!);
+                    if (Request.Form[$"stamp-{Reservations.SelectedCurrency}-{rooms[0].Id}"].ToString() != PlanQuote.Stamp(quote))
+                    {
+                        ModelState.AddModelError("", "Plan quote changed. Check availability and confirm again.");
+                        return Page();
+                    }
+                }
+                else if (Request.Form.Keys.Any(k => k.StartsWith("stamp-")))
+                {
+                    ModelState.AddModelError("", "Select a plan and check availability again.");
+                    return Page();
+                }
                 if (product == null ? !StayPricing.Matches(Request.Form, Reservations.SelectedCurrency, StayBook.Totals(quote))
                     : !decimal.TryParse(Request.Form[$"offer-{Reservations.SelectedCurrency}-{product.Id}"].ToString(),
                         System.Globalization.NumberStyles.AllowDecimalPoint, System.Globalization.CultureInfo.InvariantCulture,
@@ -210,15 +232,24 @@ namespace RazorPagesMovie.Pages.Reserve
             }
         }
 
-        public async Task<IActionResult> OnGetAvailableRoomsAsync(string checkInDate, string checkOutDate)
+        public async Task<IActionResult> OnGetAvailableRoomsAsync(string checkInDate, string checkOutDate, string? planId = null, int party = 1, string? ages = null)
         {
             if (ReservationBookingGuard.TryReadDates(checkInDate, checkOutDate, out var parsedCheckInDate, out var parsedCheckOutDate))
             {
                 if ((parsedCheckOutDate - parsedCheckInDate).Days > 366)
                     return Content("Select a stay of up to 366 nights.");
-                var (availableRooms, offers) = await _reservationService.Preview(parsedCheckInDate, parsedCheckOutDate);
+                var stamps = new Dictionary<string,string>();
+                PlanQuote? plan = null;
+                if (!string.IsNullOrEmpty(planId))
+                {
+                    plan = await _reservationService.Plans.Resolve(planId, party, ages, parsedCheckInDate, parsedCheckOutDate);
+                    if (plan == null) return Content("Plan unavailable. Check the latest version, stay restrictions and guest ages.");
+                }
+                var (availableRooms, offers) = await _reservationService.Preview(parsedCheckInDate, parsedCheckOutDate, plan, stamps);
                 var result = Partial("_AvailableRoomsPartial", availableRooms);
                 result.ViewData!["LinkedOffers"] = offers;
+                result.ViewData["Plan"] = plan;
+                result.ViewData["Stamps"] = stamps;
                 return result;
             }
             else
