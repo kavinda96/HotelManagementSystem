@@ -3,7 +3,7 @@ import { expect, test } from '@playwright/test';
 import { fillReservation } from './booking.mjs';
 
 // Surface a missing control early so subsequent inventory checks have useful diagnostics.
-test.use({ actionTimeout: 15000 });
+test.use({ actionTimeout: 15000, navigationTimeout: 15000 });
 
 async function login(page) {
   await page.goto('/Identity/Account/Login');

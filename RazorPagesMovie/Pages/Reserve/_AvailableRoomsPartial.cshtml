@@ -14,8 +14,8 @@
         @foreach (var offer in offers)
         {
             var key = offer.Product.Id;
-            var usd = offer.USD.ToString(CultureInfo.InvariantCulture);
-            var lkr = offer.LKR.ToString(CultureInfo.InvariantCulture);
+            var usd = offer.USD.ToString("F2", CultureInfo.InvariantCulture);
+            var lkr = offer.LKR.ToString("F2", CultureInfo.InvariantCulture);
             <input type="hidden" name="members-@key" value="@string.Join(",", offer.Rooms)" />
             <input type="hidden" name="offer-USD-@key" value="@usd" />
             <input type="hidden" name="offer-LKR-@key" value="@lkr" />
