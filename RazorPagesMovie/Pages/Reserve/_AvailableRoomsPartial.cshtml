@@ -32,7 +32,14 @@
 }
 else
 {
+    @if (ViewData["Plan"] != null)
+    {
+        <p class="text-muted">Select one room. Prices cover the full stay for this party.</p>
+    }
+    else
+    {
     <p class="text-muted">Choose a quantity to select room numbers automatically, or tick specific rooms. Prices cover the full stay per room.</p>
+    }
     @foreach (var group in Model.GroupBy(r => new { r.RoomType, r.PriceUSD, r.Price, r.BedsCount })
         .OrderBy(g => g.Key.RoomType).ThenBy(g => g.Key.PriceUSD))
     {
@@ -46,7 +53,7 @@ else
                     <strong>USD @group.Key.PriceUSD.ToString("N2") · LKR @group.Key.Price.ToString("N2")</strong>
                     <div class="text-muted">@rooms.Count available · Beds per room @(group.Key.BedsCount?.ToString() ?? "unspecified")</div>
                 </div>
-                <label>Quantity
+                <label hidden="@(ViewData["Plan"] != null)">Quantity
                     <select class="form-select" data-room-count>
                         @for (var i = 0; i <= rooms.Count; i++)
                         {

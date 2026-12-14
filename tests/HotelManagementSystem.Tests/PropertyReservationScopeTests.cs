@@ -417,7 +417,7 @@ public sealed class PropertyReservationScopeTests
             if (!legacySchema)
             {
                 foreach (var path in new[] { "/Rooms/Edit", "/ThirdParty/Delete", "/FoodData/Index",
-                             "/BeverageData/Create", "/PropertySettings" })
+                             "/BeverageData/Create", "/RatePlans", "/PropertySettings" })
                     await AssertDeniedAsync(member.Id, path);
 
                 var grant = new IdentityUserClaim<string>
@@ -473,6 +473,23 @@ public sealed class PropertyReservationScopeTests
                     Assert.IsType<NotFoundResult>(await page.OnPostAsync(otherSetting.Id, "Denied"));
                     Assert.IsType<RedirectToPageResult>(await page.OnPostAsync(Assert.Single(page.Settings).Id, "Updated"));
                 });
+                var foreignPlan = new RatePlan { Code = "FLEX", Version = 2, Rules = "{}" };
+                Stamp(foreignPlan, other);
+                await database.SaveChangesAsync();
+                await RequestAsync(member.Id, "/RatePlans", async (db, _, _) =>
+                {
+                    var pricing = new PlanPricing(db);
+                    Assert.Empty(await pricing.Latest().ToListAsync());
+                    Assert.Null(await pricing.Resolve(foreignPlan.Id.ToString(), 1, null, start, start.AddDays(1)));
+                    var local = new RatePlan { Code = "FLEX", Version = 1, Rules = "{}" };
+                    db.RatePlans.Add(local);
+                    await db.SaveChangesAsync();
+                    Assert.Equal(local.Id, (await pricing.Latest().SingleAsync()).Id);
+                    local.Closed = true;
+                    await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync());
+                    db.Entry(local).State = EntityState.Detached;
+                });
+                Assert.False((await database.RatePlans.AsNoTracking().SingleAsync(p => p.Id == foreignPlan.Id)).Closed);
                 var foreignType = new AccommodationType { Code = "TEST", LegacyKey = "foreign", Adults = 2 };
                 Stamp(foreignType, other);
                 await database.SaveChangesAsync();

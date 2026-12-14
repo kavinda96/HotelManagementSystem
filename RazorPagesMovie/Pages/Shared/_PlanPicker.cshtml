@@ -34,6 +34,11 @@
         <script>
             (() => {
                 const plan = document.getElementById('planId');
+                document.addEventListener('change', event => {
+                    if (!plan.value || event.target.name !== 'SelectedRoomIds' || !event.target.checked) return;
+                    for (const box of document.querySelectorAll('[name="SelectedRoomIds"]'))
+                        if (box !== event.target) box.checked = false;
+                }, true);
                 function reset() {
                     document.getElementById('planParty').hidden = !plan.value;
                     document.querySelectorAll('[data-plan]').forEach(el => el.hidden = el.dataset.plan !== plan.value);

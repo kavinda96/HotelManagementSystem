@@ -147,7 +147,7 @@ namespace RazorPagesMovie.Pages.Reserve
                         Request.Form["ages"], checkIn, checkOut);
                     if (plan == null || product != null || rooms.Count != 1 || !plan.Eligible.Contains(rooms[0].Id))
                     {
-                        ModelState.AddModelError("", "Plan changed or unavailable. Check availability again for one eligible room.");
+                        ModelState.AddModelError("", "Plan changed or unavailable. Select the latest plan and check availability again for one eligible room.");
                         return Page();
                     }
                     quote = plan.Apply(quote, Reservations.SelectedCurrency!);

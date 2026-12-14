@@ -96,7 +96,7 @@ namespace RazorPagesMovie.Pages.Reserve
                     return NotFound();
 
                 if (await new PlanPricing(_context).Locked(existing.Id)) return BadRequest("Rebook to change a contracted rate plan.");
-            if (await new LinkedInventory(_context).ProductFor(existing.Id) != null)
+                if (await new LinkedInventory(_context).ProductFor(existing.Id) != null)
                     return BadRequest("Linked stays keep their original allocation.");
                 var rooms = await _context.Room.Where(r => r.IsAvailable == 1 && roomIds.Contains(r.Id)).ToListAsync();
                 if (_context.RequiresPropertyScope && Reservations.ThirdPartyHandlerId is int handlerId &&
