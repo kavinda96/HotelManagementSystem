@@ -1,0 +1,30 @@
+# Acceptance criteria · V2
+
+For each increment demonstrate its [roadmap](ROADMAP.md) action against a synthetic fixture, record before and after state, and show a rejected action leaves state unchanged. In addition, run the phase gate below. Attach commit, environment, fixture version, commands, results including skips, unresolved risks, reviewer and dated owner decision. A skipped critical case blocks release. Existing merges are historical evidence only.
+
+| Gate | Required observable evidence |
+|---|---|
+| G01 | Record SDK and build output, prove a second start adds no administrator and no secret enters Git. |
+| G02 | One overlapping stay fails, a consecutive stay succeeds and finalising twice produces one invoice. |
+| G03 | Trace one booking and payment failure through named owners and obtain decision log sign-off. |
+| G04 | Build on clean Windows, compare schema and signed-in parity, document every high advisory disposition. |
+| G05 | Two tenants reuse room labels without foreign reads, writes or links and restored counts and balances match. |
+| G06 | Reject stale and password-only privileged sessions, verify redacted audit and recovery-code single use. |
+| G07 | Pass all 07A–H cases including mixed inventory races and preservation of sold terms. |
+| G08 | Replay close and refund after a crash with identical journals, zero unexplained variance and no duplicate invoice. |
+| G09 | Reconcile totals and permissions against Razor fixtures, pass keyboard and touch journeys and prove route rollback. |
+| G10 | Onboard two properties without code, switch during a stale edit and reject it, replay import without duplicates. |
+| G11 | Prove least-privilege SQL denies staff data, forged scope fails and retry confirms once. |
+| G12 | Two hostnames isolate branding and caches, stale quote prompts consent, unpublished content stays private. |
+| G13 | Replay signed sandbox events out of order, reject wrong merchant, balance settlement and quarantine late success. |
+| G14 | Replay booking, modification and cancellation during outage, converge without double sales or silent loss. |
+| G15 | Reject expired and wrong-stay links, honour opt-out, prove staff review before key release. |
+| G16 | Meet approved SLOs under load, reconcile restored bookings and money, close critical findings. |
+| G17 | Owner signs reconciled opening balances, first business-day close, restore drill and support rota. |
+| G18 | Replay lifecycle events once, deny expired features server-side and complete lawful export without tenant leakage. |
+| G19 | Retry offline ticket once, reconcile portions to stock and folio, block unsafe accommodation until inspection. |
+| G20 | Reproduce metrics, reverse points and release event blocks, deny unauthorised AI actions and obtain local compliance review. |
+
+## Cross-cutting exit evidence
+
+X1 requires two properties in one tenant and a third in another. Attempt identical business keys and foreign IDs. X2 requires concurrent commands, stale revisions and crash recovery. X3 requires two differing policies with an existing booking unchanged. X4 requires human assistive-technology and responsive checks. X5 requires redaction, monitored failure and recovery evidence. Apply applicable cases to every gate and record exclusions. See [test strategy](TESTING_STRATEGY.md). G07 requires all mandatory [subcases](PHASE_07_IMPLEMENTATION_PLAN.md). Disabled commercial subcases stay open and block their own launch.

@@ -1,8 +1,8 @@
 # Database design
 
-## Existing schema
+## Historical schema before Phase 05
 
-The single `RazorPagesMovieContext` uses SQL Server and Identity. The restored `InitialCreate` migration and model snapshot define the present baseline. Its foreign keys and secondary indexes are largely for Identity. Verify actual deployed definitions before onboarding an existing database. Operational links such as `RoomReservationcs.ResevationId`, `Bill.InvoiceNo`, note IDs, and third-party references lack the same constraints. Reservations duplicate room IDs and numbers in comma-separated strings. Integer status and validity flags, nullable fields, keyless `RoomChargeResult`, checkout-time prices, and ambiguous `SecondaryUserId` audit references need reconciliation. Preserve existing invoice totals.
+The single `RazorPagesMovieContext` uses SQL Server and Identity. The restored `InitialCreate` migration and model snapshot defined the original baseline. Its foreign keys and secondary indexes are largely for Identity. Verify actual deployed definitions before onboarding an existing database. Operational links such as `RoomReservationcs.ResevationId`, `Bill.InvoiceNo`, note IDs, and third-party references lack the same constraints. Reservations duplicate room IDs and numbers in comma-separated strings. Integer status and validity flags, nullable fields, keyless `RoomChargeResult`, checkout-time prices, and ambiguous `SecondaryUserId` audit references need reconciliation. Preserve existing invoice totals.
 
 ## Tenant and property ownership
 
@@ -19,7 +19,7 @@ Keep `[arrival, departure)` local-date intervals and independent physical occupa
 
 Persist a booking-time quote snapshot per room/night with currency, rate and policy versions, tax/service breakdown, FX and rounding inputs, and accepted total. Use separate decimal precision for monetary amounts and rates, for example `decimal(19,4)` for internal amounts and `decimal(19,8)` for FX subject to range analysis. Round at documented posting boundaries using the currency's minor-unit rules. Do not mix currencies in one aggregate without explicit conversion. Track event UTC separately from local dates and business periods. Corrections after posting use attributable reversals or adjustments with UTC, actor, reason, and correlation ID.
 
-## Migration approach for Phase 05
+## Historical migration approach for Phase 05
 
 1. Audit a disposable copy for orphans, duplicate active room rows, overlap, inconsistent flags and ledger references. Keep counts and unresolved exceptions visible.
 2. Review a baseline and recovery plan, add nullable scope columns and keys additively, and seed a configurable initial tenant and property. Backfill in bounded, restartable batches using verified provenance. Resolve orphan rows with owner guidance.
@@ -29,3 +29,29 @@ Persist a booking-time quote snapshot per room/night with currency, rate and pol
 Phase 03 performs no migration or data rewrite.
 
 For the initial Phase 05 read-only checklist, SQL audit, and migration review gates, see [Phase 05 data audit and migration plan](PHASE_05_DATA_AUDIT.md).
+
+## V2 schema review and target
+
+Observed on integration through EnforcePropertyLinks. PropertyOwnershipModel configures tenants, hotels, memberships and nullable paired shadow keys on ten operational types. Scoped filters and tracked-write checks in RazorPagesMovieContext depend on resolved context. Inspect migration SQL as well as the snapshot and actual constraint trust before relying on enforcement. The unmerged CommercialInventory adds holds, seasons and revisions. Its labels use SysPara and room tokens. Preserve those source keys for backfill.
+
+### Logical records to introduce
+
+Each property row below carries TenantId and HotelId with scoped alternate keys and composite relationships. Store UTC instants, local service dates and a separate open business date. Use rowversion for mutable commands. Retire referenced records and version effective terms. Avoid cascading deletion of history.
+
+| Aggregate | Keys and data | Enforcement |
+|---|---|---|
+| Accommodation | Type(code, name, capacity), Unit(number, type), Resource(parent, bed), ProductLeaf(product, leaf, validity) | Normalised codes and numbers unique per property. Reject cycles, overlapping definitions and remapping sold dates. |
+| Supply | ResourceNight(leaf, date), Allocation(unitStay, interval, provisional), Hold(expiry, state) | Unique active occupancy per scoped leaf/night. Index property/date/type and expiry/state. Never duplicate occupancy on hold conversion. |
+| Demand | Booking, StayUnit, Assignment, Block, Pickup, Revision | Distinguish booked type from assigned unit. Store occupancy per stay unit. Link original and amended revisions. Release block capacity only once. |
+| Terms | PlanVersion, Restriction, QuoteNight, SoldNight | Preserve label, currency, nightly base, occupancy, tax components, discounts, commission, FX source, policy text/version and rounding. Index stay/revision/date. |
+| People | Guest, StayGuest, Organisation, Agreement, Registration, Consent | Scope identifiers and relationship roles. Encrypt sensitive details. Store profile corrections independently of statutory snapshots. |
+| Finance | Folio, Journal, Line, Tender, AllocationOfFunds, Shift, Close, Invoice, ARItem | Unique scoped source operation, invoice series/number and close date. Reversals reference originals. Separate recognition from cash receipt. |
+| Reliability | CommandReceipt, Inbox, Outbox, JobLease, ReconciliationCase | Unique scoped command key and provider/merchant/event. Index due time, state and lease expiry. Limit payload retention. |
+
+Lock relevant property/resource/date ranges in stable order under a serializable transaction or equivalent tested SQL locking. Recheck occupancy after waits. Resolve expired holds atomically using server time. Enforce unique occupied slots as a final guard. Bound retries on deadlock with the same request key. Measure slot growth and lock escalation on long stays. Partition or archive closed history only after profiling.
+
+### Finance contract for R08
+
+Use decimal amounts, explicit ISO currency, high precision intermediate rates and approved minor-unit rounding per tax jurisdiction. Assign residual minor units deterministically. Example for a currency with two decimals, gross 110 including 10% tax yields revenue 100 and tax 10. Debit guest receivable 110 and credit the two components. A deposit first credits a liability. Applying it debits that liability and credits the receivable. Never recognise revenue twice. Balance transaction and functional books with explicit FX differences. Freeze closed periods and reverse with dated compensating entries.
+
+Order close by business date. Resolve arrivals and departures, post eligible nights once, reconcile cash, deposits, transfers and aged debt, require supervisor disposition of variances, commit close and open the next date once. Rebuild reports from postings and snapshots. Test interruption after each step.

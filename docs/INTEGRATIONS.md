@@ -21,3 +21,15 @@ Use backoff with jitter, provider rate limits, idempotent retry, stale-message d
 ## Shared job protocol
 
 Persist state changes and scoped outbox events atomically with application writes. Dispatch after commit using leased claims, at-least-once delivery and deduplication. Acknowledge verified inbound events only after durable acceptance. Store redacted error metadata, surface retries and dead letters, and test crash recovery, signature failures, late events, duplicate events, tenant mismatch, and provider timeouts.
+
+## Discovery register · start 07A
+
+No vendor has been selected here. No account creation, outreach, data sharing or adapter implementation is authorised by this plan. Record dated official evidence, responsible contact, cost, restrictions and open questions before a provider decision.
+
+| Candidate | Feasibility questions | Fallback and decision gate |
+|---|---|---|
+| PayHere or comparable hosted provider | Pilot country eligibility, hotel merchant ownership, supported settlement currencies, deposit and partial refund support, disputes, signed callbacks, sandbox and PCI responsibilities | Controlled manual tender and reconciliation. Finance and legal approval before G13. |
+| Aiosell or another certified intermediary | Coverage by property and OTA, certification lead time, buyout and bed support, inventory authority, restrictions, rate limits, amendments and emergency stop-sell | Keep unmapped products closed. Supervised manual inventory with documented allocation until G14. |
+| Messaging, FX and identity providers | Residency, retention, consent, licensed usage, outage SLA, rate timestamp and fallback | Disable sends or flag stale rates for approval. Privacy and operations review before activation. |
+
+For each provider document a capability matrix, contract tests and an exit/export plan. Treat unmapped reservations as urgent reconciliation cases. Preserve the remote reference, alert the property, suspend affected sales when accuracy is uncertain and reconcile with a full fetch before reopening.

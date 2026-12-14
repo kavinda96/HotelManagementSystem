@@ -44,3 +44,19 @@ The browser runner builds a temporary app, generates credentials, migrates its o
 | Operational | Load and latency with SQL Server, least-privilege probes, backup/restore, expand-and-contract recovery, and alert drills on isolated infrastructure. |
 
 GitHub Actions should run locked dependency restore, advisory/code scanning, app build, xUnit and an explicit SQL Server/Playwright gate on disposable infrastructure. Capture redacted logs and failure artifacts with bounded retention. A skipped required check needs a separate verified run before release approval.
+
+## V2 evidence protocol
+
+Map every case to [gates](ACCEPTANCE_CRITERIA.md) and save redacted results against a commit. Do not count a filtered or skipped SQL suite as success. CI on a source branch is historical evidence only. Documentation changes require relative link, trace and diff checks. No runtime or migration is needed for documentation review.
+
+| Layer | Fixtures and failure injection | Expected evidence |
+|---|---|---|
+| Unit | Night boundaries, leap dates, DST gaps, child bands, rounding and block cutoffs | Deterministic outputs under a controlled clock and locale. |
+| SQL Server | Independent connections released at a barrier, overlapping stays and reversed lock order | Repeat 100 races, one winner for the final slot, no orphan holds or duplicate journals. |
+| Isolation | Two hotels in one tenant and another tenant, duplicate codes, revoked user and stale switch | Denials across handlers, jobs, exports, blobs and reports with unchanged foreign rows. |
+| Contract | Old client fixtures, stale ETag, conflicting retry payload, callback before response and crash after commit | Stable errors, single effects and replayable receipt. |
+| Browser | Authenticated owner, desk, cashier, cleaner and guest journeys in two locales | Keyboard and screen reader review, matching money and printed results, touch and theme checks. |
+| Migration | Clean install and restored older snapshots including the Phase 7 branch | Pre/post counts, foreign key checks, financial control totals and timed independent recovery. |
+| Capacity | Proposed pilot test of 20 concurrent staff and 50 searches per second for 30 minutes, hot property plus control | Target p95 reads under 500 ms and booking under 2 s excluding provider waits. Record locks, lag, errors and neighbouring impact. Rebase to approved forecasts. |
+
+Use synthetic data, isolated disposable databases and approved provider sandboxes only. Require human review for accessibility, operational recovery, tax examples and high-risk changes.

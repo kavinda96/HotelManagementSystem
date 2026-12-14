@@ -17,3 +17,11 @@ Instrument the hosts and worker with OpenTelemetry. Monitor request latency, err
 5. Pilot Hotel Blue Sky with scoped staff, configuration and support access. Verify reporting and business timezone, and rehearse booking and financial reconciliation before widening rollout.
 
 LocalDB remains a Windows developer/test option. Hosted tests use disposable SQL Server or Azure SQL resources dedicated to testing, subject to approval. Equipment and network failures must be testable without live guest data.
+
+## Proposed G16–17 operating envelope
+
+Do not bypass the existing LocalDB safety guard to host the app. Build a separately reviewed hosting configuration with mandatory scope, managed identity, private secrets, persistent protected data-protection keys, restricted migration access and separate environments. Start with measured App Service and SQL tiers, capped telemetry retention and budget alerts at 50/80/100 percent of an owner-approved monthly ceiling. Defer always-on replicas and extra services until load or recovery requirements justify their cost.
+
+Proposed targets pending business approval are 99.9% monthly availability, at most 15 minutes lost committed data (RPO) and service recovery within four hours (RTO). Confirm backup retention, region limitations and recovery cost against those targets. Run quarterly isolated restores and a pre-pilot regional outage exercise. Measure actual elapsed time and latest reconciled transaction.
+
+On incident the duty lead freezes affected writes and outbound workers, records the last safe checkpoint and opens the manual arrivals log. Restore SQL, keys, configuration and documents to isolation. Reconcile resource nights, sequences, open balances, provider receipts and manual activity before replaying deduplicated messages. Finance and operations approve reopening. Alert on booking failures, abnormal auth failures, persistent queue age, unbalanced journals and backup failure. A double sale or unexplained posting stops rollout. Rehearse handover and rollback with Blue Sky before first live stay.

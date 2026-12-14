@@ -2,7 +2,7 @@
 
 See [Phase 6 controls and acceptance checks](PHASE_06_SECURITY.md) for the current implementation. The assessment below describes the original baseline and target architecture.
 
-The current application is single-property. `Program.cs` registers Identity and cookie auth; administration requires `Admin`, beverage maintenance and ordinary front-desk paths require authentication, and billing uses server prices and note attribution. The broad authenticated operations surface, six-character password baseline, scaffolded account pages with inconsistent Identity types, and lack of scoped auditing remain production risks. Historical SMTP and exchange-rate credentials require owner review and rotation where genuine. The authoritative live configuration path is user secrets for development and managed secret storage in hosted environments.
+At Phase 03 the application was single-property. `Program.cs` registers Identity and cookie auth; administration requires `Admin`, beverage maintenance and ordinary front-desk paths require authentication, and billing uses server prices and note attribution. The broad authenticated operations surface, six-character password baseline, scaffolded account pages with inconsistent Identity types, and lack of scoped auditing remain production risks. Historical SMTP and exchange-rate credentials require owner review and rotation where genuine. The authoritative live configuration path is user secrets for development and managed secret storage in hosted environments.
 
 ## Authorization and trust
 
@@ -16,3 +16,11 @@ The current application is single-property. `Program.cs` registers Identity and 
 ## Release evidence
 
 Security gates include dependency and secret scanning, authorization matrix coverage, cross-tenant CRUD and relationship tests, scoped report and blob access tests, and threat modeling for holds, provider events and privileged administration. Phase 16 adds penetration testing through approved processes, alert drills, rollback validation, and evidence of credential rotation and access review. See [public API boundary](adr/0003-public-api-security-boundary.md) and [integrations](INTEGRATIONS.md).
+
+## V2 pilot controls · X1 and X5
+
+Integration includes StaffAccess, privileged MFA, scoped membership resolution and local audit. Scope activation is restricted to development targets. Production must fail closed without verified context. Authorise each service operation, including jobs and exports, independent of navigation. Bind the selected hotel to refreshed membership and reject stale tabs. Require step-up authentication for sensitive refunds, role changes and support access. Set bounded inactivity and absolute lifetimes by approved risk policy.
+
+Classify guest contact, identity documents, financial evidence and operational telemetry separately. The privacy owner records purpose, legal basis, location, retention, access roles and deletion exceptions before collection. Verify requests for access, export and correction. Remove or pseudonymise eligible identifiers while preserving statutory records and legal holds. Reapply deletion instructions after restores. Assess cross-border processors and incident reporting deadlines per jurisdiction. No certification is implied.
+
+Use separate workload identities, rotated secrets and audited time-limited support access. Forward protected audit records with commit outcomes and correlation IDs. Alert on failed delivery, unexpected privilege grants and cross-scope attempts. Exercise revocation, containment, evidence preservation, notification decision and post-incident recovery. Do not store PAN, CVV or unrestricted provider payloads anywhere.
