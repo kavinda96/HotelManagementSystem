@@ -4,9 +4,30 @@
 @using RazorPagesMovie.Models
 @using System.Globalization
 
+@{ var offers = ViewData["LinkedOffers"] as List<RazorPagesMovie.Services.LinkedOffer> ?? []; }
+@if (offers.Count > 0)
+{
+    <fieldset class="border rounded p-3 mb-3">
+        <legend class="float-none w-auto px-2 fs-5">Beds and exclusive stays</legend>
+        <p>Select one offer or choose numbered rooms separately. Prices cover the entire stay.</p>
+        @foreach (var offer in offers)
+        {
+            var key = offer.Product.Id;
+            var usd = offer.USD.ToString(CultureInfo.InvariantCulture);
+            var lkr = offer.LKR.ToString(CultureInfo.InvariantCulture);
+            <input type="hidden" name="members-@key" value="@string.Join(",", offer.Rooms)" />
+            <input type="hidden" name="offer-USD-@key" value="@usd" />
+            <input type="hidden" name="offer-LKR-@key" value="@lkr" />
+            <label class="d-block mb-2 border rounded p-2">
+                <input type="radio" name="linkedOffer" class="form-check-input me-1" value="@key" data-usd="@usd" data-lkr="@lkr" />
+                <strong>@offer.Product.Name</strong> · @offer.Description · USD @usd / LKR @lkr
+            </label>
+        }
+    </fieldset>
+}
 @if (Model == null || !Model.Any())
 {
-    <div class="alert alert-warning">No rooms available for the selected dates.</div>
+    @if (offers.Count == 0) { <div class="alert alert-warning">No rooms available for the selected dates.</div> }
 }
 else
 {

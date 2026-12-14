@@ -168,6 +168,9 @@ public sealed class AccommodationCatalogue(RazorPagesMovieContext db, IConfigura
                 change.TargetId = unit.Id;
                 if (command.Retire)
                 {
+                    if (await db.ProductUnits.AnyAsync(m => m.UnitId == unit.Id &&
+                        db.InventoryProducts.Any(p => p.Id == m.ProductId && !p.Retired)))
+                        return "Close linked offers before retiring this room.";
                     if (await HasCommitments(db, id)) return "Release holds or reassign active stays before retirement.";
                     var room = await db.Room.SingleAsync(r => r.Id == id);
                     room.IsAvailable = 0;
@@ -249,6 +252,7 @@ public sealed class AccommodationCatalogue(RazorPagesMovieContext db, IConfigura
     {
         var rooms = db.Room.Where(r => r.IsAvailable == 1);
         return !db.RequiresPropertyScope ? rooms : rooms.Where(r =>
+            !db.InventoryBlocks.Any(b => b.RoomId == r.Id && b.ReleasedUtc == null && b.Start < end && b.End > start) &&
             !db.AccommodationTypes.Any(t => t.LegacyKey == r.RoomType &&
                 (t.Retired || t.ActiveFrom > start || t.ActiveUntil < end)));
     }

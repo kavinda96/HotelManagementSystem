@@ -141,6 +141,13 @@ namespace RazorPagesMovie.Pages.Reserve
                 }), pageIndex, PageSize);
 
             Reservations = paginatedResult.Items;
+            if (_context.RequiresPropertyScope && Reservations.Count > 0)
+            {
+                var ids = Reservations.Select(r => r.Id).ToList();
+                var linked = await _context.LinkedClaims.Where(c => c.ReservationId.HasValue && ids.Contains(c.ReservationId.Value))
+                    .Select(c => c.ReservationId!.Value).ToListAsync();
+                foreach (var stay in Reservations) stay.Linked = linked.Contains(stay.Id);
+            }
             TotalPages = paginatedResult.TotalPages;
             TotalRecords = paginatedResult.TotalRecords;
         }

@@ -656,6 +656,54 @@ namespace RazorPagesMovie.Migrations
                     b.ToTable("HotelMemberships", (string)null);
                 });
 
+            modelBuilder.Entity("RazorPagesMovie.Models.InventoryBlock", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Actor")
+                        .IsRequired()
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime>("End")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("HotelId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<string>("Reason")
+                        .IsRequired()
+                        .HasMaxLength(150)
+                        .HasColumnType("nvarchar(150)");
+
+                    b.Property<string>("ReleasedBy")
+                        .HasMaxLength(450)
+                        .HasColumnType("nvarchar(450)");
+
+                    b.Property<DateTime?>("ReleasedUtc")
+                        .HasColumnType("datetime2");
+
+                    b.Property<int>("RoomId")
+                        .HasColumnType("int");
+
+                    b.Property<DateTime>("Start")
+                        .HasColumnType("datetime2");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "HotelId", "RoomId", "Start", "End");
+
+                    b.ToTable("InventoryBlocks", t =>
+                        {
+                            t.HasCheckConstraint("CK_InventoryBlocks_PropertyScope", "([TenantId] IS NULL AND [HotelId] IS NULL) OR ([TenantId] IS NOT NULL AND [HotelId] IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("RazorPagesMovie.Models.InventoryHold", b =>
                 {
                     b.Property<long>("Id")
@@ -709,6 +757,88 @@ namespace RazorPagesMovie.Migrations
                         });
                 });
 
+            modelBuilder.Entity("RazorPagesMovie.Models.InventoryProduct", b =>
+                {
+                    b.Property<Guid>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("BedId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("HotelId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("LKR")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.Property<string>("Name")
+                        .IsRequired()
+                        .HasMaxLength(80)
+                        .HasColumnType("nvarchar(80)");
+
+                    b.Property<bool>("Retired")
+                        .HasColumnType("bit");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<decimal?>("USD")
+                        .HasPrecision(18, 2)
+                        .HasColumnType("decimal(18,2)");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "HotelId", "Name")
+                        .IsUnique()
+                        .HasFilter("[TenantId] IS NOT NULL AND [HotelId] IS NOT NULL");
+
+                    b.ToTable("InventoryProducts", t =>
+                        {
+                            t.HasCheckConstraint("CK_InventoryProducts_PropertyScope", "([TenantId] IS NULL AND [HotelId] IS NULL) OR ([TenantId] IS NOT NULL AND [HotelId] IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("RazorPagesMovie.Models.LinkedClaim", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid?>("HoldToken")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("HotelId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<int?>("ReservationId")
+                        .HasColumnType("int");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "HotelId", "HoldToken")
+                        .IsUnique()
+                        .HasFilter("[TenantId] IS NOT NULL AND [HotelId] IS NOT NULL AND [HoldToken] IS NOT NULL");
+
+                    b.HasIndex("TenantId", "HotelId", "ReservationId")
+                        .IsUnique()
+                        .HasFilter("[TenantId] IS NOT NULL AND [HotelId] IS NOT NULL AND [ReservationId] IS NOT NULL");
+
+                    b.ToTable("LinkedClaims", t =>
+                        {
+                            t.HasCheckConstraint("CK_LinkedClaims_PropertyScope", "([TenantId] IS NULL AND [HotelId] IS NULL) OR ([TenantId] IS NOT NULL AND [HotelId] IS NOT NULL)");
+                        });
+                });
+
             modelBuilder.Entity("RazorPagesMovie.Models.PhysicalBed", b =>
                 {
                     b.Property<Guid>("Id")
@@ -736,6 +866,38 @@ namespace RazorPagesMovie.Migrations
                     b.ToTable("PhysicalBeds", t =>
                         {
                             t.HasCheckConstraint("CK_PhysicalBeds_PropertyScope", "([TenantId] IS NULL AND [HotelId] IS NULL) OR ([TenantId] IS NOT NULL AND [HotelId] IS NOT NULL)");
+                        });
+                });
+
+            modelBuilder.Entity("RazorPagesMovie.Models.ProductUnit", b =>
+                {
+                    b.Property<long>("Id")
+                        .ValueGeneratedOnAdd()
+                        .HasColumnType("bigint");
+
+                    SqlServerPropertyBuilderExtensions.UseIdentityColumn(b.Property<long>("Id"));
+
+                    b.Property<Guid?>("HotelId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("ProductId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid?>("TenantId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.Property<Guid>("UnitId")
+                        .HasColumnType("uniqueidentifier");
+
+                    b.HasKey("Id");
+
+                    b.HasIndex("TenantId", "HotelId", "ProductId", "UnitId")
+                        .IsUnique()
+                        .HasFilter("[TenantId] IS NOT NULL AND [HotelId] IS NOT NULL");
+
+                    b.ToTable("ProductUnits", t =>
+                        {
+                            t.HasCheckConstraint("CK_ProductUnits_PropertyScope", "([TenantId] IS NULL AND [HotelId] IS NULL) OR ([TenantId] IS NOT NULL AND [HotelId] IS NOT NULL)");
                         });
                 });
 
@@ -1303,6 +1465,15 @@ namespace RazorPagesMovie.Migrations
                         .IsRequired();
                 });
 
+            modelBuilder.Entity("RazorPagesMovie.Models.InventoryBlock", b =>
+                {
+                    b.HasOne("RazorPagesMovie.Models.Hotel", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "HotelId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("RazorPagesMovie.Models.InventoryHold", b =>
                 {
                     b.HasOne("RazorPagesMovie.Models.Hotel", null)
@@ -1312,7 +1483,34 @@ namespace RazorPagesMovie.Migrations
                         .OnDelete(DeleteBehavior.Restrict);
                 });
 
+            modelBuilder.Entity("RazorPagesMovie.Models.InventoryProduct", b =>
+                {
+                    b.HasOne("RazorPagesMovie.Models.Hotel", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "HotelId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("RazorPagesMovie.Models.LinkedClaim", b =>
+                {
+                    b.HasOne("RazorPagesMovie.Models.Hotel", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "HotelId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
             modelBuilder.Entity("RazorPagesMovie.Models.PhysicalBed", b =>
+                {
+                    b.HasOne("RazorPagesMovie.Models.Hotel", null)
+                        .WithMany()
+                        .HasForeignKey("TenantId", "HotelId")
+                        .HasPrincipalKey("TenantId", "Id")
+                        .OnDelete(DeleteBehavior.Restrict);
+                });
+
+            modelBuilder.Entity("RazorPagesMovie.Models.ProductUnit", b =>
                 {
                     b.HasOne("RazorPagesMovie.Models.Hotel", null)
                         .WithMany()

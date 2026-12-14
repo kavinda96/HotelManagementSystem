@@ -1,0 +1,70 @@
+@page
+@model RazorPagesMovie.Pages.InventoryModel
+@{ ViewData["Title"] = "Linked inventory"; }
+<div class="container py-4">
+    <h1 class="h3">Linked inventory</h1>
+    <p>Publish beds only in shared rooms. A whole-room booking reserves every bed in that room. <a asp-page="/Catalogue">Review mapped rooms</a></p>
+    @if (Model.Notice != null) { <p role="status" class="alert alert-info">@Model.Notice</p> }
+    <div class="row g-3 mb-4">
+        <div class="col-lg-6">
+            <form method="post" class="card p-3 gap-2 h-100">
+                <h2 class="h5">Individual bed</h2>
+                <label>Bed name<input name="name" maxlength="80" required class="form-control" /></label>
+                <label>Physical bed<select class="form-select" name="bed" required>
+                    <option value="">Select a mapped bed</option>
+                    @foreach (var bed in Model.Beds) { <option value="@bed.Key">@bed.Value</option> }
+                </select></label>
+                <p>One guest. Fixed nightly prices apply independently of private room seasons.</p>
+                <div class="d-flex gap-2">
+                    <label>USD<input class="form-control" name="usd" type="number" min="0.01" step="0.01" required /></label>
+                    <label>LKR<input class="form-control" name="lkr" type="number" min="0.01" step="0.01" required /></label>
+                </div>
+                <button class="btn btn-primary mt-auto" name="operation" value="bed">Publish bed</button>
+            </form>
+        </div>
+        <div class="col-lg-6">
+            <form method="post" class="card p-3 gap-2 h-100">
+                <h2 class="h5">Exclusive villa or room group</h2>
+                <label>Group name<input name="name" maxlength="80" required class="form-control" /></label>
+                <p>Select at least two mapped rooms. The price is the sum of their nightly rates. Membership stays fixed when rooms are added later.</p>
+                <fieldset><legend class="fs-6">Included rooms</legend>
+                @foreach (var room in Model.Units)
+                {
+                    <label class="border rounded p-2 mb-2"><input class="form-check-input" type="checkbox" name="units" value="@room.Key" /> @room.Value</label>
+                }
+                </fieldset>
+                <button class="btn btn-primary mt-auto" name="operation" value="bundle">Publish group</button>
+            </form>
+        </div>
+    </div>
+    <h2 class="h5">Published offers</h2>
+    @if (Model.Offers.Count == 0) { <p>No offers published.</p> }
+    @foreach (var offer in Model.Offers)
+    {
+        <form method="post" class="border-bottom py-2 d-flex justify-content-between align-items-center">
+            <input type="hidden" name="id" value="@offer.Id" />
+            <div><strong>@offer.Name</strong> · @(offer.BedId is Guid bedId ? Model.BedLabels.GetValueOrDefault(bedId) : string.Join(", ", Model.Members.Where(m => m.ProductId == offer.Id).Select(m => Model.Units.GetValueOrDefault(m.UnitId))))
+            @(offer.BedId == null ? " · Exclusive" : $" · USD {offer.USD} / LKR {offer.LKR}")</div>
+            <button class="btn btn-outline-secondary" name="operation" value="retire">Close offer</button>
+        </form>
+    }
+    <h2 class="h5 mt-4">Maintenance blocks</h2>
+    <p>Blocks include all beds and linked offers. The room opens on the end date.</p>
+    <form method="post" class="row g-2 mb-3">
+        <label class="col-md-2">Room<select class="form-select" name="roomId" required>
+            @foreach (var room in Model.Rooms) { <option value="@room.Key">@room.Value</option> }
+        </select></label>
+        <label class="col-md-3">First night<input class="form-control" type="date" name="start" required /></label>
+        <label class="col-md-3">End date<input class="form-control" type="date" name="end" required /></label>
+        <label class="col-md-4">Reason<input class="form-control" name="name" maxlength="150" required /></label>
+        <div><button name="operation" value="block" class="btn btn-outline-primary">Block room</button></div>
+    </form>
+    @foreach (var item in Model.Blocks)
+    {
+        <form method="post" class="d-flex justify-content-between py-2">
+            <input type="hidden" name="id" value="@item.Id" />
+            <span>@Model.Rooms.GetValueOrDefault(item.RoomId) · @item.Start.ToString("yyyy-MM-dd") to @item.End.ToString("yyyy-MM-dd") · @item.Reason</span>
+            <button name="operation" value="release" class="btn btn-outline-secondary">Release block</button>
+        </form>
+    }
+</div>

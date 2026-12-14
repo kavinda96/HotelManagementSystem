@@ -24,6 +24,8 @@ namespace RazorPagesMovie.Pages.Calender
         [BindProperty]
         public List<Room> Rooms { get; set; }
         public List<RazorPagesMovie.Models.InventoryHold> Holds { get; set; } = [];
+        public List<InventoryBlock> Blocks { get; set; } = [];
+        public Dictionary<int,string> Products { get; set; } = [];
         public List<RoomReservationcs> Reservations { get; set; }
         public List<DateTime> DateRange { get; set; }
 
@@ -87,6 +89,14 @@ namespace RazorPagesMovie.Pages.Calender
             })
             .ToListAsync();
 
+            if (scoped)
+            {
+                Blocks = await new LinkedInventory(_context).Blocks(StartDate, EndDate.AddDays(1)).ToListAsync();
+                var ids = ReservationLookup.Select(a => a.ReservationId).Distinct().ToList();
+                Products = await (from c in _context.LinkedClaims join p in _context.InventoryProducts on c.ProductId equals p.Id
+                    where c.ReservationId.HasValue && ids.Contains(c.ReservationId.Value)
+                    select new { Stay = c.ReservationId!.Value, p.Name }).ToDictionaryAsync(r => r.Stay, r => r.Name);
+            }
             return Page();
         }
     }

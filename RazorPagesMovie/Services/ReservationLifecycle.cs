@@ -85,7 +85,9 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
                             .ToDictionaryAsync(r => r.Id);
                         if (rooms.Count != roomIds.Count)
                             return "An assigned room is missing or unavailable. Review the room assignment.";
-                        var occupied = await ReservationBookingGuard.OccupiedRooms(context)
+                        var inventory = new LinkedInventory(context);
+                        var sold = await inventory.ProductFor(id);
+                        var occupied = await inventory.ConflictingStays(ReservationBookingGuard.OccupiedRooms(context), sold?.BedId)
                             .FirstOrDefaultAsync(r => roomIds.Contains(r.RoomId));
                         if (occupied != null)
                             return $"Room {rooms[occupied.RoomId].RoomNo} is still occupied.";

@@ -24,10 +24,11 @@ public sealed class StayBook(RazorPagesMovieContext db)
     }
 
     public async Task<List<Night>> Quote(int id, Dictionary<int, decimal> standard,
-        DateTime start, DateTime end, string currency)
+        DateTime start, DateTime end, string currency, InventoryProduct? product = null)
     {
         if (end <= start || (end - start).Days > 366 || standard.Count > 100)
             throw new ArgumentOutOfRangeException(nameof(end));
+        if (id != 0) product = await new LinkedInventory(db).ProductFor(id);
         var last = id == 0 ? null : await db.Revisions.Where(r => r.ReservationId == id)
             .OrderByDescending(r => r.Id).Select(r => r.Snapshot).FirstOrDefaultAsync();
         var prior = last == null ? null : JsonSerializer.Deserialize<StaySnapshot>(last);
@@ -61,8 +62,8 @@ public sealed class StayBook(RazorPagesMovieContext db)
                 nights.Add(previous);
             else
                 nights.Add(Price(room, date, rate, currency,
-                    byRoom[room].SingleOrDefault(s => s.Start <= date && date < s.End), fx) with
-                    { SoldType = RoomTypeNames.Display(labels, tokens.GetValueOrDefault(room)) });
+                    product?.BedId != null ? null : byRoom[room].SingleOrDefault(s => s.Start <= date && date < s.End), fx) with
+                    { SoldType = product?.Name ?? RoomTypeNames.Display(labels, tokens.GetValueOrDefault(room)) });
         }
         return nights;
     }

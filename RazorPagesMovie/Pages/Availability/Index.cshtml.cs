@@ -21,9 +21,11 @@ namespace RazorPagesMovie.Pages.Availability
         {
             if (ReservationBookingGuard.TryReadDates(checkInDate, checkOutDate, out var parsedCheckInDate, out var parsedCheckOutDate))
             {
-                var availableRooms = await _reservationService.GetAvailableRooms(parsedCheckInDate, parsedCheckOutDate);
+                if ((parsedCheckOutDate - parsedCheckInDate).Days > 366)
+                    return Content("Select a stay of up to 366 nights.");
+                var (availableRooms, offers) = await _reservationService.Preview(parsedCheckInDate, parsedCheckOutDate);
 
-                if (availableRooms == null || !availableRooms.Any())
+                if (availableRooms.Count == 0 && offers.Count == 0)
                 {
                     return Content("<div class='alert alert-warning'>No rooms available for the selected dates.</div>", "text/html");
                 }
@@ -32,7 +34,9 @@ namespace RazorPagesMovie.Pages.Availability
                 var roomsByType = availableRooms.GroupBy(r => r.RoomType ?? "Unspecified")
                                                 .ToDictionary(g => g.Key, g => g.ToList());
 
-                return Partial("_availabilityPartial", roomsByType);
+                var result = Partial("_availabilityPartial", roomsByType);
+                result.ViewData!["LinkedOffers"] = offers;
+                return result;
             }
             else
             {
