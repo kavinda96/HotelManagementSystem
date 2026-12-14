@@ -1,5 +1,7 @@
 # Phase 7 · Reservation inventory and pricing
 
+> For the combined branch follow the [Phase 07A upgrade](PHASE_07A_CATALOGUE.md). The instructions below describe the earlier Phase 7 baseline.
+
 ## Development database upgrade
 
 Use a disposable copy first. Stop writers, retain the application version and a verified backup, and confirm the selected database belongs to this development environment. Never run the following against production. From RazorPagesMovie, use the .NET 10 SDK and the existing local user secrets.

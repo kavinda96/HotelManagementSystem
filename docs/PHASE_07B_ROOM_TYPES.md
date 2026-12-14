@@ -1,5 +1,7 @@
 # Phase 7B · Book by room type
 
+> Historical branch plan. The [V2 implementation plan](PHASE_07_IMPLEMENTATION_PLAN.md) supersedes the milestone labels and release order.
+
 First increment on the Phase 7 branch. Managers can add a comma-separated batch under an existing type. Create and Edit group available numbers by type, bed count and both stay totals. Quantity immediately selects numbered rooms for review and the existing booking transaction checks them. Managers configure names in Property Settings → Room types. New properties start empty. Existing room codes retain their legacy labels until renamed. New types use a generated stable identifier and a property-scoped SysPara entry. Only unused types can be removed. No migration is needed for this increment. Rates and beds are still configured on room batches. A relational catalog with type defaults and guest limits, pooled inventory and deferred assignment remain planned before Phase 8.
 
 ## Front desk workflow

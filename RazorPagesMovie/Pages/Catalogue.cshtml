@@ -47,7 +47,7 @@
                     <input type="hidden" name="key" value="@row.Key" />
                     <input type="hidden" name="preview" value="@row.Preview" />
                     <input type="hidden" name="requestId" value="@Guid.NewGuid()" />
-                    <label class="col-md-4">Type code<input class="form-control" name="code" value="@type?.Code" maxlength="32" pattern="[A-Za-z0-9_\-]+" required /></label>
+                    <label class="col-md-4">Type code<input class="form-control" name="code" value="@type?.Code" maxlength="32" pattern="[A-Za-z0-9_\-]+" title="Letters A–Z, numbers, underscores and hyphens" required /></label>
                     <label class="col-md-2">Adults<input class="form-control" name="adults" type="number" min="1" max="999" value="@type?.Adults" required /></label>
                     <label class="col-md-2">Children<input class="form-control" name="children" type="number" min="0" max="999" value="@type?.Children" required /></label>
                     <label class="col-md-4">Bed layout<input class="form-control" name="layout" maxlength="120" value="@type?.Layout" required /></label>

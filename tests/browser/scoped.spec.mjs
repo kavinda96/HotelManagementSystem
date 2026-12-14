@@ -233,4 +233,12 @@ test('catalogue preview, replay, stale edits, overrides and retirement', async (
   page.once('dialog', dialog => dialog.accept());
   await first.getByRole('button', { name: 'Retire room' }).click();
   await expect(page.locator('main')).toContainText('Release holds or reassign active stays');
+  await page.goto('/PropertySettings');
+  await page.getByLabel('Rename Courtyard Suite').fill('Updated Suite');
+  await page.getByRole('button', { name: 'Rename', exact: true }).click();
+  await expect(page.getByLabel('Rename Updated Suite')).toBeVisible();
+  await page.goto('/Reserve');
+  await page.locator('#reservationGrid tr').filter({ hasText: 'Type Guest' })
+    .getByRole('link', { name: 'Billing' }).click();
+  await expect(page.locator('details table').first()).toContainText('Courtyard Suite');
 });

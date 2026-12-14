@@ -479,6 +479,32 @@ public sealed class PropertyReservationScopeTests
                     db.AccommodationUnits.Add(wrong);
                     await Assert.ThrowsAsync<DbUpdateException>(() => db.SaveChangesAsync());
                 });
+                var spare = new Room { RoomType = "Annex", RoomNo = "001", BedsCount = 2,
+                    Price = 100, PriceUSD = 1, IsAvailable = 1 };
+                Stamp(spare, first);
+                await database.SaveChangesAsync();
+                await RequestAsync(member.Id, "/Catalogue", async (db, _, _) =>
+                {
+                    var catalogue = new AccommodationCatalogue(db, new ConfigurationBuilder().Build());
+                    var preview = (await catalogue.Read()).Rows.Single(r => r.Key == "Annex");
+                    var create = new CatalogueCommand { Key = preview.Key, Preview = preview.Preview,
+                        RequestId = Guid.NewGuid(), Code = "TEST", Adults = 2, Children = 0, Layout = "Twin" };
+                    var readOnly = new AccommodationCatalogue(db, new ConfigurationBuilder()
+                        .AddInMemoryCollection(new Dictionary<string, string?> { ["Catalogue:WritesEnabled"] = "false" }).Build());
+                    Assert.False(readOnly.Writable);
+                    await Assert.ThrowsAsync<UnauthorizedAccessException>(() => readOnly.Apply(create));
+                    Assert.StartsWith("Saved", await catalogue.Apply(create));
+                    Assert.Equal("Already saved.", await catalogue.Apply(create));
+                    Assert.Equal(2, await db.PhysicalBeds.CountAsync());
+                    Assert.Single(await db.AccommodationTypes.ToListAsync());
+                    var current = (await catalogue.Read()).Rows.Single(r => r.Key == "Annex");
+                    var retire = new CatalogueCommand { Key = current.Key, Preview = current.Preview,
+                        RequestId = Guid.NewGuid(), RoomId = spare.Id, Retire = true };
+                    Assert.StartsWith("Retired", await catalogue.Apply(retire));
+                    Assert.Equal(0, (await db.Room.SingleAsync(r => r.Id == spare.Id)).IsAvailable);
+                    Assert.True((await db.AccommodationUnits.SingleAsync()).Retired);
+                    Assert.Equal(2, await db.PhysicalBeds.CountAsync());
+                });
                 database.UserClaims.Remove(grant);
                 await database.SaveChangesAsync();
                 await AssertDeniedAsync(member.Id, "/PropertySettings");

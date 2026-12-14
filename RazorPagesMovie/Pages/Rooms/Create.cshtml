@@ -1,7 +1,15 @@
 ﻿@page
 @model RazorPagesMovie.Pages.Rooms.CreateModel
 @inject RazorPagesMovie.Data.RazorPagesMovieContext CatalogDatabase
-@{ var typeLabels = await RazorPagesMovie.Models.RoomTypeNames.Load(CatalogDatabase); }
+@using Microsoft.EntityFrameworkCore
+@{
+    var typeLabels = await RazorPagesMovie.Models.RoomTypeNames.Load(CatalogDatabase);
+    if (CatalogDatabase.RequiresPropertyScope)
+    {
+        foreach (var key in await CatalogDatabase.AccommodationTypes.Where(t => t.Retired).Select(t => t.LegacyKey).ToListAsync())
+            typeLabels.Remove(key);
+    }
+}
 
 @{
     ViewData["Title"] = "Create";

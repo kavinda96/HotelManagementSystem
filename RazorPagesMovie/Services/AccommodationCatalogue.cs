@@ -144,6 +144,8 @@ public sealed class AccommodationCatalogue(RazorPagesMovieContext db, IConfigura
     public async Task<string> Apply(CatalogueCommand command)
     {
         if (!Writable || string.IsNullOrWhiteSpace(db.Actor)) throw new UnauthorizedAccessException();
+        if (command.ActiveFrom?.Date >= command.ActiveUntil?.Date)
+            return "Last departure must be after the first night.";
         if (command.RequestId == Guid.Empty || !Valid(command))
             return "Check code, layout, adults (1–999) and children (0–999).";
         var digest = Hash(new { db.Actor, command });
