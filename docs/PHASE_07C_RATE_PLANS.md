@@ -1,6 +1,8 @@
 # 07C · Type pricing and accommodation consolidation
 
-Review branch `codex/phase-07c-pricing` · base 826ed9b · [ADR 0009](adr/0009-type-pricing.md)
+Merged through #9 at c9e41cd. This runbook ends at TypePricing. Use the [separate 07D.1 runbook](PHASE_07D_IMPLEMENTATION_PLAN.md) for the next upgrade. The single-unit preview does not allocate a party across rooms.
+
+Historical branch `codex/phase-07c-pricing` · base 826ed9b · [ADR 0009](adr/0009-type-pricing.md)
 
 ## Audit and release gate
 

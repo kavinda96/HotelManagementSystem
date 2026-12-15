@@ -1,6 +1,6 @@
 # Phase 07 implementation plan · R07 / G07
 
-07A and 07B are integrated. [07C](PHASE_07C_RATE_PLANS.md) is under review. Verify [ADR 0009](adr/0009-type-pricing.md) and reconciliation before pooled inventory. Type quotes do not hold or assign rooms.
+07A, 07B and [07C](PHASE_07C_RATE_PLANS.md) are integrated. Follow the [07D increments and release gates](PHASE_07D_IMPLEMENTATION_PLAN.md). Verify [ADR 0009](adr/0009-type-pricing.md) and reconciliation before pooled inventory. Type quotes do not hold or assign rooms.
 
 ## 07A · Establish a trustworthy catalogue
 

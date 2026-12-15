@@ -1,6 +1,10 @@
 # Acceptance criteria · V2
 
-## Phase 07C correction under review
+## [07D delivery gates](PHASE_07D_IMPLEMENTATION_PLAN.md)
+
+G07D1 requires distinct private lines vs one buyout, no invented historical assignments, unchanged scope and financial controls, stable line identity on Move, duplicate guest-night and cross-property rejection, SQL restore and repeat application. G07D2–7 remain open.
+
+## Phase 07C · integrated
 
 G07C requires identical nightly prices across two units, mixed periods, explicit eligibility, missing-rate rejection, stale publication rejection, equal-price agreement checks, tenant isolation, preserved charged nights after a move and a successful upgrade and independent restore. Check standalone Rooms navigation is absent on desktop and mobile. Test a conflict in the preflight report and confirm that migration creates no rates.
 

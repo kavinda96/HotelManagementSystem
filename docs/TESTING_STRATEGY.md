@@ -1,5 +1,9 @@
 # Testing strategy
 
+## [07D delivery gates](PHASE_07D_IMPLEMENTATION_PLAN.md)
+
+Run CommercialRecordTests, PropertyReservationScopeTests and PropertyOwnershipRehearsalTests, then the complete Windows suite. Use migrated disposable LocalDB. Compare private reports before and after upgrade. Performance and multi-desk release criteria remain open until D7.
+
 ## Current verification paths
 
 From the repository root, build and run the xUnit project explicitly because the solution contains only the app.

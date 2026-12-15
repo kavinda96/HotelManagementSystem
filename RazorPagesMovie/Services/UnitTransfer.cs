@@ -45,7 +45,7 @@ public sealed class UnitTransfer(RazorPagesMovieContext db)
             var numbers = await db.Room.Where(r => ids.Contains(r.Id)).ToDictionaryAsync(r => r.Id,r => r.RoomNo);
             stay.SelectedRooms = string.Join(",",ids);
             stay.SelectedRoomsNos = string.Join(",",ids.Select(i => numbers[i]));
-            await book.SaveRecord(stay,"Reassign",nights.Select(n => n.RoomId == source ? n with { RoomId = target } : n).ToList(), source, target);
+            await book.SaveRecord(stay,"Reassign",nights.Select(n => n.RoomId == source ? n with { RoomId = target } : n).ToList(), new Dictionary<int,int> { [source] = target });
             await tx.CommitAsync();
             return null;
         }

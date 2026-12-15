@@ -1,6 +1,10 @@
 # Master requirements · V2
 
-## Phase 07C correction under review
+## [07D delivery gates](PHASE_07D_IMPLEMENTATION_PLAN.md)
+
+R07D requires optional recommendations, first-class manual type and exact inventory selection, independent allocations and plans, audited commercial exceptions, continuity across shared resources and atomic confirmation. D1 supplies commercial identity and evidence only.
+
+## Phase 07C · integrated
 
 R07 requires a single Accommodation module and a single commercial pricing authority. Equivalent units inherit the same applicable price. Separate enduring price classes into distinct types. Forbid sales without published pricing. Preserve physical identifiers and accepted prices on same-type transfers.
 

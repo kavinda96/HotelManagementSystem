@@ -35,4 +35,18 @@ IF OBJECT_ID('dbo.CommercialBookings') IS NOT NULL
       COUNT_BIG(b.BookingId) Mapped,COUNT_BIG(*)-COUNT_BIG(b.BookingId) Missing
       FROM dbo.Reservations r LEFT JOIN dbo.CommercialBookings b
         ON b.TenantId=r.TenantId AND b.HotelId=r.HotelId AND b.ReservationId=r.Id
-      WHERE r.TenantId IS NOT NULL AND r.HotelId IS NOT NULL GROUP BY r.TenantId,r.HotelId');
+      WHERE r.TenantId IS NOT NULL AND r.HotelId IS NOT NULL GROUP BY r.TenantId,r.HotelId;
+
+      SELECT b.TenantId,b.HotelId,b.ReservationId,b.Origin,v.RevisionId,v.AllocationEvidence,
+             v.PartySize,v.Currency,l.LineId,l.Arrival,l.Departure,l.BookedTypeKey,l.ProductId,
+             l.PlanVersion,c.Nights,c.Gross,c.IncludedTax,c.Supplement
+      FROM dbo.CommercialBookings b
+      LEFT JOIN dbo.CommercialVersions v ON v.TenantId=b.TenantId AND v.HotelId=b.HotelId
+          AND v.ReservationId=b.ReservationId
+      LEFT JOIN dbo.ReservationLineVersions l ON l.TenantId=v.TenantId AND l.HotelId=v.HotelId
+          AND l.ReservationId=v.ReservationId AND l.RevisionId=v.RevisionId
+      OUTER APPLY (SELECT COUNT(*) Nights,SUM(n.Gross) Gross,SUM(n.IncludedTax) IncludedTax,
+                    SUM(n.Supplement) Supplement FROM dbo.ReservationLineNights n
+                    WHERE n.TenantId=l.TenantId AND n.HotelId=l.HotelId AND n.ReservationId=l.ReservationId
+                      AND n.RevisionId=l.RevisionId AND n.LineId=l.LineId) c
+      ORDER BY b.TenantId,b.HotelId,b.ReservationId,v.RevisionId,l.LineId');

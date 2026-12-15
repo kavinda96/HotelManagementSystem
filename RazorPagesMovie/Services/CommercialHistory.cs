@@ -59,7 +59,7 @@ internal sealed class CommercialHistory(RazorPagesMovieContext db)
 
     // Called only from the existing authorised and serializable booking commands.
     // No commercial import is inferred from a legacy cancellation, edit or checkout.
-    internal async Task Append(StayRevision revision, int? source = null, int? target = null)
+    internal async Task Append(StayRevision revision, IReadOnlyDictionary<int,int>? replacements)
     {
         if (!db.RequiresPropertyScope) return;
         if (db.ActiveTenantId is not Guid tenant || db.ActiveHotelId is not Guid hotel ||
@@ -86,8 +86,13 @@ internal sealed class CommercialHistory(RazorPagesMovieContext db)
               AND RevisionId=(SELECT MAX(RevisionId) FROM dbo.CommercialVersions
                 WHERE TenantId={tenant} AND HotelId={hotel} AND ReservationId={booking})
             """).ToDictionaryAsync(p => p.RoomId,p => p.LineId);
-        if (source.HasValue && target.HasValue)
-            previous.Add(target.Value,previous[source.Value]);
+        // Use the exact pairing chosen by StayBook for displaced nights.
+        if (replacements != null)
+            foreach (var (source,target) in replacements)
+            {
+                if (!previous.TryGetValue(source,out var line) || !previous.TryAdd(target,line))
+                    throw new PricingUnavailable("Commercial assignments changed. Reload the stay before moving.");
+            }
         var pid = await db.LinkedClaims.Where(c => c.ReservationId == booking)
             .Select(c => (Guid?)c.ProductId).SingleOrDefaultAsync();
         var snapshot = JsonSerializer.Deserialize<StaySnapshot>(revision.Snapshot)!;

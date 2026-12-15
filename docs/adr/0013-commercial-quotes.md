@@ -1,0 +1,7 @@
+# ADR 0013 · Shared manual and recommended quotations
+
+Approved design · D3–D6
+
+Quick entry, manual quantity by type, authorised physical selection and editable suggestions use the same builder. Each line chooses its plan and extras. Preserve all inputs. Rank only complete commercial alternatives using authoritative decimal pricing, never physical prices. Separate theoretical quotes from availability-backed results, disclose volatility, then hold and atomically confirm. Persist reference, expiry, party, allocation, line nights, taxes, discounts, total, currency, policy and rate versions, approvals and accepted alternative. Revalidate before conversion and require renewed acceptance of changes.
+
+Search commercial quantities first. Bound exponential search by nodes and deadline, memoize residual party states, prune by valid price bounds, deduplicate canonical line signatures and verify physical feasibility before ranking available offers. Support hard filters and configurable priorities for cost, quantity, fit, mixed or same type, family, beds, proximity, accessibility, meals and plans. Use stable tie breaks. Start with ten results, cursor bound to search and inventory version. Cache scoped configuration by version and invalidate on publication. Never use cached availability to commit. Measure p95 against a one-second target, large searches around three seconds, across dense calendars, sparse groups, many rates and concurrent clerks. Label incomplete results and allow manual refinement. Never claim sold out or optimality on timeout.
