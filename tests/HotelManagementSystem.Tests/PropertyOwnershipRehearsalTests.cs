@@ -319,6 +319,8 @@ public sealed class PropertyOwnershipRehearsalTests
                 while (await result.NextResultAsync()) { while (await result.ReadAsync()) { } }
             }
             Assert.Contains("independent restore", await LocalDbAudit.CatalogueRehearsal(connection.InitialCatalog));
+            await migrator.MigrateAsync("20261214081500_TypePricing");
+            Assert.Contains("independent restore", await LocalDbAudit.CatalogueRehearsal(connection.InitialCatalog));
             Assert.Single(await db.Database.GetPendingMigrationsAsync());
         }
         finally { await db.Database.EnsureDeletedAsync(); }
