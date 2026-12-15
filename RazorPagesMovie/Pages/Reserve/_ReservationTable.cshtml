@@ -101,7 +101,7 @@
                             {
                                 <span title="Use Billing for departure changes">Linked stay</span>
                             }
-                            else if (item.Status == 0)
+                            else if (item.Status == 0 && RazorPagesMovie.Data.StaffPolicy.Allows(PropertyDb.Access,"/Reserve/Edit"))
                             {
                                 @if (PropertyDb.RequiresPropertyScope)
                                 {
@@ -113,7 +113,7 @@
                             }
                         </td>
                         <td>
-                            @if (item.Status == 0)
+                            @if (item.Status == 0 && RazorPagesMovie.Data.StaffPolicy.Allows(PropertyDb.Access,"/Reserve/Delete"))
                             {
                                 <a asp-page="./Delete" asp-route-id="@item.Id" class="delete-button">
                                     <i class="fas fa-trash-alt"></i>

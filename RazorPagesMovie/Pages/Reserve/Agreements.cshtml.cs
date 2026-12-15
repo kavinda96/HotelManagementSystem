@@ -3,6 +3,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 using RazorPagesMovie.Data;
+using RazorPagesMovie.Models;
 using RazorPagesMovie.Services;
 using System.Text.Json;
 
@@ -38,9 +39,11 @@ public sealed class AgreementsModel(RazorPagesMovieContext db):PageModel
             Selected=Terms.SingleOrDefault(a=>a.Id==Preview);
             if(Selected==null) return NotFound();
             var today=ReservationBookingGuard.HotelToday(db);
-            Arrival??=Selected.Starts>today?Selected.Starts:today;
-            Departure??=Arrival.Value.Date<DateTime.MaxValue.Date?Arrival.Value.AddDays(1):Arrival.Value;
             var plan=await new PlanPricing(db).Latest().SingleOrDefaultAsync(x=>x.Id==Selected.PlanId && !x.Closed);
+            var earliest=today.AddDays(plan?.Terms.Lead ?? 0);
+            Arrival??=Selected.Starts>earliest?Selected.Starts:earliest;
+            var duration=plan?.Terms.Minimum ?? 1;
+            Departure??=Arrival.Value<=DateTime.MaxValue.AddDays(-duration)?Arrival.Value.AddDays(duration):Arrival.Value;
             if(plan==null) ModelState.AddModelError("","Plan closed or superseded. Publish a new agreement.");
             else if(!ModelState.IsValid || Arrival<Selected.Starts || Arrival<today || Departure>Selected.Ends ||
                 Departure<=Arrival || Guests is <1 or >10 || Currency is not ("USD" or "LKR"))

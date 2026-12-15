@@ -1,4 +1,5 @@
 @page
+@inject RazorPagesMovie.Data.RazorPagesMovieContext Scope
 @model RazorPagesMovie.Pages.Homepage.IndexModel
 @{
     ViewData["Title"] = "Dashboard";
@@ -27,15 +28,24 @@
 
     <!-- Quick Actions -->
     <div class="row text-center mb-5">
+        @if (RazorPagesMovie.Data.StaffPolicy.Allows(Scope.Access,"/Reserve/Create"))
+        {
         <div class="col-md-4 mb-4">
-            <a asp-page="/Reserve/Create" class="btn btn-lg btn-block btn-gradient-success shadow-sm rounded-pill">Make a Reservation</a>
+            <partial name="_NewReservation" />
         </div>
+        }
+        @if (RazorPagesMovie.Data.StaffPolicy.Allows(Scope.Access,"/Availability/Index"))
+        {
         <div class="col-md-4 mb-4">
             <a asp-page="/Availability/Index" class="btn btn-lg btn-block btn-gradient-warning shadow-sm rounded-pill">Check Availability</a>
         </div>
+        }
+        @if (RazorPagesMovie.Data.StaffPolicy.Allows(Scope.Access,"/Reserve/Index"))
+        {
         <div class="col-md-4 mb-4">
             <a asp-page="/Reserve/Index" class="btn btn-lg btn-block btn-gradient-danger shadow-sm rounded-pill">Reservations List</a>
         </div>
+        }
     </div>
 
     <!-- Dashboard Stats -->
