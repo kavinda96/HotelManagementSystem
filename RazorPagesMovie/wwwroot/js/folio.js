@@ -1,0 +1,237 @@
+(() => {
+    const root = document.querySelector('[data-folio]');
+    if (!root) return;
+    const { id, currency, state } = root.dataset;
+    const byId = key => document.getElementById(key);
+    const token = root.querySelector('[name=__RequestVerificationToken]').value;
+    const endpoint = handler => {
+        const url = new URL(root.dataset.page, location.href);
+        url.search = new URLSearchParams({handler});
+        return url;
+    };
+    const sections = [...root.querySelectorAll('[data-panel]')];
+    const links = [...root.querySelectorAll('.fo-nav a')];
+    function switchSection() {
+        const target = sections.find(panel => '#' + panel.id === location.hash)
+            || byId(state === '0' ? 'overview' : 'folio');
+        for (const panel of sections) panel.hidden = panel !== target;
+        for (const link of links) {
+            if (link.hash === '#' + target.id) link.setAttribute('aria-current','page');
+            else link.removeAttribute('aria-current');
+        }
+        if (target.id === 'history') target.querySelector('details')?.setAttribute('open','');
+        if (target.id === 'notes') loadNotes();
+    }
+    window.addEventListener('hashchange', switchSection);
+    root.querySelectorAll('a[href^="#"]').forEach(link => link.addEventListener('click', event => {
+        if (event.ctrlKey || event.metaKey || event.shiftKey) return;
+        event.preventDefault();
+        history.replaceState(null,'',link.hash);
+        switchSection();
+        root.scrollIntoView({block:'start'});
+    }));
+
+    async function send(handler, data) {
+        data.set('__RequestVerificationToken',token);
+        const response = await fetch(endpoint(handler), {method:'POST',body:data});
+        if (!response.ok || response.redirected) throw new Error();
+        return response.json();
+    }
+    const uncertain = () => Swal.fire('Status unknown','Reload and check the saved record before retrying.','warning');
+    root.querySelectorAll('form[data-confirm]').forEach(form => {
+        form.addEventListener('submit',async event => {
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            const answer = await Swal.fire({title:'Confirm action',text:form.dataset.confirm,
+                showCancelButton:true,confirmButtonText:'Yes, proceed!',icon:'question'});
+            if (answer.isConfirmed) {
+                showLoader();
+                HTMLFormElement.prototype.submit.call(form);
+            }
+        },true);
+    });
+
+    byId('finalizeBillBtn')?.addEventListener('click',finalizeBill);
+        function finalizeBill() {
+            Swal.fire({
+                title: 'Are you sure?',
+                text: "Do you want to finalize the bill?",
+                icon: 'warning',
+                showCancelButton: true,
+                confirmButtonColor: '#3085d6',
+                cancelButtonColor: '#d33',
+                confirmButtonText: 'Yes, finalize it!'
+            }).then((result) => {
+                if (result.isConfirmed) {
+                    showLoader();
+                    const button = document.getElementById('finalizeBillBtn');
+                    if (button.disabled) { hideLoader(); return; }
+                    button.disabled = true;
+
+                    // A failed response can follow a successful commit. Only re-read the invoice.
+                    const checkStatus = (message) => Swal.fire({
+                        title: 'Check invoice status',
+                        text: message,
+                        icon: 'warning',
+                        confirmButtonText: 'Reload invoice',
+                        allowOutsideClick: false,
+                        allowEscapeKey: false
+                    }).then(() => window.location.replace(root.dataset.page));
+
+                    $.ajax({
+                        url: root.dataset.finalize,
+                        type: 'POST',
+                        dataType: 'json',
+                        timeout: 30000,
+                        data: {
+                            __RequestVerificationToken: $('input[name="__RequestVerificationToken"]').val(),
+                            ReservationId: id
+                        },
+                        success: function (response) {
+                            if (response?.success === true) {
+                                Swal.fire('Finalized!', 'The bill has been finalized.', 'success')
+                                    .then(() => window.location.replace(root.dataset.page));
+                            } else {
+                                checkStatus(response?.message || 'The server did not confirm finalization.');
+                            }
+                        },
+                        error: function (xhr, status) {
+                            const reason = {
+                                400: 'The request was rejected. Refresh the page to renew the form.',
+                                401: 'Your session has expired. Sign in again.',
+                                403: 'Your account does not have access to finalize this invoice.',
+                                200: 'The response was unexpected. You may need to sign in again.'
+                            }[xhr.status] || (status === 'timeout' ? 'The request timed out.' :
+                                xhr.status ? 'Server error.' : 'The connection was interrupted.');
+                            const http = xhr.status ? ' (HTTP ' + xhr.status + ')' : '';
+                            checkStatus(reason + http + ' Reload to check the saved status before trying again.');
+                        },
+                        complete: hideLoader
+                    });
+                }
+            });
+        }
+    async function loadNotes() {
+        const url = endpoint('Notes');
+        url.searchParams.set('reservationId',id);
+        const list = byId('notesList');
+        list.textContent = 'Loading notes…';
+        try {
+            const response = await fetch(url);
+            if (!response.ok || response.redirected) throw new Error();
+            list.innerHTML = await response.text();
+        } catch { list.textContent = 'Unable to load notes. Reopen Notes to retry.'; }
+    }
+    byId('addNote')?.addEventListener('click',async event => {
+        const button = event.currentTarget;
+        const input = byId('noteDescription');
+        if (!input.value.trim()) return input.focus();
+        const data = new FormData();
+        data.set('reservationId',id);
+        data.set('description',input.value.trim());
+        button.disabled = true;
+        try {
+            const result = await send('AddNote',data);
+            if (!result.success) return Swal.fire('Note not saved',result.message,'error');
+            input.value = '';
+            await loadNotes();
+        } catch { uncertain(); }
+        finally { button.disabled = false; }
+    });
+
+    const foodForm = byId('billingForm');
+    if (foodForm) {
+        const category = byId('billingCategory');
+        const search = byId('menuSearch');
+        const price = byId('itemPrice');
+        const submit = byId('submitBtn');
+        const food = byId('selectedFoodId'), beverage = byId('selectedBeverageId');
+        function resetItem() {
+            food.value = beverage.value = price.value = '';
+            submit.disabled = true;
+        }
+        search.addEventListener('input',resetItem);
+        category.addEventListener('change',() => {
+            resetItem();
+            search.value = '';
+            $(search).autocomplete('close');
+        });
+        $(search).autocomplete({
+            appendTo:'#foodDrawer .offcanvas-body',
+            async source(request, respond) {
+                const isFood = category.value === '1';
+                const url = endpoint(isFood ? 'FoodItems' : 'BeverageItems');
+                url.searchParams.set('term',request.term);
+                url.searchParams.set('currency',currency);
+                try {
+                    const items = await (await fetch(url)).json();
+                    if (request.term !== search.value || isFood !== (category.value === '1')) return respond([]);
+                    respond(items.map(item => ({
+                        label: (item.foodCode ?? item.beverageCode) + ' · ' + (item.foodName ?? item.beverageName),
+                        value: item.foodName ?? item.beverageName, id:item.id, price:item.price, isFood
+                    })));
+                } catch { respond([]); }
+            },
+            focus: () => false,
+            select(event, {item}) {
+                if (item.isFood !== (category.value === '1')) return false;
+                resetItem();
+                (item.isFood ? food : beverage).value = item.id;
+                price.value = item.price;
+                submit.disabled = false;
+            }
+        });
+        foodForm.addEventListener('submit',e => {
+            if (!food.value && !beverage.value) {
+                e.preventDefault();
+                e.stopImmediatePropagation();
+                search.focus();
+            } else submit.disabled = true;
+        },true);
+    }
+    byId('additionalChargesForm')?.addEventListener('submit',async event => {
+        event.preventDefault();
+        event.stopImmediatePropagation();
+        const form = event.currentTarget;
+        const button = byId('saveAdditionalCharges');
+        if (button.disabled || !confirm('Post this charge to the guest folio?')) return;
+        button.disabled = true;
+        try {
+            const result = await send('AddAdditionalCharges',new FormData(form));
+            if (result.success) return location.reload();
+            button.disabled = false;
+            alert(result.error || 'Charge not saved.');
+        } catch { alert('Status unknown. Reload the folio before retrying.'); }
+    },true);
+    switchSection();
+    // Build the attachment exclusively from the guest preview, never the staff ledger.
+    function invoicePdf() {
+        const doc = new window.jspdf.jsPDF();
+        const content = selector => [...root.querySelector(selector).children].map(el => [el.textContent.trim()]);
+        doc.autoTable({body:content('[data-invoice-head]'),theme:'plain',
+            styles:{cellPadding:1,textColor:[23,53,74]},didParseCell(cell) {
+                if (cell.row.index === 0) cell.cell.styles.fontSize = 18;
+            }});
+        doc.autoTable({html:'[data-invoice-lines]', startY:doc.lastAutoTable.finalY+6,showFoot:'lastPage',
+            headStyles:{fillColor:[18,93,119]},footStyles:{fillColor:[23,53,74]},
+            columnStyles:{1:{halign:'right'},2:{halign:'right'},3:{halign:'right'}}});
+        doc.autoTable({body:content('[data-invoice-terms]'),theme:'plain',
+            startY:doc.lastAutoTable.finalY+7,styles:{fontSize:9,cellPadding:1}});
+        return doc.output('blob');
+    }
+    byId('printInvoice')?.addEventListener('click',() => window.print());
+    byId('sendBillButton')?.addEventListener('click',async event => {
+        const button = event.currentTarget;
+        if (!confirm('Email this invoice to the lead guest?')) return;
+        button.disabled = true;
+        try {
+            const data = new FormData();
+            data.set('reservationId', id);
+            data.set('pdf', invoicePdf(), 'Bill.pdf');
+            const result = await send('SendEmailWithPDF',data);
+            await Swal.fire(result.success ? 'Invoice sent' : 'Delivery failed',result.message,
+                result.success ? 'success' : 'error');
+        } catch { uncertain(); }
+        finally { button.disabled = false; }
+    });
+})();

@@ -37,6 +37,14 @@ public sealed class GuestDirectory(RazorPagesMovieContext db)
         return Cards().Where(x=>x.FullName.Contains(term) || x.Contact.Contains(term))
             .OrderBy(x=>x.FullName).ThenBy(x=>x.Id).Take(25).ToListAsync();
     }
+    public sealed record RegisteredGuest(int Slot, string Name);
+    public Task<List<RegisteredGuest>> ForReservation(int reservationId) =>
+        (from registration in Registrations()
+         join card in Cards() on registration.GuestId equals card.Id
+         where registration.ReservationId == reservationId
+         orderby registration.Slot
+         select new RegisteredGuest(registration.Slot, card.FullName)).ToListAsync();
+
     public IQueryable<Registration> Registrations()
     {
         var (t,h)=DeskPolicy.Scope(db);

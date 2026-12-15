@@ -1,143 +1,87 @@
-﻿@page
+@page
 @model RazorPagesMovie.Pages.Billing.IndexModel
-@inject IHotelInfoService HotelInfoService
-
-
-@{
-    ViewData["Title"] = "Billing";
-    var hotelName = await HotelInfoService.GetHotelNameAsync();
-    var phone = await HotelInfoService.GetHotelContactAsync();
-    var address1 = await HotelInfoService.GetHotelAddressline1Async();
-    var address2 = await HotelInfoService.GetHotelAddressline2Async();
-    var email = await HotelInfoService.GetHotelEmailAsync();
-
-}
-
-
-@* <input type="hidden" id="reservationId" value="@Model.Reservation.Id" /> *@
-
-
-
- @if (@Model.Reservation != null ){
-
-
-<input type="hidden" id="reservationId" value="@ViewData["resId"]" />
-
-<input type="hidden" id="reservationEmail" value="@Model.Reservation.Email" />
-
-
-
-@if (TempData["ReservationError"] is string reservationError)
+@using RazorPagesMovie.Services
+@using RazorPagesMovie.Data
+@inject RazorPagesMovieContext Db
+@{ ViewData["Title"] = "Billing"; }
+<link rel="stylesheet" href="~/css/folio.css" asp-append-version="true" />
+@if (Model.Reservation is not { } stay)
 {
-    <div class="alert alert-danger" role="alert">@reservationError</div>
+    <p>No reservation data available.</p>
 }
+else
+{
+    var final = stay.status == ReservationLifecycle.Finalized;
+    var active = stay.validity == 1;
+    var live = active && stay.status == ReservationLifecycle.CheckedIn;
+    var canCharge = live || (active && stay.status == ReservationLifecycle.CheckedOut);
+    var status = stay.status switch { 0 => "Booked", 1 => "In-house", 2 => "Checked out", 3 => "Finalized Invoice", _ => "Unknown" };
+    var currency = stay.SelectedCurrency;
+    var posted = Model.PostedLines;
+    var total = Model.PostedTotal;
+    var grand = Model.FolioTotal;
+    var meal = posted.Where(t => t.Category is "1" or "2").Sum(t => t.ItemPrice * t.ItemQty) ?? 0m;
+    var room = posted.Where(t => t.Category == "3" && string.IsNullOrEmpty(t.BillingItem)).Sum(t => t.ItemPrice * t.ItemQty) ?? 0m;
+    var nights = (stay.ExpectedCheckOutDate.Date - stay.CheckInDate.Date).Days;
+    var invoice = $"{stay.CheckInDate:yyyyMMdd} - {stay.Id}";
+    var canEmail = final && active && !Db.RequiresPropertyScope && StaffPolicy.Billing(Db.Access,"OnPostSendEmailWithPDF");
+    var canEdit = StaffPolicy.Billing(Db.Access,"OnPostEditCheckoutDateAsync");
+    var canVoid = StaffPolicy.Billing(Db.Access,"OnPostDeletedddAsync");
+    <div class="folio" data-folio data-id="@stay.Id" data-currency="@currency" data-state="@stay.status"
+         data-page="@Url.Page("./Index",new {id=stay.Id})" data-finalize="@Url.Page("./Index","BillFinalized")">
+        @Html.AntiForgeryToken()
+        @if (TempData["ReservationError"] is string error) {
+            <div class="alert alert-danger" role="alert">@error</div>
+        }
+        <header class="fo-head">
+            <div>
+                <a asp-page="/Reserve/Index">← Reservations</a> / #@stay.Id
+                <h1>@stay.CustomerName</h1>
+                <span class="fo-status">@status</span>
+                <span>@stay.CheckInDate.ToString("d MMM yyyy") – @stay.ExpectedCheckOutDate.ToString("d MMM yyyy")</span>
+                <span> · @nights @(nights==1?"night":"nights") · @stay.GuestCount @(stay.GuestCount==1?"guest":"guests")</span>
+                <p>Rooms · @stay.SelectedRoomsNos</p>
+            </div>
+            @if (active && stay.status == 0) {
+                <form method="post" asp-page-handler="CheckIn" id="checkInForm" data-confirm="Check in this guest?">
+                    <input type="hidden" name="sid" value="@stay.Id"/>
+                    <button class="btn btn-primary" id="checkinBtn">Check in</button>
+                </form>
+            } else if (live) {
+                <form method="post" asp-page-handler="CheckOut" id="checkOutForm" data-confirm="Check out this guest and post the stay charges?">
+                    <input type="hidden" name="sid" value="@stay.Id"/>
+                    <button class="btn btn-primary" id="checkOutBtn">Check out</button>
+                </form>
+            } else if (active && stay.status == 2) {
+                <button type="button" id="finalizeBillBtn" class="btn btn-primary">Finalize bill</button>
+            } else if (final) {
+                <button type="button" id="finalizeBillBtn" hidden disabled>Finalized</button>
+                <a href="#invoice" class="btn btn-primary">View invoice</a>
+            }
+        </header>
 
-<partial name="_History" model="Model" />
-<div class="card mb-2" id="headbox">
-    <div class="card-body text-center">
-        <h2 class="m-0 display-6 display-md-5 display-lg-4">Billing Information</h2>
-    </div>
-</div>
-
-@*     <input type="hidden" name="__RequestVerificationToken" value=@Html.AntiForgeryToken() />
- *@
-
-@*     <button id="sendBillButton" style="display: none;" onclick="generateAndSendPDF()">Send Bill</button>
- *@    <button id="sendBillButton"  onclick="generateAndSendPDF()">Send Bill</button>
-
-
-<div class="row">
-    <div class="col-md-6" id="invoice_details">
-        <div class="printtab">
-            <table class="table table-bordered invoice-info ">
-                <thead>
-                    <tr class="keep-row">
-                        <th colspan="2">Invoice Details</th>
-                    </tr>
-                </thead>
-                <tbody>
-                    @if (Model.Reservation != null)
-                    {
-                        <input type="hidden" asp-for="Reservation.MasterbillId">
-                        <input type="hidden" asp-for="Reservation.Id">
-                        <input type="hidden" asp-for="Reservation.CustomerName">
-                        <input type="hidden" asp-for="Reservation.SelectedRooms">
-                        <input type="hidden" asp-for="Reservation.SelectedRoomsNos">
-                        <input type="hidden" asp-for="Reservation.CheckInDate">
-                        <input type="hidden" asp-for="Reservation.ExpectedCheckOutDate">
-                        <input type="hidden" asp-for="Reservation.Mobile">
-                        <input type="hidden" asp-for="Reservation.Address">
-                        <input type="hidden" asp-for="Reservation.Country">
-                        <input type="hidden" asp-for="Reservation.GuestCount">
-                        <input type="hidden" asp-for="Reservation.NIN">
-                        <input type="hidden" asp-for="Reservation.Email" />
-                        <input type="hidden" asp-for="Reservation.SelectedCurrency" />
-                        <input type="hidden" asp-for="Reservation.DiscountRate" />
-
-
-                        <tr class="keep-row">
-                            <td>Invoice No:</td>
-                            <td>@Model.Reservation.CheckInDate.ToString("yyyyMMdd") - @Model.Reservation.Id</td>
-                        </tr>
-                        <tr class="keep-row">
-                            <td>Status:</td>
-                            <td>
-
-
-                                @if (@Model.Reservation.status == 0)
-                                {
-                                    <div>PENDING</div>
-                                }
-                                else if (Model.Reservation.validity == 1 && Model.Reservation.status == 1)
-                                {
-                                    <div>Checked-In</div>
-                                }
-                                else if (@Model.Reservation.status == 2)
-                                {
-                                    <div>Checked-Out</div>
-                                }
-                                else if (@Model.Reservation.status == 3)
-                                {
-                                    <div>Finalized Invoice</div>
-                                }
-
-
-                        </tr>
-                        <tr class="keep-row">
-                            <td>Customer Name:</td>
-                            <td>@Model.Reservation.CustomerName</td>
-                        </tr>
-                        <tr class="keep-row">
-                            <td>Reserved Rooms:</td>
-                            <td>@Model.Reservation.SelectedRoomsNos</td>
-                        </tr>
-                        <tr>
-                            <td>Check-In Initialize:</td>
-                            <td>
-                                <form id="checkInForm" method="post" asp-page-handler="CheckIn">
-                                    <div class="d-flex">
-                                        <input type="hidden" name="sid" value="@Model.Reservation.Id" />
-
-
-                                        @if (Model.Reservation.validity != 1 || Model.Reservation.status != 0)
-                                        {
-                                            <input asp-for="Reservation.CheckInDate" class="form-control me-2" disabled />
-                                            <button type="submit" class="btn btn-success btn-sm disabled" id="checkinBtn">
-                                                CheckIn
-                                            </button>
-                                        }
-                                        else
-                                        {
-                                            <input asp-for="Reservation.CheckInDate" class="form-control me-2" disabled />
-                                            <button type="submit" class="btn btn-success btn-sm" id="checkinBtn">
-                                                CheckIn
-                                            </button>
-                                        }
-
-
-
-                                    </div>
-                                </form>
+        <nav class="fo-nav" aria-label="Reservation sections">
+            <a href="#overview">Overview</a><a href="#folio">Folio</a><a href="#guest">Guest details</a>
+            <a href="#notes">Notes</a><a href="#history">History</a><a href="#invoice">Invoice</a>
+        </nav>
+        <div class="fo-layout">
+            <div class="fo-main">
+                <section id="overview" data-panel>
+                    <h2>Stay overview</h2>
+                    <div class="fo-dates">
+                        <div>Arrival<strong>@stay.CheckInDate.ToString("ddd, d MMM yyyy")</strong></div>
+                        <div>Expected departure<strong>@stay.ExpectedCheckOutDate.ToString("ddd, d MMM yyyy")</strong></div>
+                    </div>
+                    <dl>
+                        <dt>Rooms</dt><dd>@stay.SelectedRoomsNos</dd>
+                        <dt>Source</dt><dd>@(stay.IsThirdPartyBooking ? ViewData["ThirdPartyHandlerName"] : "Direct") @stay.BookingReference</dd>
+                        <dt>Discount</dt><dd>@stay.DiscountRate.ToString("0.##")%</dd>
+                        @if (Model.HistoryRows.FirstOrDefault()?.Stay.Nights is { Count: > 0 } accepted) {
+                            <dt>Accommodation</dt><dd>@string.Join(", ",accepted.Select(n => n.SoldType).Where(t => !string.IsNullOrWhiteSpace(t)).Distinct())</dd>
+                            <dt>Rate plans</dt><dd>@string.Join(", ",accepted.Select(n => n.Plan?.Name ?? "Standard").Distinct())</dd>
+                        }
+                    </dl>
+                    @if (active && stay.status == 0 && Model.Manager) {
                                 @if (Model.ExtraNights > 0 && Model.ExtraRoomCharge > 0)
                                 {
                                     <form class="border rounded p-2 mt-2" method="post" asp-page-handler="EarlyCheckIn"
@@ -156,1570 +100,143 @@
                                 {
                                     <p>Review and save room rates before approving early arrival.</p>
                                 }
-                            </td>
-                        </tr>
-
-                        @if (Model.Reservation.validity == 1 && Model.Reservation.status == 1)
-                        {
-                            <tr>
-                                <td>Change checkout date:</td>
-                                <td>
-                                    <form method="post" asp-page-handler="EditCheckoutDate" class="d-flex">
-                                        <input type="hidden" name="sid" value="@Model.Reservation.Id" />
-                                        <input asp-for="Reservation.ExpectedCheckOutDate" type="date"
-                                               class="form-control me-2" aria-label="New checkout date" required />
-                                        <button type="submit" class="btn btn-primary btn-sm">Update</button>
-                                    </form>
-                                </td>
-                            </tr>
-                        }
-
-                        <tr>
-                            <td>Check Out:</td>
-                            <td>
-                                <form method="post" asp-page-handler="CheckOut" id="checkOutForm">
-                                    <div class="d-flex">
-                                        <input type="hidden" name="sid" value="@Model.Reservation.Id" />
-
-
-
-
-
-                                        @if (@Model.Reservation.status == 1)
-                                        {
-                                            <input asp-for="Reservation.ExpectedCheckOutDate" class="form-control me-2" disabled />
-
-                                            <!-- Submit Button -->
-                                            <button type="submit" class="btn btn-danger btn-sm" id="checkOutBtn">
-                                                CheckOut
-                                            </button>
-                                        }
-                                        else
-                                        {
-                                            <input asp-for="Reservation.ExpectedCheckOutDate" class="form-control me-2" disabled />
-                                            <button type="submit" class="btn btn-danger btn-sm disabled" id="checkOutBtn">
-                                                CheckOut
-                                            </button>
-                                        }
-                                    </div>
-                                </form>
-                            </td>
-                        </tr>
-
-
-
-                        @*   <tr class="print-exclude">
-
-
-                    <td>Initialize Check-Out</td>
-                    <td>
-
-                    <form method="post"  asp-page-handler="CheckOut" id="checkOutForm" class="text-right" style="margin-right: 70px;">
-                    @if (@Model.Reservation.status == 1)
-                    {
-                    <input type="hidden" name="sid" value="@Model.Reservation.Id" />
-                    <button type="submit" class="btn btn-danger btn-sm" id="checkOutBtn">
-                    Check Out
-                    </button>
                     }
-                    else
-                    {
-                    <input type="hidden" name="sid" value="@Model.Reservation.Id" disabled/>
-                    <button type="submit" class="btn btn-danger btn-sm disabled" id="checkOutBtn">
-                    Check Out
-                    </button>
-                    }
-                    </form>
-                    </td>
-                    </tr> *@
-                        <tr class="keep-row">
-                            <td>Currency:</td>
-                            <td>@Model.Reservation.SelectedCurrency</td>
-                        </tr>
-                        <tr class="print-exclude">
-                            <td>Room Charges Discount % :</td>
-                            <td>
-
-
-
-                                <form method="post" asp-page-handler="Discount" id="discountForm">
-                                    <div class="d-flex">
-
-
-                                        <input type="hidden" name="sid" value="@Model.Reservation.Id" />
-                                        <input asp-for="Reservation.DiscountRate" class="form-control me-2" value="@Model.Reservation.DiscountRate" type="number" min="0" max="100" step="0.01" />
-                                        @if (@Model.Reservation.status == 1)
-                                        {
-                                            <button type="submit" class="btn btn-primary btn-sm" id="updateDiscountBtn">Update</button>
-                                        }
-                                        else
-                                        {
-                                            <button type="submit" class="btn btn-primary btn-sm disabled" id="updateDiscountBtn">Update</button>
-                                        }
-                                    </div>
-                                </form>
-
-                            </td>
-                        </tr>
-                        @if (@Model.Reservation.IsThirdPartyBooking)
-                        {
-                            <tr class="keep-row">
-                                <td> @ViewData["ThirdPartyHandlerName"]</td>
-                                <td>@Model.Reservation.BookingReference</td>
-                            </tr>
-                        }
-
-                    }
-                    else
-                    {
-
-                        <tr>
-                            <td colspan="2">Reservation not found.</td>
-                        </tr>
-                    }
-                </tbody>
-            </table>
-
-        </div>
-    </div>
-
-
-
-    <div class="col-md-6">
-
-
-
-            <div class="row g-2">
-                <div class="d-flex justify-content-between align-items-center flex-wrap w-100">
-
-                    <!-- Additional Charges -->
-                    <div class="card border-primary shadow-sm flex-fill m-2">
-                        <div class="card-header text-center bg-primary text-white p-2">
-                            <i class="bi bi-wallet2 fs-4"></i>
-                        </div>
-                        <div class="card-body d-flex justify-content-center align-items-center p-2">
-                            @if (@Model.Reservation.status == 1 || @Model.Reservation.status == 2)
-                            {
-                                <button type="button" class="btn btn-primary btn-sm" data-bs-toggle="modal" data-bs-target="#additionalChargesModal">
-                                    <i class="bi bi-plus-circle me-1"></i>  Charges
-                                </button>
-                            }
-                            else
-                            {
-                                <button type="button" class="btn btn-primary btn-sm disabled" data-bs-toggle="modal" data-bs-target="#additionalChargesModal">
-                                    <i class="bi bi-plus-circle me-1"></i>  Charges
-                                </button>
-                            }
-                        </div>
-                    </div>
-
-                    <!-- Print Invoice -->
-                    <div class="card border-success shadow-sm flex-fill m-2">
-                        <div class="card-header text-center bg-success text-white p-2">
-                            <i class="bi bi-printer fs-4"></i>
-                        </div>
-                        <div class="card-body d-flex justify-content-center align-items-center p-2">
-                            @if (@Model.Reservation.status == 3)
-                            {
-                                <button class="btn btn-success btn-sm" onclick="printPDF()">
-                                    <i class="bi bi-file-earmark-pdf me-1"></i> Print
-                                </button>
-                            }
-                            else
-                            {
-                                <button class="btn btn-success btn-sm disabled" onclick="printPDF()">
-                                    <i class="bi bi-file-earmark-pdf me-1"></i> Print
-                                </button>
-                            }
-                        </div>
-                    </div>
-
-                    <!-- Finalize the Bill -->
-                    <div class="card border-warning shadow-sm flex-fill m-2">
-                        <div class="card-header text-center bg-warning text-dark p-2">
-                            <i class="bi bi-check-circle fs-4"></i>
-                        </div>
-                        <div class="card-body d-flex justify-content-center align-items-center p-2">
-                            <button type="button" id="finalizeBillBtn" class="btn btn-warning btn-sm"
-                                    disabled="@(Model.Reservation.validity != 1 || Model.Reservation.status != 2)"
-                                    onclick="finalizeBill()">
-                                <i class="bi bi-cash me-1" aria-hidden="true"></i> Finalize
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Add Notes -->
-                    <div class="card border-info shadow-sm flex-fill m-2">
-                        <div class="card-header text-center bg-info text-white p-2">
-                            <i class="bi bi-journal-text fs-4"></i>
-                        </div>
-                        <div class="card-body d-flex justify-content-center align-items-center p-2">
-                            <button type="button" class="btn btn-info btn-sm" data-bs-toggle="modal" data-bs-target="#addNotesModal">
-                                <i class="bi bi-pencil-square me-1"></i> Notes
-                            </button>
-                        </div>
-                    </div>
-
-                    <!-- Send Email -->
-                    <div class="card border-info shadow-sm flex-fill m-2">
-                        <div class="card-header text-center bg-info text-white p-2">
-                            <i class="bi bi-envelope fs-4"></i>
-                        </div>
-                        <div class="card-body d-flex justify-content-center align-items-center p-2">
-                            <button type="button" class="btn btn-info btn-sm" data-bs-toggle="modal" data-bs-target="#sendEmailModal">
-                                <i class="bi bi-send-fill me-1"></i> Send Email
-                            </button>
-                        </div>
-                    </div>
-
-                </div>
-            </div>
-
-
-
-
-
-        <div class="print-exclude card shadow-sm" style="margin-top:10px">
-            <div class="card-header bg-secondary text-white text-center">
-                <h5 class="fw-bold mb-0">Food & Beverage Billing</h5>
-            </div>
-            <div class="card-body">
-                <form method="post" id="billingForm">
-                    <table class="table table-borderless table-sm mb-0" style="min-width:100%">
-                        <tbody>
-                            <tr>
-                                <td class="fw-bold align-middle">Food Category</td>
-                                <td>
-                                    <select asp-for="NewTransaction.Category" class="form-control form-control-sm" id="billingCategory">
-                                        <option value="1">Food</option>
-                                        <option value="2">Beverages</option>
-                                        @* <option value="3">VAS</option>
-                                        <option value="4">ETC</option> *@
-                                    </select>
-                                    <span asp-validation-for="NewTransaction.Category" class="text-danger"></span>
-                                </td>
-                            </tr>
-                            <tr>
-                                <td class="fw-bold align-middle">Food Item</td>
-                                <td>
-                                    <div class="d-flex">
-                                        <input id="foodItemSearch" class="form-control form-control-sm me-2" asp-for="NewTransaction.BillingItem" placeholder="Search for a food item" disabled />
-                                        <input type="hidden" id="selectedFoodId" name="foodId" />
-
-                                        <input id="beverageItemSearch" class="form-control form-control-sm ms-2" asp-for="NewTransaction.BillingItem" placeholder="Search for a beverage" disabled />
-                                        <input type="hidden" id="selectedBeverageId" name="beverageId" />
-                                    </div>
-                                </td>
-                            </tr>
-                            <tr>
-                                <td class="fw-bold align-middle">Item Amount</td>
-                                <td>
-                                    <input id="itemPrice" asp-for="NewTransaction.ItemPrice" class="form-control form-control-sm" type="number" step="0.01" required readonly />
-                                    <span asp-validation-for="NewTransaction.ItemPrice" class="text-danger"></span>
-                                </td>
-                            </tr>
-                            <tr>
-                                <td class="fw-bold align-middle">Item Quantity</td>
-                                <td>
-                                    <input asp-for="NewTransaction.ItemQty" class="form-control form-control-sm" type="number" step="0.01" required />
-                                    <span asp-validation-for="NewTransaction.ItemQty" class="text-danger"></span>
-                                </td>
-                            </tr>
-                            <tr>
-                                <td class="fw-bold align-middle">Description</td>
-                                <td>
-                                    <textarea asp-for="NewTransaction.Description" class="form-control form-control-sm"></textarea>
-                                    <span asp-validation-for="NewTransaction.Description" class="text-danger"></span>
-                                </td>
-                            </tr>
-                            <tr>
-                                <td colspan="2" class="text-end">
-                                    <input type="hidden" asp-for="Reservation.MasterbillId" />
-                                    <input type="hidden" asp-for="Reservation.Id" />
-                                    <input type="hidden" asp-for="Reservation.CustomerName" />
-                                    <input type="hidden" asp-for="Reservation.SelectedRooms" />
-                                    <input type="hidden" asp-for="Reservation.CheckInDate" />
-                                    <input type="hidden" asp-for="Reservation.ExpectedCheckOutDate" />
-                                    <input type="hidden" asp-for="Reservation.Mobile" />
-                                    <input type="hidden" asp-for="Reservation.Address" />
-                                    <input type="hidden" asp-for="Reservation.Country" />
-                                    <input type="hidden" asp-for="Reservation.GuestCount" />
-                                    <input type="hidden" asp-for="Reservation.NIN" />
-                                    <input type="hidden" asp-for="Reservation.Email" />
-                                    <input type="hidden" asp-for="Reservation.SelectedCurrency" id="SelectedCurrency" />
-                                    <input type="hidden" asp-for="Reservation.DiscountRate" />
-
-                                    @if (@Model.Reservation.status == 1 || @Model.Reservation.status == 2)
-                                    {
-                                        <button type="submit" id="submitBtn" class="btn btn-success btn-sm rounded-pill mt-2" disabled>Add Transaction</button>
-                                    }
-                                    else
-                                    {
-                                        <button type="submit" id="submitBtn" class="btn btn-success btn-sm rounded-pill mt-2 disabled" disabled>Add Transaction</button>
-                                    }
-                                </td>
-                            </tr>
-                        </tbody>
-                    </table>
-                </form>
-            </div>
-        </div>
-
-
-
-
-
-    </div>
-
-</div>
-
-
-
-
-
-
-@* this is to printing pdf purpose *@
-<div class="col-md-12" id="invoice_header">
-    <table class="header-table" style="display:none">
-        <tr>
-            <th>
-                <h1 class="name">@hotelName</h1>
-            </th>
-        </tr>
-        <tbody>
-            <tr>
-                <td style="font-size: 12px;">
-                    @address1, @address2<br>
-                    <span style="font-size: 10px;">
-                        Phone: @phone<br>
-                        Email: @email
-                    </span>
-                </td>
-            </tr>
-        </tbody>
-    </table>
-</div>
-
-
-<div class="col-md-6" id="invoice_display">
-    <table class="table table-bordered invoice-info" style="display:none">
-        <thead>
-            <tr class="keep-row">
-                <th colspan="2">Invoice Details</th>
-            </tr>
-        </thead>
-        <tbody>
-            @if (Model.Reservation != null)
-            {
-                <input type="hidden" asp-for="Reservation.MasterbillId">
-                <input type="hidden" asp-for="Reservation.Id">
-                <input type="hidden" asp-for="Reservation.CustomerName">
-                <input type="hidden" asp-for="Reservation.SelectedRooms">
-                <input type="hidden" asp-for="Reservation.SelectedRoomsNos">
-                <input type="hidden" asp-for="Reservation.CheckInDate">
-                <input type="hidden" asp-for="Reservation.ExpectedCheckOutDate">
-                <input type="hidden" asp-for="Reservation.Mobile">
-                <input type="hidden" asp-for="Reservation.Address">
-                <input type="hidden" asp-for="Reservation.Country">
-                <input type="hidden" asp-for="Reservation.GuestCount">
-                <input type="hidden" asp-for="Reservation.NIN">
-
-
-                <tr class="keep-row">
-                    <td>Invoice No:</td>
-                    <td>@Model.Reservation.CheckInDate.ToString("yyyyMMdd") - @Model.Reservation.Id</td>
-                </tr>
-                <tr class="keep-row">
-                    <td>Status:</td>
-                    <td>
-
-
-                        @if (@Model.Reservation.status == 0)
-                        {
-                            <div>PENDING</div>
-                        }
-                        else if (@Model.Reservation.status == 1)
-                        {
-                            <div>Checked-In</div>
-                        }
-                        else if (@Model.Reservation.status == 2)
-                        {
-                            <div>Checked-Out</div>
-                        }
-                        else if (@Model.Reservation.status == 3)
-                        {
-                            <div>Finalized Invoice</div>
-                        }
-
-
-
-
-                </tr>
-                <tr class="keep-row">
-                    <td>Customer Name:</td>
-                    <td>@Model.Reservation.CustomerName</td>
-                </tr>
-                <tr class="keep-row">
-                    <td>Reserved Rooms:</td>
-                    <td>@Model.Reservation.SelectedRoomsNos</td>
-                </tr>
-
-
-                <tr class="keep-row">
-                    <td>Check-In Date:</td>
-                    <td>@Model.Reservation.CheckInDate.ToString("yyyy-MM-dd")</td>
-                </tr>
-                <tr class="keep-row">
-                    <td>Check-Out Date:</td>
-                    <td>@Model.Reservation.ExpectedCheckOutDate.ToString("yyyy-MM-dd")</td>
-                </tr>
-
-                <tr class="keep-row">
-                    <td>Currency:</td>
-                    <td>@Model.Reservation.SelectedCurrency</td>
-                </tr>
-
-                <tr class="keep-row">
-                    <td>Room Charge Discount %:</td>
-                    <td>@Model.Reservation.DiscountRate</td>
-                </tr>
-
-            }
-            else
-            {
-
-                <tr>
-                    <td colspan="2">Reservation not found.</td>
-                </tr>
-            }
-        </tbody>
-    </table>
-</div>
-
-
-
-<div class="col-md-6" id="thirdPartyHanderDetails">
-    <table class="table table-bordered invoice-info" style="display:none">
-        <thead>
-            <tr class="keep-row">
-                <th colspan="2">Invoice Details</th>
-            </tr>
-        </thead>
-        <tbody>
-            @if (Model.Reservation != null)
-            {
-                <input type="hidden" asp-for="Reservation.MasterbillId">
-                <input type="hidden" asp-for="Reservation.Id">
-                <input type="hidden" asp-for="Reservation.CustomerName">
-                <input type="hidden" asp-for="Reservation.SelectedRooms">
-                <input type="hidden" asp-for="Reservation.SelectedRoomsNos">
-                <input type="hidden" asp-for="Reservation.CheckInDate">
-                <input type="hidden" asp-for="Reservation.ExpectedCheckOutDate">
-                <input type="hidden" asp-for="Reservation.Mobile">
-                <input type="hidden" asp-for="Reservation.Address">
-                <input type="hidden" asp-for="Reservation.Country">
-                <input type="hidden" asp-for="Reservation.GuestCount">
-                <input type="hidden" asp-for="Reservation.NIN">
-                <input type="hidden" asp-for="Reservation.BookingReference">
-                <input type="hidden" asp-for="Reservation.ThirdPartyHandlerId">
-                @*  <input type="hidden" asp-for="Reservation.Handler.CompanyName"> *@
-
-                <input type="hidden" asp-for="Reservation.IsThirdPartyBooking" id="isTpbooking">
-
-
-
-                <tr class="keep-row">
-                    <td>Name :</td>
-
-                    @*   <td>@Model.Reservation.ThirdPartyHandlerId</td> *@
-                    <td>@ViewData["ThirdPartyHandlerName"]</td>
-                </tr>
-
-
-
-                <tr class="keep-row">
-                    <td>Booking Ref :</td>
-                    <td>@Model.Reservation.BookingReference</td>
-                </tr>
-
-
-
-            }
-            else
-            {
-
-                <tr>
-                    <td colspan="2">Reservation not found.</td>
-                </tr>
-            }
-        </tbody>
-    </table>
-</div>
-
-
-
-
-
-
-
-<!-- Display Billing Transactions -->
-    <h4 class="border border" style="background-color: #6C757D; color: azure; padding: 5px 10px;">Billing Transactions</h4>
-    @if (Model.BillingTransactions != null && Model.BillingTransactions.Any())
-{
-    <div class="printtab">
-            <div id="billing_table" class="table-responsive">
-            <table class="table table-bordered" id="invoiceTable">
-                <thead>
-                    <tr>
-                        <th class="center-text">#</th>
-                        @*                 <th class="center-text">Date</th>
-                    *@
-                        <th class="center-text" style="  min-width: 120px;">Date</th>
-                        <th class="center-text">Category</th>
-                        <th class="center-text">Item</th>
-                        <th class="center-text">Description</th>
-                        <th class="center-text">Amount</th>
-                        <th class="center-text">Quantity</th>
-                        <th class="center-text">Total</th>
-                        <th></th>
-                    </tr>
-                </thead>
-                <tbody>
-
-                    @{
-                        int rowNumber = 1;
-                    }
-
-                    @foreach (var transaction in Model.BillingTransactions)
-                    {
-                        decimal? itemTotal = @transaction.ItemPrice * @transaction.ItemQty;
-                        <tr>
-                            <td class="center-text fw-bold small">@rowNumber</td>
-                            <td class="center-text">@transaction.createdDate?.ToString("yyyy-MM-dd")</td>
-                            <td class="center-text">
-                                @if (@transaction.Category == "1")
-                                {
-                                    <div>Food</div>
-                                }
-                                else if (@transaction.Category == "2")
-                                {
-                                    <div>Beverages</div>
-                                }
-                                else if (@transaction.Category == "3")
-                                {
-                                    <div>Additional</div>
-                                }
-                                else if (@transaction.Category == "4")
-                                {
-                                    <div>VAS</div>
-                                }
-                                else if (@transaction.Category == "5")
-                                {
-                                    <div>OTHER</div>
-                                }
-
-                            </td>
-                            <td>@transaction.BillingItem</td>
-                            <td>@transaction.Description</td>
-                            <td class="right-text">@transaction.ItemPrice</td>
-                            <td class="right-text">@transaction.ItemQty</td>
-                            <td class="right-text">@itemTotal</td>
-
-
-
-                            <td class="center-text">
-                                <form method="post" asp-page-handler="Deleteddd" onsubmit="return confirmDelete();">
-                                    <input type="hidden" name="id" value="@transaction.Id" />
-
-                                    @if (Model.Reservation.validity == 1 && Model.Reservation.status < 3 &&
-                                        !(transaction.Category == "3" && string.IsNullOrEmpty(transaction.BillingItem)))
-                                    {
-                                        <button type="submit" class="delete-button btn-sm">
-                                            <i class="fas fa-trash-alt"></i>
-                                        </button>
-                                    }
-
-                                </form>
-                            </td>
-
-
-                        </tr>
-                        rowNumber++;
-                        @if (Model.TotalAmount == 0) // Avoid redundant calculations
-                        {
-                            Model.TotalAmount = Model.BillingTransactions.Sum(t => t.ItemPrice * t.ItemQty);
-                        }
-                    }
-                    <tr>
-                        <th colspan="7" style="text-align: right;">Grand Total</th>
-                        <td class="right-text">@Model.BillingTransactions.Sum(t => t.ItemPrice * t.ItemQty)</td>
-                        <td></td>
-                    </tr>
-                </tbody>
-            </table>
-        </div>
-    </div>
-
-    <div id="pdf_footer" style="display:none;">
-        <table class="footer-table" style="width: 100%; margin-top: 20px;">
-            <tr>
-                <td style="font-size: 10px;">
-                    <strong>Terms and Conditions:</strong><br>
-                    1. All payments are non-refundable.<br>
-                    2. Check-in time is at 2:00 PM and check-out time is at 11:00 AM.<br>
-                    3. Guests are responsible for any damages to the property.<br>
-                    4. Please present your ID upon check-in.<br>
-                    5. Management reserves the right to refuse service.
-                </td>
-            </tr>
-        </table>
-    </div>
-
-
-
-
-
-    <!-- Add Notes Modal -->
-       
-
-
-
-
-
-
-    <div class="modal fade" id="checkoutModal" tabindex="-1" aria-labelledby="checkoutModalLabel" aria-hidden="true">
-        <div class="modal-dialog modal-dialog-centered">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="checkoutModalLabel">Modify Check-Out Date</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body">
-                    <form method="post" id="checkoutForm" asp-page-handler="UpdateCheckout">
-                        <div class="mb-3">
-                            <label for="checkoutDate" class="form-label">New Check-Out Date</label>
-                            <input type="hidden" id="resId" name="reservationId" value="@Model.Reservation.Id" />
-                            <input type="date" class="form-control" id="checkoutDate" name="newCheckoutDate" required>
-                        </div>
-                        <div class="modal-footer">
-
-
-                            <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Cancel</button>
-                            <button type="submit" id="saveCheckoutDateBtn" class="btn btn-primary">Save Changes</button>
-                        </div>
-                    </form>
-                </div>
-            </div>
-        </div>
-    </div>
-
-
-
-        <div class="modal fade" id="addNotesModal" tabindex="-1" aria-labelledby="addNotesModalLabel" aria-hidden="true">
-            <div class="modal-dialog modal-lg">
-                <div class="modal-content">
-                    <div class="modal-header bg-info text-white">
-                        <h5 class="modal-title" id="addNotesModalLabel">Add Notes</h5>
-                        <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                    </div>
-                    <div class="modal-body">
-                        <form id="addNoteForm">
-                            <input type="hidden" id="reservationId" value="@Model.Reservation.Id" />
-                            <input type="hidden" id="addedUserId" value="@ViewData["SecondaryUserId"]" />
-
-                            <div class="mb-3">
-                                <label for="noteDescription" class="form-label">Notes</label>
-                                <textarea id="noteDescription" class="form-control" rows="5" placeholder="Enter your notes..."></textarea>
-                            </div>
-                            <button type="button" class="btn btn-info" onclick="addNote()">Add</button>
+                    @if (live && canEdit) {
+                        <h3>Change checkout date</h3>
+                        <form method="post" asp-page-handler="EditCheckoutDate" class="fo-inline">
+                            <input type="hidden" name="sid" value="@stay.Id"/>
+                            <input asp-for="Reservation.ExpectedCheckOutDate" type="date" aria-label="New checkout date" class="form-control" required/>
+                            <button class="btn btn-outline-primary">Update date</button>
                         </form>
-                        <hr />
-                        <h6>Previous Notes</h6>
-                        <div id="notesList">
-                           
+                    }
+                    @if (live && StaffPolicy.Billing(Db.Access,"OnPostDiscountAsync")) {
+                        <h3>Room discount</h3>
+                        <form method="post" asp-page-handler="Discount" id="discountForm" class="fo-inline" data-confirm="Update the room discount?">
+                            <input type="hidden" name="sid" value="@stay.Id"/>
+                            <input asp-for="Reservation.DiscountRate" type="number" aria-label="Discount percentage" min="0" max="100" step="0.01" required class="form-control"/> %
+                            <button id="updateDiscountBtn" class="btn btn-outline-primary">Update discount</button>
+                        </form>
+                    }
+                    <a href="#folio" class="fo-link">Review folio →</a>
+                </section>
+
+                <section id="folio" data-panel>
+                    <h2>Guest folio</h2>
+                    @if (canCharge) {
+                        <div class="fo-buttons">
+                            <button type="button" class="btn btn-primary" data-bs-toggle="offcanvas" data-bs-target="#foodDrawer">+ Food &amp; beverage</button>
+                            <button type="button" class="btn btn-outline-primary" data-bs-toggle="offcanvas" data-bs-target="#additionalChargesModal">+ Additional charges</button>
                         </div>
-                    </div>
-                </div>
+                    }
+                    @if (!posted.Any()) {
+                        <p class="fo-info">No charges have been posted yet.</p>
+                    } else {
+                        <div class="fo-scroll" tabindex="0" role="region" aria-label="Posted transactions">
+                            <table id="invoiceTable">
+                                <thead><tr><th>Posted</th><th>Transaction</th><th>Qty</th><th>Unit price</th><th>Total (@currency)</th><th></th></tr></thead>
+                                <tbody>
+                                @foreach (var line in posted) {
+                                    var systemLine = line.Category == "3" && string.IsNullOrEmpty(line.BillingItem);
+                                    <tr>
+                                        <td>@line.createdDate?.ToString("d MMM yy")</td>
+                                        <td><strong>@line.BillingItem</strong> @line.Description</td>
+                                        <td>@line.ItemQty</td>
+                                        <td>@line.ItemPrice?.ToString("N2")</td>
+                                        <td>@((line.ItemPrice * line.ItemQty)?.ToString("N2"))</td>
+                                        <td>
+                                            @if (canVoid && !systemLine && ReservationLifecycle.CanChangeBill(stay)) {
+                                                <form method="post" asp-page-handler="Deleteddd" data-confirm="Remove this transaction from the folio?">
+                                                    <input type="hidden" name="id" value="@line.Id"/>
+                                                    <button class="btn btn-sm btn-outline-danger">Remove</button>
+                                                </form>
+                                            }
+                                        </td>
+                                    </tr>
+                                }
+                                </tbody>
+                                <tfoot><tr><th colspan="4">Grand Total</th><td>@grand.ToString("N2")</td><td></td></tr></tfoot>
+                            </table>
+                        </div>
+                    }
+                </section>
+                <section id="guest" data-panel>
+                    <h2>Lead guest</h2>
+                    <dl>
+                        <dt>Name</dt><dd>@stay.CustomerName</dd>
+                        <dt>Phone</dt><dd>@stay.Mobile</dd>
+                        <dt>Email</dt><dd>@stay.Email</dd>
+                        <dt>Country</dt><dd>@stay.Country</dd>
+                        <dt>Party size</dt><dd>@stay.GuestCount</dd>
+                    </dl>
+                    <details><summary>Document and address</summary><dl><dt>Document</dt><dd>@stay.NIN</dd><dt>Address</dt><dd>@stay.Address</dd></dl></details>
+                    @if (Db.RequiresPropertyScope && StaffPolicy.Allows(Db.Access,"/Reserve/Guests")) {
+                        <h3>Registered guests</h3>
+                        @if (!Model.RegisteredGuests.Any()) { <p>No linked profiles.</p> }
+                        @foreach (var person in Model.RegisteredGuests) {
+                            <p>Guest @person.Slot · @person.Name</p>
+                        }
+                        <a class="fo-link" asp-page="/Reserve/Guests">Guest directory →</a>
+                    }
+                </section>
+                <section id="notes" data-panel>
+                    <h2>Internal notes</h2>
+                    <p>Visible to staff only. Notes are excluded from the invoice.</p>
+                    @if (active) {
+                        <label for="noteDescription">New note</label>
+                        <textarea id="noteDescription" class="form-control my-2" rows="4" maxlength="2000"></textarea>
+                        <button type="button" class="btn btn-primary" id="addNote">Add note</button>
+                    }
+                    <h3>Previous notes</h3><div id="notesList" aria-live="polite"></div>
+                </section>
+                <section id="history" data-panel>
+                    <h2>Reservation history</h2>
+                    @if (Model.HistoryRows.Count == 0) { <p>No recorded revisions.</p> }
+                    <partial name="_History" model="Model"/>
+                </section>
+                <section id="invoice" data-panel>
+                    <partial name="_Invoice" model="Model"/>
+                    @if (final && total == grand) {
+                        <div class="fo-buttons">
+                            <button type="button" id="printInvoice" class="btn btn-primary">Print / Save PDF</button>
+                            @if (canEmail) {
+                                <button type="button" class="btn btn-outline-primary" id="sendBillButton">Email invoice</button>
+                            }
+                        </div>
+                        @if (!canEmail) { <p>Email delivery is unavailable for this property or staff role.</p> }
+                    }
+                </section>
             </div>
-        </div>
- 
-
-
-
-
-    <div class="modal fade" id="additionalChargesModal" tabindex="-1" aria-labelledby="additionalChargesModalLabel" aria-hidden="true">
-        <div class="modal-dialog">
-            <div class="modal-content">
-                <div class="modal-header">
-                    <h5 class="modal-title" id="additionalChargesModalLabel">Additional Charges</h5>
-                    <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close"></button>
-                </div>
-                <div class="modal-body">
-                    <form id="additionalChargesForm">
-
-                        <input type="hidden" id="invoiceNo" value="@Model.Reservation.Id" />
-                        <div class="mb-3">
-                            <label for="category" class="form-label">Category</label>
-                            <select asp-for="NewTransaction.Category" class="form-control" id="category" name="category" required>
-                                @*  <option value="1">Food</option>
-                            <option value="2">Beverages</option> *@
-                                <option value="3">Additional Charges</option>
-                                <option value="4">VAS</option>
-                                <option value="5">OTHER</option>
-                            </select>
-                            <span asp-validation-for="NewTransaction.Category" class="text-danger"></span>
-                            @*                             <input type="text" class="form-control" id="category" name="category" required>
-                        *@
-                        </div>
-                        <div class="mb-3">
-                            <label for="item" class="form-label">Item</label>
-                            <input type="text" class="form-control" id="item" name="item" required>
-                        </div>
-                        <div class="mb-3">
-                            <label for="amount" class="form-label">Amount <span id="currencyLabel" class="text-muted"></span></label>
-                            <input type="number" class="form-control" id="amount" name="amount" required>
-                        </div>
-                        <div class="mb-3">
-                            <label for="qty" class="form-label">Quantity</label>
-                            <input type="number" class="form-control" id="qty" name="qty" required>
-                        </div>
-                        <div class="mb-3">
-                            <label for="description" class="form-label">Description</label>
-                            <textarea class="form-control" id="description" name="description"></textarea>
-                        </div>
-                    </form>
-                </div>
-                <div class="modal-footer">
-                    <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-                    <button type="button" class="btn btn-primary" id="saveAdditionalCharges">Save changes</button>
-                </div>
-            </div>
+            <aside>
+                <h2>Financial summary</h2>
+                <small>Invoice @invoice · @currency</small>
+                @if (Model.BookingValue.HasValue) {
+                    <div class="fo-value">Booking value <strong>@currency @Model.BookingValue.Value.ToString("N2")</strong></div>
+                }
+                @if (stay.IsThirdPartyBooking) {
+                    <p class="fo-info">Agency booking. Room charges are excluded from the guest folio.</p>
+                } else if (stay.status < 2) {
+                    <p class="fo-info">Room charges and discounts post at checkout. Booking value is shown separately.</p>
+                }
+                <dl>
+                    <dt>Room charges</dt><dd>@((room - stay.DiscountedPrice).ToString("N2"))</dd>
+                    <dt>Discount</dt><dd>@stay.DiscountedPrice.ToString("N2")</dd>
+                    <dt>Food &amp; beverage</dt><dd>@meal.ToString("N2")</dd>
+                    <dt>Other charges</dt><dd>@((total-room-meal).ToString("N2"))</dd>
+                </dl>
+                <div class="fo-total">@(final?"Final amount":"Posted total")<strong>@currency @grand.ToString("N2")</strong></div>
+                @if (final && total != grand) {
+                    <p role="alert" class="alert alert-warning">The posted lines differ from the saved final bill. Review before issuing an invoice.</p>
+                }
+                <a class="fo-link" href="#invoice">@(final?"View invoice":"Preview draft") →</a>
+            </aside>
         </div>
     </div>
-
-
-    <div id="loadingOverlay" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background-color:rgba(255, 255, 255, 0.8); z-index:1000; text-align:center;">
-        <img src="~/loading.gif" alt="Loading..." style="margin-top:20%; width:100px; height:auto;" />
-    </div>
-
-}
-else
-{
-    <div class="alert alert-warning">No billing transactions found..</div>
-}
-
-}
-else
-{
-    <p>No reservation data available.</p>
+    @if (canCharge) { <partial name="_ChargeDrawers" model="Model"/> }
 }
 @section Scripts {
-
-    <style>
-        .bordered-container {
-            border: 1px solid #ccc; /* Light gray border */
-            border-radius: 5px; /* Rounded corners */
-            background-color: #f9f9f9; /* Light background color */
-        }
-
-    </style>
-
-    <link href="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/css/bootstrap.min.css" rel="stylesheet">
-    <script src="https://cdn.jsdelivr.net/npm/bootstrap@5.1.3/dist/js/bootstrap.bundle.min.js"></script>
-
-
-    <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
-    <link href="https://cdnjs.cloudflare.com/ajax/libs/bootstrap-icons/1.9.1/font/bootstrap-icons.min.css" rel="stylesheet">
-
-    <!-- jQuery UI library -->
-    <link rel="stylesheet" href="https://code.jquery.com/ui/1.12.1/themes/base/jquery-ui.css">
-    <script src="https://code.jquery.com/ui/1.12.1/jquery-ui.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
-    <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
-
-
-    <script>
-
-
-       
-
-
-        function showLoader() {
-            $("#loadingOverlay").show(); // Show the loader
-        }
-
-        function hideLoader() {
-            $("#loadingOverlay").hide(); // Hide the loader
-        }
-
-        $(document).ready(function () {
-            // Show loader on form submission
-            $("form").on("submit", function () {
-                showLoader(); // Show loader when any form is submitted
-            });
-        });
-
-
-        //below is the food search auto complete in billing page
-
-
-        $(document).ready(function () {
-            $("#foodItemSearch").autocomplete({
-                source: function (request, response) {
-                    // Get the selected currency from the hidden input
-                    var currency = $('#SelectedCurrency').val();
-
-                    $.ajax({
-                        url: "/Billing?handler=FoodItems",
-                        dataType: "json",
-                        data: { term: request.term, currency: currency }, // Pass the currency along with the term
-                        success: function (data) {
-                            response($.map(data, function (item) {
-                                return {
-                                    label: item.foodCode + " - " + item.foodName, // Show FoodCode with FoodName
-                                    value: item.foodName, // Set the input to FoodName on select
-                                    id: item.id,
-                                    price: item.price,
-                                    foodCode: item.foodCode
-                                };
-                            }));
-                        }
-                    });
-                },
-                select: function (event, ui) {
-                    $('#selectedFoodId').val(ui.item.id);
-                    $('#itemPrice').val(ui.item.price);
-                    $('#foodItemSearch').val(ui.item.value); // Set the food name in the search box
-                }
-            });
-        });
-
-
-        //below is the beverage search auto complete in billing page
-        $(document).ready(function () {
-            $("#beverageItemSearch").autocomplete({
-                source: function (request, response) {
-
-                    var currency = $('#SelectedCurrency').val();
-
-                    $.ajax({
-                        url: "/Billing?handler=BeverageItems",
-                        dataType: "json",
-                        data: { term: request.term, currency: currency },
-                        success: function (data) {
-                            response($.map(data, function (item) {
-                                return {
-                                    label: item.beverageCode + " - " + item.beverageName,
-                                    value: item.beverageName,
-                                    id: item.id,
-                                    price: item.price
-                                };
-                            }));
-                        }
-                    });
-                },
-                select: function (event, ui) {
-                    $('#selectedBeverageId').val(ui.item.id);
-                    $('#itemPrice').val(ui.item.price);
-                    $('#beverageItemSearch').val(ui.item.value);
-                }
-            });
-        });
-
-
-
-        document.addEventListener('DOMContentLoaded', function () {
-            const categoryDropdown = document.getElementById('billingCategory');
-            const foodInput = document.getElementById('foodItemSearch');
-            const beverageInput = document.getElementById('beverageItemSearch');
-
-            // Function to handle the enabling/disabling of inputs
-            function handleCategoryChange() {
-                const selectedValue = categoryDropdown.value;
-
-                // Enable/disable based on selected category
-                if (selectedValue === "1") { // Food selected
-                    foodInput.disabled = false;
-                    beverageInput.disabled = true;
-                } else if (selectedValue === "2") { // Beverages selected
-                    foodInput.disabled = true;
-                    beverageInput.disabled = false;
-                } else { // Other categories
-                    foodInput.disabled = true;
-                    beverageInput.disabled = true;
-                }
-            }
-
-            if (!categoryDropdown || !foodInput || !beverageInput) return;
-            handleCategoryChange();
-            const price = document.getElementById('itemPrice');
-            const foodId = document.getElementById('selectedFoodId');
-            const beverageId = document.getElementById('selectedBeverageId');
-
-            foodInput.addEventListener('input', () => { foodId.value = ''; price.value = ''; });
-            beverageInput.addEventListener('input', () => { beverageId.value = ''; price.value = ''; });
-            categoryDropdown.addEventListener('change', () => {
-                foodId.value = beverageId.value = price.value = foodInput.value = beverageInput.value = '';
-                handleCategoryChange();
-            });
-        });
-
-        function finalizeBill() {
-            Swal.fire({
-                title: 'Are you sure?',
-                text: "Do you want to finalize the bill?",
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#3085d6',
-                cancelButtonColor: '#d33',
-                confirmButtonText: 'Yes, finalize it!'
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    showLoader();
-                    const button = document.getElementById('finalizeBillBtn');
-                    if (button.disabled) { hideLoader(); return; }
-                    button.disabled = true;
-
-                    // A failed response can follow a successful commit. Only re-read the invoice.
-                    const checkStatus = (message) => Swal.fire({
-                        title: 'Check invoice status',
-                        text: message,
-                        icon: 'warning',
-                        confirmButtonText: 'Reload invoice',
-                        allowOutsideClick: false,
-                        allowEscapeKey: false
-                    }).then(() => window.location.replace('@Url.Page("/Billing/Index", new { id = Model.Reservation.Id })'));
-
-                    $.ajax({
-                        url: '@Url.Page("/Billing/Index", "BillFinalized")',
-                        type: 'POST',
-                        dataType: 'json',
-                        timeout: 30000,
-                        data: {
-                            __RequestVerificationToken: $('input[name="__RequestVerificationToken"]').val(),
-                            ReservationId: '@Model.Reservation.Id'
-                        },
-                        success: function (response) {
-                            if (response?.success === true) {
-                                Swal.fire('Finalized!', 'The bill has been finalized.', 'success')
-                                    .then(() => window.location.replace('@Url.Page("/Billing/Index", new { id = Model.Reservation.Id })'));
-                            } else {
-                                checkStatus(response?.message || 'The server did not confirm finalization.');
-                            }
-                        },
-                        error: function (xhr, status) {
-                            const reason = {
-                                400: 'The request was rejected. Refresh the page to renew the form.',
-                                401: 'Your session has expired. Sign in again.',
-                                403: 'Your account does not have access to finalize this invoice.',
-                                200: 'The response was unexpected. You may need to sign in again.'
-                            }[xhr.status] || (status === 'timeout' ? 'The request timed out.' :
-                                xhr.status ? 'Server error.' : 'The connection was interrupted.');
-                            const http = xhr.status ? ' (HTTP ' + xhr.status + ')' : '';
-                            checkStatus(reason + http + ' Reload to check the saved status before trying again.');
-                        },
-                        complete: hideLoader
-                    });
-                }
-            });
-        }
-
-        async function printPDF() {
-            if (window.jspdf) {
-                const { jsPDF } = window.jspdf;
-                const doc = new jsPDF();
-
-                // Set font for the entire document to PT Sans
-                doc.setFont("PTSans");
-
-                // Set the header color
-                doc.setTextColor(33, 47, 60); // Adjust this to match your header color
-
-                // Invoice Header
-                doc.autoTable({
-                    html: '#invoice_header table',
-                    startY: 20,
-                    styles: {
-                        halign: 'center',
-                        fontSize: 16,
-                        font: 'PTSans'
-                    },
-                    headStyles: {},
-                    didParseCell: function (data) {
-                        // Reduce font size for the contact details (phone, email)
-                        if (data.cell.raw && data.cell.raw.innerText.includes('Narigama, Hikkaduwa')) {
-                            data.cell.styles.fontSize = 12;  // Set smaller font for address
-                        }
-                        if (data.cell.raw && data.cell.raw.innerText.includes('Phone:')) {
-                            data.cell.styles.fontSize = 10;  // Set smaller font for phone and email
-                        }
-                    }
-                });
-
-                const afterFirstTableY1 = doc.lastAutoTable.finalY + 10;
-
-                // Invoice Display
-                doc.autoTable({
-                    html: '#invoice_display table',
-                    startY: afterFirstTableY1,
-                    theme: 'plain',
-                    tableWidth: 'wrap',
-                    columnStyles: {
-                        0: { cellWidth: 45 },
-                        1: { cellWidth: 55 },
-                    },
-                    styles: {
-                        overflow: 'linebreak',
-                        cellPadding: 1.5,
-                        fontSize: 11,
-                        font: 'PTSans'
-                    },
-                });
-
-                // Check if it's a third-party booking using the hidden input value
-                const isThirdPartyBooking = document.getElementById('isTpbooking').value;
-                const handlerDetailsX = 130; // Adjust this as needed for right alignment
-                const handlerDetailsY = afterFirstTableY1 + 10; // Start from the same Y as the invoice display
-
-                if (isThirdPartyBooking === 'True') {
-                    // Add "Third-party Handler Details" from the table
-                    const handlerTable = document.querySelector('#thirdPartyHanderDetails table');
-                    if (handlerTable) {
-                        const rows = handlerTable.querySelectorAll('tbody tr');
-                        doc.setFontSize(12);
-                        doc.text("Third-party Handler Details:", handlerDetailsX, handlerDetailsY);
-                        doc.setFontSize(10);
-
-                        let yOffset = handlerDetailsY + 10; // Adjust Y position for each line
-                        rows.forEach(row => {
-                            const cells = row.querySelectorAll('td');
-                            if (cells.length === 2) {
-                                const label = cells[0].innerText;
-                                const value = cells[1].innerText;
-
-                                doc.text(`${label} ${value}`, handlerDetailsX, yOffset);
-                                yOffset += 5; // Adjust for next line
-                            }
-                        });
-                    } else {
-                        console.error('Handler details table not found');
-                    }
-                }
-
-                // Calculate Y position for the billing transactions table
-                const afterHandlerDetailsY = isThirdPartyBooking ? Math.max(doc.lastAutoTable.finalY, handlerDetailsY + 30) + 10 : afterFirstTableY1 + 70; // Adjust position if handler details are shown
-
-                // Billing Transactions
-                doc.autoTable({
-                    html: '#billing_table table',
-                    startY: afterHandlerDetailsY,
-                    margin: { bottom: 35 },
-                    headStyles: {
-                        fillColor: [33, 47, 60],
-                        halign: 'center'
-                    },
-                    columnStyles: {
-                        0: { halign: 'left' },  // ID column aligned to left
-                        1: { halign: 'left' },    // Date column aligned to left
-                        2: { halign: 'left' },   // Category column aligned to left
-                        3: { halign: 'center' },  // Item column aligned to center
-                        4: { halign: 'left' },   // Description column aligned to left
-                        5: { halign: 'right' },   // Amount column aligned to right
-                        6: { halign: 'right' },   // Quantity column aligned to right
-                        7: { halign: 'right' }    // Total column aligned to right
-                    },
-                    styles: {
-                        lineHeight: 1,  // Set the line height to reduce row spacing
-                        fontSize: 10,     // Set font size
-                        cellPadding: 2
-                    }
-                });
-
-                // Calculate the position for the footer
-                const footerY = doc.internal.pageSize.height - 40; // 40 units from the bottom of the page
-
-                // Draw a line above the footer
-                doc.setLineWidth(0.5);
-                doc.line(10, footerY, 200, footerY); // Draw a line from left to right
-
-                // Set footer text color to match header
-                doc.setTextColor(33, 47, 60); // Match this color to your header
-
-                // Add Footer Text
-                doc.setFontSize(10);
-                doc.text("Terms and Conditions:", 10, footerY + 10);
-                doc.text("1. All payments are non-refundable.", 10, footerY + 15);
-                doc.text("2. Check-in time is at 2:00 PM and check-out time is at 11:00 AM.", 10, footerY + 20);
-                doc.text("3. Guests are responsible for any damages to the property.", 10, footerY + 25);
-                doc.text("4. Please present your ID upon check-in.", 10, footerY + 30);
-                doc.text("5. Management reserves the right to refuse service.", 10, footerY + 35);
-
-                const pdfBlob = doc.output('blob');
-                const url = URL.createObjectURL(pdfBlob);
-                window.open(url);
-            } else {
-                console.error('jsPDF is not loaded');
-            }
-        }
-
-
-
-
-
-
-
-        document.addEventListener('DOMContentLoaded', function () {
-            const form = document.getElementById('billingForm');
-            const submitBtn = document.getElementById('submitBtn');
-            if (!form || !submitBtn) return;
-            const requiredFields = form.querySelectorAll('input[required], select[required], textarea[required]');
-
-            function checkFields() {
-                let allFilled = true;
-                requiredFields.forEach(function (field) {
-                    if (!field.value.trim()) {
-                        allFilled = false;
-                    }
-                });
-                console.log('All fields filled:', allFilled); // Debugging: Log allFilled status
-                submitBtn.disabled = !allFilled;
-                console.log('Submit button status:', submitBtn.disabled); // Debugging: Log button status
-            }
-
-            requiredFields.forEach(function (field) {
-                field.addEventListener('input', checkFields);
-            });
-            checkFields(); // Initial check
-
-
-        });
-
-        function confirmDelete() {
-            return confirm("Are you sure you want to delete this transaction?");
-        }
-
-        function confirmCheckOut() {
-            return confirm("Are you sure you want to process Check-Out?");
-        }
-
-
-        function confirmCheckIn() {
-            return confirm("Are you sure you want to process Check-In?");
-        }
-
-        function confirmUpdateCheckOut() {
-
-            return confirm("Are you sure you want to update the check-out date?");
-        }
-
-
-
-
-
-        $("#checkInForm").submit(function (event) {
-            event.preventDefault(); // Prevent default form submission
-
-            Swal.fire({
-                title: 'Are you sure?',
-                text: "Do you want to check in",
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#3085d6',
-                cancelButtonColor: '#d33',
-                confirmButtonText: 'Yes, proceed!'
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    showLoader();
-                    // Submit the form manually
-                    $(this).unbind('submit').submit();
-                } else {
-                    // Hide the loader if user cancels
-                    hideLoader();
-                }
-            });
-        });
-
-        $(document).ready(function () {
-            // Show loader on form submission
-            $("form").on("submit", function () {
-                showLoader(); // Show loader when any form is submitted
-            });
-
-            // Custom confirmation for the Check-Out form
-            $("#checkOutForm").submit(function (event) {
-                event.preventDefault(); // Prevent default form submission
-
-                Swal.fire({
-                    title: 'Are you sure?',
-                    text: "Do you want to check Out",
-                    icon: 'warning',
-                    showCancelButton: true,
-                    confirmButtonColor: '#3085d6',
-                    cancelButtonColor: '#d33',
-                    confirmButtonText: 'Yes, proceed!'
-                }).then((result) => {
-                    if (result.isConfirmed) {
-                        // Show the loader only if the user confirms
-                        showLoader();
-
-                        // Submit the form manually
-                        $(this).unbind('submit').submit();
-                    } else {
-                        // Hide the loader if user cancels
-                        hideLoader();
-                    }
-                });
-            });
-        });
-
-
-        $("#checkOutDateForm").submit(function (event) {
-            event.preventDefault(); // Prevent default form submission
-
-            Swal.fire({
-                title: 'Are you sure?',
-                text: "Do you want to update check out date",
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#3085d6',
-                cancelButtonColor: '#d33',
-                confirmButtonText: 'Yes, proceed!'
-            }).then((result) => {
-                if (result.isConfirmed) {
-
-                    showLoader();
-                    // Submit the form manually
-                    $(this).unbind('submit').submit();
-                } else {
-                    // Hide the loader if user cancels
-                    hideLoader();
-                }
-            });
-        });
-
-        $("#discountForm").submit(function (event) {
-            event.preventDefault(); // Prevent default form submission
-
-            Swal.fire({
-                title: 'Are you sure?',
-                text: "Do you want to Add a Discount",
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: '#3085d6',
-                cancelButtonColor: '#d33',
-                confirmButtonText: 'Yes, proceed!'
-            }).then((result) => {
-                if (result.isConfirmed) {
-                    showLoader();
-                    // Submit the form manually
-                    $(this).unbind('submit').submit();
-                } else {
-                    // Hide the loader if user cancels
-                    hideLoader();
-                }
-            });
-        });
-
-
-
-
-        $(document).ready(function () {
-            $('#saveAdditionalCharges').click(function (event) {
-                event.preventDefault(); // Prevent the default click behavior
-
-                Swal.fire({
-                    title: 'Are you sure?',
-                    text: "Do you want to save additional charges?",
-                    icon: 'warning',
-                    showCancelButton: true,
-                    confirmButtonColor: '#3085d6',
-                    cancelButtonColor: '#d33',
-                    confirmButtonText: 'Yes, proceed!'
-                }).then((result) => {
-                    if (result.isConfirmed) {
-                        // Proceed with the AJAX request if confirmed
-                        var formData = {
-                            __RequestVerificationToken: $('input[name="__RequestVerificationToken"]').val(), // Antiforgery token
-                            invoiceNo: $('#invoiceNo').val(),
-                            category: $('#category').val(),
-                            item: $('#item').val(),
-                            amount: parseFloat($('#amount').val()), // Convert to decimal
-                            qty: parseInt($('#qty').val()),         // Convert to integer
-                            description: $('#description').val()
-                        };
-
-                        $.ajax({
-                            url: '/Billing/Index?handler=AddAdditionalCharges', // Adjust the URL for your Razor Page handler
-                            type: 'POST',
-                            data: formData,
-                            success: function (response) {
-                                if (response.success) {
-                                    Swal.fire({
-                                        title: 'Success!',
-                                        text: 'Additional charges added successfully!',
-                                        icon: 'success',
-                                        confirmButtonText: 'Ok'
-                                    }).then(() => {
-                                        $('#additionalChargesModal').modal('hide');
-
-                                        // Redirect to the specified URL after success
-                                        window.location.href = '/Billing?id=' + $('#invoiceNo').val(); // Redirect using invoiceNo
-                                    });
-                                } else {
-                                    Swal.fire('Error', response.error, 'error');
-                                }
-                            },
-                            error: function (xhr, status, error) {
-                                console.error("Error: ", xhr.responseText);
-                                Swal.fire('Error', 'An error occurred while saving additional charges.', 'error');
-                            }
-                        });
-                    }
-                });
-            });
-        });
-
-        $(document).ready(function () {
-            // Assuming selectedCurrency is set globally or obtained from some logic
-            var selectedCurrency = $('#SelectedCurrency').val(); // Get the currency value from the hidden input
-
-            // Function to update the currency label
-            function updateCurrencyLabel() {
-                if (selectedCurrency === 'USD') {
-                    $('#currencyLabel').text('(Amount in USD)');
-                } else {
-                    $('#currencyLabel').text('(Amount in LKR)');
-                }
-            }
-
-            // Initial label setup
-            updateCurrencyLabel();
-
-            // Update currency label when the modal opens
-            $('#additionalChargesModal').on('show.bs.modal', function () {
-                updateCurrencyLabel();
-            });
-        });
-        function loadNotes(reservationId) {
-            $.ajax({
-                url: '/Billing/Index?handler=Notes',  // Ensure this matches your handler
-                type: 'GET',
-                data: { reservationId: reservationId },
-                success: function (response) {
-                    $('#notesList').html(response); // Directly set HTML response
-                },
-                error: function (xhr, status, error) {
-                    console.error("Error while loading notes:", xhr.responseText, "Status:", status, "Error:", error);
-                    $('#notesList').html("<div class='alert alert-danger'>Failed to load notes. Please try again later.</div>");
-                }
-            });
-        }
-
-      
-        $('#addNotesModal').on('show.bs.modal', function (e) {
-            var reservationId = $('#reservationId').val();
-            loadNotes(reservationId);
-        });
-
-      
-
-        function addNote() {
-            var noteDescription = $('#noteDescription').val();
-            var reservationId = $('#reservationId').val();
-            var addedUserId = $('#addedUserId').val();
-
-            var token = $('input[name="__RequestVerificationToken"]').val();
-
-            if (noteDescription.trim() === "") {
-                alert("Please enter a note.");
-                return;
-            }
-
-            $.ajax({
-                url: '/Billing/Index?handler=AddNote',            // Update this URL to match your Razor Page handler route
-                type: 'POST',
-                data: {
-                    __RequestVerificationToken: token,
-                    description: noteDescription,
-                    reservationId: parseInt(reservationId), // Ensure it's an integer
-                    addedUserId: parseInt(addedUserId) // Ensure it's an integer
-                },
-                success: function (response) {
-                    // Clear the textarea
-                    $('#noteDescription').val('');
-
-                    // Reload the notes list
-                    loadNotes(reservationId);
-                },
-                error: function (xhr, status, error) {
-                    console.error("Error while adding the note: " + error);
-                }
-            });
-        }
-
-
-        
-
-
-
-        async function generateAndSendPDF() {
-            // Retrieve reservationId from the hidden input field
-            const reservationId = document.getElementById("reservationId").value;
-            const token = document.querySelector('input[name="__RequestVerificationToken"]').value;
-
-            if (!window.jspdf) {
-                console.error('jsPDF is not loaded');
-                return;
-            }
-
-            const { jsPDF } = window.jspdf;
-            const doc = new jsPDF();
-
-            try {
-                // Set up document font and styling
-                doc.setFont("PTSans");
-                doc.setTextColor(33, 47, 60);
-
-                // Invoice Header
-                doc.autoTable({
-                    html: '#invoice_header table',
-                    startY: 20,
-                    styles: { halign: 'center', fontSize: 16, font: 'PTSans' },
-                    didParseCell: function (data) {
-                        if (data.cell.raw && data.cell.raw.innerText.includes('Narigama, Hikkaduwa')) {
-                            data.cell.styles.fontSize = 12;  // Smaller font for address
-                        }
-                        if (data.cell.raw && data.cell.raw.innerText.includes('Phone:')) {
-                            data.cell.styles.fontSize = 10;  // Smaller font for phone and email
-                        }
-                    }
-                });
-
-                // Determine Y position for the next section after header
-                const afterFirstTableY1 = doc.lastAutoTable.finalY + 10;
-
-                // Invoice Display
-                doc.autoTable({
-                    html: '#invoice_display table',
-                    startY: afterFirstTableY1,
-                    theme: 'plain',
-                    tableWidth: 'wrap',
-                    columnStyles: {
-                        0: { cellWidth: 45 },
-                        1: { cellWidth: 55 },
-                    },
-                    styles: { overflow: 'linebreak', cellPadding: 1.5, fontSize: 11, font: 'PTSans' },
-                });
-
-                // Third-party Handler Details
-                const isThirdPartyBooking = document.getElementById('isTpbooking').value;
-                const handlerDetailsX = 130;
-                const handlerDetailsY = afterFirstTableY1 + 10;
-
-                if (isThirdPartyBooking === 'True') {
-                    const handlerTable = document.querySelector('#thirdPartyHanderDetails table');
-                    if (handlerTable) {
-                        const rows = handlerTable.querySelectorAll('tbody tr');
-                        doc.setFontSize(12);
-                        doc.text("Third-party Handler Details:", handlerDetailsX, handlerDetailsY);
-                        doc.setFontSize(10);
-
-                        let yOffset = handlerDetailsY + 10;
-                        rows.forEach(row => {
-                            const cells = row.querySelectorAll('td');
-                            if (cells.length === 2) {
-                                const label = cells[0].innerText;
-                                const value = cells[1].innerText;
-                                doc.text(`${label} ${value}`, handlerDetailsX, yOffset);
-                                yOffset += 5;
-                            }
-                        });
-                    } else {
-                        console.error('Handler details table not found');
-                    }
-                }
-
-                // Adjust Y position for Billing Transactions
-                const afterHandlerDetailsY = isThirdPartyBooking ? Math.max(doc.lastAutoTable.finalY, handlerDetailsY + 30) + 10 : afterFirstTableY1 + 70;
-
-                // Billing Transactions
-                doc.autoTable({
-                    html: '#billing_table table',
-                    startY: afterHandlerDetailsY,
-                    margin: { bottom: 35 },
-                    headStyles: { fillColor: [33, 47, 60], halign: 'center' },
-                    columnStyles: {
-                        0: { halign: 'left' },
-                        1: { halign: 'left' },
-                        2: { halign: 'left' },
-                        3: { halign: 'center' },
-                        4: { halign: 'left' },
-                        5: { halign: 'right' },
-                        6: { halign: 'right' },
-                        7: { halign: 'right' }
-                    },
-                    styles: { lineHeight: 1, fontSize: 10, cellPadding: 2 }
-                });
-
-                // Footer with Terms and Conditions
-                const footerY = doc.internal.pageSize.height - 40;
-                doc.setLineWidth(0.5);
-                doc.line(10, footerY, 200, footerY);
-                doc.setTextColor(33, 47, 60);
-                doc.setFontSize(10);
-                doc.text("Terms and Conditions:", 10, footerY + 10);
-                doc.text("1. All payments are non-refundable.", 10, footerY + 15);
-                doc.text("2. Check-in time is at 2:00 PM and check-out time is at 11:00 AM.", 10, footerY + 20);
-                doc.text("3. Guests are responsible for any damages to the property.", 10, footerY + 25);
-                doc.text("4. Please present your ID upon check-in.", 10, footerY + 30);
-                doc.text("5. Management reserves the right to refuse service.", 10, footerY + 35);
-
-                // Generate PDF Blob
-                const pdfBlob = doc.output('blob');
-
-                // Prepare form data with the anti-forgery token
-                const formData = new FormData();
-                formData.append("pdf", pdfBlob, "Bill.pdf");
-                formData.append("reservationId", reservationId);
-                formData.append("__RequestVerificationToken", token); // Include the anti-forgery token
-
-                // Send request to server
-                const response = await fetch('/Billing/Index?handler=SendEmailWithPDF', {
-                    method: 'POST',
-                    body: formData,
-                });
-
-                // Check response status before parsing JSON
-                if (!response.ok) {
-                    const errorText = await response.text();
-                    console.error("Server returned an error:", response.status, response.statusText, errorText);
-                    throw new Error(errorText || `Server returned an error with status ${response.status}`);
-                }
-
-                // Parse JSON response
-                const result = await response.json();
-                if (result.success) {
-                    alert("Bill finalized and email sent successfully!");
-                } else {
-                    alert("Failed to send email: " + (result.message || "Unknown server error"));
-                }
-
-                // Open PDF in a new window for user
-                const pdfUrl = URL.createObjectURL(pdfBlob);
-                window.open(pdfUrl);
-
-            } catch (error) {
-                console.error("Error generating or sending PDF:", error);
-                alert("An error occurred: " + error.message);
-            }
-        }
-
-
-    </script>
-
-    <style>
-
-    </style>
+    @if (Model.Reservation != null) {
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
+        <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
+        <script src="~/js/folio.js" asp-append-version="true" defer></script>
+    }
 }
-
-
