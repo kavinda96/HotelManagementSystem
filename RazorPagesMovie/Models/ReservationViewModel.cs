@@ -27,6 +27,9 @@ namespace RazorPagesMovie.Models
         public bool IsThirdPartyBooking { get; set; }
         public DateTime CreatedDate { get; set; }
         public decimal DiscountedPrice { get; set; }
+        public decimal? BookingValue { get; set; }
+        public decimal? DisplayAmount => Status == Services.ReservationLifecycle.Finalized ? TotalFinalAmount : BookingValue;
+        public string AmountLabel => Status == Services.ReservationLifecycle.Finalized ? "Final amount" : "Booking value";
         public decimal TotalAmount { get; set; }
         public decimal TotalFinalAmount { get; set; }
         public int? ThirdPartyHandlerId { get; set; }

@@ -29,6 +29,7 @@
 <tbody id="reservationGrid">
 @foreach(var item in Model.Reservations){
     var status=item.Status switch {0=>"Booked",1=>"Checked in",2=>"Checked out",3=>"Finalized",_=>"Unknown"};
+    var amount = item.DisplayAmount is decimal value ? $"{item.SelectedCurrency} {value:N2}" : "Unavailable";
     var nights=(item.ExpectedCheckOutDate.Date-item.CheckInDate.Date).Days;
     var source=item.IsThirdPartyBooking ? item.ThirdPartyHandlerName ?? "Partner" : "Direct";
     var edit=item.Status==0 && !item.Linked && Can("/Reserve/Edit");
@@ -74,7 +75,7 @@
                     <dt>Source</dt><dd>@source</dd>
                     <dt>Reference</dt><dd>@DisplayValue(item.BookingReference)</dd>
                     <dt>Created</dt><dd>@item.CreatedDate.ToString("d MMM yyyy")</dd>
-                    <dt>Currency</dt><dd>@DisplayValue(item.SelectedCurrency)</dd>
+                    <dt>@item.AmountLabel</dt><dd>@amount</dd>
                 </dl>
                 @if(billing || (edit && Db.RequiresPropertyScope)){
                     <div class="kg-actions">
@@ -91,7 +92,7 @@
         <td data-field="Stay">@item.CheckInDate.ToString("d MMM yyyy")<small>to @item.ExpectedCheckOutDate.ToString("d MMM yyyy") · @nights @(nights==1?"night":"nights")</small></td>
         <td data-field="Rooms">@item.SelectedRoomsNos @if(item.Linked){<small>Linked stay</small>}</td>
         <td data-field="Status"><span class="kg-badge">@status</span></td>
-        <td data-field="Amount">@item.SelectedCurrency @item.TotalAmount.ToString("N2")</td>
+        <td data-field="Amount">@amount<small>@item.AmountLabel</small></td>
         <td data-field="Created">@item.CreatedDate.ToString("d MMM yyyy")</td>
         <td data-field="Actions">
             @if(edit && Db.RequiresPropertyScope){<a asp-page="/Reserve/Edit" asp-page-handler="Move" asp-route-id="@item.Id">Move</a>}

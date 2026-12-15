@@ -186,6 +186,7 @@ namespace RazorPagesMovie.Pages.Reserve
                 }), pageIndex, PageSize);
 
             Reservations = paginatedResult.Items;
+            await ReservationAmounts.LoadAsync(_context, Reservations);
             if (_context.RequiresPropertyScope && Reservations.Count > 0)
             {
                 var ids = Reservations.Select(r => r.Id).ToList();
