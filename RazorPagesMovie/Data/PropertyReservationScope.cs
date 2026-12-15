@@ -30,7 +30,27 @@ public sealed class PropertyReservationScopeMiddleware(RequestDelegate next, boo
         var admin = http.User.IsInRole("Admin");
         if (scoped)
         {
-            if (!await database.ResolvePropertyScopeAsync(http.User, http.RequestAborted))
+            if (http.RequestAborted.IsCancellationRequested) return;
+            bool resolved;
+            try
+            {
+                resolved = await database.ResolvePropertyScopeAsync(http.User, http.RequestAborted);
+            }
+            catch (OperationCanceledException) when (http.RequestAborted.IsCancellationRequested)
+            {
+                return;
+            }
+            catch (Microsoft.Data.SqlClient.SqlException error) when (http.RequestAborted.IsCancellationRequested &&
+                error.Number == 0 && error.Message.Contains("Operation cancelled by user",StringComparison.OrdinalIgnoreCase))
+            {
+                // SqlClient can surface an HTTP disconnect during this read as a SQL cancellation.
+                // Never authorise a cancelled lookup or hide failures on an active request.
+                http.RequestServices.GetService<ILogger<PropertyReservationScopeMiddleware>>()?
+                    .LogDebug(error,"Request cancelled during property membership lookup");
+                return;
+            }
+            if (http.RequestAborted.IsCancellationRequested) return;
+            if (!resolved)
             {
                 http.Response.StatusCode = 403;
                 return;

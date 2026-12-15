@@ -181,7 +181,7 @@ public sealed class DeskBooking(RazorPagesMovieContext db)
                     Country=contact.Country,Mobile=contact.Mobile,Email=contact.Email,GuestCount=r.Party().Length,
                     CheckInDate=r.Arrival,ExpectedCheckOutDate=r.Departure,SelectedCurrency=r.Currency,
                     SelectedRooms=string.Join(",",rooms),SelectedRoomsNos=string.Join(", ",q.Lines.Select(l=>
-                        l.Input.Room.HasValue?l.Number:l.Name+" (provisional)")),MasterbillId=0,UserId=user.SecondaryUserId.ToString()};
+                        l.Input.Room.HasValue?l.Number:l.Number+" (provisional)")),MasterbillId=0,UserId=user.SecondaryUserId.ToString()};
                 var nights=q.Lines.SelectMany(l=>l.Nights.Select(n=>n with {Allocation=new(id,l.LineId,l.Party,l.Version,
                     l.Input.Room.HasValue,l.Input.Beds,l.Input.Cots,r.Access)})).ToList();
                 await SaleWriter.Save(db,stay,rooms,holds,null,nights);

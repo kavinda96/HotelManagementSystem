@@ -450,6 +450,15 @@ test('compare four adults, customise, hold and confirm two rooms',async({page})=
   await expect(history).toContainText('Exact · Room 007');
   await expect(history).toContainText('Type booking · Room 008');
   await expect(history).not.toContainText('Room ID');
+  await page.goto('/Reserve');
+  const group=page.locator('#reservationGrid tr').filter({hasText:'Desk Party'});
+  await expect(group).toContainText('008 (provisional)');
+  await group.getByRole('link',{name:'Move',exact:true}).click();
+  await expect(page.locator('main')).toContainText('Room 007 · Confirmed and locked');
+  page.once('dialog',dialog=>dialog.accept());
+  await page.getByRole('button',{name:'Confirm assignment · 008'}).click();
+  await expect(group).toContainText('008');
+  await expect(group).not.toContainText('(provisional)');
 });
 
 test('authorised policy publication and quote-specific review',async({page})=>{

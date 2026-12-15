@@ -146,7 +146,24 @@ namespace RazorPagesMovie.Pages.Reserve
                 var ids = Reservations.Select(r => r.Id).ToList();
                 var linked = await _context.LinkedClaims.Where(c => c.ReservationId.HasValue && ids.Contains(c.ReservationId.Value))
                     .Select(c => c.ReservationId!.Value).ToListAsync();
-                foreach (var stay in Reservations) stay.Linked = linked.Contains(stay.Id);
+                var provisionalIds=Reservations.Where(r=>r.SelectedRoomsNos?.Contains("(provisional)")==true)
+                    .Select(r=>r.Id).ToArray();
+                var numbers=await (from a in _context.RoomReservationcs join room in _context.Room on a.RoomId equals room.Id
+                    where provisionalIds.Contains(a.ResevationId) && a.Status==1
+                    select new {a.ResevationId,a.RoomId,room.RoomNo}).ToListAsync();
+                foreach (var stay in Reservations)
+                {
+                    stay.Linked=linked.Contains(stay.Id);
+                    if (!provisionalIds.Contains(stay.Id)) continue;
+                    var values=stay.SelectedRoomsNos!.Split(',',StringSplitOptions.TrimEntries);
+                    var rooms=(stay.SelectedRooms??"").Split(',');
+                    if (values.Length!=rooms.Length) continue;
+                    for (int i=0;i<rooms.Length;i++)
+                        if(values[i].EndsWith("(provisional)") && int.TryParse(rooms[i],out var roomId) &&
+                            numbers.FirstOrDefault(n=>n.ResevationId==stay.Id && n.RoomId==roomId)?.RoomNo is string number)
+                            values[i]=number+" (provisional)";
+                    stay.SelectedRoomsNos=string.Join(", ",values);
+                }
             }
             TotalPages = paginatedResult.TotalPages;
             TotalRecords = paginatedResult.TotalRecords;

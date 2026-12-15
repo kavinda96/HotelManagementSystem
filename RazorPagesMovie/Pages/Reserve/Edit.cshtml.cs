@@ -44,14 +44,17 @@ namespace RazorPagesMovie.Pages.Reserve
             var assigned = await _context.RoomReservationcs.Where(a => a.ResevationId == id && a.Status == 1).Select(a => a.RoomId).ToListAsync();
             var units = await _context.AccommodationUnits.Where(u => !u.Retired).ToListAsync();
             var available = await _reservationService.GetAvailableRooms(stay.CheckInDate,stay.ExpectedCheckOutDate);
+            var json=await _context.Revisions.Where(v=>v.ReservationId==id && v.Id==revision.Value).Select(v=>v.Snapshot).SingleAsync();
+            var locks=System.Text.Json.JsonSerializer.Deserialize<StaySnapshot>(json)!.Nights
+                .Where(n=>n.Allocation!=null).DistinctBy(n=>n.RoomId).ToDictionary(n=>n.RoomId,n=>n.Allocation!.Exact);
             return Partial("_Move", new MoveOptions(id,revision.Value,units.Where(u => assigned.Contains(u.RoomId)).ToList(),
-                units.Where(u => available.Any(r => r.Id == u.RoomId)).ToList()));
+                units.Where(u => available.Any(r => r.Id == u.RoomId)).ToList(),locks));
         }
-        public record MoveOptions(int Booking, long Revision, List<AccommodationUnit> Sources, List<AccommodationUnit> Targets);
+        public record MoveOptions(int Booking, long Revision, List<AccommodationUnit> Sources, List<AccommodationUnit> Targets,Dictionary<int,bool> Locks);
 
-        public async Task<IActionResult> OnPostMoveAsync(int id,int source,int target,long revision)
+        public async Task<IActionResult> OnPostMoveAsync(int id,int source,int target,long revision,bool confirm=false)
         {
-            var error = await new UnitTransfer(_context).Move(id, source, target, revision);
+            var error = await new UnitTransfer(_context).Move(id, source, target, revision,confirm);
             if (error != null) return StatusCode(409,error);
             return RedirectToPage("./Index");
         }

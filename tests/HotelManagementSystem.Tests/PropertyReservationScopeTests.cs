@@ -124,6 +124,16 @@ public sealed class PropertyReservationScopeTests
             }, other);
             await database.SaveChangesAsync();
 
+            await using (var cancelledScope=provider.CreateAsyncScope())
+            {
+                var cancelled=Http(member.Id,"/Reserve/Index",firstRoom.Id);
+                cancelled.RequestAborted=new CancellationToken(true);
+                bool ran=false;
+                await new PropertyReservationScopeMiddleware(_=>{ran=true;return Task.CompletedTask;})
+                    .InvokeAsync(cancelled,cancelledScope.ServiceProvider.GetRequiredService<RazorPagesMovieContext>());
+                Assert.False(ran);
+            }
+
             async Task RequestAsync(string userId, string path,
                 Func<RazorPagesMovieContext, DefaultHttpContext, UserManager<ApplicationUser>, Task> run)
             {
@@ -735,6 +745,23 @@ public sealed class PropertyReservationScopeTests
                         SELECT COUNT(*) AS [Value] FROM dbo.ReservationGuestNights
                         WHERE TenantId={first.TenantId} AND HotelId={first.Id} AND ReservationId={result.ReservationId}
                         """).SingleAsync());
+                });
+                await RequestAsync(member.Id,"/Reserve/Edit",async(db,_,_)=>{
+                    var group=await db.Reservations.SingleAsync(x=>x.CustomerName=="Desk Group");
+                    var revision=await db.Revisions.Where(x=>x.ReservationId==group.Id).MaxAsync(x=>x.Id);
+                    var service=new UnitTransfer(db);
+                    Assert.NotNull(await service.Move(group.Id,dorm.Id,dorm.Id,revision,true));
+                    Assert.Null(await service.Move(group.Id,single.Id,single.Id,revision,true));
+                    Assert.NotNull(await service.Move(group.Id,single.Id,single.Id,revision,true));
+                    var latest=await db.Revisions.Where(x=>x.ReservationId==group.Id).OrderByDescending(x=>x.Id).FirstAsync();
+                    var accepted=System.Text.Json.JsonSerializer.Deserialize<StaySnapshot>(latest.Snapshot)!;
+                    Assert.All(accepted.Nights,n=>Assert.True(n.Allocation!.Exact));
+                    Assert.Equal(360m,accepted.Nights.Sum(n=>n.Gross));
+                    var type=await db.AccommodationTypes.SingleAsync(t=>t.LegacyKey=="Wing");
+                    var busy=new DeskRequest(dates.AddDays(42),dates.AddDays(44),2,[],0,"USD",[],1,type.Id);
+                    Assert.Empty((await DeskSearch.Load(db,busy)).Recommend().Choices);
+                    Assert.Null(await new ReservationLifecycle(db).ApplyAsync(group.Id,ReservationAction.Cancel));
+                    Assert.NotEmpty((await DeskSearch.Load(db,busy)).Recommend().Choices);
                 });
                 Guid pending=Guid.Empty,line=Guid.Empty;
                 await RequestAsync(member.Id,"/Reserve/Builder",async (db,_,_)=>{
