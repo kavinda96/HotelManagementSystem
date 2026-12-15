@@ -469,6 +469,21 @@ test('compare four adults, customise, hold and confirm two rooms',async({page})=
   await expect(group).not.toContainText('(provisional)');
 });
 
+test('review, extend and restore a direct two-room departure',async({page})=>{
+  await login(page);
+  for(const offset of [28,27]){
+    await page.goto('/Reserve');
+    await page.locator('#reservationGrid tr').filter({hasText:'Desk Party'}).getByRole('link',{name:'Move',exact:true}).click();
+    await page.getByRole('link',{name:'Review departure change'}).click();
+    await page.locator('#Departure').fill(new Date(Date.now()+offset*86400000).toISOString().slice(0,10));
+    await page.getByRole('button',{name:'Review nights'}).click();
+    await expect(page.locator('main')).toContainText('Retained');
+    await expect(page.locator('main')).toContainText(offset===28?'Added':'Retained');
+    await page.getByRole('button',{name:'Accept departure and total'}).click();
+    await expect(page.locator('#reservationGrid')).toContainText('Desk Party');
+  }
+});
+
 test('authorised policy publication and quote-specific review',async({page})=>{
   const day=n=>new Date(Date.now()+n*86400000).toISOString().slice(0,10);
   await login(page);
@@ -589,4 +604,68 @@ test('mixed booking reviews and releases linked and private inventory',async({pa
   await page.getByLabel('I verified this selection').check();
   await page.getByRole('button',{name:'Release all items'}).click();
   await expect(page.locator('main')).toContainText('Released');
+});
+
+test('hold a group, pick up one room, release the other and verify the day',async({page})=>{
+  await login(page);
+  const day=n=>new Date(Date.now()+86400000*n).toISOString().slice(0,10);
+  await page.goto('/Reserve/Blocks');
+  for(const [name,value] of Object.entries({label:'Training wedding',start:day(28),end:day(29),cutoff:day(26)+'T12:00'}))
+    await page.locator('[name='+name+']').fill(value);
+  for(const room of ['007','008']) await page.getByRole('checkbox',{name:room,exact:true}).check();
+  await page.getByRole('button',{name:'Hold group'}).click();
+  await expect(page.locator('main')).toContainText('Training wedding · 0 of 2 picked up');
+  const picks=page.locator('main details');
+  await picks.first().locator('summary').click();
+  for(const [field,value] of Object.entries({guest:'Group visitor',document:'TEST12',address:'1 Road',country:'LK',phone:'1234567890'}))
+    await picks.first().locator('[name='+field+']').fill(value);
+  await picks.first().getByRole('checkbox').check();
+  await picks.first().getByRole('button',{name:'Confirm reservation'}).click();
+  await expect(page.locator('main')).toContainText('Training wedding · 1 of 2 picked up');
+  const id=(await page.locator('main [role=status]').innerText()).match(/#(\d+)/)[1];
+  await expect(picks).toHaveCount(1);
+  await picks.locator('summary').click();
+  await picks.getByRole('checkbox').check();
+  await picks.getByRole('button',{name:'Release without booking'}).click();
+  await expect(picks).toHaveCount(0);
+  await expect(page.locator('main')).toContainText('Released');
+  await page.goto('/Reserve/Day?BusinessDate='+day(28));
+  const row=page.locator('tbody tr').filter({has:page.getByRole('rowheader',{name:'#'+id,exact:true})});
+  await expect(row).toContainText('Arrival');
+  await expect(row).toContainText(/USD [1-9]/);
+  await page.goto('/Reserve/Guests');
+  await page.locator('[name=fullName]').fill('Group visitor');
+  await page.getByRole('button',{name:'Save profile'}).click();
+  await page.locator('[name=stay]').fill(id);
+  await page.locator('[name=slot]').fill('1');
+  await page.getByLabel('I verified the booking and guest').check();
+  await page.getByRole('button',{name:'Register guest'}).click();
+  await expect(page.locator('main')).toContainText('#'+id+' · Guest 1');
+  await page.getByLabel('Incorrect registration').check();
+  await page.getByRole('button',{name:'Unlink guest'}).click();
+  await expect(page.locator('main')).toContainText('Registration updated');
+  await expect(page.locator('main')).not.toContainText('#'+id+' · Guest 1');
+});
+
+test('publish an agreement, select it by source in the builder and retire it',async({page})=>{
+  await login(page);
+  await page.goto('/ThirdParty/Create');
+  for(const [field,value] of Object.entries({CompanyName:'Training Agency',Address:'1 Road',ContactNo:'1234567890',Email:'agency@example.invalid'}))
+    await page.locator('#ThirdPartyHandlers_'+field).fill(value);
+  await page.locator('input[type=submit]').click();
+  await expect(page.locator('main')).toContainText('Training Agency');
+  await page.goto('/Reserve/Agreements');
+  await page.locator('[name=partner]').selectOption({label:'Training Agency'});
+  await page.locator('[name=plan]').selectOption({label:'FLEX'});
+  for(const [name,value] of Object.entries({code:'AGENT10',starts:'2025-01-01',ends:'2035-01-01',commission:'10'}))
+    await page.locator('[name='+name+']').fill(value);
+  await page.getByRole('button',{name:'Publish agreement'}).click();
+  await expect(page.locator('main')).toContainText('Agreement published');
+  await page.goto('/Reserve/Builder');
+  await page.locator('#source').selectOption({label:'Training Agency'});
+  await page.locator('#agreement').selectOption({label:'AGENT10'});
+  await expect(page.locator('#d8 option:checked')).toContainText('FLEX');
+  await page.goto('/Reserve/Agreements');
+  await page.locator('form').filter({hasText:'AGENT10'}).getByRole('button',{name:'Retire'}).click();
+  await expect(page.locator('main')).toContainText('Agreement retired');
 });
