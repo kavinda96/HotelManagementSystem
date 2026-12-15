@@ -137,14 +137,20 @@ $('distribute').onclick=()=>{
   msg('Suggested distribution applied. Review guests before quoting.');
  });
 };
-$('recommend').onclick=()=>{
- reset();post('recommend',{request:request(false)},r=>{
+function compare(cursor=null,previous=null){
+ if(!cursor)reset();
+ post('recommend',{request:request(false),cursor},r=>{
+ previous?.remove();
  node($('choices'),'p',(r.incomplete?'Partial search. ':'')+(r.choices.length?'Choose a combination to customise.':'No standard fit found. Try another type, plan or manual allocation.'),'mt-2');
  r.choices.forEach(q=>button(render($('choices'),q),'Use combination',()=>{
   reset();$('lines').replaceChildren();q.lines.forEach(l=>add(l.input));$('lines').scrollIntoView();
  }));
+ if(r.next){
+  const more=button($('choices'),'Show more options',()=>compare(r.next,more));
+ }
  });
-};
+}
+$('recommend').onclick=()=>compare();
 function decide(parent,id,line,rule,actions){
  const reason=node(parent,'input','','form-control');reason.placeholder='Reason required';reason.maxLength=400;reason.setAttribute('aria-label','Reason');
  actions.forEach(decision=>button(parent,decision,()=>post('decide',{id,line,rule,decision,reason:reason.value},()=>{msg('Decision recorded. Refresh requests to review.');reason.disabled=true;})));

@@ -50,7 +50,7 @@ namespace RazorPagesMovie.Pages.Reserve
             // Apply filters for upcoming or finalized reservations
             if (showUpcoming)
             {
-                var today = ReservationBookingGuard.HotelToday();
+                var today = ReservationBookingGuard.HotelToday(_context);
                 query = query.Where(r => r.status == ReservationLifecycle.Booked && r.CheckInDate >= today);
                 PageTitle = "Upcoming Reservations";
             }
@@ -93,7 +93,9 @@ namespace RazorPagesMovie.Pages.Reserve
             // Apply room number filter
             if (!string.IsNullOrEmpty(roomNo))
             {
-                query = query.Where(r => r.SelectedRoomsNos.Contains(roomNo));
+                query = query.Where(r => r.SelectedRoomsNos.Contains(roomNo) ||
+                    _context.RoomReservationcs.Any(a=>a.ResevationId==r.Id && a.Status==1 &&
+                        _context.Room.Any(u=>u.Id==a.RoomId && u.RoomNo==roomNo)));
             }
 
             // Apply booking reference filter

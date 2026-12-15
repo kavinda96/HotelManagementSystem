@@ -85,6 +85,12 @@ public class DeskSearchTests
     public void BenchmarkInteractiveAndBoundedSearch()
     {
         var catalogue=Enumerable.Range(1,8).Select(i=>Type($"T{i}",2,40,i*100,i+30)).ToArray();
+        var firstPage=new DeskSearch(Four(),catalogue,[],Day).Recommend();
+        Assert.NotNull(firstPage.Next);
+        var secondPage=new DeskSearch(Four(),catalogue,[],Day).Recommend(cursor:firstPage.Next);
+        Assert.Equal(10,secondPage.Choices.Length);
+        Assert.True(secondPage.Choices.First().Total>=firstPage.Choices.Last().Total);
+        Assert.Throws<PricingUnavailable>(()=>new DeskSearch(Four(),catalogue.Skip(1).ToArray(),[],Day).Recommend(cursor:firstPage.Next));
         var times=new List<double>();
         for(int i=0;i<20;i++)
         {

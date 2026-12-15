@@ -29,7 +29,7 @@ public class BuilderModel(RazorPagesMovieContext db):PageModel
             manager=db.CanManageProperty
         });
     }
-    public record Command(DeskRequest? Request,Guid Id,Contact? Contact,Guid Line,string? Rule,string? Decision,string? Reason);
+    public record Command(DeskRequest? Request,Guid Id,Contact? Contact,Guid Line,string? Rule,string? Decision,string? Reason,string? Cursor=null);
     public async Task<IActionResult> OnPostAsync(string operation,string payload)
     {
         var desk=new DeskBooking(db);
@@ -66,9 +66,12 @@ public class BuilderModel(RazorPagesMovieContext db):PageModel
                 await desk.Decide(c.Id,c.Line,c.Rule??"",c.Decision??"",c.Reason??"");
                 return new JsonResult(new {saved=true});
             }
+            var config=HttpContext.RequestServices.GetRequiredService<IConfiguration>();
+            var budget=Math.Clamp(config.GetValue("DeskSearch:Milliseconds",2500),100,3000);
+            var limit=Math.Clamp(config.GetValue("DeskSearch:Nodes",10000),100,50000);
             object result=operation switch {
-                "distribute" => (await DeskSearch.Load(db,c.Request??throw new JsonException())).Recommend(distribute:true),
-                "recommend" => (await DeskSearch.Load(db,c.Request??throw new JsonException())).Recommend(),
+                "distribute" => (await DeskSearch.Load(db,c.Request??throw new JsonException())).Recommend(budget,limit,distribute:true),
+                "recommend" => (await DeskSearch.Load(db,c.Request??throw new JsonException())).Recommend(budget,limit,cursor:c.Cursor),
                 "quote" => await desk.Quote(c.Request??throw new JsonException()),
                 "history" => await desk.Audit(c.Id==Guid.Empty?null:c.Id),
                 _ => await desk.Execute(c.Id,operation,c.Contact)

@@ -37,7 +37,7 @@ public record DeskQuote(DeskRequest Request,DeskOffer[] Lines)
 {
     public decimal Total=>Lines.Sum(l=>l.Total);
 }
-public record Options(DeskQuote[] Choices,bool Incomplete);
+public record Options(DeskQuote[] Choices,bool Incomplete,string? Next=null);
 
 public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] plans,DateTime today)
 {
@@ -188,9 +188,23 @@ public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] p
     }
 
     public sealed class SearchLimit : Exception { }
-    public Options Recommend(int milliseconds=2500,int limit=10000,bool distribute=false)
+    public Options Recommend(int milliseconds=2500,int limit=10000,bool distribute=false,string? cursor=null)
     {
         var timer=Stopwatch.StartNew();
+        // Page only completed searches. Never resume from a stale inventory view.
+        string Stamp(int position)=>Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+            JsonSerializer.SerializeToUtf8Bytes(new {position,request,today,fxId,fxRate,
+                Types=types.Select(t=>new {t.Id,t.Name,Tariff=t.Rate.Id,t.Units,t.Rules.Version}),
+                Plans=plans.Select(p=>p.Id).Order()})));
+        var offsetPage=0;
+        if(cursor!=null)
+        {
+            var parts=cursor.Split('.',2);
+            if(parts.Length!=2 || !int.TryParse(parts[0],out offsetPage) || offsetPage is not (10 or 20) ||
+                parts[1]!=Stamp(offsetPage)) throw new PricingUnavailable("Availability or prices changed. Compare options again.");
+        }
+        int keep=offsetPage+10;
+        bool more=false;
         if (distribute && request.Lines.Length==0) throw new PricingUnavailable("Select rooms before distributing guests.");
         int nodes=0;
         bool Stop()=>nodes>=limit || timer.ElapsedMilliseconds>=milliseconds;
@@ -230,7 +244,7 @@ public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] p
                     var q=Build(stack.ToArray(),null,Stop);
                     if (q.Lines.All(l=>l.Exceptions.Length==0)) {
                         found[signature]=q;
-                        if(found.Count>10) found.Remove(Ordered().Last().Key);
+                        if(found.Count>keep) {more=true;found.Remove(Ordered().Last().Key);}
                     }
                 }
                 catch(PricingUnavailable) { }
@@ -281,7 +295,8 @@ public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] p
             }
         }
         try { Visit(0,0,adults.Length,kids); } catch(SearchLimit) { incomplete=true; }
-        return new(Ordered()
-            .Take(10).Select(x=>x.Value).ToArray(),incomplete);
+        if(incomplete && offsetPage>0) throw new PricingUnavailable("Search timed out. Narrow the dates or select rooms manually.");
+        var next=more && !incomplete && keep<30 ? keep+"."+Stamp(keep) : null;
+        return new(Ordered().Skip(offsetPage).Take(10).Select(x=>x.Value).ToArray(),incomplete || more && keep==30,next);
     }
 }
