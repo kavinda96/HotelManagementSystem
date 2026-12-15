@@ -735,9 +735,34 @@ public sealed class PropertyReservationScopeTests
                         WHERE TenantId={first.TenantId} AND HotelId={first.Id} AND ReservationId={result.ReservationId}
                         """).SingleAsync());
                 });
+                Guid pending=Guid.Empty,line=Guid.Empty;
+                await RequestAsync(member.Id,"/Reserve/Builder",async (db,_,_)=>{
+                    var type=await db.AccommodationTypes.SingleAsync(t=>t.LegacyKey=="Wing");
+                    var policy=new OccupancyRules {Normal=2,Physical=3,ExtraBeds=1,Extra=new(){USD=10,LKR=100},
+                        OccupancyApproval=true,Evidence="Synthetic permit"};
+                    await new DeskPolicy(db).Publish(type.Id,policy);
+                    await Assert.ThrowsAsync<PricingUnavailable>(()=>new DeskPolicy(db).Publish(type.Id,policy));
+                    var desk=new DeskBooking(db);
+                    var request=new DeskRequest(dates.AddDays(50),dates.AddDays(52),3,[],0,"USD",
+                        [new(type.Id,null,null,[1,2,3],1)]);
+                    var quote=await desk.Quote(request);
+                    Assert.Equal(200m,quote.Quote.Total);
+                    pending=quote.Id;
+                    line=quote.Quote.Lines.Single().LineId;
+                    await Assert.ThrowsAsync<PricingUnavailable>(()=>desk.Execute(pending,"hold"));
+                    await Assert.ThrowsAsync<PricingUnavailable>(()=>desk.Decide(pending,line,"Occupancy","Requested"," "));
+                    await desk.Decide(pending,line,"Occupancy","Requested","One approved extra bed");
+                    await desk.Decide(pending,line,"Occupancy","Approved","Verified permit");
+                    Assert.Equal(2,(await desk.Audit(pending)).Length);
+                    Assert.Equal("Held",(await desk.Execute(pending,"hold")).State);
+                    Assert.Equal("Released",(await desk.Execute(pending,"release")).State);
+                });
                 database.UserClaims.Remove(grant);
                 await database.SaveChangesAsync();
                 await AssertDeniedAsync(member.Id, "/PropertySettings");
+                await RequestAsync(member.Id,"/Reserve/Builder",async(db,_,_)=>{
+                    await Assert.ThrowsAsync<PricingUnavailable>(()=>new DeskBooking(db).Decide(pending,line,"Occupancy","Approved","Denied"));
+                });
                 Assert.Equal("Other property name", (await database.SysPara.AsNoTracking()
                     .SingleAsync(row => row.Id == otherSetting.Id)).Value);
 

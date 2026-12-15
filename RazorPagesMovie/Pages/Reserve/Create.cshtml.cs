@@ -153,6 +153,7 @@ namespace RazorPagesMovie.Pages.Reserve
                     ModelState.AddModelError("", "Select a plan and check availability again.");
                     return Page();
                 }
+                await new DeskPolicy(_context).Quick(roomIds.ToList(),Reservations.GuestCount,quote.First().Plan,product);
                 var versionsMatch = product == null
                     ? quote.GroupBy(n => n.RoomId).All(group => Request.Form[$"version-{group.Key}"].ToString() == TypePricing.VersionStamp(group))
                     : Request.Form[$"version-{product.Id}"].ToString() == TypePricing.VersionStamp(quote);

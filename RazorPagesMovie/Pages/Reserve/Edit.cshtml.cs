@@ -148,6 +148,7 @@ namespace RazorPagesMovie.Pages.Reserve
                 var replacements = new Dictionary<int,int>();
                 var quote = await book.Quote(existing.Id, roomIds, checkIn, checkOut, Reservations.SelectedCurrency!,
                     replacements: replacements);
+                await new DeskPolicy(_context).Quick(roomIds.ToList(),Reservations.GuestCount,null,await new LinkedInventory(_context).ProductFor(existing.Id));
                 if (!StayPricing.Matches(Request.Form, Reservations.SelectedCurrency, StayBook.Totals(quote)))
                 {
                     ModelState.AddModelError(string.Empty, "Rates changed. Check availability again and review the updated quote.");

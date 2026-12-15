@@ -422,8 +422,8 @@ test('compare four adults, customise, hold and confirm two rooms',async({page})=
   const day=n=>new Date(Date.now()+n*86400000).toISOString().slice(0,10);
   await login(page);
   await page.goto('/Reserve/Builder');
-  await page.locator('#d0').fill(day(45));
-  await page.locator('#d1').fill(day(48));
+  await page.locator('#d0').fill(day(24));
+  await page.locator('#d1').fill(day(27));
   await page.locator('#d2').fill('4');
   await page.locator('#d6').fill('2');
   await page.locator('#d7').selectOption({label:'Updated Suite'});

@@ -71,6 +71,7 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
                         if (early && !context.CanManageProperty)
                             return "A manager must approve early check-in.";
                         var roomIds = assignments.Select(room => room.RoomId).ToList();
+                        await new DeskPolicy(context).CheckArrival(reservation,roomIds);
                         var today = ReservationBookingGuard.HotelToday(context);
                         var arrival = reservation.CheckInDate.Date;
                         var departure = reservation.ExpectedCheckOutDate.Date;

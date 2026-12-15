@@ -78,6 +78,68 @@ public sealed class DeskPolicy(RazorPagesMovieContext db)
         return rows.ToDictionary(r=>r.TypeId,r=>JsonSerializer.Deserialize<OccupancyRules>(r.Rules)!);
     }
 
+    // Existing quick sales have no per-line guest editor. Never infer how guests
+    // were divided among several mapped private rooms.
+    public async Task Quick(List<int> ids,int count,SoldPlan? plan,InventoryProduct? product)
+    {
+        if (!db.RequiresPropertyScope || product?.BedId!=null) return;
+        var units=await (from u in db.AccommodationUnits join t in db.AccommodationTypes on u.TypeId equals t.Id
+            where ids.Contains(u.RoomId) select new {u,t}).ToArrayAsync();
+        if(units.Length==0) return; // compatibility for pre-catalogue sales
+        if(units.Length!=ids.Count || units.Any(x=>x.u.Retired || x.t.Retired) || ids.Count>1 && product==null)
+            throw new PricingUnavailable("Use the reservation builder to allocate every guest to a mapped room.");
+        var policies=await Read();
+        int maximum=0;
+        foreach(var x in units)
+        {
+            var adults=x.u.Adults??x.t.Adults;
+            var children=x.u.Children??x.t.Children;
+            var rules=policies.GetValueOrDefault(x.t.Id)??OccupancyRules.Default(x.t);
+            if (product!=null)
+            {
+                maximum+=Math.Min(adults,Math.Min(rules.Physical,rules.Normal));
+                continue;
+            }
+            var ages=plan?.Ages??[];
+            var day=ReservationBookingGuard.HotelToday(db);
+            var party=new DeskRequest(day,day.AddDays(1),count-ages.Length,ages,0,"USD",[]).Party();
+            if(rules.Version==0 && plan!=null) rules=rules with {Normal=adults+children,Physical=adults+children};
+            if(rules.Check(party,0,0,adults,children)!=null)
+                throw new PricingUnavailable("Use the reservation builder to request approval.");
+        }
+        if(product!=null && count>maximum) throw new PricingUnavailable("Group capacity exceeded.");
+    }
+
+    public async Task CheckArrival(Reservations stay,List<int> ids)
+    {
+        if (!db.RequiresPropertyScope) return;
+        var json=await db.Revisions.Where(x=>x.ReservationId==stay.Id).OrderByDescending(x=>x.Id)
+            .Select(x=>x.Snapshot).FirstOrDefaultAsync();
+        if(json==null) return;
+        var snap=JsonSerializer.Deserialize<StaySnapshot>(json)!;
+        if(!snap.Nights.Any(n=>n.Allocation!=null)) return;
+        var policies=await Read();
+        var units=await (from u in db.AccommodationUnits join t in db.AccommodationTypes on u.TypeId equals t.Id
+            where ids.Contains(u.RoomId) && !u.Retired && !t.Retired select new {u,t}).ToListAsync();
+        if(units.Count!=ids.Count) throw new PricingUnavailable("Review the booked units before arrival.");
+        foreach(var x in units)
+        {
+            var night=snap.Nights.FirstOrDefault(n=>n.RoomId==x.u.RoomId);
+            var a=night?.Allocation??throw new PricingUnavailable("Review guest allocation before arrival.");
+            var rules=policies.GetValueOrDefault(x.t.Id)??OccupancyRules.Default(x.t);
+            if(night!.TypeKey!=x.t.LegacyKey || a.Access.Length>0 &&
+                !(x.u.Accessibility??x.t.Accessibility??"").Split(',',StringSplitOptions.TrimEntries).Contains(a.Access,StringComparer.OrdinalIgnoreCase))
+                throw new PricingUnavailable("Review type and accessibility commitments before arrival.");
+            if(rules.Check(a.Guests,a.Beds,a.Cots,x.u.Adults??x.t.Adults,x.u.Children??x.t.Children)!=null &&
+                (rules.Version!=a.PolicyVersion || !await db.Database.SqlQuery<int>($"""
+                    SELECT 1 AS [Value] FROM dbo.DeskDecisions
+                    WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId} AND LineId={a.LineId}
+                    AND QuoteId={a.QuoteId} AND Decision='Approved' AND RuleCode='Occupancy'
+                    """).AnyAsync()))
+                throw new PricingUnavailable("Review the occupancy approval before arrival.");
+        }
+    }
+
     public async Task Publish(Guid id, OccupancyRules rules)
     {
         var (t,h)=Scope(db);

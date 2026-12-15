@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 using RazorPagesMovie.Services;
+using RazorPagesMovie.Models;
 using RazorPagesMovie.Data;
 using System.Text.Json;
 
