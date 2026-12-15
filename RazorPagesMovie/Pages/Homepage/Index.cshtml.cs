@@ -8,4 +8,7 @@ namespace RazorPagesMovie.Pages.Homepage;
 public class IndexModel(RazorPagesMovieContext context) : PageModel
 {
     public string HotelTimeZoneId => context.HotelTimeZoneId;
+
+    // StaffAuthorization explicitly allows this named GET handler for the dashboard.
+    public Task OnGetAsync() => Task.CompletedTask;
 }
