@@ -1,7 +1,10 @@
 @page
 @model RazorPagesMovie.Pages.Accommodation.FacilitiesModel
 <partial name="_AccommodationNav" />
+<link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
+<div class="ops">
 <h1 class="h3">Reusable amenities</h1>
 <p>Choose a suggestion when editing type defaults or unit overrides.</p>
 <form method="post" class="input-group"><input name="name" aria-label="Amenity" maxlength="80" required class="form-control"/><button class="btn btn-primary">Add amenity</button></form>
 <ul>@foreach (var name in Model.Names) { <li>@name</li> }</ul>
+</div>

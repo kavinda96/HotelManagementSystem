@@ -5,27 +5,19 @@
     ViewData["Title"] = "Food";
 }
 
-<link rel="stylesheet" href="~/css/table.css" />
-
-
-
-
-<div class="card mb-2" id="headbox">
-    <div class="card-body text-center">
-        <h2 class="m-0 display-6 display-md-5 display-lg-4">Foods</h2>
+<link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
+<section class="ops op-directory">
+    <header class="op-head">
+        <div><span>Food &amp; beverage</span><h1>Foods</h1></div>
+        <a asp-page="Create" class="btn btn-primary">Add Food</a>
+    </header>
+    <div class="op-buttons mb-3" hidden data-search>
+        <input type="search" aria-label="Search foods" class="form-control" placeholder="Search foods" autocomplete="off" />
+        <span role="status"></span>
     </div>
-</div>
-
-
-
-
-<p>
-    <a asp-page="Create" class="btn btn-primary btn-success">Add Food</a>
-</p>
- 
-<div class="table-wrapper">
-    <table class="fl-table">
-        <thead>
+    <div class="table-responsive">
+    <table class="table">
+<thead>
             <tr>
                 <th>
                     @Html.DisplayNameFor(model => model.Food[0].FoodName)
@@ -48,7 +40,7 @@
                 <th>
                     Availability
                 </th>
-                <th></th>
+                <th>Actions</th>
             </tr>
         </thead>
         <tbody>
@@ -90,8 +82,8 @@
                     @IsAvailableText
                 </td>
                 <td>
-                    <a asp-page="./Edit" asp-route-id="@item.Id">Edit</a> |
-                    <a asp-page="./Details" asp-route-id="@item.Id">Details</a> |
+                    <a asp-page="./Edit" asp-route-id="@item.Id">Edit</a> 
+                    <a asp-page="./Details" asp-route-id="@item.Id">Details</a> 
                     <a asp-page="./Delete" asp-route-id="@item.Id">Delete</a>
                 </td>
             </tr>
@@ -99,3 +91,6 @@
         </tbody>
     </table>
 </div>
+
+</section>
+<script src="~/js/operations-list.js" asp-append-version="true" defer></script>
