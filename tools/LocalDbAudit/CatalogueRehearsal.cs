@@ -17,8 +17,8 @@ public static partial class LocalDbAudit
                 .UseSqlServer(target).Options);
             var applied = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
             var known = db.Database.GetMigrations().ToArray();
-            if (applied.Length is not (3 or 4 or 5 or 6 or 7 or 8) || !known.Take(applied.Length).SequenceEqual(applied) ||
-                known.Last() != "20261215090000_ReservationFoundation")
+            if (applied.Length is not (3 or 4 or 5 or 6 or 7 or 8 or 9) || !known.Take(applied.Length).SequenceEqual(applied) ||
+                known.Last() != "20261215120000_CommercialDesk")
                 throw new InvalidOperationException("Unexpected migration history.");
             var before = await Capture(target);
             await db.Database.MigrateAsync();

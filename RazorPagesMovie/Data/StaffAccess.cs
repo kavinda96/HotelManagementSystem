@@ -27,10 +27,10 @@ public static class StaffPolicy
         {
             "/Homepage/Index" or "/Finalized/Index" => StaffAccess.Finance,
             "/Reserve/Index" or "/Reserve/Details" => StaffAccess.Desk | StaffAccess.Cashier,
-            "/Reserve/Create" or "/Reserve/Edit" or "/Reserve/Delete" or
+            "/Reserve/Builder" or "/Reserve/Create" or "/Reserve/Edit" or "/Reserve/Delete" or
                 "/Catalogue" or "/Availability/Index" or "/Calender/CalenderView" => StaffAccess.Desk,
             "/Billing/Index" => StaffAccess.Cashier,
-            "/Accommodation/Legacy" or "/Accommodation/Types" or "/Accommodation/Edit" or "/Accommodation/Create" or "/Accommodation/Units" or "/Accommodation/Facilities" or "/TypeRates" or "/RatePlans" or "/Inventory" or "/PropertySettings" => StaffAccess.Manager,
+            "/Accommodation/Occupancy" or "/Accommodation/Legacy" or "/Accommodation/Types" or "/Accommodation/Edit" or "/Accommodation/Create" or "/Accommodation/Units" or "/Accommodation/Facilities" or "/TypeRates" or "/RatePlans" or "/Inventory" or "/PropertySettings" => StaffAccess.Manager,
             _ when page?.Split('/') is ["", "FoodData" or "BeverageData" or "ThirdParty",
                 "Index" or "Create" or "Edit" or "Details" or "Delete"] => StaffAccess.Manager,
             _ => StaffAccess.None

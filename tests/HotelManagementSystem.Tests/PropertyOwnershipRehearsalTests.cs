@@ -324,6 +324,8 @@ public sealed class PropertyOwnershipRehearsalTests
                 "../../../../../scripts/database/07d1-preview.sql"));
             await db.Database.ExecuteSqlRawAsync(preview);
             Assert.Contains("independent restore", await LocalDbAudit.CatalogueRehearsal(connection.InitialCatalog));
+            await migrator.MigrateAsync("20261215090000_ReservationFoundation");
+            Assert.Contains("independent restore", await LocalDbAudit.CatalogueRehearsal(connection.InitialCatalog));
             Assert.Single(await db.Database.GetPendingMigrationsAsync());
             await db.Database.MigrateAsync();
             await db.Database.ExecuteSqlRawAsync(preview);

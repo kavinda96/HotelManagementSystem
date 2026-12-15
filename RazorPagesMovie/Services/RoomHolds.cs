@@ -14,7 +14,7 @@ public sealed class RoomHolds(RazorPagesMovieContext db)
     public async Task<Guid?> Acquire(List<int> ids, DateTime start, DateTime end, Guid? productId = null)
     {
         if (!StaffPolicy.Allows(db.Access, "/Reserve/Create") || string.IsNullOrEmpty(db.Actor) ||
-            start < ReservationBookingGuard.HotelToday() || start >= end || (end-start).Days > 366 ||
+            start < ReservationBookingGuard.HotelToday(db) || start >= end || (end-start).Days > 366 ||
             ids.Count is 0 or > 100 || ids.Distinct().Count() != ids.Count) return null;
         try
         {
