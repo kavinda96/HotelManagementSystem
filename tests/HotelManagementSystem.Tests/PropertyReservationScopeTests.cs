@@ -763,6 +763,32 @@ public sealed class PropertyReservationScopeTests
                     Assert.Null(await new ReservationLifecycle(db).ApplyAsync(group.Id,ReservationAction.Cancel));
                     Assert.NotEmpty((await DeskSearch.Load(db,busy)).Recommend().Choices);
                 });
+                await RequestAsync(member.Id,"/Reserve/Day",async(db,_,_)=>{
+                    var review=new DayReview(db);
+                    var past=ReservationBookingGuard.HotelToday(db).AddDays(-7);
+                    await using var seed=await db.Database.BeginTransactionAsync();
+                    var missed=Guest("Overdue",past);
+                    db.Reservations.Add(missed);
+                    await db.SaveChangesAsync();
+                    var assignment=new RoomReservationcs {RoomId=single.Id,ResevationId=missed.Id,
+                        Status=1,CheckInDate=past,CheckOutDate=past.AddDays(2),roomPrice=100};
+                    db.RoomReservationcs.Add(assignment);
+                    await new StayBook(db).SaveRecord(missed,"Create",[
+                        new Night(single.Id,past,50,0,0,null,null,null,"Wing"),
+                        new Night(single.Id,past.AddDays(1),50,0,0,null,null,null,"Wing")]);
+                    await seed.CommitAsync();
+                    var row=(await review.Read(past)).Single(x=>x.Id==missed.Id);
+                    Assert.True(row.Arrival && row.Overdue);
+                    Assert.Equal(50m,row.Gross);
+                    Assert.Equal(0,(await review.Read(past.AddDays(2))).Single(x=>x.Id==missed.Id).Nights);
+                    Assert.NotNull(await review.NoShow(missed.Id,row.Revision+1));
+                    Assert.Equal(1,assignment.Status);
+                    Assert.Null(await review.NoShow(missed.Id,row.Revision));
+                    Assert.NotNull(await review.NoShow(missed.Id,row.Revision));
+                    Assert.Equal(2,assignment.Status);
+                    Assert.DoesNotContain(await review.Read(past),x=>x.Id==missed.Id);
+                    Assert.Single(await db.Revisions.Where(x=>x.ReservationId==missed.Id && x.Action=="NoShow").ToListAsync());
+                });
                 Guid pending=Guid.Empty,line=Guid.Empty;
                 await RequestAsync(member.Id,"/Reserve/Builder",async (db,_,_)=>{
                     var type=await db.AccommodationTypes.SingleAsync(t=>t.LegacyKey=="Wing");
