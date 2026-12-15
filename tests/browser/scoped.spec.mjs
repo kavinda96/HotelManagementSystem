@@ -566,6 +566,22 @@ test('manager reviews scheduled room nights by property date', async({page})=>{
   await expect(page.locator('tbody tr')).not.toHaveCount(0);
 });
 
+test('cancel one Standard room while preserving the remaining price',async({page})=>{
+  await login(page);
+  await page.goto('/Reserve');
+  const row=page.locator('#reservationGrid tr').filter({hasText:'Desk Party'});
+  await row.getByRole('link',{name:'Move',exact:true}).click();
+  await page.getByText('Cancel one room and its guests',{exact:true}).click();
+  const form=page.locator('form').filter({hasText:'Cancel room 008'});
+  await expect(form).toContainText('Remaining USD 525.00');
+  await form.getByRole('checkbox').check();
+  await form.getByRole('button',{name:'Cancel room 008'}).click();
+  await expect(row).toContainText('007');
+  await row.getByRole('link',{name:'Billing'}).click();
+  await expect(page.locator('main')).toContainText('CancelLine');
+  await expect(page.locator('main')).toContainText('USD 525.00 gross');
+});
+
 test('property guest directory confirms potential duplicates before saving',async({page})=>{
   await login(page);
   await page.goto('/Reserve');
@@ -668,4 +684,30 @@ test('publish an agreement, select it by source in the builder and retire it',as
   await page.goto('/Reserve/Agreements');
   await page.locator('form').filter({hasText:'AGENT10'}).getByRole('button',{name:'Retire'}).click();
   await expect(page.locator('main')).toContainText('Agreement retired');
+});
+
+test('manager merges matching profiles and resets optional contact consent',async({page})=>{
+  await login(page);
+  for(const name of ['Synthetic Visitor','Synthetic Visitor Two']){
+    await page.goto('/Reserve/Guests');
+    await page.locator('[name=fullName]').fill(name);
+    await page.locator('[name=contact]').fill('shared@example.invalid');
+    await page.locator('[name=consent]').check();
+    await page.getByRole('button',{name:'Save profile'}).click();
+    if(name.endsWith('Two')){
+      await expect(page.locator('main')).toContainText('Review possible duplicates');
+      await page.locator('[name=reviewed]').check();
+      await page.getByRole('button',{name:'Save profile'}).click();
+    }
+    await expect(page.getByRole('heading',{name:'Register '+name,exact:true})).toBeVisible();
+  }
+  await page.getByText('Merge into this match',{exact:true}).click();
+  await page.locator('details [name=confirmed]').check();
+  await page.getByRole('button',{name:'Confirm merge'}).click();
+  await expect(page.locator('main')).toContainText('Profiles merged');
+  await expect(page.locator('[name=consent]')).not.toBeChecked();
+  await page.locator('[name=term]').fill('shared@example.invalid');
+  await page.getByRole('button',{name:'Search profiles'}).click();
+  await expect(page.getByRole('link',{name:'Synthetic Visitor',exact:true})).toBeVisible();
+  await expect(page.getByRole('link',{name:'Synthetic Visitor Two'})).toHaveCount(0);
 });
