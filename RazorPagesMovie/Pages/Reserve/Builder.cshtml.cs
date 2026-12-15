@@ -1,0 +1,60 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.EntityFrameworkCore;
+using RazorPagesMovie.Services;
+using RazorPagesMovie.Data;
+using System.Text.Json;
+
+namespace RazorPagesMovie.Pages.Reserve;
+
+[Microsoft.AspNetCore.Authorization.Authorize]
+[ResponseCache(NoStore=true,Location=ResponseCacheLocation.None)]
+public class BuilderModel(RazorPagesMovieContext db):PageModel
+{
+    public string DataJson {get;private set;}="{}";
+    public async Task OnGetAsync()
+    {
+        DeskPolicy.Scope(db);
+        var names=await RoomTypeNames.Load(db);
+        var types=await db.AccommodationTypes.Where(t=>!t.Retired).OrderBy(t=>t.Code).ToListAsync();
+        var plans=await new PlanPricing(db).Latest().Where(p=>!p.Closed).ToListAsync();
+        DataJson=JsonSerializer.Serialize(new {
+            types=types.Select(t=>new {id=t.Id,name=RoomTypeNames.Display(names,t.LegacyKey),adults=t.Adults,children=t.Children}),
+            units=await db.AccommodationUnits.Where(u=>!u.Retired).OrderBy(u=>u.Number)
+                .Select(u=>new {type=u.TypeId,id=u.RoomId,name=u.Number}).ToArrayAsync(),
+            plans=plans.Select(p=>new {id=p.Id,name=p.Code+" · "+p.Terms.Name,types=p.Terms.Types}),
+            manager=db.CanManageProperty
+        });
+    }
+    public record Command(DeskRequest? Request,Guid Id,Contact? Contact,Guid Line,string? Rule,string? Decision,string? Reason);
+    public async Task<IActionResult> OnPostAsync(string operation,string payload)
+    {
+        var desk=new DeskBooking(db);
+        try
+        {
+            if(string.IsNullOrEmpty(payload) || payload.Length>64000) throw new JsonException();
+            var c=JsonSerializer.Deserialize<Command>(payload,new JsonSerializerOptions(JsonSerializerDefaults.Web){
+                UnmappedMemberHandling=System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow})??throw new JsonException();
+            if(operation=="decide")
+            {
+                await desk.Decide(c.Id,c.Line,c.Rule??"",c.Decision??"",c.Reason??"");
+                return new JsonResult(new {saved=true});
+            }
+            object result=operation switch {
+                "recommend" => (await DeskSearch.Load(db,c.Request??throw new JsonException())).Recommend(),
+                "quote" => await desk.Quote(c.Request??throw new JsonException()),
+                "history" => await desk.Audit(c.Id==Guid.Empty?null:c.Id),
+                _ => await desk.Execute(c.Id,operation,c.Contact)
+            };
+            return new JsonResult(result);
+        }
+        catch(UnauthorizedAccessException){return Forbid();}
+        catch(PricingUnavailable e){return BadRequest(new {error=e.Message});}
+        catch(JsonException){return BadRequest(new {error="Check dates, ages and room selections."});}
+        catch(DeskSearch.SearchLimit){return BadRequest(new {error="Search limit reached. Specify rooms or narrow your selection."});}
+        catch(Exception e) when(ReservationBookingGuard.IsConcurrencyConflict(e) ||
+            e is Microsoft.Data.SqlClient.SqlException {Number:2601 or 2627 or 51000})
+        {return ConflictResultMessage();}
+    }
+    private IActionResult ConflictResultMessage()=>new JsonResult(new {error="Inventory or approval changed. Refresh and retry."}){StatusCode=409};
+}

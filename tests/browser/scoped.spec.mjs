@@ -417,3 +417,27 @@ test('type preview without allocation, revised prices and a same-type move', asy
   await expect(page.locator('main')).toContainText('Reassign · USD 245.00 gross');
   await expect(page.locator('main')).toContainText('Policy 2');
 });
+
+test('compare four adults, customise, hold and confirm two rooms',async({page})=>{
+  const day=n=>new Date(Date.now()+n*86400000).toISOString().slice(0,10);
+  await login(page);
+  await page.goto('/Reserve/Builder');
+  await page.locator('#d0').fill(day(45));
+  await page.locator('#d1').fill(day(48));
+  await page.locator('#d2').fill('4');
+  await page.locator('#d6').fill('2');
+  await page.locator('#d7').selectOption({label:'Updated Suite'});
+  await page.locator('#recommend').click();
+  await expect(page.locator('#choices')).toContainText('USD 1050.00');
+  await page.getByText('Use combination').first().click();
+  await expect(page.locator('#lines fieldset')).toHaveCount(2);
+  await page.locator('#lines fieldset').first().getByLabel('Assignment').selectOption({label:'007'});
+  await page.locator('#quote').click();
+  await expect(page.locator('#review')).toContainText('Exact 007');
+  await page.getByText('Hold all rooms').click();
+  await expect(page.locator('#checkout')).toBeVisible();
+  for(const [key,value] of Object.entries({Name:'Desk Party',Document:'TEST12',Address:'1 Road',Country:'LK',Mobile:'1234567890'}))
+    await page.locator('#lead'+key).fill(value);
+  await page.locator('#confirm').click();
+  await expect(page.locator('#message')).toContainText('Confirmed reservation #');
+});

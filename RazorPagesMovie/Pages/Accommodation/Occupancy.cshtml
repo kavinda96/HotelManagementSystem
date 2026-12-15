@@ -1,0 +1,37 @@
+@page
+@model RazorPagesMovie.Pages.Accommodation.OccupancyModel
+@{ViewData["Title"]="Occupancy policies";}
+<section class="container py-4 mb-5">
+<a asp-page="/Catalogue">Accommodation</a>
+<h1 class="h3">Occupancy policies</h1>
+<p>Choose a type. Record the authorised physical limit including infants. Until reviewed, the adult limit caps the entire party.</p>
+@foreach(var t in Model.Types){
+<a class="btn @(Model.TypeId==t.Key?"btn-primary":"btn-outline-primary") mb-2" asp-route-TypeId="@t.Key">@t.Value</a>
+}
+@if(Model.Types.Count>0){
+<form method="post" class="card p-3">
+<h2 class="h5">Current version @Model.Rules.Version</h2>
+<p role="status">@TempData["Published"]</p>
+<div asp-validation-summary="All" class="text-danger"></div>
+<input asp-for="TypeId" type="hidden"/><input asp-for="Rules.Version" type="hidden"/>
+<div class="row g-3">
+<label class="col-sm-4">Normal total<input asp-for="Rules.Normal" class="form-control" type="number" min="0" step="1"/></label>
+<label class="col-sm-4">Physical maximum<input asp-for="Rules.Physical" class="form-control" type="number" min="0" step="1"/></label>
+<label class="col-sm-4">Minimum adults<input asp-for="Rules.Supervision" class="form-control" type="number" min="0" step="1"/></label>
+<label class="col-sm-4">Maximum child age<input asp-for="Rules.ChildThrough" class="form-control" type="number" min="0" step="1"/></label>
+<label class="col-sm-4">Infant limit<input asp-for="Rules.Infants" class="form-control" type="number" min="0" step="1"/></label>
+<label class="col-sm-4">Available extra beds per room<input asp-for="Rules.ExtraBeds" class="form-control" type="number" min="0" step="1"/></label>
+<label class="col-sm-4">Cots per room<input asp-for="Rules.Cots" class="form-control" type="number" min="0" step="1"/></label>
+<label class="col-sm-4">Nightly extra bed USD<input asp-for="Rules.Extra.USD" class="form-control" type="number" min="0" step="0.01"/></label>
+<label class="col-sm-4">Nightly extra bed LKR<input asp-for="Rules.Extra.LKR" class="form-control" type="number" min="0" step="0.01"/></label>
+<label class="col-sm-4">Nightly cot USD<input asp-for="Rules.Cot.USD" class="form-control" type="number" min="0" step="0.01"/></label>
+<label class="col-sm-4">Nightly cot LKR<input asp-for="Rules.Cot.LKR" class="form-control" type="number" min="0" step="0.01"/></label>
+<label><input asp-for="Rules.ShareBed"/> Allow infants to share without a cot</label>
+<fieldset><legend class="h6">Allow manager exceptions for</legend>
+<label><input asp-for="Rules.OccupancyApproval"/> Normal occupancy with equipment</label>
+<label><input asp-for="Rules.StayApproval"/> Stay length and lead time</label>
+<label><input asp-for="Rules.SalesApproval"/> Date closures</label></fieldset>
+<label>Authority or safety evidence<input class="form-control" asp-for="Rules.Evidence" maxlength="300" required/></label>
+</div><button class="btn btn-primary mt-3">Publish policy</button>
+</form>}
+</section>

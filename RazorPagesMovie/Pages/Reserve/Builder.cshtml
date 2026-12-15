@@ -1,0 +1,53 @@
+@page
+@model RazorPagesMovie.Pages.Reserve.BuilderModel
+@{ViewData["Title"]="Reservation builder";}
+<section class="container py-4 mb-5" id="desk">
+<a asp-page="/Reserve/Create">Quick booking · individual beds and exclusive groups</a>
+<h1 class="h3 mt-2">Reservation builder</h1>
+<p>Compare stays or build your own. Each guest needs one place for the entire stay.</p>
+@Html.AntiForgeryToken()
+<fieldset id="editor">
+<div class="card p-3 mb-3"><legend class="h5">Stay and party</legend>
+<div class="row g-2">
+<label class="col-sm-6 col-xl-3">Arrival<input class="form-control" id="d0" type="date" value="" /></label>
+<label class="col-sm-6 col-xl-3">Departure<input class="form-control" id="d1" type="date" value="" /></label>
+<label class="col-sm-6 col-xl-3">Adults<input class="form-control" id="d2" type="number" value="4" min="0" max="100"/></label>
+<label class="col-sm-6 col-xl-3">Child ages, comma separated<input class="form-control" id="d3" type="text" value="" /></label>
+<label class="col-sm-6 col-xl-3">Infants<input class="form-control" id="d4" type="number" value="0" min="0" max="100"/></label>
+<label class="col-sm-6 col-xl-3">Currency<select class="form-select" id="d5"></select></label>
+<label class="col-sm-6 col-xl-3">Room count · 0 for any<input class="form-control" id="d6" type="number" value="0" min="0" max="100"/></label>
+<label class="col-sm-6 col-xl-3">Preferred type<select class="form-select" id="d7"></select></label>
+<label class="col-sm-6 col-xl-3">Preferred plan<select class="form-select" id="d8"></select></label>
+<label class="col-sm-6 col-xl-3">Rank by<select class="form-select" id="d9"></select></label>
+<label class="col-sm-6 col-xl-3">Required access feature<input class="form-control" id="d10" type="text" value="" /></label>
+<label class="col-sm-6 col-xl-3">Preferred bed layout<input class="form-control" id="d11" type="text" value="" /></label>
+</div><p id="party" class="mt-3"></p>
+<label><input type="checkbox" id="commercial"/> Price only · ignore existing bookings and holds, no inventory guarantee</label>
+<div><button class="btn btn-outline-primary mt-2" id="recommend">Compare options</button></div>
+<div id="choices"></div></div>
+<div class="card p-3">
+<h2 class="h5">Your rooms</h2>
+<p>Choose a type for provisional allocation, or guarantee an exact room. Comparison preferences only apply to suggestions.</p>
+<div id="lines"></div>
+<div><button class="btn btn-outline-primary" id="add">Add room</button>
+<button class="btn btn-primary" id="quote">Review quote</button></div>
+</div>
+</fieldset>
+<div role="status" id="message" class="my-3 fw-bold"></div>
+<div id="review"></div>
+<div id="checkout" hidden class="card p-3 mb-3">
+<h2 class="h5">Lead guest</h2><div class="row g-2">
+<label class="col-md-4">Name<input class="form-control" id="leadName"/></label>
+<label class="col-md-4">Document<input class="form-control" id="leadDocument"/></label>
+<label class="col-md-4">Country<input class="form-control" id="leadCountry"/></label>
+<label class="col-md-4">Address<input class="form-control" id="leadAddress"/></label>
+<label class="col-md-4">Mobile<input class="form-control" id="leadMobile"/></label>
+<label class="col-md-4">Email (optional)<input class="form-control" id="leadEmail"/></label>
+</div><div class="mt-3"><button id="confirm" class="btn btn-primary">Confirm booking</button>
+<button id="release" class="btn btn-outline-secondary">Release hold</button></div>
+</div>
+<button id="audit" class="btn btn-outline-dark">Review exception requests</button>
+<div id="history" class="text-break"></div>
+</section>
+<script type="application/json" id="deskData">@Html.Raw(Model.DataJson)</script>
+<script src="~/js/desk.js" asp-append-version="true" defer></script>

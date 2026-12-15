@@ -4,6 +4,10 @@
 @{
     ViewData["Title"] = "Create Reservation";
 }
+@inject RazorPagesMovie.Data.RazorPagesMovieContext DeskDb
+@if (DeskDb.RequiresPropertyScope) {
+    <a class="btn btn-primary mb-3" asp-page="/Reserve/Builder">Build a multi-room stay or compare options</a>
+}
 <div class="card mb-2" id="headbox">
     <div class="card-body d-flex justify-content-center align-items-center mb-2">
         <h2 class="m-0">Create New Reservation</h2>

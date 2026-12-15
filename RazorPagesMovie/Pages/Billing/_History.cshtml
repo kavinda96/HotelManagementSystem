@@ -10,7 +10,20 @@
             <details class="mt-2">
                 <summary>@entry.RecordedUtc.ToString("yyyy-MM-dd HH:mm") UTC · @entry.Action · @stay.Currency @stay.Nights.Sum(n => n.Gross).ToString("N2") gross</summary>
                 <div>Staff ID @entry.Actor · @stay.Guests guest(s) · Discount @stay.Discount% · @(stay.Agency ? "Agency" : "Direct")</div>
-                @if (stay.Nights.FirstOrDefault()?.Plan is { } sold)
+                @if (stay.Nights.FirstOrDefault()?.Allocation is {} allocation)
+                {
+                    <div>Quote @allocation.QuoteId</div>
+                    @foreach(var line in stay.Nights.GroupBy(n=>n.RoomId))
+                    {
+                        var n=line.First();
+                        var a=n.Allocation!;
+                        <p>@n.SoldType · @(a.Exact?"Exact":"Type booking") · Room ID @line.Key · @(n.Plan?.Name??"Standard") @n.Plan?.Version
+                        · Policy v@(a.PolicyVersion) · @stay.Currency @line.Sum(x=>x.Gross).ToString("N2")<br/>
+                        @string.Join(", ",a.Guests.Select(x=>$"#{x.Slot} {x.Kind} {x.AgeYears}")) · @a.Beds extra beds · @a.Cots cots<br/>
+                        @n.Plan?.Deposit @n.Plan?.Cancellation</p>
+                    }
+                }
+                else if (stay.Nights.FirstOrDefault()?.Plan is { } sold)
                 {
                     <p>@sold.Name · @sold.Code v@(sold.Version) · @sold.Meals · @sold.Adults adult(s) · Children @sold.Ages.Length<br />
                     Deposit — @sold.Deposit<br />Cancellation — @sold.Cancellation<br />

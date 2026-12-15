@@ -39,6 +39,8 @@ public record Options(DeskQuote[] Choices,bool Incomplete);
 
 public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] plans,DateTime today)
 {
+    private decimal? fxRate;
+    private int? fxId;
     private readonly PartySlot[] party=request.Party();
     private readonly Dictionary<Guid,DeskType> catalogue=types.ToDictionary(t=>t.Id);
     private readonly Dictionary<Guid,PlanTerms> terms=plans.ToDictionary(p=>p.Id,p=>p.Terms);
@@ -75,7 +77,9 @@ public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] p
             RoomTypeNames.Display(names,t.LegacyKey),rules.GetValueOrDefault(t.Id)??OccupancyRules.Default(t),
             rates[t.LegacyKey],grouped[t.Id].ToArray())).ToArray();
         var plans=await new PlanPricing(db).Latest().Where(p=>!p.Closed).ToArrayAsync();
-        return new(input,types,plans,today);
+        var fx=await db.ExchangeRate.AsNoTracking().Where(x=>x.ExchangeRateName=="USD" && x.ExchangeRateAmount>0)
+            .OrderByDescending(x=>x.CreatedDate).ThenByDescending(x=>x.Id).FirstOrDefaultAsync();
+        return new(input,types,plans,today){fxRate=fx?.ExchangeRateAmount,fxId=fx?.Id};
     }
 
     private DeskOffer Price(DeskLine line,DeskType type,DeskUnit unit,Guid id)
@@ -120,7 +124,7 @@ public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] p
             nights=quote.Apply(nights.ToList(),request.Currency).ToArray();
         }
         var extras=line.Beds*rules.Extra.Get(request.Currency)+line.Cots*rules.Cot.Get(request.Currency);
-        var priced=nights.Select(n=>n with {RoomId=unit.Id,SoldType=type.Name,Gross=n.Gross+extras,
+        var priced=nights.Select(n=>n with {RoomId=unit.Id,LkrPerUsd=fxRate,ExchangeRateId=fxId,SoldType=type.Name,Gross=n.Gross+extras,
             Supplement=n.Supplement+extras,IncludedTax=TypePricing.IncludedTax(n.Gross+extras,n.TaxPercent)}).ToArray();
         string[] warnings=request.Preference.Length>0 && !unit.Layout.Contains(request.Preference,StringComparison.OrdinalIgnoreCase)
             ? ["Preferred bed layout unavailable"] : [];
