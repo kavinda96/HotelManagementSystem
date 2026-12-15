@@ -1,43 +1,45 @@
-﻿@model Dictionary<string, List<RazorPagesMovie.Models.Room>>
-<partial name="_PlanSummary" />
-@inject RazorPagesMovie.Data.RazorPagesMovieContext CatalogDatabase
-@{ var typeLabels = await RazorPagesMovie.Models.RoomTypeNames.Load(CatalogDatabase); }
-
-@if (ViewData["LinkedOffers"] is List<RazorPagesMovie.Services.LinkedOffer> offers && offers.Count > 0)
-{
-    <h5>Beds and exclusive stays</h5>
-    <p>Alternative ways to book these rooms. Prices cover the full stay.</p>
-    @foreach (var offer in offers)
-    {
-        <div class="col-md-6 mb-3">
-            <div class="card p-3">
-                <strong>@offer.Product.Name</strong>
-                <span>@offer.Description</span>
-                <span>USD @offer.USD.ToString("F2") / LKR @offer.LKR.ToString("F2")</span>
-            </div>
-        </div>
-    }
+@model Dictionary<string, List<RazorPagesMovie.Models.Room>>
+@using System.Globalization
+@using RazorPagesMovie.Data
+@using RazorPagesMovie.Models
+@inject RazorPagesMovieContext CatalogDatabase
+@{
+    var labels = await RoomTypeNames.Load(CatalogDatabase);
+    var offers = ViewData["LinkedOffers"] as List<RazorPagesMovie.Services.LinkedOffer> ?? [];
+    var book = StaffPolicy.Allows(CatalogDatabase.Access, "/Reserve/Create");
 }
-@foreach (var roomTypeGroup in Model)
-{
-    <h5>@(RazorPagesMovie.Models.RoomTypeNames.Display(typeLabels, roomTypeGroup.Key)) Rooms</h5> <!-- Use the mapped name -->
-    <div class="row">
-        @foreach (var room in roomTypeGroup.Value)
+<div data-av-results>
+    <partial name="_PlanSummary" />
+    @if (offers.Count > 0)
+    {
+        <p class="av-note">Beds and exclusive stays may share inventory with rooms. These are alternative ways to book.</p>
+    }
+    <div class="av-grid">
+        @foreach (var group in Model)
         {
-            <div class="col-md-3 mb-4">
-                <div class="card room-tile">
-                    <div class="card-header d-flex justify-content-between align-items-center">
-                        Room @room.RoomNo
-                        <!-- Larger checkbox next to room number -->
-                        <input type="checkbox" name="SelectedRoomIds" value="@room.Id"
-                               style="transform: scale(1.5); margin-left: 10px;" /> <!-- Increase size with scale -->
-                    </div>
-                    <div class="card-body">
-                        <p>Stay total · USD @room.QuotedUsd.ToString("F2") / LKR @room.QuotedLkr.ToString("F2")</p>
-                        <p>Beds Count: @room.BedsCount</p> <!-- Display beds count under price -->
-                    </div>
-                </div>
-            </div>
+            var label = RoomTypeNames.Display(labels, group.Key);
+            @foreach (var room in group.Value)
+            {
+                <article data-room="@room.Id" data-type="@group.Key" data-label="@label">
+                    <div><small>@label</small><h3>Room @room.RoomNo</h3><span>@room.BedsCount @(room.BedsCount == 1 ? "bed" : "beds")</span></div>
+                    <div class="av-price"><span data-money="USD">USD @room.QuotedUsd.ToString("F2", CultureInfo.InvariantCulture)</span><span data-money="LKR">LKR @room.QuotedLkr.ToString("F2", CultureInfo.InvariantCulture)</span></div>
+                    @if (book)
+                    {
+                        <a class="av-action" asp-page="/Reserve/Create" aria-label="Quick booking for room @room.RoomNo">Quick booking →</a>
+                    }
+                </article>
+            }
+        }
+        @foreach (var offer in offers)
+        {
+            <article data-linked="@offer.Product.Id" data-label="@(offer.Product.BedId != null ? "Individual bed" : "Exclusive stay")">
+                <div><small>@(offer.Product.BedId != null ? "Individual bed" : "Exclusive stay")</small><h3>@offer.Product.Name</h3><span>@offer.Description</span></div>
+                <div class="av-price"><span data-money="USD">USD @offer.USD.ToString("F2", CultureInfo.InvariantCulture)</span><span data-money="LKR">LKR @offer.LKR.ToString("F2", CultureInfo.InvariantCulture)</span></div>
+                @if (book)
+                {
+                    <a class="av-action" asp-page="/Reserve/Create" aria-label="Quick booking for @offer.Product.Name">Quick booking →</a>
+                }
+            </article>
         }
     </div>
-}
+</div>

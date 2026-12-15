@@ -33,6 +33,12 @@ function syncAgreement(){
 }
 $('agreement').onchange=syncAgreement;
 options(input(5),['USD','LKR']);
+const prefill = new URLSearchParams(location.search);
+if(prefill.get('fromAvailability')==='1' && ['USD','LKR'].includes(prefill.get('currency'))){
+ input(0).value=prefill.get('arrival');
+ input(1).value=prefill.get('departure');
+ input(5).value=prefill.get('currency');
+}
 options(input(7),config.types,'Any type');
 options(input(8),availablePlans(),'Standard');
 options(input(9),[{id:'Price',name:'Lowest total'},{id:'Property',name:'Property priority'},{id:'Nearby',name:'Nearby · same floor if known'},{id:'Fewest',name:'Fewest rooms'},{id:'Same',name:'Least type variation'},{id:'Mixed',name:'Mix types'},{id:'Family',name:'Keep children together'},{id:'Fit',name:'Least unused capacity'},{id:'Preference',name:'Bed layout match'}]);

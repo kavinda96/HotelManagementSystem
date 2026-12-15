@@ -155,19 +155,38 @@
 
         window.addEventListener('load', function(){
             const params=new URLSearchParams(location.search);
-            if(!params.has('linked') || !['USD','LKR'].includes(params.get('currency')))return;
+            const fromSearch=params.get('fromAvailability')==='1';
+            if((!params.has('linked') && !(fromSearch && params.has('room'))) || !['USD','LKR'].includes(params.get('currency')))return;
             document.getElementById('checkInDate').value=params.get('arrival');
             document.getElementById('checkOutDate').value=params.get('departure');
             document.getElementById('Reservations_GuestCount').value=params.get('adults');
             document.getElementById('Reservations_SelectedCurrency').value=params.get('currency');
-            checkAvailability(params.get('linked'));
+            if(fromSearch){
+                const details=new URLSearchParams(location.hash.slice(1));
+                const plan=document.getElementById('planId');
+                const requested=details.get('planId') || '';
+                if(plan){
+                    plan.value=requested;
+                    plan.dispatchEvent(new Event('input',{bubbles:true}));
+                    document.getElementById('ages').value=details.get('ages') || '';
+                }
+                if(requested && plan?.value!==requested){
+                    $('#availableRooms').text('The selected plan has changed. Select a current plan and check availability again.');
+                    return;
+                }
+            }
+            checkAvailability(params.get('linked'),fromSearch && params.get('room'));
         });
-        function checkAvailability(linked) {
+        let availabilityRequest;
+        function checkAvailability(linked, requestedRoom) {
+            availabilityRequest?.abort();
             var checkInDate = document.getElementById('checkInDate').value;
             var checkOutDate = document.getElementById('checkOutDate').value;
 
             if (checkInDate && checkOutDate) {
-                $.ajax({
+                const signature=()=>JSON.stringify(['checkInDate','checkOutDate','planId','ages','Reservations_GuestCount','Reservations_SelectedCurrency'].map(id=>document.getElementById(id)?.value));
+                const original=signature();
+                availabilityRequest=$.ajax({
                     url: '/Reserve/Create?handler=AvailableRooms',
                     type: 'GET',
                     data: {
@@ -178,7 +197,18 @@
                     checkOutDate: checkOutDate
                     },
                     success: function (result) {
+                        if(original!==signature())return;
                         $('#availableRooms').html(result);
+                        if(requestedRoom && !linked){
+                            const box=Array.from(document.querySelectorAll('#availableRooms [name="SelectedRoomIds"]')).find(el=>el.value===requestedRoom);
+                            if(box && !box.disabled){
+                                if(!box.checked)box.click();
+                                box.scrollIntoView({block:'center'});
+                            }else{
+                                $('#availableRooms').prepend($('<p class="alert alert-warning">').text('The requested room is no longer available. Review the alternatives.'));
+                                document.getElementById('availableRooms').scrollIntoView();
+                            }
+                        }
                         if(linked){
                             const offer=Array.from(document.querySelectorAll('[name=linkedOffer]')).find(r=>r.value===linked);
                             if(offer)offer.click();
@@ -186,8 +216,8 @@
                             document.getElementById('availableRooms').scrollIntoView();
                         }
                     },
-                    error: function () {
-                        alert("Error fetching available rooms.");
+                    error: function (_,status) {
+                        if(status!=='abort')$('#availableRooms').text('Unable to check availability. Try again.');
                     }
                 });
             } else {
