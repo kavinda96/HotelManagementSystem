@@ -680,6 +680,22 @@ public sealed class PropertyReservationScopeTests
                         """).ToListAsync();
                     Assert.Equal(2,lineIds.Count);
                     Assert.Single(lineIds.Distinct());
+                    Assert.Equal(0,await db.Database.SqlQuery<int>($"""
+                        SELECT COUNT(*) AS [Value] FROM dbo.ReservationLines
+                        WHERE TenantId={other.TenantId} AND HotelId={other.Id} AND ReservationId={stay.Id}
+                        """).SingleAsync());
+                    var wrongRoom = await Assert.ThrowsAsync<SqlException>(() =>
+                        db.Database.ExecuteSqlInterpolatedAsync($"""
+                            INSERT dbo.ReservationLineAssignments(TenantId,HotelId,ReservationId,RevisionId,LineId,RoomId)
+                            VALUES({first.TenantId},{first.Id},{stay.Id},{revision.Id},{lineIds[0]},{otherRoom.Id})
+                            """));
+                    Assert.Equal(547,wrongRoom.Number);
+                    var duplicate = await Assert.ThrowsAsync<SqlException>(() =>
+                        db.Database.ExecuteSqlInterpolatedAsync($"""
+                            INSERT dbo.ReservationGuestNights(TenantId,HotelId,ReservationId,RevisionId,LineId,ServiceDate,Slot)
+                            VALUES({first.TenantId},{first.Id},{stay.Id},{revision.Id},{lineIds[0]},{date},1)
+                            """));
+                    Assert.Equal(2627,duplicate.Number);
                     Assert.Equal(50m,(await new StayBook(db).ForStay(stay,[moved])).Single().Gross);
                 });
                 database.UserClaims.Remove(grant);
