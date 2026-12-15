@@ -501,7 +501,7 @@ public sealed class PropertyReservationScopeTests
                     var pricing = new PlanPricing(db);
                     Assert.Empty(await pricing.Latest().ToListAsync());
                     Assert.Null(await pricing.Resolve(foreignPlan.Id.ToString(), 1, null, start, start.AddDays(1)));
-                    var local = new RatePlan { Code = "FLEX", Version = 1, Rules = "{}" };
+                    var local = new RatePlan { Code = "FLEX", Version = 1, Rules = "{\"PartnerOnly\":true}" };
                     db.RatePlans.Add(local);
                     await db.SaveChangesAsync();
                     Assert.Equal(local.Id, (await pricing.Latest().SingleAsync()).Id);
@@ -515,8 +515,15 @@ public sealed class PropertyReservationScopeTests
                     Assert.True(await trade.Publish(company.Id,local.Id,"TEST",start,start.AddDays(3),10));
                     var terms=await trade.Current().SingleAsync();
                     Assert.Equal(1.01m,terms.Fee(10.05m));
+                    var partnerRequest=new DeskRequest(start,start.AddDays(2),1,[],0,"USD",[],Plan:local.Id,
+                        Source:company.Id,Reference:"REF10",AgreementId:terms.Id);
+                    Assert.Null(await pricing.Resolve(local.Id.ToString(),1,null,start,start.AddDays(2)));
+                    await DeskSearch.Load(db,partnerRequest);
+                    await Assert.ThrowsAsync<PricingUnavailable>(()=>DeskSearch.Load(db,partnerRequest with {AgreementId=null}));
+                    await Assert.ThrowsAsync<PricingUnavailable>(()=>DeskSearch.Load(db,partnerRequest with {Source=null,Reference=""}));
                     Assert.True(await trade.Retire(terms.Id));
                     Assert.False(await trade.Retire(terms.Id));
+                    await Assert.ThrowsAsync<PricingUnavailable>(()=>DeskSearch.Load(db,partnerRequest));
                     local.Closed = true;
                     await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync());
                     db.Entry(local).State = EntityState.Detached;

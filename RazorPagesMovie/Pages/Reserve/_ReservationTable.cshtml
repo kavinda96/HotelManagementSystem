@@ -121,7 +121,12 @@
                             }
                         </td>
                         <td>
-                            <a asp-page="/Billing/Index" asp-route-id="@item.Id" class="btn btn-info btn-sm">Billing</a>
+                            @if(RazorPagesMovie.Data.StaffPolicy.Allows(PropertyDb.Access,"/Billing/Index")){
+                                @if(item.Status==0 || item.Status==1){
+                                    <a asp-page="/Billing/Index" asp-route-id="@item.Id" asp-fragment="@(item.Status==0?"checkinBtn":"checkOutBtn")" class="btn btn-outline-primary btn-sm">@(item.Status==0?"Check in":"Check out")</a>
+                                }
+                                <a asp-page="/Billing/Index" asp-route-id="@item.Id" class="btn btn-info btn-sm">Billing</a>
+                            }
                         </td>
                     </tr>
                 }

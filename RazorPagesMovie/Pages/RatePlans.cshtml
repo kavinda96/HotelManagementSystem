@@ -17,7 +17,7 @@
 {
     <div class="d-flex flex-wrap justify-content-between border-bottom py-2">
         <strong>@p.Terms.Name · @p.Code v@(p.Version)</strong>
-        <span>@(p.Terms.Types.Length == 0 ? "Associate types before selling · " : "")@p.Terms.Meals · @(p.Closed ? "Closed" : "Published")</span>
+        <span>@(p.Terms.Types.Length == 0 ? "Associate types before selling · " : "")@p.Terms.Meals · @(p.Terms.PartnerOnly?"Partner exclusive":"Public") · @(p.Closed ? "Closed" : "Published")</span>
         <a asp-page="/RatePlans" asp-route-revise="@p.Id">Revise @p.Code</a>
     </div>
 }
@@ -25,6 +25,10 @@
     <h2 class="h5">@(Model.Version == 0 ? "New plan" : $"Revise {Model.Code}")</h2>
     <div asp-validation-summary="All" role="alert" class="text-danger"></div>
     <input type="hidden" asp-for="Version" />
+    <div class="border rounded p-3 mb-3">
+        <label><input asp-for="Terms.PartnerOnly" /> Partner-exclusive rate</label>
+        <p class="small mb-0">Only sell through an active trade agreement for this version. After publishing, link it under Sales &amp; partners.</p>
+    </div>
     <fieldset class="mb-3"><legend class="h5">Eligible accommodation types</legend>
         @foreach (var type in Model.Types)
         {

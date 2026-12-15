@@ -110,6 +110,10 @@ public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] p
                 !plans.Any(p=>p.Id==contract.PlanId) || string.IsNullOrWhiteSpace(input.Reference))
                 throw new PricingUnavailable("Review agreement, source, reference, stay dates and published plan.");
         }
+        plans=plans.Where(p=>!p.Terms.PartnerOnly || contract?.PlanId==p.Id).ToArray();
+        if(input.Plan.HasValue && !plans.Any(p=>p.Id==input.Plan.Value) ||
+            input.Lines.Any(l=>l.Plan.HasValue && !plans.Any(p=>p.Id==l.Plan.Value)))
+            throw new PricingUnavailable("Choose an eligible published plan and matching agreement.");
         return new(input,types,plans,today){agreement=contract,fxRate=fx?.ExchangeRateAmount,fxId=fx?.Id};
     }
 

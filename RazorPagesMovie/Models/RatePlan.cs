@@ -19,6 +19,7 @@ public sealed class RatePlan
 
 public sealed class PlanTerms
 {
+    public bool PartnerOnly { get; set; }
     [Required, MaxLength(80)] public string Name { get; set; } = "";
     [Required, MaxLength(120)] public string Meals { get; set; } = "";
     [Required, MaxLength(400)] public string Cancellation { get; set; } = "";

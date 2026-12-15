@@ -18,14 +18,23 @@ function options(el,items,first){
 options($('preferred'),config.units,'Any');
 options($('source'),config.sources,'Direct');
 $('source').onchange=()=>{$('reference').disabled=!$('source').value;$('reference').value='';
- options($('agreement'),config.agreements.filter(a=>a.source===+$('source').value),'None');};
-$('agreement').onchange=()=>{
- const a=config.agreements.find(x=>x.id===$('agreement').value);
+ options($('agreement'),config.agreements.filter(a=>a.source===+$('source').value),'None');syncAgreement();};
+function agreement(){return config.agreements.find(a=>a.id===$('agreement').value);}
+function availablePlans(){
+ const a=agreement();
+ return config.plans.filter(p=>a?p.id===a.plan:!p.restricted);
+}
+function syncAgreement(){
+ const a=agreement();
+ options(input(8),availablePlans(),a?null:'Standard');
+ for(const el of [$('allPlans'),$('meal'),input(8)])el.disabled=!!a;
  if(a){input(8).value=a.plan;$('allPlans').checked=false;$('meal').value='';}
-};
+ for(const box of $('lines').querySelectorAll('fieldset'))box.updatePlan?.();
+}
+$('agreement').onchange=syncAgreement;
 options(input(5),['USD','LKR']);
 options(input(7),config.types,'Any type');
-options(input(8),config.plans,'Standard');
+options(input(8),availablePlans(),'Standard');
 options(input(9),[{id:'Price',name:'Lowest total'},{id:'Property',name:'Property priority'},{id:'Nearby',name:'Nearby · same floor if known'},{id:'Fewest',name:'Fewest rooms'},{id:'Same',name:'Least type variation'},{id:'Mixed',name:'Mix types'},{id:'Family',name:'Keep children together'},{id:'Fit',name:'Least unused capacity'},{id:'Preference',name:'Bed layout match'}]);
 async function post(op,data,done){
  if(busy)return;
@@ -71,7 +80,11 @@ function add(line={}){
  if(line.type||value(7))type.value=line.type||value(7);
  function refresh(){
   options(room,config.units.filter(u=>u.type===type.value),'By type');
-  options(plan,config.plans.filter(p=>p.types.includes(type.value)),'Standard');
+  box.updatePlan=()=>{
+   options(plan,availablePlans().filter(p=>p.types.includes(type.value)),agreement()?null:'Standard');
+   plan.disabled=!!agreement();
+  };
+  box.updatePlan();
  }
  const capacity=node(box,'p','','mt-2 mb-0');
  function describe(){

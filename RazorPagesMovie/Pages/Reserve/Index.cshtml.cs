@@ -39,7 +39,7 @@ namespace RazorPagesMovie.Pages.Reserve
         [BindProperty(SupportsGet = true)]
         public DateTime? EndDate { get; set; }
 
-        public async Task OnGetAsync(DateTime? startDate, DateTime? endDate, int pageIndex = 1, bool showUpcoming = false, bool showFinalized = false, bool showTPB = false, bool showActive = false, string customerName = null, string roomNo = null, string bookingRef = null)
+        public async Task OnGetAsync(DateTime? startDate, DateTime? endDate, int pageIndex = 1, bool showUpcoming = false, bool showFinalized = false, bool showTPB = false, bool showActive = false, string customerName = null, string roomNo = null, string bookingRef = null, bool arrivals=false, bool departures=false, bool inHouse=false)
         {
             CurrentPage = pageIndex;
             StartDate = startDate;
@@ -73,6 +73,22 @@ namespace RazorPagesMovie.Pages.Reserve
                 PageTitle = "Active Reservations";
             }
 
+            var businessDay=ReservationBookingGuard.HotelToday(_context);
+            if(arrivals)
+            {
+                PageTitle="Today's arrivals";
+                query=query.Where(r=>r.status==ReservationLifecycle.Booked && r.CheckInDate.Date==businessDay);
+            }
+            else if(departures)
+            {
+                PageTitle="Today's departures";
+                query=query.Where(r=>r.status==ReservationLifecycle.CheckedIn && r.ExpectedCheckOutDate.Date==businessDay);
+            }
+            else if(inHouse)
+            {
+                PageTitle="In-house guests";
+                query=query.Where(r=>r.status==ReservationLifecycle.CheckedIn);
+            }
             // Apply date range filter
             if (startDate.HasValue)
             {

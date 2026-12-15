@@ -32,18 +32,21 @@ test('hotel clock, branding and admin links follow the active property', async (
 
   const desktop = page.getByRole('navigation', { name: 'Main navigation' });
   await expect(desktop.getByRole('link', { name: 'Rooms', exact: true })).toHaveCount(0);
-  await desktop.getByRole('link', { name: 'Accommodation', exact: true }).click();
+  await desktop.locator('[data-section="Accommodation"] summary').click();
+  await desktop.getByRole('link', {name:'Overview'}).click();
   await expect(page.locator('body')).toContainText('VISIBLE-101');
   await expect(page.locator('body')).not.toContainText('HIDDEN-202');
+  await desktop.locator('[data-section="Food & beverage"] summary').click();
   await desktop.getByRole('link', { name: 'Beverages' }).click();
   await expect(page.getByRole('heading', { name: 'Beverages' })).toBeVisible();
-  await expect(desktop.getByRole('link', { name: 'Property Settings' })).toBeVisible();
+  await desktop.locator('[data-section="Settings"] summary').click();
+  await expect(desktop.getByRole('link', { name: 'Property settings' })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Toggle navigation' }).click();
   const mobile = page.getByRole('navigation', { name: 'Mobile navigation' });
   await expect(mobile.getByRole('link', { name: 'Beverages' })).toBeVisible();
   await expect(mobile.getByRole('link', {name:'Rooms', exact:true})).toHaveCount(0);
-  await mobile.getByRole('link', { name: 'Property Settings' }).click();
+  await mobile.getByRole('link', { name: 'Property settings' }).click();
   const name = page.locator('input[name=value]');
   await expect(name).toHaveValue('First hotel');
   await name.fill('Updated hotel');
@@ -559,6 +562,7 @@ test('recheck a suggested linked group and exclude sold components',async({page}
 test('manager reviews scheduled room nights by property date', async({page})=>{
   await login(page);
   await page.goto('/Reserve');
+  await page.locator('nav[aria-label="Main navigation"] [data-section="Reports"] summary').click();
   await page.getByRole('link',{name:'Daily reconciliation'}).click();
   await page.locator('#BusinessDate').fill(new Date(Date.now()+24*86400000).toISOString().slice(0,10));
   await page.getByRole('button',{name:'Review day'}).click();
@@ -585,6 +589,7 @@ test('cancel one Standard room while preserving the remaining price',async({page
 test('property guest directory confirms potential duplicates before saving',async({page})=>{
   await login(page);
   await page.goto('/Reserve');
+  await page.locator('nav[aria-label="Main navigation"] [data-section="Guests"] summary').click();
   await page.getByRole('link',{name:'Guest directory'}).click();
   await page.locator('[name="fullName"]').fill('Visitor Example');
   await page.getByRole('button',{name:'Save profile'}).click();

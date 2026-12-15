@@ -57,6 +57,8 @@ public sealed class PlanPricing(RazorPagesMovieContext db)
             return null;
         }
         if (plan == null) return Reject("Plan closed or superseded. Select the current published version.");
+        if (plan.Terms.PartnerOnly && (includeUnits || !db.CanManageProperty))
+            return Reject("Select an eligible trade agreement in the reservation builder.");
         var zone = db.HotelTimeZoneId;
         var today = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, zone).Date;
         var rules = plan.Terms;

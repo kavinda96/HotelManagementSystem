@@ -19,14 +19,16 @@ public class BuilderModel(RazorPagesMovieContext db):PageModel
         var names=await RoomTypeNames.Load(db);
         var types=await db.AccommodationTypes.Where(t=>!t.Retired).OrderBy(t=>t.Code).ToListAsync();
         var plans=await new PlanPricing(db).Latest().Where(p=>!p.Closed).ToListAsync();
+        var agreements=await new TradeTerms(db).Current().ToListAsync();
+        agreements.RemoveAll(a=>!plans.Any(p=>p.Id==a.PlanId) || a.Ends<=ReservationBookingGuard.HotelToday(db));
         DataJson=JsonSerializer.Serialize(new {
             types=types.Select(t=>new {id=t.Id,name=RoomTypeNames.Display(names,t.LegacyKey),adults=t.Adults,children=t.Children}),
             units=await db.AccommodationUnits.Where(u=>!u.Retired).OrderBy(u=>u.Number)
                 .Select(u=>new {type=u.TypeId,id=u.RoomId,name=u.Number}).ToArrayAsync(),
-            plans=plans.Select(p=>new {id=p.Id,name=p.Code+" · "+p.Terms.Name,types=p.Terms.Types}),
+            plans=plans.Where(p=>!p.Terms.PartnerOnly || agreements.Any(a=>a.PlanId==p.Id)).Select(p=>new {restricted=p.Terms.PartnerOnly,id=p.Id,name=p.Code+" · "+p.Terms.Name,types=p.Terms.Types}),
             sources=await db.ThirdPartyHandlers.AsNoTracking().OrderBy(h=>h.CompanyName)
                 .Select(h=>new{id=h.Id,name=h.CompanyName}).ToArrayAsync(),
-            agreements=await new TradeTerms(db).Current().Select(a=>new{id=a.Id,name=a.Code,source=a.HandlerId,plan=a.PlanId}).ToListAsync(),
+            agreements=agreements.Select(a=>new{id=a.Id,name=a.Code,source=a.HandlerId,plan=a.PlanId}),
             manager=db.CanManageProperty
         });
     }

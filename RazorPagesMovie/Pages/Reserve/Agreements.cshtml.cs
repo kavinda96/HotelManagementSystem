@@ -14,6 +14,15 @@ public sealed class AgreementsModel(RazorPagesMovieContext db):PageModel
     public Dictionary<int,string> Sources {get;set;}=[];
     public Dictionary<Guid,string> Plans {get;set;}=[];
     public List<Agreement> Terms {get;set;}=[];
+    public record Sample(string Name,List<Night> Nights,string? Problem);
+    public List<Sample> Samples {get;}=[];
+    public Agreement? Selected {get;private set;}
+    [BindProperty(SupportsGet=true)] public Guid? Preview {get;set;}
+    [BindProperty(SupportsGet=true)] public DateTime? Arrival {get;set;}
+    [BindProperty(SupportsGet=true)] public DateTime? Departure {get;set;}
+    [BindProperty(SupportsGet=true)] public int Guests {get;set;}=2;
+    [BindProperty(SupportsGet=true)] public string? Ages {get;set;}
+    [BindProperty(SupportsGet=true)] public string Currency {get;set;}="USD";
     public record Evidence(int ReservationId,string Document,bool Active);
     public List<(int Stay,DeskQuote Quote,bool Active)> Bookings {get;}=[];
     [TempData] public string? Notice {get;set;}
@@ -24,6 +33,36 @@ public sealed class AgreementsModel(RazorPagesMovieContext db):PageModel
         Sources=await db.ThirdPartyHandlers.ToDictionaryAsync(x=>x.Id,x=>x.CompanyName??"");
         Plans=await new PlanPricing(db).Latest().Where(x=>!x.Closed).ToDictionaryAsync(x=>x.Id,x=>x.Code);
         Terms=await new TradeTerms(db).Current().OrderBy(x=>x.Code).ToListAsync();
+        if(Preview.HasValue)
+        {
+            Selected=Terms.SingleOrDefault(a=>a.Id==Preview);
+            if(Selected==null) return NotFound();
+            var today=ReservationBookingGuard.HotelToday(db);
+            Arrival??=Selected.Starts>today?Selected.Starts:today;
+            Departure??=Arrival.Value.Date<DateTime.MaxValue.Date?Arrival.Value.AddDays(1):Arrival.Value;
+            var plan=await new PlanPricing(db).Latest().SingleOrDefaultAsync(x=>x.Id==Selected.PlanId && !x.Closed);
+            if(plan==null) ModelState.AddModelError("","Plan closed or superseded. Publish a new agreement.");
+            else if(!ModelState.IsValid || Arrival<Selected.Starts || Arrival<today || Departure>Selected.Ends ||
+                Departure<=Arrival || Guests is <1 or >10 || Currency is not ("USD" or "LKR"))
+                ModelState.AddModelError("","Check guest count, currency and dates within the agreement.");
+            else
+            {
+                var names=await RoomTypeNames.Load(db);
+                var ids=plan.Terms.Types;
+                var pricing=new TypePricing(db);
+                foreach(var type in await db.AccommodationTypes.AsNoTracking().Where(x=>!x.Retired && ids.Contains(x.Id)).OrderBy(x=>x.Code).ToListAsync())
+                {
+                    var name=RoomTypeNames.Display(names,type.LegacyKey);
+                    try
+                    {
+                        var nights=await pricing.QuoteType(type.LegacyKey,Arrival.Value,Departure.Value,Currency,plan.Id.ToString(),Guests,Ages);
+                        Samples.Add(new(name,nights,null));
+                    }
+                    catch(PricingUnavailable ex){Samples.Add(new(name,[],ex.Message));}
+                }
+                if(Samples.Count==0) ModelState.AddModelError("","No active accommodation types are eligible.");
+            }
+        }
         var rows=await db.Database.SqlQuery<Evidence>($"""
             SELECT TOP(100) q.ReservationId,q.Document,CONVERT(bit,CASE WHEN r.validity=1 THEN 1 ELSE 0 END) AS Active
             FROM dbo.DeskQuotes q JOIN dbo.Reservations r ON q.TenantId=r.TenantId AND q.HotelId=r.HotelId AND q.ReservationId=r.Id
