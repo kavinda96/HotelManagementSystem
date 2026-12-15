@@ -30,6 +30,7 @@ else
     <div class="folio" data-folio data-id="@stay.Id" data-currency="@currency" data-state="@stay.status"
          data-page="@Url.Page("./Index",new {id=stay.Id})" data-finalize="@Url.Page("./Index","BillFinalized")">
         @Html.AntiForgeryToken()
+        <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
         @if (TempData["ReservationError"] is string error) {
             <div class="alert alert-danger" role="alert">@error</div>
         }
@@ -73,6 +74,7 @@ else
                         <div>Expected departure<strong>@stay.ExpectedCheckOutDate.ToString("ddd, d MMM yyyy")</strong></div>
                     </div>
                     <dl>
+                        @if (stay.status >= 2 && stay.RealCheckOutDate != default) { <dt>Checked out</dt><dd>@stay.RealCheckOutDate.ToString("d MMM yyyy")</dd> }
                         <dt>Rooms</dt><dd>@stay.SelectedRoomsNos</dd>
                         <dt>Source</dt><dd>@(stay.IsThirdPartyBooking ? ViewData["ThirdPartyHandlerName"] : "Direct") @stay.BookingReference</dd>
                         <dt>Discount</dt><dd>@stay.DiscountRate.ToString("0.##")%</dd>
@@ -212,10 +214,11 @@ else
                 @if (Model.BookingValue.HasValue) {
                     <div class="fo-value">Booking value <strong>@currency @Model.BookingValue.Value.ToString("N2")</strong></div>
                 }
+                @if (!Model.BookingValue.HasValue && !final) { <p>Booking value unavailable</p> }
                 @if (stay.IsThirdPartyBooking) {
                     <p class="fo-info">Agency booking. Room charges are excluded from the guest folio.</p>
                 } else if (stay.status < 2) {
-                    <p class="fo-info">Room charges and discounts post at checkout. Booking value is shown separately.</p>
+                    <p class="fo-info">Room charges and discounts post at checkout.</p>
                 }
                 <dl>
                     <dt>Room charges</dt><dd>@((room - stay.DiscountedPrice).ToString("N2"))</dd>

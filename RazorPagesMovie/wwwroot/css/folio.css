@@ -84,3 +84,5 @@
     .fo-paper tr,.fo-paper [data-invoice-terms] { break-inside:avoid; }
     .fo-paper tfoot { display:table-row-group; }
 }
+.fo-note { padding:1rem 0; border-top:1px solid var(--edge); }
+.fo-note p { white-space:pre-wrap; margin:.4rem 0 0; }

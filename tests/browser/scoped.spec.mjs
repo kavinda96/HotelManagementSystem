@@ -117,6 +117,12 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await expect(page.locator('main')).toContainText('Inspected');
   await page.goto(billingUrl);
   await expect(page.locator('main')).toContainText('USD 11.00 gross');
+  const sections = page.getByRole('navigation', { name: 'Reservation sections' });
+  await expect(page.locator('#overview')).toBeVisible();
+  await expect(page.locator('.fo-value')).toContainText('USD 11.00');
+  await sections.getByText('History', { exact: true }).click();
+  await expect(page.locator('#history')).toBeVisible();
+  await sections.getByText('Overview', { exact: true }).click();
   await page.locator('#checkinBtn').click();
   await page.getByRole('button', { name: 'Yes, proceed!', exact: true }).click();
   await expect(page.locator('main')).toContainText('Arrival is booked for');
@@ -130,6 +136,12 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await approve.click();
   await expect(page.locator('#invoiceTable')).toContainText('Manager early arrival');
   await expect(approve).toHaveCount(0);
+  await sections.getByText('Folio', { exact: true }).click();
+  await page.locator('[data-bs-target="#foodDrawer"]').click();
+  await expect(page.locator('#foodDrawer')).toBeVisible();
+  await page.locator('#foodDrawer .btn-close').click();
+  await expect(page.locator('#foodDrawer')).toBeHidden();
+  await expect(page.locator('#loadingOverlay')).toBeHidden();
   await page.locator('#checkOutBtn').click();
   await page.getByRole('button', { name: 'Yes, proceed!', exact: true }).click();
   await expect(page.locator('#invoiceTable')).toContainText('Checkout:Charges for 4 days stay');
@@ -153,6 +165,11 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await expect(page.locator('#finalizeBillBtn')).toBeDisabled();
   await expect(page.locator('#invoiceTable tr').filter({ hasText: 'Checkout:Charges for' })).toHaveCount(1);
   await expect(page.locator('#invoiceTable tr').filter({ hasText: 'Grand Total' })).toContainText('14.00');
+  await sections.getByText('Invoice', { exact: true }).click();
+  await expect(page.locator('#invoice')).toBeVisible();
+  await expect(page.locator('[data-invoice-lines] tfoot')).toContainText('14.00');
+  await expect(page.locator('#invoice')).not.toContainText('Manager early arrival');
+  await expect(page.locator('#invoice form, #sendBillButton, #foodDrawer')).toHaveCount(0);
   expect(attempts).toBe(1);
 });
 
