@@ -368,6 +368,9 @@ public sealed class PropertyReservationScopeTests
                 Assert.Equal(first.Id, await db.ReservationNotes.Select(row => EF.Property<Guid?>(row, "HotelId")).SingleAsync());
                 Assert.IsType<PageResult>(await billPage.OnGetAsync(ownId));
                 Assert.Equal(25m, Assert.Single(billPage.BillingTransactions).ItemPrice);
+                Assert.Equal(50m, billPage.PostedTotal);
+                Assert.Equal(50m, billPage.FolioTotal);
+                if (legacySchema) Assert.False(billPage.CanViewGuestProfiles);
                 var catalog = System.Text.Json.JsonSerializer.Serialize((await billPage.OnGetFoodItems("property dish", "LKR")).Value);
                 Assert.Contains("First property dish", catalog);
                 Assert.DoesNotContain("Other property dish", catalog);

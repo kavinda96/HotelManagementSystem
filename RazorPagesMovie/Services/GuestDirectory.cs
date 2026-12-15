@@ -37,6 +37,14 @@ public sealed class GuestDirectory(RazorPagesMovieContext db)
         return Cards().Where(x=>x.FullName.Contains(term) || x.Contact.Contains(term))
             .OrderBy(x=>x.FullName).ThenBy(x=>x.Id).Take(25).ToListAsync();
     }
+    // Older property databases can serve folios before guest registration is installed.
+    public async Task<bool> SupportsRegistration() =>
+        await db.Database.SqlQuery<int>($"""
+            SELECT CASE WHEN OBJECT_ID(N'dbo.GuestRegistration', N'U') IS NOT NULL
+                         AND OBJECT_ID(N'dbo.GuestCards', N'U') IS NOT NULL
+                   THEN 1 ELSE 0 END AS [Value]
+            """).SingleAsync() == 1;
+
     public sealed record RegisteredGuest(int Slot, string Name);
     public Task<List<RegisteredGuest>> ForReservation(int reservationId) =>
         (from registration in Registrations()

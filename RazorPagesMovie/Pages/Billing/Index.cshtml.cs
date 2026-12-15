@@ -66,6 +66,7 @@ namespace RazorPagesMovie.Pages.Billing
         public List<StayRevision> History { get; set; } = [];
         public int ExtraNights { get; private set; }
         public decimal ExtraRoomCharge { get; private set; }
+        public bool CanViewGuestProfiles { get; private set; }
         public List<GuestDirectory.RegisteredGuest> RegisteredGuests { get; private set; } = [];
         public decimal? BookingValue { get; private set; }
         public List<Bill> PostedLines { get; private set; } = [];
@@ -118,9 +119,12 @@ namespace RazorPagesMovie.Pages.Billing
                     }
                 }
 
-                // Get the invoice number
-                if (_context.RequiresPropertyScope && RazorPagesMovie.Data.StaffPolicy.Allows(_context.Access, "/Reserve/Guests"))
-                    RegisteredGuests = await new GuestDirectory(_context).ForReservation(Reservation.Id);
+                var directory = new GuestDirectory(_context);
+                CanViewGuestProfiles = _context.RequiresPropertyScope &&
+                    RazorPagesMovie.Data.StaffPolicy.Allows(_context.Access, "/Reserve/Guests") &&
+                    await directory.SupportsRegistration();
+                if (CanViewGuestProfiles)
+                    RegisteredGuests = await directory.ForReservation(Reservation.Id);
 
                 var row = new ReservationViewModel
                 {

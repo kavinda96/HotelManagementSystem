@@ -171,7 +171,7 @@ else
                         <dt>Party size</dt><dd>@stay.GuestCount</dd>
                     </dl>
                     <details><summary>Document and address</summary><dl><dt>Document</dt><dd>@stay.NIN</dd><dt>Address</dt><dd>@stay.Address</dd></dl></details>
-                    @if (Db.RequiresPropertyScope && StaffPolicy.Allows(Db.Access,"/Reserve/Guests")) {
+                    @if (Model.CanViewGuestProfiles) {
                         <h3>Registered guests</h3>
                         @if (!Model.RegisteredGuests.Any()) { <p>No linked profiles.</p> }
                         @foreach (var person in Model.RegisteredGuests) {
