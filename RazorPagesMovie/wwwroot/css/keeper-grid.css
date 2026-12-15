@@ -35,8 +35,35 @@
 .kg td summary { list-style:none; padding:.25rem .45rem; background:#eef3f7; border-radius:.4rem; }
 .kg td details[open],.kg td details a { display:block; }
 .kg .delete-button { color:#ac2836; }
-.kg dialog { margin:0 0 0 auto; width:min(26rem,100%); height:100%; max-height:100%; border:0; padding:1.5rem; color:inherit; overflow-wrap:anywhere; }
-.kg dialog form { text-align:right; }
+.kg dialog {
+    margin:0 0 0 auto; width:min(31rem,100%); height:100%; max-height:100%; max-width:100%;
+    border:0; padding:0; color:inherit; overflow-wrap:anywhere; overscroll-behavior:contain;
+    box-shadow:-12px 0 50px #102c4626;
+}
+.kg-bar,.kg-actions {
+    display:flex; align-items:center; gap:.7rem; position:sticky; background:white;
+    padding:1rem 1.3rem; z-index:1; flex-wrap:wrap;
+}
+.kg-bar { top:0; justify-content:space-between; border-bottom:1px solid var(--line); }
+.kg-bar button span { font-size:1.2em; margin-left:.3rem; }
+.kg [data-detail] { padding:1.4rem 1.3rem 0; font-size:.94rem; }
+.kg-lead { color:#526779; }
+.kg-lead .kg-badge { margin-right:.45rem; }
+.kg-lead h2 { font-size:1.65rem; font-weight:700; color:#16354a; margin:.8rem 0 .25rem; }
+.kg-stay { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); padding:1rem; border-radius:.85rem; background:#edf6f8; color:#396271; font-size:.85rem; gap:.6rem; }
+.kg-stay strong { display:block; margin-top:.25rem; color:#153f51; font-size:1rem; }
+.kg dialog h3 { margin:1.6rem 0 .8rem; font-size:1.05rem; font-weight:700; }
+.kg-rooms { display:flex; flex-wrap:wrap; gap:.45rem; }
+.kg-rooms span { background:#f5f8fc; border:1px solid var(--line); border-radius:.5rem; padding:.4rem .65rem; }
+.kg dialog dl { display:grid; grid-template-columns:30% 1fr; gap:.65rem; margin:.9rem 0 1.25rem; }
+.kg dialog dt { font-weight:400; color:#526779; }
+.kg dialog dd { margin:0; font-weight:500; }
+.kg dialog details { padding:.8rem 0; border-block:1px solid var(--line); }
+.kg dialog summary { color:#125e88; }
+.kg-actions { bottom:0; margin:0 -1.3rem; justify-content:flex-end; border-top:1px solid var(--line); }
+.kg-actions a { padding:.6rem .9rem; border-radius:.55rem; background:#edf6f8; }
+.kg-actions a:last-child { color:white; background:#135a77; }
+@media(max-height:28rem) { .kg-actions { position:static; } }
 .kg dialog::backdrop { background:#102c4670; }
 .kg [hidden] { display:none!important; }
 @container (max-width: 56rem) {

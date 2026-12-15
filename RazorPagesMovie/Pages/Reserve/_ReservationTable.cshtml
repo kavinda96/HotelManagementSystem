@@ -1,6 +1,7 @@
 @inject RazorPagesMovie.Data.RazorPagesMovieContext Db
 @model RazorPagesMovie.Pages.Reserve.IndexModel
 @{
+    string DisplayValue(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
     bool Can(string path) => RazorPagesMovie.Data.StaffPolicy.Allows(Db.Access,path);
     string Link(int index, string? order=null)
     {
@@ -38,17 +39,53 @@
             <button type="button" data-open>@item.CustomerName</button>
             <small>#@item.Id · @source @item.BookingReference</small>
             <template>
-                <h2>@item.CustomerName</h2>
-                <p>Reservation #@item.Id · @status</p>
+                <section class="kg-lead" data-status="@item.Status">
+                    <span class="kg-badge">@status</span>
+                    <span>Reservation #@item.Id</span>
+                    <h2>@item.CustomerName</h2>
+                    <p>@item.GuestCount @(item.GuestCount==1?"guest":"guests") · @nights @(nights==1?"night":"nights")</p>
+                </section>
+                <section class="kg-stay">
+                    <div>Check-in<strong>@item.CheckInDate.ToString("d MMM yyyy")</strong></div>
+                    <div>Expected checkout<strong>@item.ExpectedCheckOutDate.ToString("d MMM yyyy")</strong></div>
+                </section>
+                <h3>Rooms</h3>
+                <div class="kg-rooms">
+                    @foreach(var room in DisplayValue(item.SelectedRoomsNos).Split(',',StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)){
+                        <span>@room</span>
+                    }
+                    @if(item.Linked){<span>Linked stay</span>}
+                </div>
+                <h3>Guest contact</h3>
                 <dl>
-                <dt>Stay</dt><dd>@item.CheckInDate.ToString("d MMM yyyy") – @item.ExpectedCheckOutDate.ToString("d MMM yyyy")</dd>
-                <dt>Rooms</dt><dd>@item.SelectedRoomsNos</dd>
-                <dt>Guests</dt><dd>@item.GuestCount</dd>
-                <dt>Source</dt><dd>@source @item.BookingReference</dd>
-                <dt>Phone</dt><dd>@item.Mobile</dd><dt>Email</dt><dd>@item.Email</dd>
-                <dt>Document</dt><dd>@item.NIN</dd><dt>Address</dt><dd>@item.Address @item.Country</dd>
-                <dt>Currency</dt><dd>@item.SelectedCurrency</dd>
+                    <dt>Phone</dt><dd>@DisplayValue(item.Mobile)</dd>
+                    <dt>Email</dt><dd>@DisplayValue(item.Email)</dd>
                 </dl>
+                <details>
+                    <summary>Document and address</summary>
+                    <dl>
+                        <dt>Document</dt><dd>@DisplayValue(item.NIN)</dd>
+                        <dt>Address</dt><dd>@DisplayValue(item.Address)</dd>
+                        <dt>Country</dt><dd>@DisplayValue(item.Country)</dd>
+                    </dl>
+                </details>
+                <h3>Booking</h3>
+                <dl>
+                    <dt>Source</dt><dd>@source</dd>
+                    <dt>Reference</dt><dd>@DisplayValue(item.BookingReference)</dd>
+                    <dt>Created</dt><dd>@item.CreatedDate.ToString("d MMM yyyy")</dd>
+                    <dt>Currency</dt><dd>@DisplayValue(item.SelectedCurrency)</dd>
+                </dl>
+                @if(billing || (edit && Db.RequiresPropertyScope)){
+                    <div class="kg-actions">
+                        @if(edit && Db.RequiresPropertyScope){
+                            <a asp-page="/Reserve/Edit" asp-page-handler="Move" asp-route-id="@item.Id">Move room</a>
+                        }
+                        @if(billing){
+                            <a asp-page="/Billing/Index" asp-route-id="@item.Id">View billing</a>
+                        }
+                    </div>
+                }
             </template>
         </td>
         <td data-field="Stay">@item.CheckInDate.ToString("d MMM yyyy")<small>to @item.ExpectedCheckOutDate.ToString("d MMM yyyy") · @nights @(nights==1?"night":"nights")</small></td>

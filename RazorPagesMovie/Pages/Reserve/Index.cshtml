@@ -65,6 +65,12 @@
     <div data-results>
         <partial name="_ReservationTable" model="Model"/>
     </div>
-    <dialog aria-label="Reservation details"><form method="dialog"><button>Close</button></form><div></div></dialog>
+    <dialog aria-label="Reservation details">
+        <div class="kg-bar">
+            <strong>Reservation details</strong>
+            <button type="button" data-dismiss autofocus>Close <span aria-hidden="true">×</span></button>
+        </div>
+        <div data-detail></div>
+    </dialog>
 </section>
 <script src="~/js/keeper-grid.js" asp-append-version="true" defer></script>

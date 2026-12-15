@@ -2,6 +2,11 @@ document.querySelectorAll('[data-grid]').forEach(grid => {
     const form = grid.querySelector('.kg-tools');
     const results = grid.querySelector('[data-results]');
     const dialog = grid.querySelector('dialog');
+    const detail = dialog.querySelector('[data-detail]');
+    dialog.querySelector('[data-dismiss]').addEventListener('click', () => dialog.close());
+    dialog.addEventListener('close', () => {
+        if (!dialog.open) detail.replaceChildren();
+    });
     const key = 'keeper.grid.' + grid.dataset.grid + '.' + grid.dataset.owner;
     const controls = [...form.querySelectorAll('[data-column],[data-density]')];
     function display() {
@@ -60,7 +65,9 @@ document.querySelectorAll('[data-grid]').forEach(grid => {
         if(window.getSelection()?.toString()) return;
         const template = row.querySelector('template');
         if(!template) return;
-        dialog.querySelector('div').replaceChildren(template.content.cloneNode(true));
+        detail.replaceChildren(template.content.cloneNode(true));
+        if (!event.target.closest('button')) row.querySelector('[data-open]').focus({preventScroll:true});
         dialog.showModal();
+        dialog.scrollTop = 0;
     });
 });
