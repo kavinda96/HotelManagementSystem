@@ -921,6 +921,38 @@ public sealed class PropertyReservationScopeTests
                     await desk.Execute(next.Id,"hold");
                     await desk.Execute(next.Id,"release");
                 });
+                // Independent SQL contexts, each with verified membership and a scoped desk query.
+                var sampleRooms=Enumerable.Range(1,200).Select(i=>new Room {
+                    RoomType="Wing",RoomNo=$"P{i:000}",BedsCount=2,IsAvailable=1 }).ToArray();
+                foreach(var room in sampleRooms) Stamp(room,first);
+                await database.SaveChangesAsync();
+                var wing=await database.AccommodationTypes.AsNoTracking().SingleAsync(t=>t.LegacyKey=="Wing" &&
+                    EF.Property<Guid?>(t,"HotelId")==first.Id);
+                foreach(var room in sampleRooms)
+                    Stamp(new AccommodationUnit { TypeId=wing.Id, RoomId=room.Id, Number=room.RoomNo! },first);
+                await database.SaveChangesAsync();
+                var timings=new System.Collections.Concurrent.ConcurrentBag<double>();
+                await Task.WhenAll(Enumerable.Range(0,8).Select(async clerk=>{
+                    for(int run=0;run<5;run++)
+                    {
+                        var clock=System.Diagnostics.Stopwatch.StartNew();
+                        await RequestAsync(member.Id,"/Reserve/Builder",async(db,_,_)=>{
+                            var day=dates.AddDays(65+clerk+run);
+                            var search=new DeskRequest(day,day.AddDays(3),4,[],0,"USD",[],2,wing.Id);
+                            var result=(await DeskSearch.Load(db,search)).Recommend();
+                            Assert.NotEmpty(result.Choices);
+                            Assert.All(result.Choices,x=>Assert.Equal(2,x.Lines.Select(y=>y.Physical).Distinct().Count()));
+                        });
+                        timings.Add(clock.Elapsed.TotalMilliseconds);
+                    }
+                }));
+                Assert.Equal(40,timings.Count);
+                if(Environment.GetEnvironmentVariable("RUNNER_TEMP") is string temp && Environment.GetEnvironmentVariable("GITHUB_ACTIONS")=="true")
+                {
+                    var times=timings.Order().ToArray();
+                    await File.WriteAllTextAsync(Path.Combine(temp,"keeper-search-sample.txt"),
+                        $"LocalDB 200 extra rooms, 8 workers, 40 requests, ms p50={times[19]:F1} p95={times[37]:F1} max={times[39]:F1}");
+                }
                 database.UserClaims.Remove(grant);
                 await database.SaveChangesAsync();
                 await AssertDeniedAsync(member.Id, "/PropertySettings");
