@@ -28,6 +28,10 @@ public class DeskSearchTests
         var manual=search.Build([new(twin.Id,null,null,[1,2]),new(twin.Id,1,null,[3,4])]);
         Assert.Equal(2,manual.Lines.First().Physical);
         Assert.Equal(210m,manual.Total);
+        var requested=Four() with {Lines=[new(twin.Id,2,null,[]),new(twin.Id,null,null,[])]};
+        var assigned=Assert.Single(new DeskSearch(requested,[twin],[],Day).Recommend(distribute:true).Choices);
+        Assert.Equal(2,assigned.Lines[0].Physical);
+        Assert.Equal(4,assigned.Lines.SelectMany(l=>l.Party).Distinct().Count());
         Assert.Throws<PricingUnavailable>(()=>search.Build([new(twin.Id,1,null,[1,2]),new(twin.Id,1,null,[3,4])]));
         Assert.Throws<PricingUnavailable>(()=>search.Build([new(twin.Id,null,null,[1,2,3]),new(twin.Id,null,null,[4])]));
         Assert.Throws<PricingUnavailable>(()=>search.Build([new(twin.Id,null,null,[1,2]),new(twin.Id,null,null,[2,4])]));

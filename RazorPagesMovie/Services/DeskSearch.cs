@@ -9,7 +9,7 @@ namespace RazorPagesMovie.Services;
 public record DeskLine(Guid Type,int? Room,Guid? Plan,int[] Slots,int Beds=0,int Cots=0);
 public record DeskRequest(DateTime Arrival,DateTime Departure,int Adults,int[] Ages,int Infants,
     string Currency,DeskLine[] Lines,int Quantity=0,Guid? Preferred=null,Guid? Plan=null,
-    string Rank="Price",string Access="",string Preference="",bool CommercialOnly=false)
+    string Rank="Price",string Access="",string Preference="",bool CommercialOnly=false,bool ComparePlans=false,string Meal="")
 {
     public PartySlot[] Party()
     {
@@ -17,8 +17,8 @@ public record DeskRequest(DateTime Arrival,DateTime Departure,int Adults,int[] A
             (Departure-Arrival).Days>366 || Currency is not ("USD" or "LKR") ||
             Ages==null || Ages.Any(a=>a is <0 or >17) || Adults is <1 or >100 || Infants is <0 or >100 ||
             Adults+Infants+Ages.Length>100 || Quantity<0 || Quantity>Adults || Lines==null || Lines.Length>Adults ||
-            Access?.Length>120 || Preference?.Length>120 || Access==null || Preference==null ||
-            Lines.Any(l=>l==null || l.Slots==null || l.Slots.Length==0 || l.Slots.Length>100))
+            Meal==null || Meal.Length>100 || Access?.Length>120 || Preference?.Length>120 || Access==null || Preference==null ||
+            Lines.Any(l=>l==null || l.Slots==null || l.Slots.Length>100))
             throw new PricingUnavailable("Check stay dates (1–366 nights), currency, party (1–100), ages and room count. Each room needs an adult.");
         return Enumerable.Range(1,Adults+Ages.Length+Infants).Select(i=>i<=Adults ? new PartySlot(i,"Adult",null)
             : i<=Adults+Ages.Length ? new PartySlot(i,"Child",Ages[i-Adults-1]) : new PartySlot(i,"Infant",null)).ToArray();
@@ -133,7 +133,7 @@ public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] p
 
     public DeskQuote Build(DeskLine[] lines,DeskOffer[]? protectedLines=null,Func<bool>? stop=null)
     {
-        if (lines.Length==0 || lines.SelectMany(x=>x.Slots).Any(s=>s<1 || s>party.Length))
+        if (lines.Length==0 || lines.Any(l=>l.Slots.Length==0) || lines.SelectMany(x=>x.Slots).Any(s=>s<1 || s>party.Length))
             throw new PricingUnavailable("Add rooms and select guests from the party.");
         OccupancyRules.ValidateParty(lines.SelectMany(l=>l.Slots.Select(s=>party[s-1])).ToArray(),party.Length);
         var order=Enumerable.Range(0,lines.Length).OrderByDescending(i=>lines[i].Room.HasValue).ToArray();
@@ -166,21 +166,24 @@ public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] p
     }
 
     public sealed class SearchLimit : Exception { }
-    public Options Recommend(int milliseconds=2500,int limit=10000)
+    public Options Recommend(int milliseconds=2500,int limit=10000,bool distribute=false)
     {
         var timer=Stopwatch.StartNew();
+        if (distribute && request.Lines.Length==0) throw new PricingUnavailable("Select rooms before distributing guests.");
         int nodes=0;
         bool Stop()=>nodes>=limit || timer.ElapsedMilliseconds>=milliseconds;
         var found=new Dictionary<string,DeskQuote>();
         IOrderedEnumerable<KeyValuePair<string,DeskQuote>> Ordered()=>found.OrderBy(x=>request.Rank switch
         {
             "Fewest"=>x.Value.Lines.Length,
+            "Mixed"=>-x.Value.Lines.Select(l=>l.Input.Type).Distinct().Count(),
+            "Family"=>x.Value.Lines.Count(l=>l.Party.Any(p=>p.Kind!="Adult")),
             "Same"=>x.Value.Lines.Select(l=>l.Input.Type).Distinct().Count(),
             "Fit"=>x.Value.Lines.Sum(l=>catalogue[l.Input.Type].Rules.Normal-l.Party.Length),
             "Preference"=>x.Value.Lines.Sum(l=>l.Warnings.Length),
             _=>0
         }).ThenBy(x=>x.Value.Total).ThenBy(x=>x.Key,StringComparer.Ordinal);
-        var candidates=types.Where(t=>t.Units.Length>0 && (!request.Preferred.HasValue || t.Id==request.Preferred))
+        var candidates=types.Where(t=>t.Units.Length>0 && (distribute || !request.Preferred.HasValue || t.Id==request.Preferred))
             .OrderBy(t=>t.Name,StringComparer.Ordinal).ToArray();
         var stack=new List<DeskLine>();
         var counts=new Dictionary<Guid,int>();
@@ -188,13 +191,13 @@ public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] p
         var adults=party.Where(p=>p.Kind=="Adult").ToArray();
         var kids=party.Where(p=>p.Kind!="Adult").OrderBy(p=>p.Kind).ThenBy(p=>p.AgeYears).ToArray();
         var incomplete=false;
-        string Key(DeskLine l)=>l.Type+"-"+string.Join(".",l.Slots.Select(s=>party[s-1].Kind+party[s-1].AgeYears).Order());
+        string Key(DeskLine l)=>l.Type+"-"+l.Plan+"-"+l.Room+"-"+string.Join(".",l.Slots.Select(s=>party[s-1].Kind+party[s-1].AgeYears).Order());
         void Visit(int first,int offset,int remaining,PartySlot[] children)
         {
             if (++nodes>=limit || Stop()) throw new SearchLimit();
             if (remaining==0)
             {
-                if (children.Length>0 || request.Quantity>0 && stack.Count!=request.Quantity) return;
+                if (children.Length>0 || distribute && stack.Count!=request.Lines.Length || request.Quantity>0 && stack.Count!=request.Quantity) return;
                 var signature=string.Join("|",stack.Select(Key).Order());
                 if (!seen.Add(signature)) return;
                 try
@@ -208,14 +211,20 @@ public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] p
                 catch(PricingUnavailable) { }
                 return;
             }
-            if (request.Quantity>0 && stack.Count>=request.Quantity) return;
+            if (request.Quantity>0 && stack.Count>=request.Quantity || distribute && stack.Count>=request.Lines.Length) return;
+            var template=distribute?request.Lines[stack.Count]:null;
             for (int t=first;t<candidates.Length;t++)
             {
                 var type=candidates[t];
+                if(template!=null && template.Type!=type.Id) continue;
+                Guid?[] choices=template!=null ? [template.Plan] : request.ComparePlans || request.Meal.Length>0 ?
+                    plans.Where(p=>terms[p.Id].Types.Contains(type.Id) && terms[p.Id].Meals.Contains(request.Meal,StringComparison.OrdinalIgnoreCase))
+                        .OrderBy(p=>p.Code,StringComparer.Ordinal).Select(p=>(Guid?)p.Id)
+                        .Concat(request.Meal.Length>0?Array.Empty<Guid?>():new Guid?[]{null}).ToArray() : [request.Plan];
                 var count=counts.GetValueOrDefault(type.Id);
                 if (count>=type.Units.Length) continue;
                 counts[type.Id]=count+1;
-                for (int a=Math.Min(remaining,type.Rules.Normal);a>=1;a--)
+                for (int a=Math.Min(remaining,type.Rules.Normal);a>=type.Rules.Supervision;a--)
                 {
                     var selected=new List<PartySlot>();
                     void Distribute(int start)
@@ -224,9 +233,13 @@ public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] p
                         if (remaining>a || selected.Count==children.Length)
                         {
                             var slots=adults.Skip(offset).Take(a).Concat(selected).Select(p=>p.Slot).ToArray();
-                            stack.Add(new(type.Id,null,request.Plan,slots,0,type.Rules.ShareBed?0:selected.Count(p=>p.Kind=="Infant")));
-                            Visit(t,offset+a,remaining-a,children.Except(selected).ToArray());
-                            stack.RemoveAt(stack.Count-1);
+                            foreach(var plan in choices)
+                            {
+                                stack.Add(new(type.Id,template?.Room,plan,slots,template?.Beds??0,
+                                    template?.Cots??(type.Rules.ShareBed?0:selected.Count(p=>p.Kind=="Infant"))));
+                                Visit(distribute?0:t,offset+a,remaining-a,children.Except(selected).ToArray());
+                                stack.RemoveAt(stack.Count-1);
+                            }
                         }
                         if (a+selected.Count>=type.Rules.Normal) return;
                         for(int k=start;k<children.Length;k++)

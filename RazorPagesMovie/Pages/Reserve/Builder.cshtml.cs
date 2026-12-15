@@ -42,6 +42,7 @@ public class BuilderModel(RazorPagesMovieContext db):PageModel
                 return new JsonResult(new {saved=true});
             }
             object result=operation switch {
+                "distribute" => (await DeskSearch.Load(db,c.Request??throw new JsonException())).Recommend(distribute:true),
                 "recommend" => (await DeskSearch.Load(db,c.Request??throw new JsonException())).Recommend(),
                 "quote" => await desk.Quote(c.Request??throw new JsonException()),
                 "history" => await desk.Audit(c.Id==Guid.Empty?null:c.Id),

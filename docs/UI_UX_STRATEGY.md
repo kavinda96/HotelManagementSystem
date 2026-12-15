@@ -33,3 +33,9 @@ Run old and new views against the same fixtures without dual writes. Roll back r
 | Timeline, grids, charts, icons and fonts | Compare native tables and small primitives with licensed virtualisation. Premium scheduling may require commercial terms. | Verify SaaS redistribution, seats, RTL, touch, virtual focus and accessible nonvisual alternatives. Reject unclear rights. |
 
 These license families are candidates for verification. Record exact versions, SBOM, advisories, maintenance activity, lockfile integrity, upgrade owner, replacement cost and benchmark before approval. Avoid unreviewed CDNs and dynamic HTML.
+
+## Phase 07D · commercial reservations
+
+The builder sits alongside quick creation. Suggest, edit or manually select a room. Show unallocated and repeated guests, price-only status, exact versus provisional allocation, decision history and a separate hold and confirmation step. Use the existing accessible HTML controls until Phase 09.
+
+[Review gates and operator instructions](PHASE_07D_IMPLEMENTATION_PLAN.md)

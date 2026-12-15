@@ -83,9 +83,10 @@ public sealed class DeskPolicy(RazorPagesMovieContext db)
     public async Task Quick(List<int> ids,int count,SoldPlan? plan,InventoryProduct? product)
     {
         if (!db.RequiresPropertyScope || product?.BedId!=null) return;
+        if(!await db.Room.AnyAsync(r=>ids.Contains(r.Id) && db.AccommodationTypes.Any(t=>t.LegacyKey==r.RoomType))) return;
         var units=await (from u in db.AccommodationUnits join t in db.AccommodationTypes on u.TypeId equals t.Id
             where ids.Contains(u.RoomId) select new {u,t}).ToArrayAsync();
-        if(units.Length==0) return; // compatibility for pre-catalogue sales
+        // Any catalogued sale requires complete mapping.
         if(units.Length!=ids.Count || units.Any(x=>x.u.Retired || x.t.Retired) || ids.Count>1 && product==null)
             throw new PricingUnavailable("Use the reservation builder to allocate every guest to a mapped room.");
         var policies=await Read();

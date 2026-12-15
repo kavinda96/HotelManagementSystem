@@ -18,7 +18,7 @@ function options(el,items,first){
 options(input(5),['USD','LKR']);
 options(input(7),config.types,'Any type');
 options(input(8),config.plans,'Standard');
-options(input(9),[{id:'Price',name:'Lowest total'},{id:'Fewest',name:'Fewest rooms'},{id:'Same',name:'Least type variation'},{id:'Fit',name:'Least unused capacity'},{id:'Preference',name:'Bed layout match'}]);
+options(input(9),[{id:'Price',name:'Lowest total'},{id:'Fewest',name:'Fewest rooms'},{id:'Same',name:'Least type variation'},{id:'Mixed',name:'Mix types'},{id:'Family',name:'Keep children together'},{id:'Fit',name:'Least unused capacity'},{id:'Preference',name:'Bed layout match'}]);
 async function post(op,data,done){
  if(busy)return;
  const start=version;
@@ -30,7 +30,7 @@ async function post(op,data,done){
   if(!response.headers.get('content-type')?.includes('json'))throw Error('Check your session and retry the same action.');
   const result=await response.json();
   if(!response.ok)throw Error(result.error||'Review your entries.');
-  if(start!==version && ['quote','recommend'].includes(op))return;
+  if(start!==version && ['quote','recommend','distribute'].includes(op))return;
   msg(''); done(result);
  }catch(e){msg(e.message);}finally{busy=false;}
 }
@@ -39,11 +39,18 @@ function party(){
  const count=i=>Math.max(0,Math.min(100,Math.trunc(+value(i)||0)));
  return [...Array(count(2)).fill('Adult'),...ages().map(a=>'Child '+a),...Array(count(4)).fill('Infant')].map((v,i)=>(i+1)+' · '+v);
 }
+function remaining(){
+ const slots=Array.from($('lines').children,b=>b.read().slots).flat();
+ const unique=new Set(slots);
+ $('remaining').textContent=(party().length-unique.size)+' unallocated · '+(slots.length-unique.size)+' repeated';
+}
 function reset(){
+ queueMicrotask(remaining);
  version++;ticket=null;$('review').replaceChildren();$('choices').replaceChildren();msg('');
  $('party').textContent=party().join('  /  ');
 }
 function add(line={}){
+ queueMicrotask(remaining);
  const box=node($('lines'),'fieldset','','border rounded p-3 mb-2');
  const grid=node(box,'div','','row g-2');
  function field(label,tag='select'){
@@ -58,9 +65,14 @@ function add(line={}){
   options(room,config.units.filter(u=>u.type===type.value),'By type');
   options(plan,config.plans.filter(p=>p.types.includes(type.value)),'Standard');
  }
- type.onchange=refresh;refresh();
+ const capacity=node(box,'p','','mt-2 mb-0');
+ function describe(){
+  const t=config.types.find(x=>x.id===type.value);
+  capacity.textContent=t?'Type limits · '+t.adults+' adults · '+t.children+' children · total and equipment checked on review':'No eligible type';
+ }
+ type.onchange=()=>{refresh();describe();};refresh();describe();
  if(line.room)room.value=line.room;
- plan.value=line.plan||value(8)||'';
+ plan.value=('plan' in line?line.plan:value(8))||'';
  beds.value=line.beds||0;cots.value=line.cots||0;
  const guests=node(box,'div','','my-2');
  box.draw=()=>{
@@ -83,7 +95,7 @@ $('add').onclick=()=>{reset();add();};
 function request(manual){
  return {arrival:value(0),departure:value(1),adults:+value(2),ages:ages(),infants:+value(4),currency:value(5),
  quantity:manual?0:+value(6),preferred:value(7)||null,plan:value(8)||null,rank:value(9),access:value(10).trim(),preference:value(11).trim(),
- commercialOnly:$('commercial').checked,lines:manual?Array.from($('lines').children,b=>b.read()):[]};
+ comparePlans:!manual&&$("allPlans").checked,meal:manual?"":$("meal").value.trim(),commercialOnly:$('commercial').checked,lines:manual?Array.from($('lines').children,b=>b.read()):[]};
 }
 function render(parent,q){
  const el=node(parent,'article','','border rounded p-3 my-2 text-break');
@@ -99,6 +111,13 @@ function render(parent,q){
  });
  return el;
 }
+$('distribute').onclick=()=>{
+ reset();post('distribute',{request:request(true)},r=>{
+  if(!r.choices.length){msg(r.incomplete?'Partial search. Allocate manually.':'No standard distribution fits these rooms. Try changing plans, cots or rooms.');return;}
+  $('lines').replaceChildren();r.choices[0].lines.forEach(l=>add(l.input));
+  msg('Suggested distribution applied. Review guests before quoting.');
+ });
+};
 $('recommend').onclick=()=>{
  reset();post('recommend',{request:request(false)},r=>{
  node($('choices'),'p',(r.incomplete?'Partial search. ':'')+(r.choices.length?'Choose a combination to customise.':'No standard fit found. Try another type, plan or manual allocation.'),'mt-2');

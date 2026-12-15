@@ -58,3 +58,9 @@ Before resuming writes compare both reports, including assignments, stays, histo
 ## Retention
 
 Room.Price, Room.PriceUSD, InventoryProducts.USD/LKR and Seasons remain for comparison and rollback. New room price columns receive inert zero defaults. Historical RoomReservationcs.roomPrice is an assignment contract field, never a future pricing input. Keep all original revisions and assignment rows. Retire legacy fields only through a separately reviewed migration after all properties approve reconciliation, external consumers are inventoried and immutable archives and restore testing satisfy financial retention requirements.
+
+## Phase 07D · commercial reservations
+
+Builder quotations reuse TypePricing.Resolve and PlanQuote.Apply separately for each line. Equipment charges are added once per line per night and included tax is recomputed on that gross. Policies never discount an approved exception.
+
+[Review gates and operator instructions](PHASE_07D_IMPLEMENTATION_PLAN.md)

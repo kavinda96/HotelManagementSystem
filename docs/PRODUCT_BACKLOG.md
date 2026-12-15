@@ -20,3 +20,9 @@ Ordered by risk within each release. Proposed items require owner prioritisation
 | B10 | Define subscription grace, suspension limits and export guarantees | Commercial | R18 / G18 | C proposed |
 | B11 | Reconcile kitchen waste, supplier returns, preventive maintenance and asset history | Operations | R19 / G19 | C proposed |
 | B12 | Test demand forecasts, opt-in loyalty and explainable recommendations against manual baselines | Product | R20 / G20 | F parked |
+
+## Phase 07D · commercial reservations
+
+Outstanding gates include product combinations with independently sold beds, cross-product contention at scale, property ranking presets, recommendation cursor/version invalidation, independent approval modes and verified production latency. Keep partial amendments, guest profiles, arrivals and folios with their existing milestones.
+
+[Review gates and operator instructions](PHASE_07D_IMPLEMENTATION_PLAN.md)

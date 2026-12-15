@@ -38,3 +38,9 @@ For each increment demonstrate its [roadmap](ROADMAP.md) action against a synthe
 ## Cross-cutting exit evidence
 
 X1 requires two properties in one tenant and a third in another. Attempt identical business keys and foreign IDs. X2 requires concurrent commands, stale revisions and crash recovery. X3 requires two differing policies with an existing booking unchanged. X4 requires human assistive-technology and responsive checks. X5 requires redaction, monitored failure and recovery evidence. Apply applicable cases to every gate and record exclusions. See [test strategy](TESTING_STRATEGY.md). G07 requires all mandatory [subcases](PHASE_07_IMPLEMENTATION_PLAN.md). Disabled commercial subcases stay open and block their own launch.
+
+## Phase 07D · commercial reservations
+
+For G07D reproduce four adults in two doubles, exact and pooled selection, duplicate rejection, independent plan versions, policy changes, late expiry and simultaneous last-room holds. Reconcile accepted night totals and guest slots before release.
+
+[Review gates and operator instructions](PHASE_07D_IMPLEMENTATION_PLAN.md)
