@@ -97,22 +97,25 @@ public sealed class StayBook(RazorPagesMovieContext db)
             departure ?? stay.ExpectedCheckOutDate.Date, stay.SelectedCurrency ?? "LKR");
     }
 
-    public void Record(Reservations stay, string action, List<Night> nights)
+    public async Task SaveRecord(Reservations stay, string action, List<Night> nights, int? source = null, int? target = null)
     {
         var fields = db.Entry(stay).Properties.Where(p => p.IsModified ||
             !Equals(p.OriginalValue, p.CurrentValue)).Select(p => p.Metadata.Name);
         var data = new StaySnapshot(stay.CheckInDate, stay.ExpectedCheckOutDate, stay.SelectedCurrency,
             stay.GuestCount, stay.IsThirdPartyBooking, stay.ThirdPartyHandlerId, stay.DiscountRate,
             stay.status, stay.validity, stay.TotalFinalAmount, nights);
-        db.Revisions.Add(new StayRevision { Actor = db.Actor, RecordedUtc = DateTime.UtcNow,
+        var revision = new StayRevision { Actor = db.Actor, RecordedUtc = DateTime.UtcNow,
             ReservationId = stay.Id, Action = action, Fields = string.Join(", ", fields),
-            Snapshot = JsonSerializer.Serialize(data) });
+            Snapshot = JsonSerializer.Serialize(data) };
+        db.Revisions.Add(revision);
+        await db.SaveChangesAsync();
+        await new CommercialHistory(db).Append(revision, source, target);
     }
 
     public async Task RecordCurrent(Reservations stay, string action)
     {
         var rooms = await db.RoomReservationcs.Where(r => r.ResevationId == stay.Id && r.Status == 1).ToListAsync();
-        Record(stay, action, await ForStay(stay, rooms));
+        await SaveRecord(stay, action, await ForStay(stay, rooms));
     }
 
     public static Dictionary<int, decimal> Totals(List<Night> nights) =>

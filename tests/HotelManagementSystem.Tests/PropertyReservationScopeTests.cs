@@ -71,6 +71,10 @@ public sealed class PropertyReservationScopeTests
                     "20261214081500_TypePricing", MigrationsSqlGenerationOptions.NoTransactions);
                 foreach (var batch in System.Text.RegularExpressions.Regex.Split(linked, @"(?m)^GO\s*$"))
                     if (batch.Contains("CREATE TABLE [")) await database.Database.ExecuteSqlRawAsync(batch);
+                var foundation = migrator.GenerateScript("20261214081500_TypePricing",
+                    "20261215090000_ReservationFoundation", MigrationsSqlGenerationOptions.NoTransactions);
+                foreach (var batch in System.Text.RegularExpressions.Regex.Split(foundation, @"(?m)^GO\s*$"))
+                    if (batch.Contains("CREATE TABLE dbo.CommercialBookings")) await database.Database.ExecuteSqlRawAsync(batch);
             }
             else
                 await database.Database.MigrateAsync();
@@ -670,6 +674,12 @@ public sealed class PropertyReservationScopeTests
                     Assert.Equal(single.Id,old.RoomId);
                     var moved = await db.RoomReservationcs.SingleAsync(a => a.ResevationId == stay.Id && a.Status == 1);
                     Assert.Equal(dorm.Id,moved.RoomId);
+                    var lineIds = await db.Database.SqlQuery<Guid>($"""
+                        SELECT LineId AS [Value] FROM dbo.ReservationLineAssignments
+                        WHERE TenantId={first.TenantId} AND HotelId={first.Id} AND ReservationId={stay.Id}
+                        """).ToListAsync();
+                    Assert.Equal(2,lineIds.Count);
+                    Assert.Single(lineIds.Distinct());
                     Assert.Equal(50m,(await new StayBook(db).ForStay(stay,[moved])).Single().Gross);
                 });
                 database.UserClaims.Remove(grant);

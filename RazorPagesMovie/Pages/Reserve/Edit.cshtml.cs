@@ -186,8 +186,7 @@ namespace RazorPagesMovie.Pages.Reserve
                     });
                 }
 
-                book.Record(existing, "Edit", quote);
-                await _context.SaveChangesAsync();
+                await book.SaveRecord(existing, "Edit", quote);
                 await transaction.CommitAsync();
                 return RedirectToPage("./Index");
             }

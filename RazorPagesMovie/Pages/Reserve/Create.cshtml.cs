@@ -219,8 +219,7 @@ namespace RazorPagesMovie.Pages.Reserve
                 }
                 if (product != null)
                     _context.LinkedClaims.Add(new LinkedClaim { ProductId = product.Id, ReservationId = reservation.Id });
-                book.Record(reservation, "Create", quote);
-                await _context.SaveChangesAsync();
+                await book.SaveRecord(reservation, "Create", quote);
                 await transaction.CommitAsync();
                 return RedirectToPage("./Index");
             }
