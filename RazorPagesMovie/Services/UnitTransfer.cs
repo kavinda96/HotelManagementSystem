@@ -66,7 +66,29 @@ public sealed class UnitTransfer(RazorPagesMovieContext db)
         catch(Exception ex) when(ReservationBookingGuard.IsConcurrencyConflict(ex)) {return "Booking changed. Refresh before retrying.";}
     }
 
-    public async Task<string?> Move(int id, int source, int target, long revision, bool confirm=false)
+    // Prefer back-to-back stays so the current room remains free for longer continuous bookings.
+    private async Task<int?> Compact(Reservations stay,int source)
+    {
+        var from=await db.AccommodationUnits.SingleOrDefaultAsync(u=>u.RoomId==source && !u.Retired);
+        if(from==null) return null;
+        var start=stay.CheckInDate;
+        var end=stay.ExpectedCheckOutDate;
+        var inventory=AccommodationCatalogue.Sellable(db,start,end);
+        var taken=ReservationBookingGuard.OverlappingRooms(db,start,end);
+        var held=new RoomHolds(db).Active(start,end);
+        var options=await db.AccommodationUnits.Where(x=>x.TypeId==from.TypeId && !x.Retired &&
+            x.Adults==from.Adults && x.Children==from.Children && x.Layout==from.Layout &&
+            x.Accessibility==from.Accessibility && x.RoomId!=source && inventory.Any(r=>r.Id==x.RoomId) &&
+            !taken.Any(a=>a.RoomId==x.RoomId) && !held.Any(a=>a.RoomId==x.RoomId))
+            .OrderBy(x=>x.Number).Select(x=>x.RoomId).ToListAsync();
+        var adjacent=await ReservationBookingGuard.OverlappingRooms(db,start.AddDays(-1),end.AddDays(1),stay.Id)
+            .Where(x=>x.CheckOutDate==start || x.CheckInDate==end)
+            .Select(x=>new {x.RoomId,Previous=x.CheckOutDate==start}).Distinct().ToListAsync();
+        int Score(int id)=>adjacent.Count(x=>x.RoomId==id);
+        return options.Where(id=>Score(id)>Score(source)).OrderByDescending(Score).Cast<int?>().FirstOrDefault();
+    }
+
+    public async Task<string?> Move(int id, int source, int target, long revision, bool confirm=false,bool optimize=false)
     {
         if (!db.RequiresPropertyScope || !StaffPolicy.Allows(db.Access, "/Reserve/Edit") || string.IsNullOrEmpty(db.Actor))
             throw new UnauthorizedAccessException();
@@ -80,6 +102,14 @@ public sealed class UnitTransfer(RazorPagesMovieContext db)
                 return "Booking changed or unavailable. Reload before moving.";
             var assignments = await db.RoomReservationcs.Where(r => r.ResevationId == id && r.Status == 1).ToListAsync();
             var old = assignments.SingleOrDefault(r => r.RoomId == source);
+            if(optimize)
+            {
+                if(!db.CanManageProperty || confirm || old==null || stay.CheckInDate.Date<ReservationBookingGuard.HotelToday(db))
+                    return "Review the provisional booking.";
+                var candidate=await Compact(stay,source);
+                if(!candidate.HasValue) return "No better continuous placement found. Room remains unchanged.";
+                target=candidate.Value;
+            }
             if (old == null || !confirm && assignments.Any(r => r.RoomId == target) ||
                 await ReservationBookingGuard.HasConflictAsync(db,[target],stay.CheckInDate,stay.ExpectedCheckOutDate,id))
                 return "Target is unavailable.";
@@ -92,6 +122,7 @@ public sealed class UnitTransfer(RazorPagesMovieContext db)
             var book = new StayBook(db);
             var nights = await book.ForStay(stay,assignments);
             var first = nights.First(n => n.RoomId == source);
+            if(optimize && first.Allocation is not {Exact:false}) return "Only provisional rooms can be optimized.";
             if (confirm)
             {
                 if (first.Allocation is not {Exact:false} selected || first.TypeKey!=type.LegacyKey)
@@ -136,7 +167,7 @@ public sealed class UnitTransfer(RazorPagesMovieContext db)
                 CheckInDate = old.CheckInDate, CheckOutDate = old.CheckOutDate, roomPrice = old.roomPrice });
             var moved=nights.Select(n => n.RoomId == source ? n with { RoomId = target } : n).ToList();
             await UpdateNumbers(stay,moved);
-            await book.SaveRecord(stay,"Reassign",moved,new Dictionary<int,int> { [source] = target });
+            await book.SaveRecord(stay,optimize?"OptimizeAssignment":"Reassign",moved,new Dictionary<int,int> { [source] = target });
             await tx.CommitAsync();
             return null;
         }

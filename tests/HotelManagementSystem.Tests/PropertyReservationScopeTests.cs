@@ -763,6 +763,7 @@ public sealed class PropertyReservationScopeTests
                     var revision=await db.Revisions.Where(x=>x.ReservationId==group.Id).MaxAsync(x=>x.Id);
                     var service=new UnitTransfer(db);
                     Assert.NotNull(await service.Move(group.Id,dorm.Id,dorm.Id,revision,true));
+                    Assert.NotNull(await service.Move(group.Id,single.Id,0,revision,optimize:true));
                     Assert.Null(await service.Move(group.Id,single.Id,single.Id,revision,true));
                     Assert.NotNull(await service.Move(group.Id,single.Id,single.Id,revision,true));
                     var latest=await db.Revisions.Where(x=>x.ReservationId==group.Id).OrderByDescending(x=>x.Id).FirstAsync();
@@ -832,6 +833,17 @@ public sealed class PropertyReservationScopeTests
                     var row=(await review.Read(past)).Single(x=>x.Id==missed.Id);
                     Assert.True(row.Arrival && row.Overdue);
                     Assert.Equal(50m,row.Gross);
+                    await db.Database.ExecuteSqlInterpolatedAsync($"""
+                        UPDATE dbo.ReservationLineNights SET Gross=51 WHERE TenantId={first.TenantId}
+                            AND HotelId={first.Id} AND ReservationId={missed.Id} AND ServiceDate={past}
+                        """);
+                    var discrepancy=(await review.Read(past)).Single(x=>x.Id==missed.Id);
+                    Assert.Null(discrepancy.Gross);
+                    Assert.Contains("Sold line",discrepancy.Warning);
+                    await db.Database.ExecuteSqlInterpolatedAsync($"""
+                        UPDATE dbo.ReservationLineNights SET Gross=50 WHERE TenantId={first.TenantId}
+                            AND HotelId={first.Id} AND ReservationId={missed.Id} AND ServiceDate={past}
+                        """);
                     Assert.Equal(0,(await review.Read(past.AddDays(2))).Single(x=>x.Id==missed.Id).Nights);
                     Assert.NotNull(await review.NoShow(missed.Id,row.Revision+1));
                     Assert.Equal(1,assignment.Status);

@@ -1,4 +1,5 @@
 @model RazorPagesMovie.Pages.Reserve.EditModel.MoveOptions
+@inject RazorPagesMovie.Data.RazorPagesMovieContext Scope
 @{ Layout = "/Pages/Shared/_Layout.cshtml"; ViewData["Title"] = "Move a reservation"; }
 <h1 class="h3">Change room · reservation @Model.Booking</h1>
 <p>Keep the same accommodation type, booked dates and accepted nightly prices.</p>
@@ -10,6 +11,16 @@
         {
             <p>Room @unit.Number · Confirmed and locked</p>
             continue;
+        }
+        if(Scope.CanManageProperty)
+        {
+            <form method="post" asp-page="/Reserve/Edit" asp-page-handler="Optimize" class="mb-2">
+            <input name="id" type="hidden" value="@Model.Booking"/>
+            <input name="revision" type="hidden" value="@Model.Revision"/>
+            <input name="source" type="hidden" value="@unit.RoomId"/>
+            <button class="btn btn-outline-secondary">Optimize provisional room @unit.Number</button>
+            <small>Move to an equivalent room with more back-to-back stays. Keep this room provisional.</small>
+            </form>
         }
         <form method="post" asp-page="/Reserve/Edit" asp-page-handler="Move" class="mb-2"
               onsubmit="return confirm('Lock this room for the stay? It cannot be moved afterwards.')">

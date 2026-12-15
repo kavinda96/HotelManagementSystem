@@ -10,7 +10,7 @@
 <button class="btn btn-primary">Review day</button>
 </form>
 <p>Scheduled arrivals @Model.Rows.Count(x=>x.Arrival) · Departures @Model.Rows.Count(x=>x.Departure) · Assigned room nights @Model.Rows.Sum(x=>x.Nights) · Exceptions @Model.Rows.Count(x=>x.Warning!=null)</p>
-<p>Accepted prices before booking discounts. Exceptions are excluded from totals. These figures do not represent payments.</p>
+<p>Accepted prices before booking discounts. Desk sales are checked against sold lines, assignments, supplements and included tax. Exceptions are excluded from totals. These figures do not represent payments.</p>
 @foreach(var group in Model.Rows.Where(x=>x.Warning==null).GroupBy(x=>x.Currency)){
 <p><strong>@group.Key @group.Sum(x=>x.Gross).GetValueOrDefault().ToString("N2")</strong> gross · @group.Sum(x=>x.Tax).GetValueOrDefault().ToString("N2") included tax</p>
 }

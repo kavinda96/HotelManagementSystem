@@ -64,6 +64,14 @@ namespace RazorPagesMovie.Pages.Reserve
             return RedirectToPage("./Index");
         }
 
+        public async Task<IActionResult> OnPostOptimizeAsync(int id,int source,long revision)
+        {
+            if(!_context.RequiresPropertyScope || !_context.CanManageProperty) return Forbid();
+            var error=await new UnitTransfer(_context).Move(id,source,0,revision,optimize:true);
+            if(error!=null) TempData["ReservationError"]=error;
+            return RedirectToPage("./Index");
+        }
+
         public async Task<IActionResult> OnPostMoveAsync(int id,int source,int target,long revision,bool confirm=false)
         {
             var error = await new UnitTransfer(_context).Move(id, source, target, revision,confirm);
