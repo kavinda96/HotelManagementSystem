@@ -550,3 +550,20 @@ test('manager reviews scheduled room nights by property date', async({page})=>{
   await expect(page.locator('main')).toContainText('Assigned room nights');
   await expect(page.locator('tbody tr')).not.toHaveCount(0);
 });
+
+test('property guest directory confirms potential duplicates before saving',async({page})=>{
+  await login(page);
+  await page.goto('/Reserve');
+  await page.getByRole('link',{name:'Guest directory'}).click();
+  await page.locator('[name="fullName"]').fill('Visitor Example');
+  await page.getByRole('button',{name:'Save profile'}).click();
+  await expect(page.getByRole('heading',{name:'Register Visitor Example'})).toBeVisible();
+  await page.getByRole('link',{name:'New profile'}).click();
+  await page.locator('[name="fullName"]').fill('Visitor Example');
+  await page.getByRole('button',{name:'Save profile'}).click();
+  await expect(page.locator('main')).toContainText('Review possible duplicates');
+  await page.locator('[name="term"]').fill('Visitor');
+  await page.getByRole('button',{name:'Search profiles'}).click();
+  await page.getByRole('link',{name:'Visitor Example'}).click();
+  await expect(page.getByRole('heading',{name:'Stay history'})).toBeVisible();
+});

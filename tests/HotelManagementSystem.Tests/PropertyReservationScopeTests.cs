@@ -777,6 +777,21 @@ public sealed class PropertyReservationScopeTests
                         new Night(single.Id,past,50,0,0,null,null,null,"Wing"),
                         new Night(single.Id,past.AddDays(1),50,0,0,null,null,null,"Wing")]);
                     await seed.CommitAsync();
+                    var guests=new GuestDirectory(db);
+                    var card=new GuestDirectory.Card { FullName="Test Person", Contact="synthetic@example.invalid", ContactConsent=true };
+                    var primary=(await guests.Save(card,false))!.Value;
+                    Assert.Null(await guests.Save(card,false));
+                    var duplicate=(await guests.Save(card,true))!.Value;
+                    Assert.Equal(2,(await guests.Search("Test Person")).Count);
+                    Assert.False(await guests.Register(primary,1,otherStay.Id,1));
+                    Assert.False(await guests.Register(primary,1,missed.Id,2));
+                    Assert.True(await guests.Register(primary,1,missed.Id,1));
+                    Assert.False(await guests.Register(duplicate,1,missed.Id,1));
+                    Assert.False(await guests.Merge(primary,2,duplicate,1));
+                    Assert.True(await guests.Merge(primary,1,duplicate,1));
+                    Assert.Null(await guests.Find(primary));
+                    Assert.False((await guests.Find(duplicate))!.ContactConsent);
+                    Assert.Equal(duplicate,(await guests.Registrations().SingleAsync(x=>x.ReservationId==missed.Id)).GuestId);
                     var row=(await review.Read(past)).Single(x=>x.Id==missed.Id);
                     Assert.True(row.Arrival && row.Overdue);
                     Assert.Equal(50m,row.Gross);

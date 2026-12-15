@@ -28,6 +28,7 @@
     @if (Scope.RequiresPropertyScope && RazorPagesMovie.Data.StaffPolicy.Allows(Scope.Access,"/Reserve/Care"))
     {
         <a asp-page="Care" class="btn btn-outline-primary">Housekeeping</a>
+        <a asp-page="Guests" class="btn btn-outline-primary">Guest directory</a>
 
     }
     @if (Scope.RequiresPropertyScope && Scope.CanManageProperty)
