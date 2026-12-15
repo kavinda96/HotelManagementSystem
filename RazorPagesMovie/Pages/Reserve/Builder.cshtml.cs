@@ -38,6 +38,29 @@ public class BuilderModel(RazorPagesMovieContext db):PageModel
             if(string.IsNullOrEmpty(payload) || payload.Length>64000) throw new JsonException();
             var c=JsonSerializer.Deserialize<Command>(payload,new JsonSerializerOptions(JsonSerializerDefaults.Web){
                 UnmappedMemberHandling=System.Text.Json.Serialization.JsonUnmappedMemberHandling.Disallow})??throw new JsonException();
+            if(operation=="linked")
+            {
+                var request=c.Request??throw new JsonException();
+                DeskPolicy.Scope(db);
+                request.Party();
+                if(request.Arrival<ReservationBookingGuard.HotelToday(db) || request.CommercialOnly ||
+                    request.Plan.HasValue || request.Source.HasValue || request.Meal.Length>0 ||
+                    request.Preferred.HasValue || request.Access.Length>0 || request.Quantity>1 ||
+                    request.Ages.Length>0 || request.Infants>0 || request.Adults>10)
+                    throw new PricingUnavailable("Separate linked offers require direct, adult-only, availability-backed standard pricing with no type or access filter.");
+                var (_,offers)=await new ReservationService(db).Preview(request.Arrival,request.Departure);
+                var suggestions=new List<object>();
+                foreach(var offer in offers.OrderBy(o=>request.Currency=="USD"?o.USD:o.LKR))
+                {
+                    if(offer.Product.BedId.HasValue && request.Adults!=1) continue;
+                    try {await new DeskPolicy(db).Quick(offer.Rooms.ToList(),request.Adults,null,offer.Product);}
+                    catch(PricingUnavailable){continue;}
+                    suggestions.Add(new {offer.Product.Id,offer.Product.Name,offer.Description,
+                        total=request.Currency=="USD"?offer.USD:offer.LKR});
+                    if(suggestions.Count==10) break;
+                }
+                return new JsonResult(suggestions);
+            }
             if(operation=="decide")
             {
                 await desk.Decide(c.Id,c.Line,c.Rule??"",c.Decision??"",c.Reason??"");

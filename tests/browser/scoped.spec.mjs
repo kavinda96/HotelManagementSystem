@@ -515,3 +515,20 @@ test('preview, publish and retire a property occasion without copying defaults',
   await page.getByRole('button',{name:'Retire occasion'}).click();
   await expect(page.locator('main')).toContainText('Retired occasion for');
 });
+
+test('recheck a suggested linked group and exclude sold components',async({page})=>{
+  await login(page);
+  await page.goto('/Reserve/Builder');
+  const day=n=>new Date(Date.now()+n*86400000).toISOString().slice(0,10);
+  await page.getByText('Individual beds and exclusive groups',{exact:true}).click();
+  await page.locator('#d0').fill(day(24));
+  await page.locator('#d1').fill(day(27));
+  await page.locator('#findLinked').click();
+  await expect(page.locator('#linkedResults')).toContainText('No matching linked offers');
+  await page.locator('#d0').fill(day(28));
+  await page.locator('#d1').fill(day(29));
+  await page.locator('#findLinked').click();
+  await page.locator('#linkedResults p').filter({hasText:'Garden Villa'}).getByRole('link').click();
+  await expect(page.getByRole('radio',{name:/Garden Villa/})).toBeChecked();
+  await expect(page.locator('#Reservations_GuestCount')).toHaveValue('2');
+});

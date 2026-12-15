@@ -210,7 +210,16 @@
             }
         }
 
-        function checkAvailability() {
+        window.addEventListener('load', function(){
+            const params=new URLSearchParams(location.search);
+            if(!params.has('linked') || !['USD','LKR'].includes(params.get('currency')))return;
+            document.getElementById('checkInDate').value=params.get('arrival');
+            document.getElementById('checkOutDate').value=params.get('departure');
+            document.getElementById('Reservations_GuestCount').value=params.get('adults');
+            document.getElementById('Reservations_SelectedCurrency').value=params.get('currency');
+            checkAvailability(params.get('linked'));
+        });
+        function checkAvailability(linked) {
             var checkInDate = document.getElementById('checkInDate').value;
             var checkOutDate = document.getElementById('checkOutDate').value;
 
@@ -227,6 +236,12 @@
                     },
                     success: function (result) {
                         $('#availableRooms').html(result);
+                        if(linked){
+                            const offer=Array.from(document.querySelectorAll('[name=linkedOffer]')).find(r=>r.value===linked);
+                            if(offer)offer.click();
+                            else $('#availableRooms').prepend($('<p class="alert alert-warning">').text('The requested offer is no longer available. Review the alternatives.'));
+                            document.getElementById('availableRooms').scrollIntoView();
+                        }
                     },
                     error: function () {
                         alert("Error fetching available rooms.");

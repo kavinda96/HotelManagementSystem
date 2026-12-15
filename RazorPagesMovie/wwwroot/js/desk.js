@@ -33,7 +33,7 @@ async function post(op,data,done){
   if(!response.headers.get('content-type')?.includes('json'))throw Error('Check your session and retry the same action.');
   const result=await response.json();
   if(!response.ok)throw Error(result.error||'Review your entries.');
-  if(start!==version && ['quote','recommend','distribute'].includes(op))return;
+  if(start!==version && ['quote','recommend','distribute','linked'].includes(op))return;
   msg(''); done(result);
  }catch(e){msg(e.message);}finally{busy=false;}
 }
@@ -49,7 +49,7 @@ function remaining(){
 }
 function reset(){
  queueMicrotask(remaining);
- version++;ticket=null;$('review').replaceChildren();$('choices').replaceChildren();msg('');
+ version++;ticket=null;$('linkedResults').replaceChildren();$('review').replaceChildren();$('choices').replaceChildren();msg('');
  $('party').textContent=party().join('  /  ');
 }
 function add(line={}){
@@ -116,6 +116,20 @@ function render(parent,q){
  });
  return el;
 }
+$('findLinked').onclick=()=>{
+ const query=request(false),results=$('linkedResults');
+ results.replaceChildren();
+ post('linked',{request:query},offers=>{
+  if(!offers.length)node(results,'p','No matching linked offers for this stay.');
+  for(const offer of offers){
+   const line=node(results,'p','','mt-3');
+   node(line,'strong',offer.name+' · '+offer.description+' · '+query.currency+' '+offer.total.toFixed(2));
+   const link=node(line,'a','Review in quick booking','btn btn-outline-primary ms-2');
+   link.href='/Reserve/Create?'+new URLSearchParams({linked:offer.id,arrival:query.arrival,departure:query.departure,
+     adults:query.adults,currency:query.currency});
+  }
+ });
+};
 $('distribute').onclick=()=>{
  reset();post('distribute',{request:request(true)},r=>{
   if(!r.choices.length){msg(r.incomplete?'Partial search. Allocate manually.':'No standard distribution fits these rooms. Try changing plans, cots or rooms.');return;}
