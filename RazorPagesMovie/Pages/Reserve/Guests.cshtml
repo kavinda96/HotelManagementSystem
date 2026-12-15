@@ -6,6 +6,8 @@
     bool existing=card.Id!=Guid.Empty;
 }
 <a asp-page="Index">All reservations</a>
+<link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
+<div class="ops">
 <h1>Guest directory</h1>
 @if(Model.Notice!=null){<p role="status" class="alert alert-info">@Model.Notice</p>}
 <div asp-validation-summary="All" role="alert" class="text-danger"></div>
@@ -61,4 +63,5 @@
 <button class="btn btn-outline-danger" name="remove" value="true">Unlink guest</button>
 </form>}}
 </section>}
+</div>
 </div>

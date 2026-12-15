@@ -1,13 +1,15 @@
 @page
 @model RazorPagesMovie.Pages.Reserve.BuilderModel
 @{ViewData["Title"]="Reservation builder";}
-<section class="container py-4 mb-5" id="desk">
+<link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
+<section class="ops" id="desk">
+<header class="op-head"><div><span>Multi-room &amp; partner booking</span><h1>Reservation builder</h1></div>
 <a asp-page="/Reserve/Create">Quick booking · individual beds and exclusive groups</a>
-<h1 class="h3 mt-2">Reservation builder</h1>
+</header>
 <p>Compare stays or build your own. Each guest needs one place for the entire stay.</p>
 @Html.AntiForgeryToken()
 <fieldset id="editor">
-<div class="card p-3 mb-3"><legend class="h5">Stay and party</legend>
+<div class="card p-3 mb-3"><h2>Stay and party</h2>
 <div class="row g-2">
 <label class="col-sm-6 col-xl-3">Arrival<input class="form-control" id="d0" type="date" value="" /></label>
 <label class="col-sm-6 col-xl-3">Departure<input class="form-control" id="d1" type="date" value="" /></label>
@@ -15,22 +17,25 @@
 <label class="col-sm-6 col-xl-3">Child ages, comma separated<input class="form-control" id="d3" type="text" value="" /></label>
 <label class="col-sm-6 col-xl-3">Infants<input class="form-control" id="d4" type="number" value="0" min="0" max="100"/></label>
 <label class="col-sm-6 col-xl-3">Currency<select class="form-select" id="d5"></select></label>
+</div><h3>Room preferences</h3><div class="row g-2">
 <label class="col-sm-6 col-xl-3">Room count · 0 for any<input class="form-control" id="d6" type="number" value="0" min="0" max="100"/></label>
 <label class="col-sm-6 col-xl-3">Preferred type<select class="form-select" id="d7"></select></label>
 <label class="col-sm-6 col-xl-3">Preferred plan<select class="form-select" id="d8"></select></label>
 <label class="col-sm-6 col-xl-3">Rank by<select class="form-select" id="d9"></select></label>
 <label class="col-sm-6 col-xl-3">Required access feature<input class="form-control" id="d10" type="text" value="" /></label>
 <label class="col-sm-6 col-xl-3">Preferred bed layout<input class="form-control" id="d11" type="text" value="" /></label>
+<label class="col-sm-4">Preferred room (optional)<select class="form-select" id="preferred"></select></label>
+</div><h3>Booking source</h3><div class="row g-2">
 <label class="col-sm-4">Booking source<select class="form-select" id="source"></select></label>
 <label class="col-sm-4">Trade agreement<select class="form-select" id="agreement"><option value="">None</option></select></label>
 <label class="col-sm-4">Agency reference<input id="reference" class="form-control" maxlength="80" disabled/></label>
-<label class="col-sm-4">Preferred room (optional)<select class="form-select" id="preferred"></select></label>
+
 </div><p id="party" class="mt-3"></p>
-<label><input type="checkbox" id="commercial"/> Price only · ignore existing bookings and holds, no inventory guarantee</label>
+<div class="op-hint"><label><input type="checkbox" id="commercial"/> Price only · ignore existing bookings and holds, no inventory guarantee</label>
 <div><label><input id="allPlans" type="checkbox"/> Compare eligible plans, including mixed plans</label>
 <label class="ms-2">Meal inclusion filter <input id="meal" maxlength="100" placeholder="Any · searches all plans"/></label></div>
-<div><button class="btn btn-outline-primary mt-2" id="recommend">Compare options</button></div>
-<div id="choices"></div>
+</div><div><button class="btn btn-primary mt-2" id="recommend">Compare options</button></div>
+<div id="choices" aria-live="polite"></div>
 <details class="mt-3"><summary>Individual beds and exclusive groups</summary>
 <p>Compare one linked offer for a direct, adult-only stay. Quick booking checks the price and availability again. You cannot combine these offers with private room lines.</p>
 <button id="findLinked" class="btn btn-outline-primary">Check linked offers</button>
@@ -46,7 +51,7 @@
 </div>
 </fieldset>
 <div role="status" id="message" class="my-3 fw-bold"></div>
-<div id="review"></div>
+<div id="review" aria-live="polite"></div>
 <div id="checkout" hidden class="card p-3 mb-3">
 <h2 class="h5">Lead guest</h2><div class="row g-2">
 <label class="col-md-4">Name<input class="form-control" id="leadName"/></label>

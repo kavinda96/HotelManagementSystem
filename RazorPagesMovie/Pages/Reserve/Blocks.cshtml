@@ -2,6 +2,8 @@
 @model RazorPagesMovie.Pages.Reserve.BlocksModel
 @{ ViewData["Title"]="Group blocks"; }
 <a asp-page="Index">All reservations</a>
+<link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
+<div class="ops">
 <h1>Group blocks</h1>
 @if(Model.Notice!=null){<p role="status" class="alert alert-info">@Model.Notice</p>}
 <p>Reserve two or more mapped rooms at Standard rates. Only the manager who creates this block can pick up or release its rooms. Unused rooms reopen at the UTC cutoff. Rates and availability are checked again at pickup.</p>
@@ -14,7 +16,7 @@
 <label class="col-md-4">Adults per room<input type="number" name="adults" value="1" min="1" required class="form-control"/></label>
 <label class="col-md-4">Currency<select name="currency" class="form-select"><option>USD</option><option>LKR</option></select></label>
 </div>
-<fieldset class="my-3"><legend>Rooms</legend>
+<fieldset class="my-3 op-picks"><legend>Rooms</legend>
 @foreach(var room in Model.Rooms){<label class="me-3"><input type="checkbox" name="units" value="@room.Key"/> @room.Value</label>}
 </fieldset><button class="btn btn-primary">Hold group</button></form>
 @foreach(var group in Model.Picks.GroupBy(x=>x.Pick.BlockId)){
@@ -37,3 +39,5 @@ var q=item.Sale;
 <button class="btn btn-outline-danger" name="release" value="true">Release without booking</button>
 </form></details>}
 </div>}}
+
+</div>

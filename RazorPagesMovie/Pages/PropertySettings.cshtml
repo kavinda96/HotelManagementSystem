@@ -1,18 +1,36 @@
 @page
 @model RazorPagesMovie.Pages.PropertySettingsModel
 @{ ViewData["Title"] = "Property settings"; }
-<div class="container py-4">
-    <h1 class="h3">Property settings</h1>
-    @foreach (var setting in Model.Settings)
-    {
-        <form method="post" class="mb-3">
-            <input type="hidden" name="id" value="@setting.Id" />
-            <label class="form-label" for="setting-@setting.Id">@setting.Key</label>
-            <div class="input-group">
-                <input class="form-control" id="setting-@setting.Id" name="value" value="@setting.Value" maxlength="200" required />
-                <button class="btn btn-primary" type="submit">Save</button>
-            </div>
-        </form>
+<link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
+<div class="ops op-settings">
+    <header class="op-head">
+        <div><span>Administration</span><h1>Property settings</h1></div>
+        <a asp-page="/Catalogue">Accommodation</a>
+    </header>
+    <p>Save each field separately. Saving reloads this page and clears other unsaved edits.</p>
+    @if (!Model.Settings.Any()) {
+        <p class="op-hint">No property details are configured for this property.</p>
+    }
+    @foreach (var group in new[] {
+        (Title:"Property and address", Fields:new[]{("HOTELNAME","Property name"),("ADDRESS1","Address line 1"),("ADDRESS2","Address line 2")}),
+        (Title:"Contact information", Fields:new[]{("PHONE","Phone number"),("EMAIL","Email address")})
+    }) {
+        var fields = from field in group.Fields
+                     from setting in Model.Settings
+                     where string.Equals(setting.Key,field.Item1,StringComparison.OrdinalIgnoreCase)
+                     select new { Label=field.Item2, Setting=setting };
+        if (!fields.Any()) { continue; }
+        <section class="op-panel">
+            <h2>@group.Title</h2>
+            @foreach (var field in fields) {
+                var setting = field.Setting;
+                <form method="post" class="op-setting">
+                    <input type="hidden" name="id" value="@setting.Id" />
+                    <label for="setting-@setting.Id">@field.Label</label>
+                    <input class="form-control" id="setting-@setting.Id" name="value" value="@setting.Value" maxlength="200" required />
+                    <button class="btn btn-outline-primary" type="submit" aria-label="Save @field.Label">Save</button>
+                </form>
+            }
+        </section>
     }
 </div>
-<a asp-page="/Catalogue">Accommodation</a>

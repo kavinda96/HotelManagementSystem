@@ -2,6 +2,8 @@
 @model RazorPagesMovie.Pages.Reserve.CareModel
 @{ViewData["Title"]="Housekeeping";}
 <a asp-page="Index">All reservations</a>
+<link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
+<div class="ops">
 <h1>Housekeeping</h1>
 <p>Mark vacant rooms clean after servicing. A manager must inspect each room before arrival. Maintenance blocks still apply.</p>
 @if(Model.Notice!=null){<p role="alert">@Model.Notice</p>}
@@ -21,3 +23,4 @@ else{
 </form>}
 </td></tr>}
 </tbody></table>
+</div>

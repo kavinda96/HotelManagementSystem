@@ -2,7 +2,8 @@
 @model RazorPagesMovie.Pages.InventoryModel
 @{ ViewData["Title"] = "Linked inventory"; }
 <partial name="_AccommodationNav" />
-<div class="container py-4">
+<link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
+<div class="ops">
     <h1 class="h3">Linked inventory</h1>
     <p>Publish beds only in shared rooms. A whole-room booking reserves every bed in that room. <a asp-page="/Catalogue">Review mapped rooms</a></p>
     @if (Model.Notice != null) { <p role="status" class="alert alert-info">@Model.Notice</p> }

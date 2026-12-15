@@ -5,194 +5,137 @@
     ViewData["Title"] = "Create Reservation";
 }
 @inject RazorPagesMovie.Data.RazorPagesMovieContext DeskDb
-@if (DeskDb.RequiresPropertyScope) {
-    <a class="btn btn-primary mb-3" asp-page="/Reserve/Builder">Build a multi-room stay or compare options</a>
-}
-<div class="card mb-2" id="headbox">
-    <div class="card-body d-flex justify-content-center align-items-center mb-2">
-        <h2 class="m-0">Create New Reservation</h2>
-    </div>
-</div>
-<div class="container mt-5">
-    <div class="row justify-content-center">
-        <div class="col-md-8">
-            <div class="card shadow-sm">
-                <div class="card-header bg-success text-white">
-                    <h5>Please fill the form</h5>
-                </div>
-                <div class="card-body">
-                    <form method="post">
-                        <div asp-validation-summary="ModelOnly" class="text-danger mb-3"></div>
-
-                        <table class="table table-borderless">
-                            <tbody>
-                                <!-- Reservation Details Form Fields -->
-                                <!-- Third Party Booking Option (Toggle Button) -->
-                                <tr>
-                                    <td colspan="2">
-                                        <div class="form-group">
-                                            <label class="control-label">Third-Party Booking</label>
-                                            <div class="form-check form-switch">
-                                                <!-- Add the onchange event here -->
-                                                <input asp-for="Reservations.IsThirdPartyBooking"
-                                                       class="form-check-input"
-                                                       type="checkbox"
-                                                       id="thirdPartyBooking"
-                                                       onchange="toggleThirdPartyFields()" />
-                                                <label class="form-check-label" for="thirdPartyBooking">Yes (No is default)</label>
-                                            </div>
-                                            <span asp-validation-for="Reservations.IsThirdPartyBooking" class="text-danger"></span>
-                                        </div>
-                                    </td>
-                                </tr>
-
-                                <!-- Third Party Handler Selection and Booking Reference -->
-                                <tr id="thirdPartyFields" style="display: none;">
-                                    <td>
-                                        <div class="form-group">
-                                            <label asp-for="Reservations.ThirdPartyHandlerId" class="control-label" >Third Party Handler</label>
-                                            <select asp-for="Reservations.ThirdPartyHandlerId" class="form-control">
-                                                <option value="">Select Third Party</option>
-                                                @foreach (var handler in Model.ThirdPartyHandlers)
-                                                {
-                                                    <option value="@handler.Id">@handler.CompanyName</option>
-                                                }
-                                            </select>
-                                            <span asp-validation-for="Reservations.ThirdPartyHandlerId" class="text-danger"></span>
-                                        </div>
-                                    </td>
-                                    <td>
-                                        <div class="form-group">
-                                            <label asp-for="Reservations.BookingReference" class="control-label">Booking Reference</label>
-                                            <input asp-for="Reservations.BookingReference" class="form-control" />
-                                            <span asp-validation-for="Reservations.BookingReference" class="text-danger"></span>
-                                        </div>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td>
-                                        <div class="form-group">
-                                            <label asp-for="Reservations.CustomerName" class="control-label"></label>
-                                            <input asp-for="Reservations.CustomerName" class="form-control" />
-                                            <span asp-validation-for="Reservations.CustomerName" class="text-danger"></span>
-                                        </div>
-                                    </td>
-                                    <td>
-                                        <div class="form-group">
-                                            <label asp-for="Reservations.NIN" class="control-label"></label>
-                                            <input asp-for="Reservations.NIN" class="form-control" />
-                                            <span asp-validation-for="Reservations.NIN" class="text-danger"></span>
-                                        </div>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td>
-                                        <div class="form-group">
-                                            <label asp-for="Reservations.Address" class="control-label"></label>
-                                            <input asp-for="Reservations.Address" class="form-control" />
-                                            <span asp-validation-for="Reservations.Address" class="text-danger"></span>
-                                        </div>
-                                    </td>
-                                    <td>
-                                        <div class="form-group">
-                                            <label asp-for="Reservations.Country" class="control-label"></label>
-                                            <input asp-for="Reservations.Country" class="form-control" />
-                                            <span asp-validation-for="Reservations.Country" class="text-danger"></span>
-                                        </div>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td>
-                                        <div class="form-group">
-                                            <label asp-for="Reservations.Mobile" class="control-label"></label>
-                                            <input asp-for="Reservations.Mobile" class="form-control" />
-                                            <span asp-validation-for="Reservations.Mobile" class="text-danger"></span>
-                                        </div>
-                                    </td>
-                                  
-                                    <td>
-                                        <div class="form-group">
-                                            <label asp-for="Reservations.Email" class="control-label"></label>
-                                            <input asp-for="Reservations.Email" class="form-control" />
-                                            <span asp-validation-for="Reservations.Email" class="text-danger"></span>
-                                        </div>
-                                    </td>
-                                </tr>
-                                <tr>
-                                    <td>
-                                        <div class="form-group">
-                                            <label asp-for="Reservations.SelectedCurrency" class="control-label">Currency </label>
-                                            <select asp-for="Reservations.SelectedCurrency" class="form-control">
-                                                <option value="LKR">LKR</option>
-                                                <option value="USD">USD</option>
-                                        
-                                            </select>
-                                            <span asp-validation-for="Reservations.SelectedCurrency" class="text-danger"></span>
-                                        </div>
-                                    </td>
-                                    <td>
-                                        <div class="form-group">
-                                            <label asp-for="Reservations.GuestCount" class="control-label"></label>
-                                            <input asp-for="Reservations.GuestCount" class="form-control" />
-                                            <span asp-validation-for="Reservations.GuestCount" class="text-danger"></span>
-                                        </div>
-                                    </td>
-
-                                </tr>
-
-                                <tr>
-                                    <td>
-                                        <div class="form-group">
-                                            <label asp-for="Reservations.CheckInDate" class="control-label"></label>
-                                            <input asp-for="Reservations.CheckInDate" class="form-control" id="checkInDate" name="checkInDate" />
-                                            <span asp-validation-for="Reservations.CheckInDate" class="text-danger"></span>
-                                        </div>
-                                    </td>
-                                    <td>
-                                        <div class="form-group">
-                                            <label asp-for="Reservations.ExpectedCheckOutDate" class="control-label"></label>
-                                            <input asp-for="Reservations.ExpectedCheckOutDate" class="form-control" id="checkOutDate" name="checkOutDate" />
-                                            <span asp-validation-for="Reservations.ExpectedCheckOutDate" class="text-danger"></span>
-                                        </div>
-                                    </td>
-                                </tr>
-
-                              
-
-
-                            </tbody>
-                        </table>
-
-                        <partial name="_PlanPicker" />
-        <!-- Check Availability Form -->
-                        <div class="form-group">
-                            <button type="button" onclick="checkAvailability()" class="btn btn-warning">Check Availability</button>
-                        </div>
-
-                        <div class="control-label" style="margin-top:20px; margin-bottom:10px;">Available Rooms</div>
-                        <partial name="_StayQuote" />
-                        <partial name="_Hold" />
-                        <div id="availableRooms">
-
-                            <div class="alert alert-danger">Select check-in and check-out dates to see available rooms</div>
-                        </div>
-
-                        <div class="form-group">
-                            <input type="submit" value="Create" class="btn btn-success btn-block" />
-                        </div>
-                    </form>
-                </div>
-            </div>
-            <div class="mt-3">
-                <a asp-page="Index" class="btn btn-secondary" style="margin-bottom:15px">Back to List</a>
-            </div>
+<link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
+<div class="ops quick">
+<header class="op-head">
+    <div><span>Reservations</span><h1>Quick booking</h1></div>
+    @if (DeskDb.RequiresPropertyScope) {
+        <a asp-page="/Reserve/Builder">Build a multi-room stay or compare options</a>
+    }
+</header>
+<form method="post">
+    <div asp-validation-summary="ModelOnly" class="text-danger mb-3" role="alert"></div>
+    <section class="op-panel">
+        <h2>Stay details</h2>
+        <div class="op-fields">
+        <div class="form-group">
+            <label asp-for="Reservations.CheckInDate" for="checkInDate" class="control-label"></label>
+            <input asp-for="Reservations.CheckInDate" class="form-control" id="checkInDate" name="checkInDate" />
+            <span asp-validation-for="Reservations.CheckInDate" class="text-danger"></span>
         </div>
-    </div>
-</div>
-<div id="loadingOverlay" style="display:none; position:fixed; top:0; left:0; width:100%; height:100%; background-color:rgba(255, 255, 255, 0.8); z-index:1000; text-align:center;">
-    <img src="~/loading.gif" alt="Loading..." style="margin-top:20%; width:100px; height:auto;" />
-</div>
 
+        <div class="form-group">
+            <label asp-for="Reservations.ExpectedCheckOutDate" for="checkOutDate" class="control-label"></label>
+            <input asp-for="Reservations.ExpectedCheckOutDate" class="form-control" id="checkOutDate" name="checkOutDate" />
+            <span asp-validation-for="Reservations.ExpectedCheckOutDate" class="text-danger"></span>
+        </div>
+        <div class="form-group">
+            <label asp-for="Reservations.SelectedCurrency" class="control-label">Currency </label>
+            <select asp-for="Reservations.SelectedCurrency" class="form-control">
+                <option value="LKR">LKR</option>
+                <option value="USD">USD</option>
+        
+            </select>
+            <span asp-validation-for="Reservations.SelectedCurrency" class="text-danger"></span>
+        </div>
+
+        <div class="form-group">
+            <label asp-for="Reservations.GuestCount" class="control-label"></label>
+            <input asp-for="Reservations.GuestCount" class="form-control" />
+            <span asp-validation-for="Reservations.GuestCount" class="text-danger"></span>
+        </div>
+        </div>
+        <partial name="_PlanPicker" />
+        <button type="button" onclick="checkAvailability()" class="btn btn-primary">Check Availability</button>
+    </section>
+    <section class="op-panel">
+        <h2>Available Rooms</h2>
+        <partial name="_StayQuote" />
+        <partial name="_Hold" />
+        <div id="availableRooms" aria-live="polite">
+            <p class="op-hint">Choose your dates and check availability to see rooms and stay prices.</p>
+        </div>
+    </section>
+    <section class="op-panel">
+        <h2>Booking source</h2>
+        <div class="form-group">
+            <label class="control-label">Third-Party Booking</label>
+            <div class="form-check form-switch">
+                <!-- Add the onchange event here -->
+                <input asp-for="Reservations.IsThirdPartyBooking"
+                       class="form-check-input"
+                       type="checkbox"
+                       id="thirdPartyBooking"
+                       onchange="toggleThirdPartyFields()" />
+                <label class="form-check-label" for="thirdPartyBooking">Booked through a third party</label>
+            </div>
+            <span asp-validation-for="Reservations.IsThirdPartyBooking" class="text-danger"></span>
+        </div>
+        <div id="thirdPartyFields" class="op-fields" style="display:none">
+        <div class="form-group">
+            <label asp-for="Reservations.ThirdPartyHandlerId" class="control-label" >Third Party Handler</label>
+            <select asp-for="Reservations.ThirdPartyHandlerId" class="form-control">
+                <option value="">Select Third Party</option>
+                @foreach (var handler in Model.ThirdPartyHandlers)
+                {
+                    <option value="@handler.Id">@handler.CompanyName</option>
+                }
+            </select>
+            <span asp-validation-for="Reservations.ThirdPartyHandlerId" class="text-danger"></span>
+        </div>
+
+        <div class="form-group">
+            <label asp-for="Reservations.BookingReference" class="control-label">Booking Reference</label>
+            <input asp-for="Reservations.BookingReference" class="form-control" />
+            <span asp-validation-for="Reservations.BookingReference" class="text-danger"></span>
+        </div>
+        </div>
+    </section>
+    <section class="op-panel">
+        <h2>Lead guest</h2>
+        <div class="op-fields op-contact">
+        <div class="form-group">
+            <label asp-for="Reservations.CustomerName" class="control-label"></label>
+            <input asp-for="Reservations.CustomerName" class="form-control" />
+            <span asp-validation-for="Reservations.CustomerName" class="text-danger"></span>
+        </div>
+
+        <div class="form-group">
+            <label asp-for="Reservations.NIN" class="control-label"></label>
+            <input asp-for="Reservations.NIN" class="form-control" />
+            <span asp-validation-for="Reservations.NIN" class="text-danger"></span>
+        </div>
+        <div class="form-group">
+            <label asp-for="Reservations.Address" class="control-label"></label>
+            <input asp-for="Reservations.Address" class="form-control" />
+            <span asp-validation-for="Reservations.Address" class="text-danger"></span>
+        </div>
+
+        <div class="form-group">
+            <label asp-for="Reservations.Country" class="control-label"></label>
+            <input asp-for="Reservations.Country" class="form-control" />
+            <span asp-validation-for="Reservations.Country" class="text-danger"></span>
+        </div>
+        <div class="form-group">
+            <label asp-for="Reservations.Mobile" class="control-label"></label>
+            <input asp-for="Reservations.Mobile" class="form-control" />
+            <span asp-validation-for="Reservations.Mobile" class="text-danger"></span>
+        </div>
+
+    
+        <div class="form-group">
+            <label asp-for="Reservations.Email" class="control-label"></label>
+            <input asp-for="Reservations.Email" class="form-control" />
+            <span asp-validation-for="Reservations.Email" class="text-danger"></span>
+        </div>
+        </div>
+    </section>
+    <div class="op-buttons">
+        <a asp-page="Index">Back to List</a>
+        <input type="submit" value="Create" class="btn btn-primary" />
+    </div>
+</form>
+</div>
 @section Scripts {
     @{
         await Html.RenderPartialAsync("_ValidationScriptsPartial");
@@ -261,7 +204,7 @@
         }
 
         $(document).ready(function () {
-            $("form").on("submit", function (e) {
+            $(".quick > form").on("submit", function (e) {
                 e.preventDefault(); // Prevent the default form submission
                 e.stopPropagation(); // Stop further event propagation
 
@@ -278,12 +221,12 @@
 
 
 
-
+        document.addEventListener("DOMContentLoaded", toggleThirdPartyFields);
         function toggleThirdPartyFields() {
             var thirdPartyBooking = document.getElementById('thirdPartyBooking').checked;
             var thirdPartyFields = document.getElementById('thirdPartyFields');
             if (thirdPartyBooking) {
-                thirdPartyFields.style.display = "table-row";
+                thirdPartyFields.style.display = "grid";
             } else {
                 thirdPartyFields.style.display = "none";
             }
@@ -291,12 +234,5 @@
 
     </script>
 
-    <style>
-        #avialableroomheader{
-            margin-top:10px;
-        }
-
-        
-    </style>
 
 }

@@ -6,7 +6,8 @@
     ViewData["Title"] = "Type rates";
     string? Input(string field) => ViewData.ModelState[field]?.AttemptedValue;
 }
-<div class="container py-4 mb-5">
+<link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
+<div class="ops">
 <h1 class="h3">Type rates and calendar</h1>
 <a asp-page="/Occasions">Seasonal occasions</a> · <a asp-page="/Reserve/Builder">Preview a party across rooms</a> · <a asp-page="/RatePlans">Plans and restrictions</a> · <a asp-page="/Catalogue">Accommodation</a>
 @if (Model.Notice != null) { <p class="alert alert-success">@Model.Notice</p> }

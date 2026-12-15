@@ -16,7 +16,8 @@
 }
 <partial name="_AccommodationNav" />
 <datalist id="amenity-list">@foreach (var item in facilities) { <option value="@item"></option> }</datalist>
-<div class="container py-4">
+<link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
+<div class="ops">
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
         <h1 class="h3">Accommodation</h1>
         @if (Model.Writable)
