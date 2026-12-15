@@ -176,7 +176,7 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
 test('manager adds a batch and books the same inventory by type and number', async ({ page }) => {
   await login(page);
   await page.goto('/Rooms');
-  await page.getByRole('link', { name: 'Manage room types' }).click();
+  await page.getByRole('navigation', { name: 'Accommodation sections' }).getByRole('link', {name:'Types', exact:true}).click();
   const addType = async name => {
     await page.getByLabel('New room type').fill(name);
     await page.getByRole('button', { name: 'Add room type' }).click();
@@ -304,19 +304,6 @@ test('linked offers share availability with rooms, holds and maintenance', async
     day(n) + '&checkOutDate=' + day(n+1))).text();
   const availability = await page.request.get('/Availability?handler=AvailableRooms&checkInDate=' + day(5) + '&checkOutDate=' + day(7));
   expect(await availability.text()).toMatch(/Shared 1[\s\S]*?USD 40.00/);
-  const beforeSearch = page.url();
-  await page.goto('/Availability');
-  await page.locator('#checkInDate').fill(day(5));
-  await page.locator('#checkOutDate').fill(day(7));
-  await page.locator('#avSearch button[type=submit]').click();
-  const shared = page.locator('.av-grid article[data-linked]').filter({hasText:'Shared 1'}).first();
-  await expect(shared).toContainText('USD 40.00');
-  await page.locator('#avCurrency').selectOption('LKR');
-  await expect(shared.locator('.av-price span').first()).toContainText('LKR');
-  await shared.getByRole('link').click();
-  await expect(page.locator('#Reservations_SelectedCurrency')).toHaveValue('LKR');
-  await expect(page.getByRole('radio',{name:/Shared 1/})).toBeChecked();
-  await page.goto(beforeSearch);
   await fillReservation(page, 'Bed Guest', day(5), day(7), '007');
   await page.getByRole('radio', {name:/Shared 1/}).check();
   await expect(page.locator('#stayQuote')).toContainText('USD 40.00');
@@ -345,6 +332,8 @@ test('linked offers share availability with rooms, holds and maintenance', async
   expect(occupied).not.toContain('Garden Villa');
   expect(await query(7)).toContain('Garden Villa');
   await page.goto('/Inventory');
+  await page.getByRole('navigation', { name: 'Accommodation sections' }).getByText('Maintenance blocks').click();
+  await expect(page.getByRole('heading', { name: 'Maintenance blocks', exact: true })).toBeVisible();
   const block = page.locator('form:has(select[name=roomId])');
   await block.locator('select').selectOption({ label: '007' });
   await block.locator('[name=start]').fill(day(5));

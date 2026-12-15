@@ -2,8 +2,8 @@
 @model RazorPagesMovie.Pages.Accommodation.OccupancyModel
 @{ViewData["Title"]="Occupancy policies";}
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
+<partial name="_AccommodationNav" />
 <section class="ops">
-<a asp-page="/Catalogue">Accommodation</a>
 <h1 class="h3">Occupancy policies</h1>
 <p>Choose a type. Record the authorised physical limit including infants. Until reviewed, the adult limit caps the entire party.</p>
 @foreach(var t in Model.Types){

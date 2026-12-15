@@ -1,12 +1,18 @@
 @page
 @model RazorPagesMovie.Pages.InventoryModel
-@{ ViewData["Title"] = "Linked inventory"; }
+@{ var maintenance = Request.Query["maintenance"] == "true"; ViewData["Title"] = maintenance ? "Maintenance blocks" : "Linked inventory"; }
 <partial name="_AccommodationNav" />
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
 <div class="ops">
-    <h1 class="h3">Linked inventory</h1>
-    <p>Publish beds only in shared rooms. A whole-room booking reserves every bed in that room. <a asp-page="/Catalogue">Review mapped rooms</a></p>
+    <h1>@ViewData["Title"]</h1>
     @if (Model.Notice != null) { <p role="status" class="alert alert-info">@Model.Notice</p> }
+    @if (!maintenance)
+    {
+    <script>
+        if (location.hash === '#maintenance') location.replace('?maintenance=true');
+    </script>
+    <p>Publish beds only in shared rooms. A whole-room booking reserves every bed in that room. <a asp-page="/Catalogue">Review mapped rooms</a></p>
+
     <div class="row g-3 mb-4">
         <div class="col-lg-6">
             <form method="post" class="card p-3 gap-2 h-100">
@@ -46,7 +52,9 @@
             <button class="btn btn-outline-secondary" name="operation" value="retire">Close offer</button>
         </form>
     }
-    <h2 class="h5 mt-4" id="maintenance">Maintenance blocks</h2>
+    }
+    else
+    {
     <p>Blocks include all beds and linked offers. The room opens on the end date.</p>
     <form method="post" class="row g-2 mb-3">
         <label class="col-md-2">Room<select class="form-select" name="roomId" required>
@@ -57,12 +65,18 @@
         <label class="col-md-4">Reason<input class="form-control" name="name" maxlength="150" required /></label>
         <div><button name="operation" value="block" class="btn btn-outline-primary">Block room</button></div>
     </form>
+    <h2>Unreleased blocks (@Model.Blocks.Count)</h2>
+    @if (Model.Blocks.Count == 0)
+    {
+        <p class="ac-empty">No unreleased maintenance blocks.</p>
+    }
     @foreach (var item in Model.Blocks)
     {
-        <form method="post" class="d-flex justify-content-between py-2">
+        <form method="post" class="d-flex flex-wrap gap-2 align-items-center justify-content-between py-2">
             <input type="hidden" name="id" value="@item.Id" />
             <span>@Model.Rooms.GetValueOrDefault(item.RoomId) · @item.Start.ToString("yyyy-MM-dd") to @item.End.ToString("yyyy-MM-dd") · @item.Reason</span>
             <button name="operation" value="release" class="btn btn-outline-secondary">Release block</button>
         </form>
+    }
     }
 </div>

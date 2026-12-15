@@ -1,5 +1,5 @@
 @inject RazorPagesMovie.Data.RazorPagesMovieContext Db
-@model RazorPagesMovie.Pages.Reserve.IndexModel
+@model RazorPagesMovie.Pages.Shared.ReservationGridModel
 @{
     string DisplayValue(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
     bool Can(string path) => RazorPagesMovie.Data.StaffPolicy.Allows(Db.Access,path);
@@ -75,6 +75,7 @@
                     <dt>Source</dt><dd>@source</dd>
                     <dt>Reference</dt><dd>@DisplayValue(item.BookingReference)</dd>
                     <dt>Created</dt><dd>@item.CreatedDate.ToString("d MMM yyyy")</dd>
+                    @if (Model.FinalizedOnly) { <dt>Discount amount</dt><dd>@item.DiscountedPrice</dd> }
                     <dt>@item.AmountLabel</dt><dd>@amount</dd>
                 </dl>
                 @if(billing || (edit && Db.RequiresPropertyScope)){
@@ -117,7 +118,7 @@
     <span>@((Model.CurrentPage-1)*Model.PageSize+1)–@((Model.CurrentPage-1)*Model.PageSize+Model.Reservations.Count) of @Model.TotalRecords</span>
 }
 <nav aria-label="Reservation pages">
-@if(Model.CurrentPage>1){<a href="@Link(1)">First</a><a href="@Link(Math.Min(Model.TotalPages,Model.CurrentPage-1))">Previous</a>}
+@if(Model.CurrentPage>1){<a href="@Link(1)">First</a><a href="@Link(Math.Max(1,Math.Min(Model.TotalPages,Model.CurrentPage-1)))">Previous</a>}
 @if(Model.TotalPages>0 && Model.CurrentPage<=Model.TotalPages){<span>@Model.CurrentPage / @Model.TotalPages</span>}
 @if(Model.CurrentPage<Model.TotalPages){<a href="@Link(Model.CurrentPage+1)">Next</a>}
 </nav></footer>

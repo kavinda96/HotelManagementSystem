@@ -18,7 +18,6 @@
         ("Reservations","/Finalized/Index","Finalized reservations",null,false),
         ("Guests","/Reserve/Guests","Guest directory",null,true),
         ("Housekeeping","/Reserve/Care","Room status and inspections",null,true),
-        ("Maintenance","/Inventory","Maintenance blocks","maintenance",true),
         ("Rates & pricing","/TypeRates","Pricing calendar",null,true),
         ("Rates & pricing","/RatePlans","Rate plans",null,true),
         ("Rates & pricing","/Occasions","Seasonal occasions",null,true),
@@ -33,6 +32,7 @@
         ("Accommodation","/Inventory","Beds and linked inventory",null,true),
         ("Accommodation","/Accommodation/Facilities","Amenities and facilities",null,true),
         ("Accommodation","/Accommodation/Occupancy","Occupancy policies",null,true),
+        ("Accommodation","/Inventory","Maintenance blocks","maintenance",true),
         ("Settings","/PropertySettings","Property settings",null,true)
     };
     if(current=="/Inventory" && Context.Request.Query["maintenance"]=="true") filter="maintenance";
@@ -56,7 +56,7 @@
             var selected=item.Page==highlight && item.Filter==filter;
             var route=new Dictionary<string,string>();
             if(item.Filter!=null) route[item.Filter]="true";
-            <a asp-page="@item.Page" asp-area="" asp-all-route-data="@route" asp-fragment="@(item.Filter=="maintenance"?"maintenance":null)"
+            <a asp-page="@item.Page" asp-area="" asp-all-route-data="@route"
                aria-current="@(selected?"page":null)" data-label="@item.Name">@item.Name</a>
         }
     </details>
