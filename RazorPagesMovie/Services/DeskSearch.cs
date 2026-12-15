@@ -27,7 +27,7 @@ public record DeskRequest(DateTime Arrival,DateTime Departure,int Adults,int[] A
 public record DeskUnit(int Id,string Number,int Adults,int Children,string Accessibility,string Layout);
 public record DeskType(Guid Id,string Name,OccupancyRules Rules,TypeRate Rate,DeskUnit[] Units);
 public record DeskOffer(Guid LineId,DeskLine Input,string Name,int Physical,string Number,
-    int Version,PartySlot[] Party,Night[] Nights,ExceptionRule[] Exceptions,string[] Warnings)
+    int Version,PartySlot[] Party,Night[] Nights,ExceptionRule[] Exceptions,string[] Warnings,int Ceiling,bool SeparateApprover)
 {
     public decimal Total => Nights.Sum(n=>n.Gross);
 }
@@ -128,7 +128,7 @@ public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] p
             Supplement=n.Supplement+extras,IncludedTax=TypePricing.IncludedTax(n.Gross+extras,n.TaxPercent)}).ToArray();
         string[] warnings=request.Preference.Length>0 && !unit.Layout.Contains(request.Preference,StringComparison.OrdinalIgnoreCase)
             ? ["Preferred bed layout unavailable"] : [];
-        return new(id,line,type.Name,unit.Id,unit.Number,rules.Version,occupants,priced,issues.ToArray(),warnings);
+        return new(id,line,type.Name,unit.Id,unit.Number,rules.Version,occupants,priced,issues.ToArray(),warnings,rules.Physical,rules.SeparateApprover);
     }
 
     public DeskQuote Build(DeskLine[] lines,DeskOffer[]? protectedLines=null,Func<bool>? stop=null)

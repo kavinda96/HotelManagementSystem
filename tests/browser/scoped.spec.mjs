@@ -441,3 +441,38 @@ test('compare four adults, customise, hold and confirm two rooms',async({page})=
   await page.locator('#confirm').click();
   await expect(page.locator('#message')).toContainText('Confirmed reservation #');
 });
+
+test('authorised policy publication and quote-specific review',async({page})=>{
+  const day=n=>new Date(Date.now()+n*86400000).toISOString().slice(0,10);
+  await login(page);
+  await page.goto('/Accommodation/Occupancy');
+  await page.getByRole('link',{name:/COURT ·/}).click();
+  for (const [key,value] of Object.entries({Normal:2,Physical:3,ExtraBeds:1,Extra_USD:15,Extra_LKR:4500,Evidence:'Training property permit'}))
+    await page.locator('#Rules_'+key).fill(String(value));
+  await page.locator('#Rules_OccupancyApproval').check();
+  await page.getByText('Publish policy',{exact:true}).click();
+  await expect(page.locator('main')).toContainText('New policy published');
+  await page.goto('/Reserve/Builder');
+  await page.locator('#d0').fill(day(16));
+  await page.locator('#d1').fill(day(18));
+  await page.locator('#d2').fill('3');
+  await page.locator('#d7').selectOption({label:'Updated Suite'});
+  await page.locator('#add').click();
+  for (const box of await page.locator('#lines input[type=checkbox]').all()) await box.check();
+  await page.locator('#quote').click();
+  await expect(page.locator('#message')).toContainText('Physical maximum');
+  await page.getByLabel('Extra beds',{exact:true}).fill('1');
+  await page.locator('#quote').click();
+  await expect(page.locator('#review')).toContainText('USD 380.00');
+  await page.locator('#review').getByLabel('Reason').fill('Third adult');
+  await page.getByRole('button',{name:'Requested',exact:true}).click();
+  await expect(page.locator('#message')).toContainText('Decision recorded');
+  await page.locator('#audit').click();
+  await page.locator('#history').getByLabel('Reason').fill('Physical limit verified');
+  await page.getByRole('button',{name:'Approved',exact:true}).click();
+  await expect(page.locator('#message')).toContainText('Decision recorded');
+  await page.getByText('Hold all rooms').click();
+  await expect(page.locator('#checkout')).toBeVisible();
+  await page.locator('#release').click();
+  await expect(page.locator('#message')).toContainText('Hold released');
+});

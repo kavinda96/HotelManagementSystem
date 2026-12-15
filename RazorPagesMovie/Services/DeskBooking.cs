@@ -13,7 +13,9 @@ public record Contact([property:Required,StringLength(100)]string Name,[property
     [property:Required,Phone,StringLength(40)]string Mobile,[property:EmailAddress,StringLength(254)]string? Email);
 public record Ticket(Guid Id,DateTime ExpiresUtc,DeskQuote Quote);
 public record Decision(Guid QuoteId,Guid LineId,string RuleCode,string OriginalRule,string RequestedValue,
-    string DecisionName,string Actor,string Reason,DateTime RecordedUtc);
+    string DecisionName,string Actor,string Reason,DateTime RecordedUtc,DateTime BusinessDate,
+    int PolicyVersion,DateTime ExpiresUtc,string Stage,string TypeName,string LineTotal,string Currency,
+    string Arrival,string Departure,int Beds,int Cots,int Ceiling,bool SeparateApprover);
 public record Receipt(string State,DateTime ExpiresUtc,int? ReservationId=null);
 
 public sealed class DeskBooking(RazorPagesMovieContext db)
@@ -62,9 +64,15 @@ public sealed class DeskBooking(RazorPagesMovieContext db)
         var manager=db.CanManageProperty;
         return await db.Database.SqlQuery<Decision>($"""
             SELECT d.QuoteId,d.LineId,d.RuleCode,d.OriginalRule,d.RequestedValue,d.Decision AS DecisionName,
-                d.Actor,d.Reason,d.RecordedUtc FROM dbo.DeskDecisions d JOIN dbo.DeskQuotes q
+                d.Actor,d.Reason,d.RecordedUtc,d.BusinessDate,d.PolicyVersion,q.ExpiresUtc,
+                CASE WHEN q.State='Quoted' AND q.ExpiresUtc<=SYSUTCDATETIME() THEN 'Expired' ELSE q.State END AS Stage,
+                item.TypeName,item.LineTotal,JSON_VALUE(q.Document,'$.Request.Currency') AS Currency,
+                JSON_VALUE(q.Document,'$.Request.Arrival') AS Arrival,JSON_VALUE(q.Document,'$.Request.Departure') AS Departure,
+                item.Beds,item.Cots,item.Ceiling,item.SeparateApprover FROM dbo.DeskDecisions d JOIN dbo.DeskQuotes q
                 ON q.TenantId=d.TenantId AND q.HotelId=d.HotelId AND q.Id=d.QuoteId
-                WHERE d.TenantId={t} AND d.HotelId={h} AND ({manager}=1 OR q.Actor={db.Actor})
+                CROSS APPLY OPENJSON(q.Document,'$.Lines') WITH(LineId uniqueidentifier, TypeName nvarchar(400) '$.Name',
+                    LineTotal nvarchar(64) '$.Total', Beds int '$.Input.Beds', Cots int '$.Input.Cots', Ceiling int, SeparateApprover bit) item
+                WHERE item.LineId=d.LineId AND d.TenantId={t} AND d.HotelId={h} AND ({manager}=1 OR q.Actor={db.Actor})
             """).Where(d=>id==null || d.QuoteId==id).OrderByDescending(d=>d.RecordedUtc).Take(id==null?200:1500).ToArrayAsync();
     }
 
@@ -78,6 +86,13 @@ public sealed class DeskBooking(RazorPagesMovieContext db)
         var q=JsonSerializer.Deserialize<DeskQuote>(row.Document)!;
         var offer=q.Lines.SingleOrDefault(l=>l.LineId==line)??throw Changed();
         var issue=offer.Exceptions.SingleOrDefault(e=>e.Rule==rule)??throw Changed();
+        if (decision!="Requested" && offer.SeparateApprover && row.Actor==db.Actor)
+            throw new PricingUnavailable("A different authorised manager must review this request.");
+        if (decision=="Approved")
+        {
+            var reviewed=(await DeskSearch.Load(db,q.Request)).Build(q.Request.Lines,q.Lines);
+            if (JsonSerializer.Serialize(reviewed)!=JsonSerializer.Serialize(q)) throw Changed();
+        }
         var previous=(await Audit(id)).Where(d=>d.LineId==line && d.RuleCode==rule).ToArray();
         if (row.State!="Quoted" || row.ExpiresUtc<=DateTime.UtcNow || q.Request.CommercialOnly ||
             (decision=="Requested" ? previous.Length!=0 : previous.Length!=1 || previous[0].DecisionName!="Requested"))

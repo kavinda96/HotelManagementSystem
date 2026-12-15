@@ -16,6 +16,7 @@ public sealed record OccupancyRules
     public int ChildThrough { get; init; } = 12;
     public int Supervision { get; init; } = 1;
     public bool ShareBed { get; init; }
+    public bool SeparateApprover { get; init; }
     public bool OccupancyApproval { get; init; }
     public bool StayApproval { get; init; }
     public bool SalesApproval { get; init; }

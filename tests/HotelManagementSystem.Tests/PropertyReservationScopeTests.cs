@@ -756,6 +756,27 @@ public sealed class PropertyReservationScopeTests
                     Assert.Equal(2,(await desk.Audit(pending)).Length);
                     Assert.Equal("Held",(await desk.Execute(pending,"hold")).State);
                     Assert.Equal("Released",(await desk.Execute(pending,"release")).State);
+                    var stale=await desk.Quote(request);
+                    await new DeskPolicy(db).Publish(type.Id,policy with {Version=1,SeparateApprover=true});
+                    await Assert.ThrowsAsync<PricingUnavailable>(()=>desk.Execute(stale.Id,"hold"));
+                    var separate=await desk.Quote(request);
+                    pending=separate.Id;
+                    line=separate.Quote.Lines.Single().LineId;
+                    await desk.Decide(pending,line,"Occupancy","Requested","Review this permit independently");
+                    await Assert.ThrowsAsync<PricingUnavailable>(()=>desk.Decide(pending,line,"Occupancy","Approved","Self"));
+                    var plain=request with {Adults=2,Lines=[new(type.Id,null,null,[1,2])]};
+                    var held=await desk.Quote(plain);
+                    await desk.Execute(held.Id,"hold");
+                    await db.Database.ExecuteSqlInterpolatedAsync($"""
+                        UPDATE dbo.DeskQuotes SET ExpiresUtc=DATEADD(minute,-1,SYSUTCDATETIME())
+                        WHERE Id={held.Id} AND HotelId={first.Id} AND TenantId={first.TenantId}
+                        """);
+                    await db.Holds.Where(x=>x.Start==plain.Arrival && x.ReleasedUtc==null)
+                        .ExecuteUpdateAsync(set=>set.SetProperty(x=>x.ExpiresUtc,DateTime.UtcNow.AddMinutes(-1)));
+                    await Assert.ThrowsAsync<PricingUnavailable>(()=>desk.Execute(held.Id,"confirm",new("Test","Doc","1","LK","12345678",null)));
+                    var next=await desk.Quote(plain);
+                    await desk.Execute(next.Id,"hold");
+                    await desk.Execute(next.Id,"release");
                 });
                 database.UserClaims.Remove(grant);
                 await database.SaveChangesAsync();

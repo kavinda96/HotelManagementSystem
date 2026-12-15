@@ -23,6 +23,6 @@ Ordered by risk within each release. Proposed items require owner prioritisation
 
 ## Phase 07D · commercial reservations
 
-Outstanding gates include product combinations with independently sold beds, cross-product contention at scale, property ranking presets, recommendation cursor/version invalidation, independent approval modes and verified production latency. Keep partial amendments, guest profiles, arrivals and folios with their existing milestones.
+Outstanding gates include product combinations with independently sold beds, cross-product contention at scale, property ranking presets, recommendation cursor/version invalidation, verified production latency. Keep partial amendments, guest profiles, arrivals and folios with their existing milestones.
 
 [Review gates and operator instructions](PHASE_07D_IMPLEMENTATION_PLAN.md)

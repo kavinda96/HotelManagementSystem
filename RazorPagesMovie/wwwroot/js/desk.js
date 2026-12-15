@@ -134,8 +134,10 @@ $('audit').onclick=()=>post('history',{},rows=>{
  const el=$('history');el.replaceChildren();node(el,'p','Recent decisions · '+rows.length);
  for(const d of rows){
   const same=x=>x.quoteId===d.quoteId&&x.lineId===d.lineId&&x.ruleCode===d.ruleCode;
+  node(el,'strong',d.typeName+' · '+d.arrival.slice(0,10)+' to '+d.departure.slice(0,10)+' · '+d.currency+' '+d.lineTotal+' · '+d.stage);
+  node(el,'div','Policy v'+d.policyVersion+' · physical limit '+d.ceiling+' · '+d.beds+' extra beds · '+d.cots+' cots · '+(d.separateApprover?'Independent manager required':'Manager required')+' · expires '+d.expiresUtc+' UTC');
   node(el,'p',d.recordedUtc+' UTC · '+d.actor+' · '+d.decisionName+' · '+d.ruleCode+' · '+d.originalRule+' → '+d.requestedValue+' · '+d.reason+' · quote '+d.quoteId+' · line '+d.lineId);
-  if(config.manager&&d.decisionName==='Requested'&&!rows.some(x=>same(x)&&x.decisionName!=='Requested'))
+  if(config.manager&&d.stage==='Quoted'&&d.decisionName==='Requested'&&!rows.some(x=>same(x)&&x.decisionName!=='Requested'))
     decide(el,d.quoteId,d.lineId,d.ruleCode,['Approved','Rejected']);
  }
 });
@@ -147,15 +149,25 @@ $('quote').onclick=()=>{
  if(r.quote.request.commercialOnly){node(el,'p','Price only. Clear price only and review again to check availability.');return;}
  node(el,'p','Availability can change until held.');
  for(const l of r.quote.lines)for(const x of l.exceptions){
-  node(el,'p',l.name+' · '+x.rule+' · '+x.original+' → '+x.requested,'text-danger');
+  node(el,'p',l.name+' · '+(l.separateApprover?'Different manager required':'Manager required')+' · physical limit '+l.ceiling+' · '+x.rule+' · '+x.original+' → '+x.requested,'text-danger');
   decide(el,ticket,l.lineId,x.rule,['Requested']);
  }
  button(el,'Hold all rooms',()=>{
+  if(busy)return;
   $('editor').disabled=true;
   post('hold',{id:ticket},h=>{
    el.querySelectorAll('button').forEach(b=>b.disabled=true);
    $('checkout').hidden=false;
    node(el,'strong','Held until '+new Date(h.expiresUtc).toLocaleTimeString());
+   const heldId=ticket;
+   setTimeout(()=>{
+    if(heldId!==ticket||$('checkout').hidden)return;
+    button(el,'Return to room selection',()=>{
+     if(busy)return;
+     $('checkout').hidden=true;$('editor').disabled=false;reset();
+     msg('Check reservations before starting again if confirmation was interrupted.');
+    });
+   },Math.max(0,new Date(h.expiresUtc)-Date.now()));
   }).finally(()=>{if($('checkout').hidden)$('editor').disabled=false;});
  });
  el.scrollIntoView();
