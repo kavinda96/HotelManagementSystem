@@ -22,6 +22,19 @@ public sealed class PropertyOperations : Migration
         CREATE UNIQUE INDEX UX_UnitCare_Exit ON dbo.UnitCare(TenantId,HotelId,ReservationId,RoomId)
             WHERE ReservationId IS NOT NULL;
 
+        CREATE UNIQUE INDEX UX_AgreementHandler ON dbo.ThirdPartyHandlers(TenantId,HotelId,Id);
+        CREATE TABLE dbo.TradeTerms(
+          TenantId uniqueidentifier NOT NULL, HotelId uniqueidentifier NOT NULL, Id uniqueidentifier NOT NULL,
+          HandlerId int NOT NULL, PlanId uniqueidentifier NOT NULL, Code nvarchar(40) NOT NULL,
+          Starts date NOT NULL, Ends date NOT NULL, Commission decimal(5,2) NOT NULL,
+          PublishedBy nvarchar(450) NOT NULL, PublishedUtc datetime2 NOT NULL DEFAULT SYSUTCDATETIME(),
+          RetiredBy nvarchar(450) NULL, RetiredUtc datetime2 NULL,
+          PRIMARY KEY(TenantId,HotelId,Id),
+          FOREIGN KEY(TenantId,HotelId,HandlerId) REFERENCES dbo.ThirdPartyHandlers(TenantId,HotelId,Id),
+          FOREIGN KEY(TenantId,HotelId,PlanId) REFERENCES dbo.RatePlans(TenantId,HotelId,Id),
+          CHECK(Ends>Starts AND Commission BETWEEN 0 AND 100)
+        );
+        CREATE UNIQUE INDEX UX_TradeCode ON dbo.TradeTerms(TenantId,HotelId,HandlerId,Code) WHERE RetiredUtc IS NULL;
         CREATE TABLE dbo.GroupPicks(
           TenantId uniqueidentifier NOT NULL, HotelId uniqueidentifier NOT NULL, QuoteId uniqueidentifier NOT NULL,
           BlockId uniqueidentifier NOT NULL, Label nvarchar(100) NOT NULL, CutoffUtc datetime2 NOT NULL,

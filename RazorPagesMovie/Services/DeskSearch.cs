@@ -10,7 +10,8 @@ public record DeskLine(Guid Type,int? Room,Guid? Plan,int[] Slots,int Beds=0,int
 public record DeskRequest(DateTime Arrival,DateTime Departure,int Adults,int[] Ages,int Infants,
     string Currency,DeskLine[] Lines,int Quantity=0,Guid? Preferred=null,Guid? Plan=null,
     string Rank="Price",string Access="",string Preference="",bool CommercialOnly=false,bool ComparePlans=false,string Meal="",
-    int? Source=null,string Reference="",int? PreferredRoom=null)
+    int? Source=null,string Reference="",int? PreferredRoom=null,
+    [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] Guid? AgreementId=null)
 {
     public PartySlot[] Party()
     {
@@ -36,11 +37,14 @@ public record DeskOffer(Guid LineId,DeskLine Input,string Name,int Physical,stri
 public record DeskQuote(DeskRequest Request,DeskOffer[] Lines)
 {
     public decimal Total=>Lines.Sum(l=>l.Total);
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public Agreement? Terms {get;init;}
 }
 public record Options(DeskQuote[] Choices,bool Incomplete,string? Next=null);
 
 public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] plans,DateTime today)
 {
+    private Agreement? agreement;
     private decimal? fxRate;
     private int? fxId;
     private readonly PartySlot[] party=request.Party();
@@ -97,11 +101,21 @@ public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] p
         var plans=await new PlanPricing(db).Latest().Where(p=>!p.Closed).ToArrayAsync();
         var fx=await db.ExchangeRate.AsNoTracking().Where(x=>x.ExchangeRateName=="USD" && x.ExchangeRateAmount>0)
             .OrderByDescending(x=>x.CreatedDate).ThenByDescending(x=>x.Id).FirstOrDefaultAsync();
-        return new(input,types,plans,today){fxRate=fx?.ExchangeRateAmount,fxId=fx?.Id};
+        Agreement? contract=null;
+        if(input.AgreementId.HasValue)
+        {
+            contract=await new TradeTerms(db).Current().SingleOrDefaultAsync(x=>x.Id==input.AgreementId.Value);
+            if(contract==null || input.Source!=contract.HandlerId || input.Arrival<contract.Starts ||
+                input.Departure>contract.Ends || input.Plan!=contract.PlanId || input.ComparePlans ||
+                !plans.Any(p=>p.Id==contract.PlanId) || string.IsNullOrWhiteSpace(input.Reference))
+                throw new PricingUnavailable("Review agreement, source, reference, stay dates and published plan.");
+        }
+        return new(input,types,plans,today){agreement=contract,fxRate=fx?.ExchangeRateAmount,fxId=fx?.Id};
     }
 
     private DeskOffer Price(DeskLine line,DeskType type,DeskUnit unit,Guid id)
     {
+        if(agreement!=null && line.Plan!=agreement.PlanId) throw new PricingUnavailable("Use the agreed plan for every room.");
         var occupants=line.Slots.Select(s=>party[s-1]).ToArray();
         var rules=type.Rules;
         var issues=new List<ExceptionRule>();
@@ -184,7 +198,7 @@ public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] p
             return false;
         }
         if (!Place(0)) throw new PricingUnavailable(failure);
-        return new(request with {Lines=lines},placed);
+        return new(request with {Lines=lines},placed){Terms=agreement};
     }
 
     public sealed class SearchLimit : Exception { }
@@ -193,7 +207,7 @@ public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] p
         var timer=Stopwatch.StartNew();
         // Page only completed searches. Never resume from a stale inventory view.
         string Stamp(int position)=>Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
-            JsonSerializer.SerializeToUtf8Bytes(new {position,request,today,fxId,fxRate,
+            JsonSerializer.SerializeToUtf8Bytes(new {position,request,today,fxId,fxRate,agreement,
                 Types=types.Select(t=>new {t.Id,t.Name,Tariff=t.Rate.Id,t.Units,t.Rules.Version}),
                 Plans=plans.Select(p=>p.Id).Order()})));
         var offsetPage=0;

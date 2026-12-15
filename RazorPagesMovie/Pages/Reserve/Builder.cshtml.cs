@@ -26,6 +26,7 @@ public class BuilderModel(RazorPagesMovieContext db):PageModel
             plans=plans.Select(p=>new {id=p.Id,name=p.Code+" · "+p.Terms.Name,types=p.Terms.Types}),
             sources=await db.ThirdPartyHandlers.AsNoTracking().OrderBy(h=>h.CompanyName)
                 .Select(h=>new{id=h.Id,name=h.CompanyName}).ToArrayAsync(),
+            agreements=await new TradeTerms(db).Current().Select(a=>new{id=a.Id,name=a.Code,source=a.HandlerId,plan=a.PlanId}).ToListAsync(),
             manager=db.CanManageProperty
         });
     }

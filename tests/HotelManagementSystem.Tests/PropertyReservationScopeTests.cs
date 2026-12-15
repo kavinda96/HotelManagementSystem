@@ -505,6 +505,18 @@ public sealed class PropertyReservationScopeTests
                     db.RatePlans.Add(local);
                     await db.SaveChangesAsync();
                     Assert.Equal(local.Id, (await pricing.Latest().SingleAsync()).Id);
+                    var company=new ThirdPartyHandlers { CompanyName="Trade test",Address="Example",
+                        ContactNo="1234567890",Email="test@example.invalid" };
+                    db.ThirdPartyHandlers.Add(company);
+                    await db.SaveChangesAsync();
+                    var trade=new TradeTerms(db);
+                    Assert.False(await trade.Publish(handler.Id,local.Id,"TEST",start,start.AddDays(3),10));
+                    Assert.False(await trade.Publish(company.Id,foreignPlan.Id,"TEST",start,start.AddDays(3),10));
+                    Assert.True(await trade.Publish(company.Id,local.Id,"TEST",start,start.AddDays(3),10));
+                    var terms=await trade.Current().SingleAsync();
+                    Assert.Equal(1.01m,terms.Fee(10.05m));
+                    Assert.True(await trade.Retire(terms.Id));
+                    Assert.False(await trade.Retire(terms.Id));
                     local.Closed = true;
                     await Assert.ThrowsAsync<InvalidOperationException>(() => db.SaveChangesAsync());
                     db.Entry(local).State = EntityState.Detached;

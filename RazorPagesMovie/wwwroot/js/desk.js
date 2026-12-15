@@ -17,7 +17,12 @@ function options(el,items,first){
 }
 options($('preferred'),config.units,'Any');
 options($('source'),config.sources,'Direct');
-$('source').onchange=()=>{$('reference').disabled=!$('source').value;$('reference').value='';};
+$('source').onchange=()=>{$('reference').disabled=!$('source').value;$('reference').value='';
+ options($('agreement'),config.agreements.filter(a=>a.source===+$('source').value),'None');};
+$('agreement').onchange=()=>{
+ const a=config.agreements.find(x=>x.id===$('agreement').value);
+ if(a){input(8).value=a.plan;$('allPlans').checked=false;$('meal').value='';}
+};
 options(input(5),['USD','LKR']);
 options(input(7),config.types,'Any type');
 options(input(8),config.plans,'Standard');
@@ -96,7 +101,7 @@ $('editor').oninput=e=>{
 };
 $('add').onclick=()=>{reset();add();};
 function request(manual){
- return {source:+$('source').value||null,reference:$('reference').value.trim(),preferredRoom:+$('preferred').value||null,arrival:value(0),departure:value(1),adults:+value(2),ages:ages(),infants:+value(4),currency:value(5),
+ return {agreementId:$('agreement').value||null,source:+$('source').value||null,reference:$('reference').value.trim(),preferredRoom:+$('preferred').value||null,arrival:value(0),departure:value(1),adults:+value(2),ages:ages(),infants:+value(4),currency:value(5),
  quantity:manual?0:+value(6),preferred:value(7)||null,plan:value(8)||null,rank:value(9),access:value(10).trim(),preference:value(11).trim(),
  comparePlans:!manual&&$("allPlans").checked,meal:manual?"":$("meal").value.trim(),commercialOnly:$('commercial').checked,lines:manual?Array.from($('lines').children,b=>b.read()):[]};
 }
@@ -104,6 +109,7 @@ function render(parent,q){
  const el=node(parent,'article','','border rounded p-3 my-2 text-break');
  const money=n=>q.request.currency+' '+n.toFixed(2);
  node(el,'h3',q.lines.length+' room(s) · '+money(q.total),'h5');
+ if(q.terms)node(el,'p','Trade agreement · '+q.terms.code);
  if(q.request.preferredRoom&&!q.lines.some(l=>l.physical===q.request.preferredRoom))node(el,'p','Preferred room unavailable in this combination.');
  if(q.request.rank==='Nearby')node(el,'p',q.lines.some(l=>!l.zone)?'Some locations unknown.':new Set(q.lines.map(l=>l.zone)).size===1?'Same floor suggested.':'More than one floor or wing. Proximity is not guaranteed.');
  q.lines.forEach(l=>{

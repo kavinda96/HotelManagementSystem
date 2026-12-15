@@ -1,0 +1,26 @@
+@page
+@model RazorPagesMovie.Pages.Reserve.AgreementsModel
+@{ ViewData["Title"]="Trade agreements"; }
+<a asp-page="Index">All reservations</a>
+<h1>Trade agreements</h1>
+@if(Model.Notice!=null){<p role="status" class="alert alert-info">@Model.Notice</p>}
+<p>Link a company or agent to a published rate plan. Use Rates and pricing to set negotiated amounts. Plans remain available under their ordinary eligibility rules. Republishing a plan requires a fresh agreement for new sales.</p>
+<form method="post" asp-page-handler="Publish" class="row g-3 mb-4">
+<label class="col-sm-4">Company or agent<select class="form-select" name="partner" required>
+@foreach(var x in Model.Sources){<option value="@x.Key">@x.Value</option>}</select></label>
+<label class="col-sm-4">Plan<select class="form-select" name="plan" required>
+@foreach(var x in Model.Plans){<option value="@x.Key">@x.Value</option>}</select></label>
+<label class="col-sm-4">Agreement code<input class="form-control" name="code" required maxlength="40"/></label>
+<label class="col-sm-4">First night<input class="form-control" name="starts" type="date" required/></label>
+<label class="col-sm-4">Last departure<input class="form-control" name="ends" type="date" required/></label>
+<label class="col-sm-4">Commission % of gross<input class="form-control" name="commission" type="number" min="0" max="100" step=".01" required/></label>
+<div><button class="btn btn-primary">Publish agreement</button></div></form>
+@foreach(var a in Model.Terms){
+<form method="post" asp-page-handler="Retire" class="border p-2">
+@a.Code · @Model.Sources.GetValueOrDefault(a.HandlerId) · @(Model.Plans.GetValueOrDefault(a.PlanId)??"Plan unavailable") · @a.Starts.ToString("d") – @a.Ends.ToString("d") · @a.Commission%
+<button class="btn btn-outline-danger" name="id" value="@a.Id">Retire</button></form>}
+<h2 class="h4 mt-4">Latest 100 accepted quotes</h2>
+<p>Original commission basis before later adjustments. These amounts are not posted to the ledger.</p>
+@foreach(var b in Model.Bookings){
+var terms=b.Quote.Terms!;
+<p>#@b.Stay · @(b.Active?"Valid":"Inactive") · @terms.Code · @b.Quote.Request.Currency @b.Quote.Total.ToString("N2") × @terms.Commission% = @terms.Fee(b.Quote.Total).ToString("N2")</p>}

@@ -567,3 +567,11 @@ test('property guest directory confirms potential duplicates before saving',asyn
   await page.getByRole('link',{name:'Visitor Example'}).click();
   await expect(page.getByRole('heading',{name:'Stay history'})).toBeVisible();
 });
+
+test('manager can review group inventory and agreements',async({page})=>{
+  await login(page);
+  await page.goto('/Reserve/Blocks');
+  await expect(page.getByRole('button',{name:'Hold group'})).toBeVisible();
+  await page.goto('/Reserve/Agreements');
+  await expect(page.getByRole('button',{name:'Publish agreement'})).toBeVisible();
+});
