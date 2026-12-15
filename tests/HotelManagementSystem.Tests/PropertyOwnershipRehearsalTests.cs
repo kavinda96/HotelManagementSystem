@@ -326,7 +326,9 @@ public sealed class PropertyOwnershipRehearsalTests
             Assert.Contains("independent restore", await LocalDbAudit.CatalogueRehearsal(connection.InitialCatalog));
             await migrator.MigrateAsync("20261215090000_ReservationFoundation");
             Assert.Contains("independent restore", await LocalDbAudit.CatalogueRehearsal(connection.InitialCatalog));
-            Assert.Equal(2,(await db.Database.GetPendingMigrationsAsync()).Count());
+            await migrator.MigrateAsync("20261215120000_CommercialDesk");
+            Assert.Contains("independent restore", await LocalDbAudit.CatalogueRehearsal(connection.InitialCatalog));
+            Assert.Equal("20261216090000_PropertyOperations",Assert.Single(await db.Database.GetPendingMigrationsAsync()));
             await db.Database.MigrateAsync();
             await db.Database.ExecuteSqlRawAsync(preview);
             Assert.Equal(0,await db.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS [Value] FROM dbo.ReservationGuestNights").SingleAsync());
