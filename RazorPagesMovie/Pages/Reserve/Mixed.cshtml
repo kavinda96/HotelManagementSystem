@@ -1,0 +1,46 @@
+@page
+@model RazorPagesMovie.Pages.Reserve.MixedModel
+@{ViewData["Title"]="Mixed booking";}
+<a asp-page="Index">All reservations</a>
+<h1>Mixed booking</h1>
+<p>Direct Standard stays for adults. One lead guest, one stay period and separate reservation numbers and bills for each item.</p>
+@if(Model.Notice!=null){<p class="alert alert-info" role="status">@Model.Notice</p>}
+@if(Model.Sale is {} sale && Model.Order is {} order){
+<h2 class="h4">@sale.Start.ToString("d") – @sale.End.ToString("d")</h2>
+@foreach(var item in sale.Parts){
+<details class="border rounded p-2 mb-2">
+<summary>@item.Name · @string.Join(", ",item.Numbers) · Adults @item.Choice.Adults · @sale.Currency @item.Nights.Sum(x=>x.Gross).ToString("N2")</summary>
+@foreach(var night in item.Nights.GroupBy(n=>n.Date)){
+<p>@night.Key.ToString("d") · @night.Sum(x=>x.Gross).ToString("N2") including tax @night.Sum(x=>x.IncludedTax).ToString("N2")</p>}
+</details>}
+<p>Total @sale.Currency @sale.Parts.Sum(p=>p.Nights.Sum(n=>n.Gross)).ToString("N2")</p>
+@if(order.Receipt!=null){<p role="status">@(order.Released?"Released":"Confirmed reservations "+order.Receipt)</p>}
+else if(order.ExpiresUtc<=DateTime.UtcNow){<p>Hold expired.</p>}
+else{
+<p>Held until @DateTime.SpecifyKind(order.ExpiresUtc,DateTimeKind.Utc).ToString("u")</p>
+<form method="post" asp-page-handler="Complete" class="d-grid gap-2">
+<input name="id" type="hidden" value="@order.Id"/>
+<label>Lead guest<input name="guest" maxlength="100" class="form-control"/></label>
+<label>Document<input name="document" maxlength="20" class="form-control"/></label>
+<label>Address<input name="address" maxlength="200" class="form-control"/></label>
+<label>Country<input name="country" maxlength="100" class="form-control"/></label>
+<label>Phone<input name="phone" maxlength="40" class="form-control"/></label>
+<label><input type="checkbox" name="verified" value="true" required/> I verified this selection</label>
+<button class="btn btn-primary">Confirm all items</button>
+<button class="btn btn-outline-danger" name="release" value="true">Release all items</button>
+</form>}
+<a asp-page="Mixed">New selection</a>}
+else{
+<form method="post" asp-page-handler="Hold">
+<div class="row g-3 mb-3">
+<label class="col-md-4">Arrival<input required type="date" name="start" class="form-control"/></label>
+<label class="col-md-4">Departure<input required type="date" name="end" class="form-control"/></label>
+<label class="col-md-4">Currency<select name="currency" class="form-select"><option>USD</option><option>LKR</option></select></label>
+</div>
+<p>Select 2–10 items. Each bed takes one adult. Availability is checked when you hold.</p>
+@foreach(var entry in Model.Options){
+<div class="d-flex justify-content-between border-bottom p-2">
+<label><input type="checkbox" value="@entry.Key" name="selected"/> @entry.Name</label>
+<label>Adults <input type="number" name="adults-@entry.Key" value="1" min="1" max="10"/></label></div>}
+<button class="btn btn-primary mt-3">Hold for 10 minutes and review prices</button>
+</form>}

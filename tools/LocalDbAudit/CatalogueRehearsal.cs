@@ -40,7 +40,7 @@ public static partial class LocalDbAudit
                      "PhysicalBeds", "CatalogueChanges", "AccommodationUnits", "InventoryProducts", "ProductUnits", "LinkedClaims", "InventoryBlocks", "RatePlans", "TypeRates", "UnitRecords",
                      "CommercialVersions", "ReservationLines", "ReservationLineVersions", "ReservationLineAssignments",
                      "ReservationLineNights", "ReservationPartySlots", "ReservationGuestNights", "DeskPolicies",
-                     "DeskQuotes", "DeskDecisions", "DeskClaims", "GuestCards", "GuestRegistration", "GuestEvents", "UnitCare", "GroupPicks", "TradeTerms" })
+                     "DeskQuotes", "DeskDecisions", "DeskClaims", "GuestCards", "GuestRegistration", "GuestEvents", "UnitCare", "GroupPicks", "TradeTerms", "MixedOrders" })
         {
             hash.AppendData(JsonSerializer.SerializeToUtf8Bytes(table));
             // D1 adds legacy booking headers. Hash only pre-existing, unchanged contracts.

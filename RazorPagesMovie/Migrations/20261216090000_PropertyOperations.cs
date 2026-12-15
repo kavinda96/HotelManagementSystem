@@ -35,6 +35,13 @@ public sealed class PropertyOperations : Migration
           CHECK(Ends>Starts AND Commission BETWEEN 0 AND 100)
         );
         CREATE UNIQUE INDEX UX_TradeCode ON dbo.TradeTerms(TenantId,HotelId,HandlerId,Code) WHERE RetiredUtc IS NULL;
+        CREATE TABLE dbo.MixedOrders(
+          TenantId uniqueidentifier NOT NULL, HotelId uniqueidentifier NOT NULL, Id uniqueidentifier NOT NULL,
+          Actor nvarchar(450) NOT NULL, Contract nvarchar(max) NOT NULL CHECK(ISJSON(Contract)=1),
+          ExpiresUtc datetime2 NOT NULL, Released bit NOT NULL DEFAULT 0, Receipt nvarchar(2000) NULL,
+          CommandHash varchar(64) NULL, PRIMARY KEY(TenantId,HotelId,Id),
+          FOREIGN KEY(TenantId,HotelId) REFERENCES dbo.Hotels(TenantId,Id)
+        );
         CREATE TABLE dbo.GroupPicks(
           TenantId uniqueidentifier NOT NULL, HotelId uniqueidentifier NOT NULL, QuoteId uniqueidentifier NOT NULL,
           BlockId uniqueidentifier NOT NULL, Label nvarchar(100) NOT NULL, CutoffUtc datetime2 NOT NULL,

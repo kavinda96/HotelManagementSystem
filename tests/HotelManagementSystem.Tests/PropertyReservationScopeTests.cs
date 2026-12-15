@@ -673,6 +673,21 @@ public sealed class PropertyReservationScopeTests
                 });
                 Assert.True(await Sell(bedOne, [dorm.Id], 8, "10"));
                 Assert.False(await Sell(null, [dorm.Id], 8, "50"));
+                await RequestAsync(member.Id,"/Reserve/Mixed",async(db,_,_)=>{
+                    var orders=new MixedOrder(db);
+                    await Assert.ThrowsAsync<PricingUnavailable>(()=>orders.Hold(dates.AddDays(10),dates.AddDays(11),"USD",
+                        [new(0,bedOne,1),new(0,villa,2)]));
+                });
+                await RequestAsync(member.Id,"/Reserve/Mixed",async(db,_,_)=>{
+                    var orders=new MixedOrder(db);
+                    var basket=await orders.Hold(dates.AddDays(10),dates.AddDays(11),"USD",
+                        [new(0,bedOne,1),new(0,bedTwo,1),new(single.Id,null,1)]);
+                    var lead=new Contact("Shared party","TEST1","1 Road","LK","1234567890",null);
+                    var receipt=await orders.Complete(basket,lead);
+                    Assert.Equal(3,receipt.Split(',').Length);
+                    Assert.Equal(receipt,await orders.Complete(basket,lead));
+                    Assert.Equal(3,await db.Reservations.CountAsync(x=>x.CustomerName=="Shared party"));
+                });
                 Assert.True(await Sell(null, [single.Id], 12, "50"));
                 await RequestAsync(member.Id, "/Reserve/Edit", async (db, _, _) =>
                 {
