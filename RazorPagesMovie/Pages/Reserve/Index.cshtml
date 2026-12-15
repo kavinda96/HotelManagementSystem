@@ -25,6 +25,11 @@
 
 <p>
     <a asp-page="Create" class="btn btn-primary btn-success">Create New</a>
+    @if (Scope.RequiresPropertyScope && RazorPagesMovie.Data.StaffPolicy.Allows(Scope.Access,"/Reserve/Care"))
+    {
+        <a asp-page="Care" class="btn btn-outline-primary">Housekeeping</a>
+
+    }
     @if (Scope.RequiresPropertyScope && Scope.CanManageProperty)
     {
         <a asp-page="Day" class="btn btn-outline-primary">Daily reconciliation</a>

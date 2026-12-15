@@ -104,6 +104,14 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await page.locator('[name="calendar.Decision"]').fill('End seasonal promotion');
   await page.getByRole('button', { name: 'Retire rate' }).click();
   await expect(page.getByRole('button', { name: 'Retire rate' })).toHaveCount(0);
+  await page.goto('/Reserve/Care');
+  const clean=page.getByRole('button',{name:'Mark clean'});
+  const approveRoom=page.getByRole('button',{name:'Approve inspection'});
+  await expect(clean.first()).toBeVisible();
+  for(let count=await clean.count();count>0;count--) await clean.first().click();
+  await expect(approveRoom.first()).toBeVisible();
+  for(let count=await approveRoom.count();count>0;count--) await approveRoom.first().click();
+  await expect(page.locator('main')).toContainText('Inspected');
   await page.goto(billingUrl);
   await expect(page.locator('main')).toContainText('USD 11.00 gross');
   await page.locator('#checkinBtn').click();

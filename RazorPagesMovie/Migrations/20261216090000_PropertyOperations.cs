@@ -1,0 +1,54 @@
+using Microsoft.EntityFrameworkCore.Infrastructure;
+using Microsoft.EntityFrameworkCore.Migrations;
+using RazorPagesMovie.Data;
+
+namespace RazorPagesMovie.Migrations;
+
+[DbContext(typeof(RazorPagesMovieContext))]
+[Migration("20261216090000_PropertyOperations")]
+public sealed class PropertyOperations : Migration
+{
+    protected override void Up(MigrationBuilder builder) => builder.Sql("""
+        CREATE TABLE dbo.UnitCare(
+          TenantId uniqueidentifier NOT NULL, HotelId uniqueidentifier NOT NULL,
+          RoomId int NOT NULL, Id bigint IDENTITY PRIMARY KEY,
+          State varchar(10) NOT NULL CHECK(State IN ('Dirty','Clean','Inspected')),
+          ReservationId int NULL, Actor nvarchar(450) NOT NULL,
+          RecordedUtc datetime2 NOT NULL DEFAULT SYSUTCDATETIME(),
+          FOREIGN KEY(TenantId,HotelId,RoomId) REFERENCES dbo.Room(TenantId,HotelId,Id),
+          FOREIGN KEY(TenantId,HotelId,ReservationId) REFERENCES dbo.Reservations(TenantId,HotelId,Id)
+        );
+        CREATE INDEX IX_UnitCare_Current ON dbo.UnitCare(TenantId,HotelId,RoomId,Id DESC) INCLUDE(State);
+        CREATE UNIQUE INDEX UX_UnitCare_Exit ON dbo.UnitCare(TenantId,HotelId,ReservationId,RoomId)
+            WHERE ReservationId IS NOT NULL;
+
+        CREATE TABLE dbo.GuestCards(
+          TenantId uniqueidentifier NOT NULL, HotelId uniqueidentifier NOT NULL,
+          Id uniqueidentifier NOT NULL, FullName nvarchar(120) NOT NULL,
+          Contact nvarchar(180) NOT NULL, Preferences nvarchar(500) NOT NULL,
+          ContactConsent bit NOT NULL, Revision int NOT NULL, MergedInto uniqueidentifier NULL,
+          PRIMARY KEY(TenantId,HotelId,Id),
+          FOREIGN KEY(TenantId,HotelId,MergedInto) REFERENCES dbo.GuestCards(TenantId,HotelId,Id),
+          CHECK (MergedInto IS NULL OR MergedInto<>Id)
+        );
+        CREATE TABLE dbo.GuestRegistration(
+          TenantId uniqueidentifier NOT NULL, HotelId uniqueidentifier NOT NULL,
+          ReservationId int NOT NULL, Slot int NOT NULL CHECK(Slot>0), GuestId uniqueidentifier NOT NULL,
+          PRIMARY KEY(TenantId,HotelId,ReservationId,Slot),
+          UNIQUE(TenantId,HotelId,ReservationId,GuestId),
+          FOREIGN KEY(TenantId,HotelId,ReservationId) REFERENCES dbo.Reservations(TenantId,HotelId,Id),
+          FOREIGN KEY(TenantId,HotelId,GuestId) REFERENCES dbo.GuestCards(TenantId,HotelId,Id)
+        );
+        CREATE TABLE dbo.GuestEvents(
+          Id bigint IDENTITY PRIMARY KEY,TenantId uniqueidentifier NOT NULL, HotelId uniqueidentifier NOT NULL,
+          GuestId uniqueidentifier NOT NULL, EventName varchar(30) NOT NULL,
+          Actor nvarchar(450) NOT NULL, RecordedUtc datetime2 NOT NULL DEFAULT SYSUTCDATETIME(),
+          ReservationId int NULL, Slot int NULL, TargetId uniqueidentifier NULL,
+          FOREIGN KEY(TenantId,HotelId,GuestId) REFERENCES dbo.GuestCards(TenantId,HotelId,Id),
+          FOREIGN KEY(TenantId,HotelId,TargetId) REFERENCES dbo.GuestCards(TenantId,HotelId,Id),
+          FOREIGN KEY(TenantId,HotelId,ReservationId) REFERENCES dbo.Reservations(TenantId,HotelId,Id)
+        );
+        """);
+    protected override void Down(MigrationBuilder builder) =>
+        throw new NotSupportedException("Restore a reconciled backup to preserve guest and inspection history.");
+}
