@@ -33,7 +33,24 @@ public sealed class UnitTransfer(RazorPagesMovieContext db)
             var book = new StayBook(db);
             var nights = await book.ForStay(stay,assignments);
             var first = nights.First(n => n.RoomId == source);
-            if (first.Plan is { } plan && (plan.Adults > (to.Adults ?? type.Adults) || plan.Ages.Length > (to.Children ?? type.Children)))
+            if (first.Allocation is {} a)
+            {
+                if (a.Exact || type.Retired || first.TypeKey!=type.LegacyKey ||
+                    a.Access.Length>0 && !(to.Accessibility??type.Accessibility??"").Split(',',StringSplitOptions.TrimEntries).Contains(a.Access,StringComparer.OrdinalIgnoreCase))
+                    return "The exact room, type or accessibility commitment prevents this move.";
+                var rule=(await new DeskPolicy(db).Read()).GetValueOrDefault(type.Id)??OccupancyRules.Default(type);
+                if (rule.Version!=a.PolicyVersion || (to.Adults??type.Adults)<(from.Adults??type.Adults))
+                    return "Capacity or policy changed. Review the accepted allocation.";
+                rule.Check(a.Guests,a.Beds,a.Cots,to.Adults??type.Adults,to.Children??type.Children);
+                var (tenant,hotel)=DeskPolicy.Scope(db);
+                await DeskBooking.Expire(db);
+                var updated=await db.Database.ExecuteSqlInterpolatedAsync($"""
+                    UPDATE dbo.DeskClaims SET RoomId={target} WHERE TenantId={tenant} AND HotelId={hotel}
+                    AND QuoteId={a.QuoteId} AND LineId={a.LineId} AND RoomId={source}
+                    """);
+                if (updated!=(stay.ExpectedCheckOutDate-stay.CheckInDate).Days) return "Review inventory claims.";
+            }
+            else if (first.Plan is { } plan && (plan.Adults > (to.Adults ?? type.Adults) || plan.Ages.Length > (to.Children ?? type.Children)))
                 return "Destination capacity is insufficient.";
             if (first.Plan == null && ((to.Adults ?? type.Adults) < (from.Adults ?? type.Adults) ||
                 (to.Children ?? type.Children) < (from.Children ?? type.Children)))

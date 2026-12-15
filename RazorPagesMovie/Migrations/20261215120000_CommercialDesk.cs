@@ -9,6 +9,11 @@ namespace RazorPagesMovie.Migrations;
 public sealed class CommercialDesk : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder) => migrationBuilder.Sql("""
+        DECLARE @drop nvarchar(max)=(SELECT 'ALTER TABLE dbo.CommercialVersions DROP CONSTRAINT '+QUOTENAME(name)
+          FROM sys.check_constraints WHERE parent_object_id=OBJECT_ID('dbo.CommercialVersions') AND definition LIKE '%SingleLine%');
+        EXEC sys.sp_executesql @drop;
+        ALTER TABLE dbo.CommercialVersions ADD CONSTRAINT CK_AllocationEvidence
+          CHECK(AllocationEvidence IN ('Unknown','SingleLine','Allocated'));
         CREATE TABLE dbo.DeskPolicies(
           TenantId uniqueidentifier NOT NULL, HotelId uniqueidentifier NOT NULL, TypeId uniqueidentifier NOT NULL,
           Version int NOT NULL CHECK(Version>0), Rules nvarchar(max) NOT NULL CHECK(ISJSON(Rules)=1),
@@ -31,14 +36,14 @@ public sealed class CommercialDesk : Migration
         CREATE INDEX IX_DeskExpiry ON dbo.DeskQuotes(TenantId,HotelId,State,ExpiresUtc);
         CREATE TABLE dbo.DeskDecisions(
           TenantId uniqueidentifier NOT NULL, HotelId uniqueidentifier NOT NULL, QuoteId uniqueidentifier NOT NULL,
-          LineId uniqueidentifier NOT NULL, Rule varchar(40) NOT NULL, PolicyVersion int NOT NULL,
+          LineId uniqueidentifier NOT NULL, RuleCode varchar(40) NOT NULL, PolicyVersion int NOT NULL,
           Decision varchar(12) NOT NULL CHECK(Decision IN ('Requested','Approved','Rejected')),
           OriginalRule nvarchar(500) NOT NULL, RequestedValue nvarchar(300) NOT NULL,
           Reason nvarchar(400) NOT NULL CHECK(LEN(Reason)>0), Actor nvarchar(450) NOT NULL,
           RecordedUtc datetime2 NOT NULL DEFAULT SYSUTCDATETIME(), BusinessDate date NOT NULL,
-          PRIMARY KEY(TenantId,HotelId,QuoteId,LineId,Rule,Decision),
+          PRIMARY KEY(TenantId,HotelId,QuoteId,LineId,RuleCode,Decision),
           FOREIGN KEY(TenantId,HotelId,QuoteId) REFERENCES dbo.DeskQuotes);
-        CREATE UNIQUE INDEX UX_DeskVerdict ON dbo.DeskDecisions(TenantId,HotelId,QuoteId,LineId,Rule) WHERE Decision<>'Requested';
+        CREATE UNIQUE INDEX UX_DeskVerdict ON dbo.DeskDecisions(TenantId,HotelId,QuoteId,LineId,RuleCode) WHERE Decision<>'Requested';
         CREATE TABLE dbo.DeskClaims(
           TenantId uniqueidentifier NOT NULL, HotelId uniqueidentifier NOT NULL,
           RoomId int NOT NULL, ServiceDate date NOT NULL, QuoteId uniqueidentifier NOT NULL,

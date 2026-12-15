@@ -66,7 +66,7 @@ public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] p
             where !u.Retired && !t.Retired && t.LegacyKey==r.RoomType
             orderby r.Id
             select new { u.TypeId, Unit=new DeskUnit(r.Id,u.Number,u.Adults??t.Adults,u.Children??t.Children,
-                u.Accessibility??t.Accessibility,u.Layout??t.Layout) }).ToListAsync();
+                u.Accessibility??t.Accessibility??"",u.Layout??t.Layout??"") }).ToListAsync();
         var grouped=inventory.ToLookup(u=>u.TypeId,u=>u.Unit);
         var all=await db.AccommodationTypes.AsNoTracking().Where(t=>!t.Retired &&
             (t.ActiveFrom==null || t.ActiveFrom<=input.Arrival) && (t.ActiveUntil==null || t.ActiveUntil>=input.Departure))
@@ -168,6 +168,14 @@ public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] p
         int nodes=0;
         bool Stop()=>nodes>=limit || timer.ElapsedMilliseconds>=milliseconds;
         var found=new Dictionary<string,DeskQuote>();
+        IOrderedEnumerable<KeyValuePair<string,DeskQuote>> Ordered()=>found.OrderBy(x=>request.Rank switch
+        {
+            "Fewest"=>x.Value.Lines.Length,
+            "Same"=>x.Value.Lines.Select(l=>l.Input.Type).Distinct().Count(),
+            "Fit"=>x.Value.Lines.Sum(l=>catalogue[l.Input.Type].Rules.Normal-l.Party.Length),
+            "Preference"=>x.Value.Lines.Sum(l=>l.Warnings.Length),
+            _=>0
+        }).ThenBy(x=>x.Value.Total).ThenBy(x=>x.Key,StringComparer.Ordinal);
         var candidates=types.Where(t=>t.Units.Length>0 && (!request.Preferred.HasValue || t.Id==request.Preferred))
             .OrderBy(t=>t.Name,StringComparer.Ordinal).ToArray();
         var stack=new List<DeskLine>();
@@ -188,7 +196,10 @@ public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] p
                 try
                 {
                     var q=Build(stack.ToArray(),null,Stop);
-                    if (q.Lines.All(l=>l.Exceptions.Length==0)) found[signature]=q;
+                    if (q.Lines.All(l=>l.Exceptions.Length==0)) {
+                        found[signature]=q;
+                        if(found.Count>10) found.Remove(Ordered().Last().Key);
+                    }
                 }
                 catch(PricingUnavailable) { }
                 return;
@@ -228,14 +239,7 @@ public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] p
             }
         }
         try { Visit(0,0,adults.Length,kids); } catch(SearchLimit) { incomplete=true; }
-        return new(found.OrderBy(x=>request.Rank switch
-        {
-            "Fewest"=>x.Value.Lines.Length,
-            "Same"=>x.Value.Lines.Select(l=>l.Input.Type).Distinct().Count(),
-            "Fit"=>x.Value.Lines.Sum(l=>catalogue[l.Input.Type].Rules.Normal-l.Party.Length),
-            "Preference"=>x.Value.Lines.Sum(l=>l.Warnings.Length),
-            _=>0
-        }).ThenBy(x=>x.Value.Total).ThenBy(x=>x.Key,StringComparer.Ordinal)
+        return new(Ordered()
             .Take(10).Select(x=>x.Value).ToArray(),incomplete);
     }
 }

@@ -5,9 +5,10 @@ using RazorPagesMovie.Models;
 
 namespace RazorPagesMovie.Services;
 
+public record Allocation(Guid QuoteId,Guid LineId,PartySlot[] Guests,int PolicyVersion,bool Exact,int Beds,int Cots,string Access);
 public record Night(int RoomId, DateTime Date, decimal Gross, decimal TaxPercent,
     decimal IncludedTax, int? SeasonId, decimal? LkrPerUsd, int? ExchangeRateId, string? SoldType = null, SoldPlan? Plan = null, decimal Supplement = 0,
-    string? TypeKey = null, Guid? Tariff = null, int? TariffVersion = null, string? Source = null);
+    string? TypeKey = null, Guid? Tariff = null, int? TariffVersion = null, string? Source = null, Allocation? Allocation = null);
 public record StaySnapshot(DateTime Arrival, DateTime Departure, string? Currency, int Guests,
     bool Agency, int? Handler, decimal Discount, int Status, int Validity, decimal Final,
     List<Night> Nights);

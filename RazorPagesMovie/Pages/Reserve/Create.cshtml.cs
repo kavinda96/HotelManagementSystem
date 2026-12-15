@@ -192,34 +192,7 @@ namespace RazorPagesMovie.Pages.Reserve
                     status = 0,
                     UserId = user.SecondaryUserId.ToString()
                 };
-                _context.Reservations.Add(reservation);
-                await _context.SaveChangesAsync();
-
-                if (holds.Any(h => h.ExpiresUtc <= DateTime.UtcNow))
-                {
-                    ModelState.AddModelError(string.Empty, "Hold expired. Check availability again.");
-                    return Page();
-                }
-                foreach (var hold in holds)
-                {
-                    hold.ReservationId = reservation.Id;
-                    hold.ReleasedUtc = DateTime.UtcNow;
-                }
-                foreach (var roomId in roomIds)
-                {
-                    _context.RoomReservationcs.Add(new RoomReservationcs
-                    {
-                        ResevationId = reservation.Id,
-                        RoomId = roomId,
-                        roomPrice = quote.First(n => n.RoomId == roomId).Gross,
-                        CheckInDate = checkIn,
-                        CheckOutDate = checkOut,
-                        Status = 1
-                    });
-                }
-                if (product != null)
-                    _context.LinkedClaims.Add(new LinkedClaim { ProductId = product.Id, ReservationId = reservation.Id });
-                await book.SaveRecord(reservation, "Create", quote);
+                await SaleWriter.Save(_context,reservation,roomIds.ToList(),holds.ToList(),product,quote);
                 await transaction.CommitAsync();
                 return RedirectToPage("./Index");
             }
