@@ -37,3 +37,22 @@
     </form>
 }
 <a asp-page="/Reserve/Index">Return to reservations</a>
+@if(Model.Removable is {} sale){
+<details class="mt-4">
+<summary>Cancel one room and its guests</summary>
+<p>Direct Standard stays only. No fee will be posted. Remaining nightly prices stay fixed. Guest numbers may change.</p>
+@foreach(var unit in Model.Sources){
+    var removed=sale.Nights.Where(n=>n.RoomId==unit.RoomId).ToList();
+    if(removed.Count==0){continue;}
+    var gross=removed.Sum(n=>n.Gross);
+    <form method="post" asp-page="/Reserve/Edit" asp-page-handler="ReleaseLine" class="border p-3">
+    <input name="id" type="hidden" value="@Model.Booking"/>
+    <input name="revision" type="hidden" value="@Model.Revision"/>
+    <input name="source" type="hidden" value="@unit.RoomId"/>
+    <input name="gross" type="hidden" value="@gross"/>
+    <p>Room @unit.Number · Guests @string.Join(", ",removed[0].Allocation!.Guests.Select(x=>x.Slot)) · Remove @sale.Currency @gross.ToString("N2") · Remaining @sale.Currency @((sale.Nights.Sum(n=>n.Gross)-gross).ToString("N2"))</p>
+    <label><input required type="checkbox" name="confirmed" value="true"/> I verified this cancellation</label>
+    <button class="btn btn-outline-danger">Cancel room @unit.Number</button>
+    </form>
+}
+</details>}

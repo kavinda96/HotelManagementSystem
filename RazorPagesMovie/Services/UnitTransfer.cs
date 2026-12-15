@@ -16,6 +16,56 @@ public sealed class UnitTransfer(RazorPagesMovieContext db)
         stay.SelectedRoomsNos=string.Join(", ",units.Select(n=>numbers[n.RoomId]+(n.Allocation is {Exact:false}?" (provisional)":"")));
     }
 
+    public async Task<string?> ReleaseLine(int id,int source,long revision,decimal reviewedGross)
+    {
+        var (tenant,hotel)=DeskPolicy.Scope(db);
+        if(!db.CanManageProperty) throw new UnauthorizedAccessException();
+        try
+        {
+            await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+            var stay=await db.Reservations.SingleOrDefaultAsync(x=>x.Id==id && x.validity==1 &&
+                x.status==ReservationLifecycle.Booked);
+            var last=await db.Revisions.Where(x=>x.ReservationId==id).OrderByDescending(x=>x.Id).FirstOrDefaultAsync();
+            if(stay==null || stay.IsThirdPartyBooking || stay.DiscountRate!=0 || last?.Id!=revision ||
+                stay.CheckInDate.Date<ReservationBookingGuard.HotelToday(db) ||
+                await db.BillingTransactions.AnyAsync(b=>b.InvoiceNo==id && b.tranStatus==1) ||
+                await new LinkedInventory(db).ProductFor(id)!=null)
+                return "Check booking state, billing and terms. Only open direct stays are eligible.";
+            var snapshot=System.Text.Json.JsonSerializer.Deserialize<StaySnapshot>(last.Snapshot);
+            var rooms=await db.RoomReservationcs.Where(a=>a.ResevationId==id && a.Status==1).ToListAsync();
+            var selected=rooms.SingleOrDefault(x=>x.RoomId==source);
+            if(snapshot?.Nights==null || rooms.Count<2 || selected==null || snapshot.Currency!=stay.SelectedCurrency ||
+                snapshot.Arrival!=stay.CheckInDate || snapshot.Departure!=stay.ExpectedCheckOutDate ||
+                snapshot.Guests!=stay.GuestCount || snapshot.Nights.Any(n=>n.Allocation==null || n.Plan!=null) ||
+                !rooms.Select(x=>x.RoomId).Order().SequenceEqual(snapshot.Nights.Select(n=>n.RoomId).Distinct().Order()))
+                return "Only multi-room Standard bookings with guest allocations can be reduced.";
+            var released=snapshot.Nights.Where(n=>n.RoomId==source).ToList();
+            var line=released[0].Allocation!;
+            if(released.Sum(n=>n.Gross)!=reviewedGross || released.Count!=(stay.ExpectedCheckOutDate-stay.CheckInDate).Days ||
+                released.Any(n=>n.Allocation!.LineId!=line.LineId)) return "Review the latest price and dates.";
+            var kept=snapshot.Nights.Where(n=>n.RoomId!=source).ToList();
+            var slots=kept.DistinctBy(n=>n.RoomId).SelectMany(n=>n.Allocation!.Guests).Select(x=>x.Slot).Order().ToArray();
+            var numbering=slots.Select((old,i)=>(old,i)).ToDictionary(x=>x.old,x=>x.i+1);
+            var registered=await new GuestDirectory(db).Registrations().Where(x=>x.ReservationId==id).ToListAsync();
+            if(registered.Any(x=>numbering.GetValueOrDefault(x.Slot)!=x.Slot))
+                return "Review registrations before removing or renumbering a registered guest.";
+            kept=kept.Select(n=>n with {Allocation=n.Allocation! with {
+                Guests=n.Allocation.Guests.Select(x=>x with {Slot=numbering[x.Slot]}).ToArray()}}).ToList();
+            if(await db.Database.ExecuteSqlInterpolatedAsync($"""
+                DELETE dbo.DeskClaims WHERE TenantId={tenant} AND HotelId={hotel} AND RoomId={source}
+                    AND QuoteId={line.QuoteId} AND LineId={line.LineId}
+                """)!=released.Count) return "Inventory changed. Review the stay.";
+            selected.Status=2;
+            stay.GuestCount=slots.Length;
+            await UpdateNumbers(stay,kept);
+            await new StayBook(db).SaveRecord(stay,"CancelLine",kept);
+            await tx.CommitAsync();
+            return null;
+        }
+        catch(PricingUnavailable ex) {return ex.Message;}
+        catch(Exception ex) when(ReservationBookingGuard.IsConcurrencyConflict(ex)) {return "Booking changed. Refresh before retrying.";}
+    }
+
     public async Task<string?> Move(int id, int source, int target, long revision, bool confirm=false)
     {
         if (!db.RequiresPropertyScope || !StaffPolicy.Allows(db.Access, "/Reserve/Edit") || string.IsNullOrEmpty(db.Actor))

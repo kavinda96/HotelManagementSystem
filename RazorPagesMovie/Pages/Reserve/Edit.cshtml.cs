@@ -45,12 +45,24 @@ namespace RazorPagesMovie.Pages.Reserve
             var units = await _context.AccommodationUnits.Where(u => !u.Retired).ToListAsync();
             var available = await _reservationService.GetAvailableRooms(stay.CheckInDate,stay.ExpectedCheckOutDate);
             var json=await _context.Revisions.Where(v=>v.ReservationId==id && v.Id==revision.Value).Select(v=>v.Snapshot).SingleAsync();
-            var locks=System.Text.Json.JsonSerializer.Deserialize<StaySnapshot>(json)!.Nights
+            var accepted=System.Text.Json.JsonSerializer.Deserialize<StaySnapshot>(json)!;
+            var locks=accepted.Nights
                 .Where(n=>n.Allocation!=null).DistinctBy(n=>n.RoomId).ToDictionary(n=>n.RoomId,n=>n.Allocation!.Exact);
             return Partial("_Move", new MoveOptions(id,revision.Value,units.Where(u => assigned.Contains(u.RoomId)).ToList(),
-                units.Where(u => available.Any(r => r.Id == u.RoomId)).ToList(),locks));
+                units.Where(u => available.Any(r => r.Id == u.RoomId)).ToList(),locks,
+                _context.CanManageProperty && !stay.IsThirdPartyBooking && stay.DiscountRate==0 && assigned.Count>1 &&
+                accepted.Nights.All(n=>n.Plan==null && n.Allocation!=null) ? accepted : null));
         }
-        public record MoveOptions(int Booking, long Revision, List<AccommodationUnit> Sources, List<AccommodationUnit> Targets,Dictionary<int,bool> Locks);
+        public record MoveOptions(int Booking, long Revision, List<AccommodationUnit> Sources, List<AccommodationUnit> Targets,Dictionary<int,bool> Locks, StaySnapshot? Removable);
+
+        public async Task<IActionResult> OnPostReleaseLineAsync(int id,int source,long revision,decimal gross,bool confirmed)
+        {
+            if(!_context.RequiresPropertyScope || !_context.CanManageProperty) return Forbid();
+            if(!confirmed || id<=0 || source<=0 || revision<=0 || gross<=0) return BadRequest();
+            var error=await new UnitTransfer(_context).ReleaseLine(id,source,revision,gross);
+            if(error!=null) return StatusCode(409,error);
+            return RedirectToPage("./Index");
+        }
 
         public async Task<IActionResult> OnPostMoveAsync(int id,int source,int target,long revision,bool confirm=false)
         {

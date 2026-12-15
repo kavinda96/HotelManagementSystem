@@ -760,6 +760,16 @@ public sealed class PropertyReservationScopeTests
                     var type=await db.AccommodationTypes.SingleAsync(t=>t.LegacyKey=="Wing");
                     var busy=new DeskRequest(dates.AddDays(42),dates.AddDays(44),2,[],0,"USD",[],1,type.Id);
                     Assert.Empty((await DeskSearch.Load(db,busy)).Recommend().Choices);
+                    var removedGross=accepted.Nights.Where(n=>n.RoomId==single.Id).Sum(n=>n.Gross);
+                    Assert.NotNull(await service.ReleaseLine(group.Id,single.Id,latest.Id,removedGross+1));
+                    Assert.Null(await service.ReleaseLine(group.Id,single.Id,latest.Id,removedGross));
+                    Assert.NotNull(await service.ReleaseLine(group.Id,single.Id,latest.Id,removedGross));
+                    Assert.Equal(2,group.GuestCount);
+                    var reduced=await db.Revisions.SingleAsync(x=>x.ReservationId==group.Id && x.Action=="CancelLine");
+                    var remainder=System.Text.Json.JsonSerializer.Deserialize<StaySnapshot>(reduced.Snapshot)!;
+                    Assert.Equal(360m-removedGross,remainder.Nights.Sum(x=>x.Gross));
+                    Assert.All(remainder.Nights,n=>Assert.Equal(dorm.Id,n.RoomId));
+                    Assert.NotEmpty((await DeskSearch.Load(db,busy)).Recommend().Choices);
                     Assert.Null(await new ReservationLifecycle(db).ApplyAsync(group.Id,ReservationAction.Cancel));
                     Assert.NotEmpty((await DeskSearch.Load(db,busy)).Recommend().Choices);
                 });
