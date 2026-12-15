@@ -39,9 +39,10 @@ namespace RazorPagesMovie.Pages.Reserve
         [BindProperty(SupportsGet = true)]
         public DateTime? EndDate { get; set; }
 
-        public async Task OnGetAsync(DateTime? startDate, DateTime? endDate, int pageIndex = 1, bool showUpcoming = false, bool showFinalized = false, bool showTPB = false, bool showActive = false, string customerName = null, string roomNo = null, string bookingRef = null, bool arrivals=false, bool departures=false, bool inHouse=false)
+        public async Task OnGetAsync(DateTime? startDate, DateTime? endDate, int pageIndex = 1, bool showUpcoming = false, bool showFinalized = false, bool showTPB = false, bool showActive = false, string customerName = null, string roomNo = null, string bookingRef = null, bool arrivals=false, bool departures=false, bool inHouse=false, int pageSize=10, string? q=null, string? sort=null, int? state=null)
         {
-            CurrentPage = pageIndex;
+            PageSize = pageSize is 25 or 50 ? pageSize : 10;
+            CurrentPage = pageIndex = Math.Clamp(pageIndex, 1, int.MaxValue / PageSize);
             StartDate = startDate;
             EndDate = endDate;
 
@@ -119,6 +120,32 @@ namespace RazorPagesMovie.Pages.Reserve
             {
                 query = query.Where(r => r.BookingReference.Contains(bookingRef));
             }
+
+            if (state is >= 0 and <= 3)
+                query = query.Where(r => r.status == state.Value);
+
+            if (!string.IsNullOrWhiteSpace(q))
+            {
+                var term = q.Trim();
+                int.TryParse(term.TrimStart('#'), out var number);
+                query = query.Where(r => r.Id == number || r.CustomerName.Contains(term) ||
+                    r.Mobile.Contains(term) || r.BookingReference.Contains(term) ||
+                    r.SelectedRoomsNos.Contains(term) ||
+                    _context.RoomReservationcs.Any(a => a.ResevationId == r.Id && a.Status == 1 &&
+                        _context.Room.Any(u => u.Id == a.RoomId && u.RoomNo == term)));
+            }
+
+            query = (sort switch
+            {
+                "guest" => query.OrderBy(r => r.CustomerName),
+                "-guest" => query.OrderByDescending(r => r.CustomerName),
+                "arrival" => query.OrderBy(r => r.CheckInDate),
+                "-arrival" => query.OrderByDescending(r => r.CheckInDate),
+                "status" => query.OrderBy(r => r.status),
+                "-status" => query.OrderByDescending(r => r.status),
+                "created" => query.OrderBy(r => r.CreatedDate),
+                _ => query.OrderByDescending(r => r.CreatedDate)
+            }).ThenByDescending(r => r.Id);
 
             // Fetch paginated reservations using the pagination service, projecting to the ViewModel
             var paginatedResult = await _paginationService.GetPaginatedListAsync(query

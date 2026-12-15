@@ -1,142 +1,85 @@
-﻿@inject RazorPagesMovie.Data.RazorPagesMovieContext PropertyDb
-@model IEnumerable<RazorPagesMovie.Models.ReservationViewModel>
-
-<div class="table-wrapper">
-    <table class="fl-table">
-        <thead>
-            <tr>
-                <th>ID</th>
-                <th>Created Date</th>
-                <th>Name</th>
-
-                @if ((bool)ViewData["showTPB"])
-                {
-                    <th>Booking Ref</th>
-                    <th>Company Name</th>
+@inject RazorPagesMovie.Data.RazorPagesMovieContext Db
+@model RazorPagesMovie.Pages.Reserve.IndexModel
+@{
+    bool Can(string path) => RazorPagesMovie.Data.StaffPolicy.Allows(Db.Access,path);
+    string Link(int index, string? order=null)
+    {
+        var args = Context.Request.Query.Where(x => !new[]{"pageIndex","sort","pageSize","handler"}.Contains(x.Key,StringComparer.OrdinalIgnoreCase))
+            .ToDictionary(x=>x.Key,x=>(string?)x.Value.ToString());
+        args["pageIndex"]=index.ToString();
+        args["pageSize"]=Model.PageSize.ToString();
+        args["sort"]=order ?? Context.Request.Query["sort"].FirstOrDefault() ?? "-created";
+        return Url.Page("./Index") + Microsoft.AspNetCore.Http.QueryString.Create(args);
+    }
+    var sort=Context.Request.Query["sort"].FirstOrDefault();
+    if(string.IsNullOrEmpty(sort)){sort="-created";}
+}
+<div class="kg-scroll" tabindex="0" role="region" aria-label="Reservations">
+<table>
+<thead><tr>
+@foreach(var (label,key) in new[]{("Guest","guest"),("Stay","arrival"),("Rooms",""),("Status","status"),("Amount",""),("Created","created"),("Actions","")}){
+    var direction = key=="" ? null : sort==key ? "ascending" : sort=="-"+key ? "descending" : null;
+    <th scope="col" data-field="@label" aria-sort="@direction">
+    @if(key==""){ @label }
+    else {<a href="@Link(1,sort==key?"-"+key:key)">@label @(direction=="ascending"?"↑":direction=="descending"?"↓":"↕")</a>}
+    </th>
+}
+</tr></thead>
+<tbody id="reservationGrid">
+@foreach(var item in Model.Reservations){
+    var status=item.Status switch {0=>"Booked",1=>"Checked in",2=>"Checked out",3=>"Finalized",_=>"Unknown"};
+    var nights=(item.ExpectedCheckOutDate.Date-item.CheckInDate.Date).Days;
+    var source=item.IsThirdPartyBooking ? item.ThirdPartyHandlerName ?? "Partner" : "Direct";
+    var edit=item.Status==0 && !item.Linked && Can("/Reserve/Edit");
+    var cancel=item.Status==0 && Can("/Reserve/Delete");
+    var billing=Can("/Billing/Index");
+    <tr data-status="@item.Status">
+        <td data-field="Guest">
+            <button type="button" data-open>@item.CustomerName</button>
+            <small>#@item.Id · @source @item.BookingReference</small>
+            <template>
+                <h2>@item.CustomerName</h2>
+                <p>Reservation #@item.Id · @status</p>
+                <dl>
+                <dt>Stay</dt><dd>@item.CheckInDate.ToString("d MMM yyyy") – @item.ExpectedCheckOutDate.ToString("d MMM yyyy")</dd>
+                <dt>Rooms</dt><dd>@item.SelectedRoomsNos</dd>
+                <dt>Guests</dt><dd>@item.GuestCount</dd>
+                <dt>Source</dt><dd>@source @item.BookingReference</dd>
+                <dt>Phone</dt><dd>@item.Mobile</dd><dt>Email</dt><dd>@item.Email</dd>
+                <dt>Document</dt><dd>@item.NIN</dd><dt>Address</dt><dd>@item.Address @item.Country</dd>
+                <dt>Currency</dt><dd>@item.SelectedCurrency</dd>
+                </dl>
+            </template>
+        </td>
+        <td data-field="Stay">@item.CheckInDate.ToString("d MMM yyyy")<small>to @item.ExpectedCheckOutDate.ToString("d MMM yyyy") · @nights @(nights==1?"night":"nights")</small></td>
+        <td data-field="Rooms">@item.SelectedRoomsNos @if(item.Linked){<small>Linked stay</small>}</td>
+        <td data-field="Status"><span class="kg-badge">@status</span></td>
+        <td data-field="Amount">@item.SelectedCurrency @item.TotalAmount.ToString("N2")</td>
+        <td data-field="Created">@item.CreatedDate.ToString("d MMM yyyy")</td>
+        <td data-field="Actions">
+            @if(edit && Db.RequiresPropertyScope){<a asp-page="/Reserve/Edit" asp-page-handler="Move" asp-route-id="@item.Id">Move</a>}
+            @if(billing){<a asp-page="/Billing/Index" asp-route-id="@item.Id">Billing</a>}
+            <details><summary aria-label="More actions for reservation @item.Id">•••</summary>
+                <button type="button" data-open>Info</button>
+                @if(billing && (item.Status==0 || item.Status==1)){
+                    <a asp-page="/Billing/Index" asp-route-id="@item.Id" asp-fragment="@(item.Status==0?"checkinBtn":"checkOutBtn")">@(item.Status==0?"Check in":"Check out")</a>
                 }
-
-                <th>Status</th>
-                <th>Checkin Date</th>
-                <th>Checkout Date</th>
-                @if (!(bool)ViewData["showTPB"])
-                {
-                    <th>Currency</th>
-                }
-                <th>Rooms</th>
-
-                @if (!(bool)ViewData["showTPB"])
-                {
-                    <th>TP booking?</th>
-                }
-
-                <th colspan="4"></th>
-            </tr>
-        </thead>
-        <tbody id="reservationGrid">
-            @if (Model != null && Model.Any())
-            {
-                foreach (var item in Model)
-                {
-                    <tr data-status="@item.Status">
-                        <!-- Add a data attribute for status -->
-                        <td>@Html.DisplayFor(modelItem => item.Id)</td>
-                        <td>@Html.DisplayFor(modelItem => item.CreatedDate)</td>
-                        <td>@Html.DisplayFor(modelItem => item.CustomerName)</td>
-
-                        @if ((bool)ViewData["showTPB"])
-                        {
-                            <td>@Html.DisplayFor(modelItem => item.BookingReference)</td>
-                            <td>@Html.DisplayFor(modelItem => item.ThirdPartyHandlerName)</td>
-                        }
-
-                        <td>
-                            @{
-                                string statusText = item.Status switch
-                                {
-                                    0 => "Pending",
-                                    1 => "Checked In",
-                                    2 => "Checked Out",
-                                    3 => "Finalized",
-                                    _ => "Unknown"
-                                };
-                            }
-                            @statusText
-                        </td>
-                        <td>@Html.DisplayFor(modelItem => item.CheckInDate)</td>
-                        <td>@Html.DisplayFor(modelItem => item.ExpectedCheckOutDate)</td>
-
-                        @if (!(bool)ViewData["showTPB"])
-                        {
-                            <td>@Html.DisplayFor(modelItem => item.SelectedCurrency)</td>
-                        }
-                        <td>@Html.DisplayFor(modelItem => item.SelectedRoomsNos)</td>
-
-                        @if (!(bool)ViewData["showTPB"])
-                        {
-                            <td>
-                                <span>@(item.IsThirdPartyBooking ? "Yes" : "No")</span>
-                            </td>
-                        }
-
-                        <td>
-                            <button type="button" class="btn btn-warning btn-sm"
-                                    data-customername="@item.CustomerName"
-                                    data-nin="@item.NIN"
-                                    data-address="@item.Address"
-                                    data-country="@item.Country"
-                                    data-mobile="@item.Mobile"
-                                    data-thirdpartyhandlerid="@item.ThirdPartyHandlerId"
-                                    data-bookingreference="@item.BookingReference"
-                                    data-email="@item.Email"
-                                    data-guestcount="@item.GuestCount"
-                                    data-isthirdpartybooking="@item.IsThirdPartyBooking"
-                                    data-selectedcurrency="@item.SelectedCurrency"
-                                    onclick="showCustomerInfo(this.dataset.customername, this.dataset.nin, this.dataset.address, this.dataset.country, this.dataset.mobile, this.dataset.thirdpartyhandlerid, this.dataset.bookingreference, this.dataset.email, this.dataset.guestcount, this.dataset.isthirdpartybooking, this.dataset.selectedcurrency)">
-                                Info
-                            </button>
-                        </td>
-
-                        <td>
-                            @if (item.Status == 0 && item.Linked)
-                            {
-                                <span title="Use Billing for departure changes">Linked stay</span>
-                            }
-                            else if (item.Status == 0 && RazorPagesMovie.Data.StaffPolicy.Allows(PropertyDb.Access,"/Reserve/Edit"))
-                            {
-                                @if (PropertyDb.RequiresPropertyScope)
-                                {
-                                    <a asp-page="/Reserve/Edit" asp-page-handler="Move" asp-route-id="@item.Id">Move</a>
-                                }
-                                <a asp-page="./Edit" asp-route-id="@item.Id" class="edit-button">
-                                    <i class="fas fa-edit"></i>
-                                </a>
-                            }
-                        </td>
-                        <td>
-                            @if (item.Status == 0 && RazorPagesMovie.Data.StaffPolicy.Allows(PropertyDb.Access,"/Reserve/Delete"))
-                            {
-                                <a asp-page="./Delete" asp-route-id="@item.Id" class="delete-button">
-                                    <i class="fas fa-trash-alt"></i>
-                                </a>
-                            }
-                        </td>
-                        <td>
-                            @if(RazorPagesMovie.Data.StaffPolicy.Allows(PropertyDb.Access,"/Billing/Index")){
-                                @if(item.Status==0 || item.Status==1){
-                                    <a asp-page="/Billing/Index" asp-route-id="@item.Id" asp-fragment="@(item.Status==0?"checkinBtn":"checkOutBtn")" class="btn btn-outline-primary btn-sm">@(item.Status==0?"Check in":"Check out")</a>
-                                }
-                                <a asp-page="/Billing/Index" asp-route-id="@item.Id" class="btn btn-info btn-sm">Billing</a>
-                            }
-                        </td>
-                    </tr>
-                }
-            }
-            else
-            {
-                <tr>
-                    <td colspan="12" style="text-align:center;">No reservations found.</td>
-                </tr>
-            }
-        </tbody>
-    </table>
+                @if(edit){<a asp-page="./Edit" asp-route-id="@item.Id" class="edit-button">Edit</a>}
+                @if(cancel){<a asp-page="./Delete" asp-route-id="@item.Id" class="delete-button">Delete</a>}
+            </details>
+        </td>
+    </tr>
+}
+</tbody></table>
 </div>
+<footer>
+@if(Model.Reservations.Count==0){
+    <strong>No reservations on this page. Try changing the filters.</strong>
+}else{
+    <span>@((Model.CurrentPage-1)*Model.PageSize+1)–@((Model.CurrentPage-1)*Model.PageSize+Model.Reservations.Count) of @Model.TotalRecords</span>
+}
+<nav aria-label="Reservation pages">
+@if(Model.CurrentPage>1){<a href="@Link(1)">First</a><a href="@Link(Math.Min(Model.TotalPages,Model.CurrentPage-1))">Previous</a>}
+@if(Model.TotalPages>0 && Model.CurrentPage<=Model.TotalPages){<span>@Model.CurrentPage / @Model.TotalPages</span>}
+@if(Model.CurrentPage<Model.TotalPages){<a href="@Link(Model.CurrentPage+1)">Next</a>}
+</nav></footer>

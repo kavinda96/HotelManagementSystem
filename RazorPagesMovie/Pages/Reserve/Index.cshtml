@@ -14,258 +14,57 @@
 }
 
 
-<link rel="stylesheet" href="~/css/table.css" />
-
-
-<div class="card mb-2" id="headbox">
-    <div class="card-body text-center">
-        <h2 class="m-0 display-6 display-md-5 display-lg-4">@Model.PageTitle</h2>
-    </div>
-</div>
-
-@if(RazorPagesMovie.Data.StaffPolicy.Allows(Scope.Access,"/Reserve/Create")){
-    <div style="max-width:24rem"><partial name="_NewReservation"/></div>
+@{
+    var views = new[]{"arrivals","departures","inHouse","showUpcoming","showFinalized","showTPB","showActive"};
+    var active = views.Where(k => string.Equals(Request.Query[k],"true",StringComparison.OrdinalIgnoreCase)).ToArray();
+    var clear = Url.Page("./Index") + Microsoft.AspNetCore.Http.QueryString.Create(active.Select(k => new KeyValuePair<string,string?>(k,"true")));
+    var filters = new[]{"startDate","endDate","customerName","roomNo","bookingRef","state"};
+    var expanded = filters.Any(k => !string.IsNullOrWhiteSpace(Request.Query[k]));
+    var owner = User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value;
 }
-
-<form method="get" class="d-flex align-items-center gap-2 p-2 border rounded shadow-sm bg-light flex-wrap">
-    <!-- Date Range Filters with Inline Labels -->
-    <div class="d-flex align-items-center flex-fill">
-        <span class="me-1 small text-muted">From:</span>
-        <input type="date" id="startDate" name="startDate" class="form-control form-control-sm" value="@Model.StartDate?.ToString("yyyy-MM-dd")" />
-    </div>
-
-    <div class="d-flex align-items-center flex-fill">
-        <span class="me-1 small text-muted">To:</span>
-        <input type="date" id="endDate" name="endDate" class="form-control form-control-sm" value="@Model.EndDate?.ToString("yyyy-MM-dd")" />
-    </div>
-
-    <!-- Customer Name Filter -->
-    <div class="flex-fill">
-        <input type="text" id="customerName" name="customerName" class="form-control form-control-sm" value="@Request.Query["customerName"]" placeholder="Customer Name" />
-    </div>
-
-    <!-- Room Number Filter -->
-    <div class="flex-fill">
-        <input type="text" id="roomNo" name="roomNo" class="form-control form-control-sm" value="@Request.Query["roomNo"]" placeholder="Room No" />
-    </div>
-
-    <!-- Booking Reference Filter -->
-    <div class="flex-fill">
-        <input type="text" id="bookingRef" name="bookingRef" class="form-control form-control-sm" value="@Request.Query["bookingRef"]" placeholder="Booking Ref" />
-    </div>
-
-    <!-- Hidden Filters -->
-    @foreach(var key in new[]{"arrivals","departures","inHouse"}){
-        if(Request.Query[key]=="true"){<input type="hidden" name="@key" value="true"/>}
-    }
-    <input type="hidden" name="showUpcoming" value="@Request.Query["showUpcoming"]" />
-    <input type="hidden" name="showFinalized" value="@Request.Query["showFinalized"]" />
-    <input type="hidden" name="showTPB" value="@Request.Query["showTPB"]" />
-    <input type="hidden" name="showActive" value="@Request.Query["showActive"]" />
-
-    <!-- Submit Button -->
-    <div class="flex-shrink-0">
-        <button type="submit" class="btn btn-primary btn-sm">Filter</button>
-    </div>
-</form>
-
-
-
-
-
-<div id="reservationTable">
-    @await Html.PartialAsync("_ReservationTable", Model.Reservations)
-</div>
-
-<!-- Pagination Controls -->
-<div class="pagination-container">
-    <div class="record-count-container">
-        <div class="record-count">
-            <span>@Model.TotalRecords Records Found </span>
-        </div>
-    </div>
-    <div class="pagination">
-        @if (Model.CurrentPage > 1)
-        {
-            <a asp-page="./Index"
-               asp-route-pageIndex="@(Model.CurrentPage - 1)"
-               asp-route-startDate="@Model.StartDate?.ToString("yyyy-MM-dd")"
-               asp-route-endDate="@Model.EndDate?.ToString("yyyy-MM-dd")"
-               asp-route-arrivals="@Request.Query["arrivals"]" asp-route-departures="@Request.Query["departures"]" asp-route-inHouse="@Request.Query["inHouse"]"
-               asp-route-showUpcoming="@Request.Query["showUpcoming"]"
-               asp-route-showFinalized="@Request.Query["showFinalized"]"
-               asp-route-showTPB="@Request.Query["showTPB"]"
-               asp-route-showActive="@Request.Query["showActive"]">« Previous</a>
-
-
+<link rel="stylesheet" href="~/css/keeper-grid.css" asp-append-version="true" />
+<section class="kg" data-grid="reservations" data-owner="@owner">
+    <header>
+        <h1>@Model.PageTitle</h1>
+        @if(RazorPagesMovie.Data.StaffPolicy.Allows(Scope.Access,"/Reserve/Create")){
+            <partial name="_NewReservation"/>
         }
-
-        @for (int i = 1; i <= Model.TotalPages; i++)
-        {
-            <a asp-page="./Index"
-               asp-route-pageIndex="@i"
-               asp-route-startDate="@Model.StartDate?.ToString("yyyy-MM-dd")"
-               asp-route-endDate="@Model.EndDate?.ToString("yyyy-MM-dd")"
-               asp-route-arrivals="@Request.Query["arrivals"]" asp-route-departures="@Request.Query["departures"]" asp-route-inHouse="@Request.Query["inHouse"]"
-               asp-route-showUpcoming="@Request.Query["showUpcoming"]"
-               asp-route-showFinalized="@Request.Query["showFinalized"]"
-               class="@(i == Model.CurrentPage ? "active" : "")"
-               asp-route-showTPB="@Request.Query["showTPB"]"
-               asp-route-showActive="@Request.Query["showActive"]">@i</a>
-        }
-
-        @if (Model.CurrentPage < Model.TotalPages)
-        {
-            <a asp-page="./Index"
-               asp-route-pageIndex="@(Model.CurrentPage + 1)"
-               asp-route-startDate="@Model.StartDate?.ToString("yyyy-MM-dd")"
-               asp-route-endDate="@Model.EndDate?.ToString("yyyy-MM-dd")"
-               asp-route-arrivals="@Request.Query["arrivals"]" asp-route-departures="@Request.Query["departures"]" asp-route-inHouse="@Request.Query["inHouse"]"
-               asp-route-showUpcoming="@Request.Query["showUpcoming"]"
-               asp-route-showFinalized="@Request.Query["showFinalized"]"
-               asp-route-showTPB="@Request.Query["showTPB"]"
-               asp-route-showActive="@Request.Query["showActive"]">Next »</a>
-        }
-    </div>
-</div>
-
-
-
-
-
-
-<div class="modal fade" id="customerInfoModal" tabindex="-1" role="dialog" aria-labelledby="customerInfoModalLabel" aria-hidden="true">
-    <div class="modal-dialog" role="document">
-        <div class="modal-content">
-            <div class="modal-header">
-                <h5 class="modal-title" id="customerInfoModalLabel">More Information</h5>
-                <button type="button" class="btn-close" data-bs-dismiss="modal" aria-label="Close">
-                    <span aria-hidden="true">&times;</span>
-                </button>
-            </div>
-            <div class="modal-body">
-                <table class="table table-striped">
-                    <tbody>
-                        <tr>
-                            <th>Customer Name</th>
-                            <td id="modalCustomerName"></td>
-                        </tr>
-                        <tr>
-                            <th>Guest Count</th>
-                            <td id="modalGuestCount"></td>
-                        </tr>
-                        <tr>
-                            <th>NIN</th>
-                            <td id="modalNIN"></td>
-                        </tr>
-                        <tr>
-                            <th>Address</th>
-                            <td id="modalAddress"></td>
-                        </tr>
-                        <tr>
-                            <th>Country</th>
-                            <td id="modalCountry"></td>
-                        </tr>
-                        <tr>
-                            <th>Mobile</th>
-                            <td id="modalMobile"></td>
-                        </tr>
-                        <tr>
-                            <th>Email</th>
-                            <td id="modalEmail"></td>
-                        </tr>
-                        <tr>
-                            <th>Currency</th>
-                            <td id="modalCurrency"></td>
-                        </tr>
-                        <tr>
-                            <th>Third Party Handler Name</th>
-                            <td id="modalcompanyId"></td>
-                        </tr>
-                        <tr>
-                            <th>Third Party Booking Ref</th>
-                            <td id="modalTPbookingRef"></td>
-                        </tr>
-                    </tbody>
-                </table>
-            </div>
-            <div class="modal-footer">
-                <button type="button" class="btn btn-secondary" data-bs-dismiss="modal">Close</button>
-            </div>
-        </div>
-    </div>
-</div>
-
-
-@section Scripts {
-    <script>
-        function showCustomerInfo(customerName, nin, address, country, mobile, handlerId, bookingref, email, guestCount, isThirdPartyBooking, currency) {
-            document.getElementById('modalCustomerName').textContent = customerName;
-            document.getElementById('modalNIN').textContent = nin;
-            document.getElementById('modalAddress').textContent = address;
-            document.getElementById('modalCountry').textContent = country;
-            document.getElementById('modalMobile').textContent = mobile;
-            document.getElementById('modalTPbookingRef').textContent = bookingref;
-            document.getElementById('modalGuestCount').textContent = guestCount;
-            document.getElementById('modalEmail').textContent = email;
-            document.getElementById('modalCurrency').textContent = currency;
-
-
-            // AJAX call to fetch third-party handler name
-            if (isThirdPartyBooking === 'True') {
-                // AJAX call to fetch third-party handler name
-                $.ajax({
-                    url: '/Reserve/Index?handler=ThirdPartyHandlerName', // URL to the Razor Page handler
-                    type: 'GET',
-                    data: { handlerId: handlerId },
-                    success: function (handlerName) {
-                        document.getElementById('modalcompanyId').textContent = handlerName;
-                    },
-                    error: function () {
-                        document.getElementById('modalcompanyId').textContent = "N/A";
-                    }
-                });
-            } else {
-                // If not third-party, set company ID to "N/A"
-                document.getElementById('modalcompanyId').textContent = "N/A";
+    </header>
+    <form method="get" class="kg-tools">
+        @foreach(var key in active){<input type="hidden" name="@key" value="true"/>}
+        <input type="hidden" name="sort" value="@Request.Query["sort"]"/>
+        <input type="search" name="q" aria-label="Search reservations" placeholder="Guest, booking, room or phone" value="@Request.Query["q"]" autocomplete="off"/>
+        <button type="submit">Search</button>
+        <a href="@clear">Reset</a>
+        <label>Rows
+            <select name="pageSize">
+                @foreach(var size in new[]{10,25,50}){<option selected="@(size==Model.PageSize)">@size</option>}
+            </select>
+        </label>
+        <details>
+            <summary>Display</summary>
+            <label><input type="checkbox" data-density/> Compact rows</label>
+            @foreach(var col in new[]{"Rooms","Status","Amount","Created"}){
+                <label><input type="checkbox" checked data-column="@col"/> @col</label>
             }
-
-            $('#customerInfoModal').modal('show');
-        }
-
-
-
-
-    </script>
-}
-
-<style>
-    .pagination-container {
-        display: flex;
-        justify-content: space-between;
-        align-items: center;
-        margin-top: 10px;
-    }
-
-    .record-count {
-        margin-left: 10px;
-    }
-
-    .pagination {
-        display: flex;
-        justify-content: flex-end;
-    }
-
-        .pagination a {
-            margin: 0 5px;
-            padding: 5px 10px;
-            border: 1px solid #007bff;
-            color: #007bff;
-            text-decoration: none;
-        }
-
-            .pagination a.active {
-                background-color: #007bff;
-                color: white;
-            }
-</style>
+        </details>
+        <details open="@expanded">
+            <summary>Filters</summary>
+            <label>Arrival from<input type="date" name="startDate" value="@Model.StartDate?.ToString("yyyy-MM-dd")"/></label>
+            <label>Arrival through<input type="date" name="endDate" value="@Model.EndDate?.ToString("yyyy-MM-dd")"/></label>
+            <label>Status<select name="state"><option value="">All statuses</option>
+            @{ var labels = new[]{"Booked","Checked in","Checked out","Finalized"}; }
+            @for(int i=0;i<labels.Length;i++){<option value="@i" selected="@(Request.Query["state"]==i.ToString())">@labels[i]</option>}
+            </select></label>
+            <label>Guest<input name="customerName" id="customerName" value="@Request.Query["customerName"]" placeholder="Customer Name"/></label>
+            <label>Room<input name="roomNo" id="roomNo" value="@Request.Query["roomNo"]" placeholder="Room No"/></label>
+            <label>Reference<input name="bookingRef" id="bookingRef" value="@Request.Query["bookingRef"]" placeholder="Booking Ref"/></label>
+            <button type="submit">Filter</button>
+        </details>
+    </form>
+    <div data-results>
+        <partial name="_ReservationTable" model="Model"/>
+    </div>
+    <dialog aria-label="Reservation details"><form method="dialog"><button>Close</button></form><div></div></dialog>
+</section>
+<script src="~/js/keeper-grid.js" asp-append-version="true" defer></script>
