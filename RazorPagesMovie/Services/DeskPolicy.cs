@@ -8,6 +8,7 @@ namespace RazorPagesMovie.Services;
 public sealed record OccupancyRules
 {
     public int Version { get; init; }
+    public int Priority { get; init; } = 50;
     public int Normal { get; init; }
     public int Physical { get; init; }
     public int ExtraBeds { get; init; }
@@ -24,7 +25,7 @@ public sealed record OccupancyRules
     public Money Cot { get; init; } = new();
     public string Evidence { get; init; } = "";
     public static OccupancyRules Default(AccommodationType t) => new(){Normal=t.Adults,Physical=t.Adults};
-    public bool Valid(AccommodationType t) => Normal >= 1 && Normal <= t.Adults+t.Children &&
+    public bool Valid(AccommodationType t) => Priority is >=0 and <=100 && Normal >= 1 && Normal <= t.Adults+t.Children &&
         Physical >= Normal && Physical <= 100 && ExtraBeds is >= 0 and <= 20 &&
         Infants is >= 0 and <= 20 && Cots is >= 0 and <= 20 && ChildThrough is >= 1 and <= 17 &&
         Supervision >= 1 && Supervision <= t.Adults && Extra.Valid() && Cot.Valid() &&

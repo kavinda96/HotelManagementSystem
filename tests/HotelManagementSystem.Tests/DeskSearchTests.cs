@@ -39,6 +39,37 @@ public class DeskSearchTests
         Assert.True(search.Recommend(limit:1).Incomplete);
     }
     [Fact]
+    public void CommercialPriorityAndPreferredRoomsNeverReplaceExactSelection()
+    {
+        var a=Type("Garden",2,2,1,20);
+        var b=Type("Lake",2,2,3,40);
+        b=b with {Rules=b.Rules with {Priority=1}};
+        var result=new DeskSearch(Four() with {Rank="Property"},[a,b],[],Day).Recommend();
+        Assert.All(result.Choices.First().Lines,l=>Assert.Equal(b.Id,l.Input.Type));
+        var query=new DeskSearch(Four() with {PreferredRoom=4},[a,b],[],Day);
+        Assert.Contains(query.Recommend().Choices.First().Lines,l=>l.Physical==4);
+        Assert.Equal(3,query.Build([new(a.Id,null,null,[1,2]),new(b.Id,3,null,[3,4])]).Lines[1].Physical);
+    }
+
+    [Fact]
+    public void DifferentPlansOnOneStayKeepIndependentCalculationsAndEligibility()
+    {
+        var a=Type("Lake",2,1,1,40);
+        var b=Type("Garden",2,1,2,50);
+        RatePlan Plan(DeskType type,string code,string mode,decimal adjustment)=>new(){
+            Code=code,Version=1,Rules=System.Text.Json.JsonSerializer.Serialize(new PlanTerms{
+                Types=[type.Id],Mode=mode,Name=code,Meals="Breakfast",IncludedAdults=2,
+                Nightly=new(){USD=mode=="Absolute"?adjustment:0},Percent=mode=="Percent"?adjustment:0})};
+        var first=Plan(a,"BB","Absolute",45);
+        var second=Plan(b,"FLEX","Percent",10);
+        var search=new DeskSearch(Four() with {Meal="Breakfast"},[a,b],[first,second],Day);
+        var quote=Assert.Single(search.Recommend().Choices);
+        Assert.Equal(300m,quote.Total);
+        Assert.Equal(2,quote.Lines.Select(l=>l.Nights.First().Plan!.Id).Distinct().Count());
+        Assert.Throws<PricingUnavailable>(()=>search.Build([new(a.Id,null,second.Id,[1,2]),new(b.Id,null,first.Id,[3,4])]));
+    }
+
+    [Fact]
     public void HardLimitsCannotBeApprovedAway()
     {
         var rules=new OccupancyRules{Physical=3,Normal=2,ExtraBeds=1,OccupancyApproval=true};

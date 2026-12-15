@@ -15,10 +15,13 @@ function options(el,items,first){
  if(first) el.add(new Option(first,''));
  items.forEach(i=>el.add(new Option(i.name||i,i.id||i)));
 }
+options($('preferred'),config.units,'Any');
+options($('source'),config.sources,'Direct');
+$('source').onchange=()=>{$('reference').disabled=!$('source').value;$('reference').value='';};
 options(input(5),['USD','LKR']);
 options(input(7),config.types,'Any type');
 options(input(8),config.plans,'Standard');
-options(input(9),[{id:'Price',name:'Lowest total'},{id:'Fewest',name:'Fewest rooms'},{id:'Same',name:'Least type variation'},{id:'Mixed',name:'Mix types'},{id:'Family',name:'Keep children together'},{id:'Fit',name:'Least unused capacity'},{id:'Preference',name:'Bed layout match'}]);
+options(input(9),[{id:'Price',name:'Lowest total'},{id:'Property',name:'Property priority'},{id:'Nearby',name:'Nearby · same floor if known'},{id:'Fewest',name:'Fewest rooms'},{id:'Same',name:'Least type variation'},{id:'Mixed',name:'Mix types'},{id:'Family',name:'Keep children together'},{id:'Fit',name:'Least unused capacity'},{id:'Preference',name:'Bed layout match'}]);
 async function post(op,data,done){
  if(busy)return;
  const start=version;
@@ -93,7 +96,7 @@ $('editor').oninput=e=>{
 };
 $('add').onclick=()=>{reset();add();};
 function request(manual){
- return {arrival:value(0),departure:value(1),adults:+value(2),ages:ages(),infants:+value(4),currency:value(5),
+ return {source:+$('source').value||null,reference:$('reference').value.trim(),preferredRoom:+$('preferred').value||null,arrival:value(0),departure:value(1),adults:+value(2),ages:ages(),infants:+value(4),currency:value(5),
  quantity:manual?0:+value(6),preferred:value(7)||null,plan:value(8)||null,rank:value(9),access:value(10).trim(),preference:value(11).trim(),
  comparePlans:!manual&&$("allPlans").checked,meal:manual?"":$("meal").value.trim(),commercialOnly:$('commercial').checked,lines:manual?Array.from($('lines').children,b=>b.read()):[]};
 }
@@ -101,6 +104,8 @@ function render(parent,q){
  const el=node(parent,'article','','border rounded p-3 my-2 text-break');
  const money=n=>q.request.currency+' '+n.toFixed(2);
  node(el,'h3',q.lines.length+' room(s) · '+money(q.total),'h5');
+ if(q.request.preferredRoom&&!q.lines.some(l=>l.physical===q.request.preferredRoom))node(el,'p','Preferred room unavailable in this combination.');
+ if(q.request.rank==='Nearby')node(el,'p',q.lines.some(l=>!l.zone)?'Some locations unknown.':new Set(q.lines.map(l=>l.zone)).size===1?'Same floor suggested.':'More than one floor or wing. Proximity is not guaranteed.');
  q.lines.forEach(l=>{
   const n=l.nights[0],p=n.plan;
   node(el,'strong',l.name+' · '+(l.input.room?'Exact '+l.number:'Provisional')+' · '+money(l.total));

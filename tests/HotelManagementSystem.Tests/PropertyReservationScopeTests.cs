@@ -703,6 +703,7 @@ public sealed class PropertyReservationScopeTests
                     var type=await db.AccommodationTypes.SingleAsync(t=>t.LegacyKey=="Wing");
                     var desk=new DeskBooking(db);
                     var search=new DeskRequest(dates.AddDays(42),dates.AddDays(44),4,[],0,"USD",[],2,type.Id);
+                    await Assert.ThrowsAsync<PricingUnavailable>(()=>DeskSearch.Load(db,search with {Source=int.MaxValue}));
                     var suggested=Assert.Single((await DeskSearch.Load(db,search)).Recommend().Choices);
                     Assert.Equal(360m,suggested.Total);
                     var manual=search with {Lines=[new(type.Id,dorm.Id,null,[1,2]),new(type.Id,null,null,[3,4])]};

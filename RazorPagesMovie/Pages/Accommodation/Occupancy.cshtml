@@ -26,6 +26,7 @@
 <label class="col-sm-4">Nightly extra bed LKR<input asp-for="Rules.Extra.LKR" class="form-control" type="number" min="0" step="0.01"/></label>
 <label class="col-sm-4">Nightly cot USD<input asp-for="Rules.Cot.USD" class="form-control" type="number" min="0" step="0.01"/></label>
 <label class="col-sm-4">Nightly cot LKR<input asp-for="Rules.Cot.LKR" class="form-control" type="number" min="0" step="0.01"/></label>
+<label class="col-sm-4">Recommendation priority (0 first, 100 last)<input class="form-control" asp-for="Rules.Priority" min="0" max="100"/></label>
 <label><input asp-for="Rules.ShareBed"/> Allow infants to share without a cot</label>
 <fieldset><legend class="h6">Allow manager exceptions for</legend>
 <label><input asp-for="Rules.OccupancyApproval"/> Normal occupancy with equipment</label>

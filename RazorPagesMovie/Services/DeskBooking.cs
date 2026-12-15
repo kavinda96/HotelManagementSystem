@@ -177,6 +177,7 @@ public sealed class DeskBooking(RazorPagesMovieContext db)
                 var holds=await new RoomHolds(db).Claim(token,rooms,r.Arrival,r.Departure)??throw Changed();
                 var user=await db.ApplicationUsers.SingleAsync(u=>u.Id==db.Actor);
                 var stay=new Reservations {CustomerName=contact!.Name,NIN=contact.Document,Address=contact.Address,
+                    IsThirdPartyBooking=r.Source.HasValue,ThirdPartyHandlerId=r.Source,BookingReference=r.Reference,
                     Country=contact.Country,Mobile=contact.Mobile,Email=contact.Email,GuestCount=r.Party().Length,
                     CheckInDate=r.Arrival,ExpectedCheckOutDate=r.Departure,SelectedCurrency=r.Currency,
                     SelectedRooms=string.Join(",",rooms),SelectedRoomsNos=string.Join(", ",q.Lines.Select(l=>

@@ -24,6 +24,8 @@ public class BuilderModel(RazorPagesMovieContext db):PageModel
             units=await db.AccommodationUnits.Where(u=>!u.Retired).OrderBy(u=>u.Number)
                 .Select(u=>new {type=u.TypeId,id=u.RoomId,name=u.Number}).ToArrayAsync(),
             plans=plans.Select(p=>new {id=p.Id,name=p.Code+" · "+p.Terms.Name,types=p.Terms.Types}),
+            sources=await db.ThirdPartyHandlers.AsNoTracking().OrderBy(h=>h.CompanyName)
+                .Select(h=>new{id=h.Id,name=h.CompanyName}).ToArrayAsync(),
             manager=db.CanManageProperty
         });
     }

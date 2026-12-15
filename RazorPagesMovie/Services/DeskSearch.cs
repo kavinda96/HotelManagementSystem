@@ -9,7 +9,8 @@ namespace RazorPagesMovie.Services;
 public record DeskLine(Guid Type,int? Room,Guid? Plan,int[] Slots,int Beds=0,int Cots=0);
 public record DeskRequest(DateTime Arrival,DateTime Departure,int Adults,int[] Ages,int Infants,
     string Currency,DeskLine[] Lines,int Quantity=0,Guid? Preferred=null,Guid? Plan=null,
-    string Rank="Price",string Access="",string Preference="",bool CommercialOnly=false,bool ComparePlans=false,string Meal="")
+    string Rank="Price",string Access="",string Preference="",bool CommercialOnly=false,bool ComparePlans=false,string Meal="",
+    int? Source=null,string Reference="",int? PreferredRoom=null)
 {
     public PartySlot[] Party()
     {
@@ -17,6 +18,7 @@ public record DeskRequest(DateTime Arrival,DateTime Departure,int Adults,int[] A
             (Departure-Arrival).Days>366 || Currency is not ("USD" or "LKR") ||
             Ages==null || Ages.Any(a=>a is <0 or >17) || Adults is <1 or >100 || Infants is <0 or >100 ||
             Adults+Infants+Ages.Length>100 || Quantity<0 || Quantity>Adults || Lines==null || Lines.Length>Adults ||
+            Reference==null || Reference.Length>80 || !Source.HasValue && Reference.Length>0 ||
             Meal==null || Meal.Length>100 || Access?.Length>120 || Preference?.Length>120 || Access==null || Preference==null ||
             Lines.Any(l=>l==null || l.Slots==null || l.Slots.Length>100))
             throw new PricingUnavailable("Check stay dates (1–366 nights), currency, party (1–100), ages and room count. Each room needs an adult.");
@@ -24,10 +26,10 @@ public record DeskRequest(DateTime Arrival,DateTime Departure,int Adults,int[] A
             : i<=Adults+Ages.Length ? new PartySlot(i,"Child",Ages[i-Adults-1]) : new PartySlot(i,"Infant",null)).ToArray();
     }
 }
-public record DeskUnit(int Id,string Number,int Adults,int Children,string Accessibility,string Layout);
+public record DeskUnit(int Id,string Number,int Adults,int Children,string Accessibility,string Layout,string Zone="");
 public record DeskType(Guid Id,string Name,OccupancyRules Rules,TypeRate Rate,DeskUnit[] Units);
 public record DeskOffer(Guid LineId,DeskLine Input,string Name,int Physical,string Number,
-    int Version,PartySlot[] Party,Night[] Nights,ExceptionRule[] Exceptions,string[] Warnings,int Ceiling,bool SeparateApprover)
+    int Version,PartySlot[] Party,Night[] Nights,ExceptionRule[] Exceptions,string[] Warnings,int Ceiling,bool SeparateApprover,string Zone)
 {
     public decimal Total => Nights.Sum(n=>n.Gross);
 }
@@ -51,6 +53,8 @@ public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] p
         input.Party();
         var today=ReservationBookingGuard.HotelToday(db);
         if (input.Arrival<today) throw new PricingUnavailable("Arrival precedes the property business date.");
+        if(input.Source.HasValue && !await db.ThirdPartyHandlers.AnyAsync(x=>x.Id==input.Source))
+            throw new PricingUnavailable("Choose a booking source at the current property.");
         var rates=await new TypePricing(db).Current();
         var rules=await new DeskPolicy(db).Read();
         var names=await RoomTypeNames.Load(db);
@@ -69,7 +73,21 @@ public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] p
             orderby r.Id
             select new { u.TypeId, Unit=new DeskUnit(r.Id,u.Number,u.Adults??t.Adults,u.Children??t.Children,
                 u.Accessibility??t.Accessibility??"",u.Layout??t.Layout??"") }).ToListAsync();
-        var grouped=inventory.ToLookup(u=>u.TypeId,u=>u.Unit);
+        var zones=new Dictionary<int,string>();
+        if(input.Rank=="Nearby")
+        {
+            var records=await db.UnitRecords.AsNoTracking().Where(x=>!db.UnitRecords.Any(y=>y.Code==x.Code && y.Version>x.Version))
+                .Select(x=>new{x.Code,x.Rules}).ToListAsync();
+            foreach(var rec in records)
+            {
+                if(!int.TryParse(rec.Code,out int key)) continue;
+                using var data=JsonDocument.Parse(rec.Rules);
+                string Part(string name)=>data.RootElement.TryGetProperty(name,out var v)?v.GetString()?.Trim()??"":"";
+                var floor=Part("Floor");
+                if(floor.Length>0) zones[key]=string.Join(" / ",Part("Building"),Part("Wing"),floor);
+            }
+        }
+        var grouped=inventory.ToLookup(u=>u.TypeId,u=>u.Unit with {Zone=zones.GetValueOrDefault(u.Unit.Id,"")});
         var all=await db.AccommodationTypes.AsNoTracking().Where(t=>!t.Retired &&
             (t.ActiveFrom==null || t.ActiveFrom<=input.Arrival) && (t.ActiveUntil==null || t.ActiveUntil>=input.Departure))
             .OrderBy(t=>t.Code).ToListAsync();
@@ -128,7 +146,7 @@ public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] p
             Supplement=n.Supplement+extras,IncludedTax=TypePricing.IncludedTax(n.Gross+extras,n.TaxPercent)}).ToArray();
         string[] warnings=request.Preference.Length>0 && !unit.Layout.Contains(request.Preference,StringComparison.OrdinalIgnoreCase)
             ? ["Preferred bed layout unavailable"] : [];
-        return new(id,line,type.Name,unit.Id,unit.Number,rules.Version,occupants,priced,issues.ToArray(),warnings,rules.Physical,rules.SeparateApprover);
+        return new(id,line,type.Name,unit.Id,unit.Number,rules.Version,occupants,priced,issues.ToArray(),warnings,rules.Physical,rules.SeparateApprover,unit.Zone);
     }
 
     public DeskQuote Build(DeskLine[] lines,DeskOffer[]? protectedLines=null,Func<bool>? stop=null)
@@ -149,7 +167,11 @@ public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] p
             if (!catalogue.TryGetValue(line.Type,out var type))
                 throw new PricingUnavailable("Missing published pricing or inactive accommodation type.");
             var fixedRoom=protectedLines?[i].Physical??line.Room;
-            foreach (var unit in type.Units.OrderByDescending(u=>u.Layout.Contains(request.Preference,StringComparison.OrdinalIgnoreCase)))
+            var preferredZones=order.Take(pos).Select(k=>placed[k].Zone).Where(z=>z.Length>0).ToHashSet();
+            foreach (var unit in type.Units.OrderByDescending(u=>u.Id==request.PreferredRoom)
+                .ThenByDescending(u=>preferredZones.Contains(u.Zone))
+                .ThenByDescending(u=>u.Layout.Contains(request.Preference,StringComparison.OrdinalIgnoreCase))
+                .ThenByDescending(u=>u.Zone.Length>0))
             {
                 if (++attempts>20000 || stop?.Invoke()==true) throw new SearchLimit();
                 if ((fixedRoom.HasValue && fixedRoom!=unit.Id) || used.Contains(unit.Id)) continue;
@@ -173,10 +195,13 @@ public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] p
         int nodes=0;
         bool Stop()=>nodes>=limit || timer.ElapsedMilliseconds>=milliseconds;
         var found=new Dictionary<string,DeskQuote>();
-        IOrderedEnumerable<KeyValuePair<string,DeskQuote>> Ordered()=>found.OrderBy(x=>request.Rank switch
+        IOrderedEnumerable<KeyValuePair<string,DeskQuote>> Ordered()=>found.OrderBy(x=>request.PreferredRoom.HasValue &&
+            !x.Value.Lines.Any(l=>l.Physical==request.PreferredRoom)).ThenBy(x=>request.Rank switch
         {
             "Fewest"=>x.Value.Lines.Length,
             "Mixed"=>-x.Value.Lines.Select(l=>l.Input.Type).Distinct().Count(),
+            "Property"=>x.Value.Lines.Sum(l=>catalogue[l.Input.Type].Rules.Priority),
+            "Nearby"=>x.Value.Lines.Any(l=>l.Zone.Length==0)?101:x.Value.Lines.Select(l=>l.Zone).Distinct().Count(),
             "Family"=>x.Value.Lines.Count(l=>l.Party.Any(p=>p.Kind!="Adult")),
             "Same"=>x.Value.Lines.Select(l=>l.Input.Type).Distinct().Count(),
             "Fit"=>x.Value.Lines.Sum(l=>catalogue[l.Input.Type].Rules.Normal-l.Party.Length),
