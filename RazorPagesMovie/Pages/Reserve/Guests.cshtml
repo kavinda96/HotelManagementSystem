@@ -35,7 +35,7 @@
 <label>Full name<input class="form-control" name="fullName" required minlength="2" maxlength="120" value="@card.FullName"/></label>
 <label>Phone or email<input class="form-control" name="contact" maxlength="180" value="@card.Contact"/></label>
 <label>Stay preferences<textarea class="form-control" name="preferences" maxlength="500">@card.Preferences</textarea></label>
-<label><input type="checkbox" name="consent" checked="@card.ContactConsent" value="true"/> Guest agreed to optional contact</label>
+<label><input type="checkbox" name="consent" checked="@card.ContactConsent" value="true"/> Guest agreed to optional contact. Changing contact details clears consent until reconfirmed</label>
 @if(Model.Results.Count>0){<label><input type="checkbox" name="reviewed" value="true"/> I checked the matches and these guests are distinct</label>}
 <button class="btn btn-primary">Save profile</button>
 </form></section>

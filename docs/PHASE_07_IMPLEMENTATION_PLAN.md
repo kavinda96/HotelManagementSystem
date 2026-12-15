@@ -31,3 +31,7 @@ Verify linked-resource conflicts with synthetic inventory before pilot. Keep adv
 07D follows type pricing. Consolidated review covers policy, search, provisional assignment, protected conversion, staff UX and rehearsal. Independent operational amendments remain in 07E and 07G.
 
 [Review gates and operator instructions](PHASE_07D_IMPLEMENTATION_PLAN.md)
+
+## Operations review
+
+[Phase 7 operations and upgrade checks](PHASE_07_OPERATIONS.md) covers the follow-up work on mixed bookings, guest registration, group holds, agreements, housekeeping and day controls. Keep the release gate open until the remaining acceptance items are cleared.

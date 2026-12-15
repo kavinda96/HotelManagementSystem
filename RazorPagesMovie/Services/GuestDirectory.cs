@@ -69,6 +69,12 @@ public sealed class GuestDirectory(RazorPagesMovieContext db)
             input.ContactConsent && contact.Length==0) return null;
         await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         if(!reviewed && (await Matches(input)).Count!=0) return null;
+        if(input.Id!=Guid.Empty)
+        {
+            var previous=await Find(input.Id);
+            if(previous==null || previous.Revision!=input.Revision) return null;
+            if(previous.Contact!=contact) input.ContactConsent=false;
+        }
         var id=input.Id;
         if(id==Guid.Empty)
         {

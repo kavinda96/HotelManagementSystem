@@ -57,6 +57,8 @@ public sealed class PropertyOperations : Migration
           FOREIGN KEY(TenantId,HotelId,MergedInto) REFERENCES dbo.GuestCards(TenantId,HotelId,Id),
           CHECK (MergedInto IS NULL OR MergedInto<>Id)
         );
+        ALTER TABLE dbo.GuestCards ADD CONSTRAINT FK_GuestCards_Hotel
+            FOREIGN KEY(TenantId,HotelId) REFERENCES dbo.Hotels(TenantId,Id);
         CREATE TABLE dbo.GuestRegistration(
           TenantId uniqueidentifier NOT NULL, HotelId uniqueidentifier NOT NULL,
           ReservationId int NOT NULL, Slot int NOT NULL CHECK(Slot>0), GuestId uniqueidentifier NOT NULL,

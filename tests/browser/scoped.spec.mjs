@@ -575,3 +575,18 @@ test('manager can review group inventory and agreements',async({page})=>{
   await page.goto('/Reserve/Agreements');
   await expect(page.getByRole('button',{name:'Publish agreement'})).toBeVisible();
 });
+
+test('mixed booking reviews and releases linked and private inventory',async({page})=>{
+  await login(page);
+  await page.goto('/Reserve/Mixed');
+  const day=n=>new Date(Date.now()+86400000*n).toISOString().slice(0,10);
+  await page.locator('[name=start]').fill(day(28));
+  await page.locator('[name=end]').fill(day(29));
+  await page.getByRole('checkbox',{name:'Bed Shared 1'}).check();
+  await page.getByRole('checkbox',{name:'Room 008'}).check();
+  await page.getByRole('button',{name:/Hold for 10 minutes/}).click();
+  await expect(page.locator('main')).toContainText('Total USD');
+  await page.getByLabel('I verified this selection').check();
+  await page.getByRole('button',{name:'Release all items'}).click();
+  await expect(page.locator('main')).toContainText('Released');
+});

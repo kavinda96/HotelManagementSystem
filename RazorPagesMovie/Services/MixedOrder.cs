@@ -49,7 +49,7 @@ public sealed class MixedOrder(RazorPagesMovieContext db)
         var id=Guid.NewGuid();
         var expiry=DateTime.UtcNow.AddMinutes(10);
         var contract=new Contract(start,end,currency,[]);
-        foreach(var choice in choices)
+        foreach(var choice in choices.OrderBy(x=>x.Room).ThenBy(x=>x.Product))
         {
             var token=Guid.NewGuid();
             var part=await Price(choice,token,start,end,currency);
