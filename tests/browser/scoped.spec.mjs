@@ -486,3 +486,23 @@ test('authorised policy publication and quote-specific review',async({page})=>{
   await page.locator('#release').click();
   await expect(page.locator('#message')).toContainText('Hold released');
 });
+
+test('preview, publish and retire a property occasion without copying defaults',async({page})=>{
+  await login(page);
+  await page.goto('/RatePlans');
+  await page.getByRole('link',{name:'Seasonal occasions'}).click();
+  await page.locator('#Title').fill('Festival');
+  await page.locator('#Start').fill('2031-12-20');
+  await page.locator('#End').fill('2031-12-27');
+  await page.locator('#All').check();
+  await page.locator('#Percent').fill('20');
+  await page.getByRole('button',{name:'Preview prices'}).click();
+  const row=page.locator('tbody tr').filter({hasText:'Updated Suite'});
+  await expect(row).toContainText('175.00');
+  await expect(row).toContainText('210.00');
+  await page.getByRole('button',{name:'Publish occasion'}).click();
+  await expect(page.locator('main')).toContainText('Published occasion for');
+  page.once('dialog',d=>d.accept());
+  await page.getByRole('button',{name:'Retire occasion'}).click();
+  await expect(page.locator('main')).toContainText('Retired occasion for');
+});

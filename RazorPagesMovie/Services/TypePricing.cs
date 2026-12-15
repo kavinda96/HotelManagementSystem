@@ -6,6 +6,20 @@ using System.Text.Json;
 namespace RazorPagesMovie.Services;
 
 public record PriceWindow(DateTime Start, DateTime End, Money Amount, decimal Tax);
+public sealed record Occasion(Guid Id,string Name,DateTime Start,DateTime End,decimal Percent,decimal USD,decimal LKR)
+{
+    public Money Apply(Money basis)
+    {
+        decimal Adjust(decimal amount,decimal delta) =>
+            decimal.Round(amount * (1 + Percent/100m) + delta,2,MidpointRounding.AwayFromZero);
+        return new() { USD=Adjust(basis.USD,USD), LKR=Adjust(basis.LKR,LKR) };
+    }
+    public bool Valid(Money basis) => Id!=Guid.Empty && !string.IsNullOrWhiteSpace(Name) && Name.Length<=80 &&
+        Start!=default && Start==Start.Date && End==End.Date && End>Start &&
+        Percent is >-100 and <=1000 && USD is >=-99999999 and <=99999999 && LKR is >=-99999999 and <=99999999 &&
+        (Percent!=0 ? USD==0 && LKR==0 : USD!=0 || LKR!=0) &&
+        new[]{Percent,USD,LKR}.All(n=>decimal.Round(n,2)==n) && RateCalendar.Positive(Apply(basis));
+}
 public sealed class RateCalendar
 {
     public Money Base { get; set; } = new();
@@ -13,6 +27,7 @@ public sealed class RateCalendar
     public Money Weekend { get; set; } = new();
     public decimal Tax { get; set; }
     public DayOfWeek[] WeekendDays { get; set; } = [DayOfWeek.Saturday, DayOfWeek.Sunday];
+    public List<Occasion> Occasions { get; set; } = [];
     public List<PriceWindow> Windows { get; set; } = [];
     public string Decision { get; set; } = "";
 
@@ -21,7 +36,8 @@ public sealed class RateCalendar
     public bool Valid() => Positive(Base) && (Bed == new Money() || Positive(Bed)) && (Weekend == new Money() || Positive(Weekend)) &&
         WeekendDays.All(d => Enum.IsDefined(d)) && ValidTax(Tax) && Windows.All(w =>
         w.Start == w.Start.Date && w.End == w.End.Date && w.End > w.Start && Positive(w.Amount) && ValidTax(w.Tax)) &&
-        !Windows.GroupBy(w => (w.End-w.Start).Days == 1).Any(g =>
+        Occasions.All(o=>o.Valid(Base)) && Occasions.Select(o=>o.Id).Distinct().Count()==Occasions.Count &&
+        !Windows.Select(w=>(w.Start,w.End)).Concat(Occasions.Select(o=>(o.Start,o.End))).GroupBy(w => (w.End-w.Start).Days == 1).Any(g =>
         {
             var ordered = g.OrderBy(w => w.Start).ToArray();
             return ordered.Zip(ordered.Skip(1)).Any(pair => pair.First.End > pair.Second.Start);
@@ -37,6 +53,9 @@ public sealed class RateCalendar
     public (Money Amount, decimal Tax, string Source) Resolve(DateTime date)
     {
         var window = Windows.Where(w => w.Start <= date && date < w.End).MinBy(w => w.End-w.Start);
+        var occasion = Occasions.Where(o=>o.Start<=date && date<o.End).MinBy(o=>o.End-o.Start);
+        if (occasion!=null && (window==null || occasion.End-occasion.Start < window.End-window.Start))
+            return (occasion.Apply(Base), Tax, occasion.Name);
         if (window != null) return (window.Amount, window.Tax, (window.End-window.Start).Days == 1 ? "Date" : "Season");
         return Weekend.USD > 0 && WeekendDays.Contains(date.DayOfWeek) ? (Weekend, Tax, "Weekend") : (Base, Tax, "Default");
     }

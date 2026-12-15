@@ -72,6 +72,7 @@ public sealed class TypeRatesModel(RazorPagesMovieContext db) : PageModel
             var previous = rates.GetValueOrDefault(code);
             if ((previous?.Version ?? 0) != expected) return StatusCode(409,"Price changed. Reload the calendar.");
             calendar.WeekendDays = days ?? [];
+            calendar.Occasions = previous == null ? [] : RateCalendar.Read(previous).Occasions;
             calendar.Windows = previous == null ? [] : RateCalendar.Read(previous).Windows;
             if (remove != null)
             {
