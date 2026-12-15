@@ -64,6 +64,7 @@ namespace RazorPagesMovie.Pages.Billing
         }
 
         public List<StayRevision> History { get; set; } = [];
+        public DateTime HotelTime { get; private set; }
         public int ExtraNights { get; private set; }
         public decimal ExtraRoomCharge { get; private set; }
         public bool CanViewGuestProfiles { get; private set; }
@@ -101,9 +102,10 @@ namespace RazorPagesMovie.Pages.Billing
                 if (oldRooms.Length > 0)
                     LegacyNumbers = await _context.Room.AsNoTracking().Where(r => oldRooms.Contains(r.Id))
                         .ToDictionaryAsync(r => r.Id, r => (string?)r.RoomNo);
+                HotelTime = ReservationBookingGuard.HotelLocalTime(DateTime.UtcNow, _context.HotelTimeZoneId);
                 if (Manager && Reservation.status == ReservationLifecycle.Booked && Reservation.validity == 1)
                 {
-                    var today = ReservationBookingGuard.HotelToday();
+                    var today = HotelTime.Date;
                     ExtraNights = (Reservation.CheckInDate.Date - today).Days;
                     if (ExtraNights > 0 && (Reservation.ExpectedCheckOutDate.Date - today).Days <= 366)
                     {

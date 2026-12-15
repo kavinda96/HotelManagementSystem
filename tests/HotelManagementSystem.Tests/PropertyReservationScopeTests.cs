@@ -368,6 +368,7 @@ public sealed class PropertyReservationScopeTests
                 Assert.Equal(first.Id, await db.ReservationNotes.Select(row => EF.Property<Guid?>(row, "HotelId")).SingleAsync());
                 Assert.IsType<PageResult>(await billPage.OnGetAsync(ownId));
                 Assert.Equal(25m, Assert.Single(billPage.BillingTransactions).ItemPrice);
+                Assert.Equal(ReservationBookingGuard.HotelToday(db), billPage.HotelTime.Date);
                 Assert.Equal(50m, billPage.PostedTotal);
                 Assert.Equal(50m, billPage.FolioTotal);
                 if (legacySchema) Assert.False(billPage.CanViewGuestProfiles);
