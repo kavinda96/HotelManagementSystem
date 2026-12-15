@@ -22,6 +22,12 @@ public sealed class PropertyOperations : Migration
         CREATE UNIQUE INDEX UX_UnitCare_Exit ON dbo.UnitCare(TenantId,HotelId,ReservationId,RoomId)
             WHERE ReservationId IS NOT NULL;
 
+        CREATE TABLE dbo.GroupPicks(
+          TenantId uniqueidentifier NOT NULL, HotelId uniqueidentifier NOT NULL, QuoteId uniqueidentifier NOT NULL,
+          BlockId uniqueidentifier NOT NULL, Label nvarchar(100) NOT NULL, CutoffUtc datetime2 NOT NULL,
+          PRIMARY KEY(TenantId,HotelId,QuoteId),
+          FOREIGN KEY(TenantId,HotelId,QuoteId) REFERENCES dbo.DeskQuotes(TenantId,HotelId,Id)
+        );
         CREATE TABLE dbo.GuestCards(
           TenantId uniqueidentifier NOT NULL, HotelId uniqueidentifier NOT NULL,
           Id uniqueidentifier NOT NULL, FullName nvarchar(120) NOT NULL,

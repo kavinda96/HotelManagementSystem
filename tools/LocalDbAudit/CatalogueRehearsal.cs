@@ -40,7 +40,7 @@ public static partial class LocalDbAudit
                      "PhysicalBeds", "CatalogueChanges", "AccommodationUnits", "InventoryProducts", "ProductUnits", "LinkedClaims", "InventoryBlocks", "RatePlans", "TypeRates", "UnitRecords",
                      "CommercialVersions", "ReservationLines", "ReservationLineVersions", "ReservationLineAssignments",
                      "ReservationLineNights", "ReservationPartySlots", "ReservationGuestNights", "DeskPolicies",
-                     "DeskQuotes", "DeskDecisions", "DeskClaims", "GuestCards", "GuestRegistration", "GuestEvents", "UnitCare" })
+                     "DeskQuotes", "DeskDecisions", "DeskClaims", "GuestCards", "GuestRegistration", "GuestEvents", "UnitCare", "GroupPicks" })
         {
             hash.AppendData(JsonSerializer.SerializeToUtf8Bytes(table));
             // D1 adds legacy booking headers. Hash only pre-existing, unchanged contracts.
@@ -55,7 +55,9 @@ public static partial class LocalDbAudit
                 "ReservationGuestNights"=>"TenantId,HotelId,ReservationId,RevisionId,Slot,ServiceDate",
                 "DeskPolicies"=>"TenantId,HotelId,TypeId,Version",
                 "DeskDecisions"=>"TenantId,HotelId,QuoteId,LineId,RuleCode,Decision",
-                "DeskQuotes"=>"TenantId,HotelId,Id",
+                "GroupPicks"=>"TenantId,HotelId,QuoteId",
+                "GuestRegistration"=>"TenantId,HotelId,ReservationId,Slot",
+                "GuestCards" or "DeskQuotes"=>"TenantId,HotelId,Id",
                 "DeskClaims"=>"TenantId,HotelId,RoomId,ServiceDate",
                 _=>"Id"
             };

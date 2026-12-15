@@ -125,6 +125,62 @@ public sealed class DeskBooking(RazorPagesMovieContext db)
                 throw new PricingUnavailable("Each exception needs current manager approval. Review the decision history.");
     }
 
+    private async Task HoldRooms(Guid id,Guid token,DateTime expiry,DeskQuote q,string document)
+    {
+        var (t,h)=DeskPolicy.Scope(db);
+        var r=q.Request;
+        var rooms=q.Lines.Select(l=>l.Physical);
+        foreach(var room in rooms)
+                    db.Holds.Add(new InventoryHold {Token=token,Actor=db.Actor,RoomId=room,Start=r.Arrival,End=r.Departure,ExpiresUtc=expiry});
+                await db.SaveChangesAsync();
+                await db.Database.ExecuteSqlInterpolatedAsync($"""
+                    INSERT dbo.DeskClaims(TenantId,HotelId,RoomId,ServiceDate,QuoteId,LineId,Exact)
+                    SELECT {t},{h},l.Physical,n.[Date],{id},l.LineId,CASE WHEN l.Room IS NULL THEN 0 ELSE 1 END
+                    FROM OPENJSON({document},'$.Lines') WITH(Physical int,LineId uniqueidentifier,Room int '$.Input.Room',Nights nvarchar(max) AS JSON) l
+                    CROSS APPLY OPENJSON(l.Nights) WITH([Date] date) n
+                    """);
+    }
+
+    public async Task<Guid> Block(string label,DateTime start,DateTime end,DateTime cutoffUtc,
+        string currency,int adults,int[] units)
+    {
+        var (t,h)=DeskPolicy.Scope(db);
+        if(!db.CanManageProperty) throw new UnauthorizedAccessException();
+        if(start<=ReservationBookingGuard.HotelToday(db) || end<=start || (end-start).Days>366 || string.IsNullOrWhiteSpace(label) || label.Length>100 || units.Length is <2 or >100 ||
+            units.Distinct().Count()!=units.Length || adults is <1 or >100 ||
+            cutoffUtc<=DateTime.UtcNow || cutoffUtc>TimeZoneInfo.ConvertTimeToUtc(
+                DateTime.SpecifyKind(start,DateTimeKind.Unspecified),TimeZoneInfo.FindSystemTimeZoneById(db.HotelTimeZoneId!)))
+            throw new PricingUnavailable("Select two or more rooms and a future UTC cutoff by the start of arrival day.");
+        await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        await Expire(db);
+        if(await ReservationBookingGuard.HasConflictAsync(db,units.ToList(),start,end)) throw Changed();
+        var mapped=await db.AccommodationUnits.Where(x=>units.Contains(x.RoomId) && !x.Retired)
+            .ToDictionaryAsync(x=>x.RoomId,x=>x.TypeId);
+        var block=Guid.NewGuid();
+        var request=new DeskRequest(start,end,adults,[],0,currency,[]);
+        var search=await DeskSearch.Load(db,request);
+        foreach(var room in units.Order())
+        {
+            if(!mapped.TryGetValue(room,out var type)) throw Changed();
+            DeskLine line=new(type,room,null,Enumerable.Range(1,adults).ToArray());
+            var q=search.Build([line]);
+
+            if(q.Lines.Any(x=>x.Exceptions.Length>0)) throw new PricingUnavailable("Group rooms must meet occupancy rules.");
+            var id=Guid.NewGuid();
+            var token=Guid.NewGuid();
+            var document=JsonSerializer.Serialize(q);
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT dbo.DeskQuotes(TenantId,HotelId,Id,Actor,ExpiresUtc,Document,State,HoldToken)
+                VALUES({t},{h},{id},{db.Actor},{cutoffUtc},{document},'Held',{token});
+                INSERT dbo.GroupPicks(TenantId,HotelId,QuoteId,BlockId,Label,CutoffUtc)
+                VALUES({t},{h},{id},{block},{label.Trim()},{cutoffUtc});
+                """);
+            await HoldRooms(id,token,cutoffUtc,q,document);
+        }
+        await tx.CommitAsync();
+        return block;
+    }
+
     public async Task<Receipt> Execute(Guid id,string action,Contact? contact=null)
     {
         var (t,h)=DeskPolicy.Scope(db);
@@ -162,15 +218,7 @@ public sealed class DeskBooking(RazorPagesMovieContext db)
             if (action=="hold")
             {
                 expiry=DateTime.UtcNow.AddMinutes(10);
-                foreach(var room in rooms)
-                    db.Holds.Add(new InventoryHold {Token=token,Actor=db.Actor,RoomId=room,Start=r.Arrival,End=r.Departure,ExpiresUtc=expiry});
-                await db.SaveChangesAsync();
-                await db.Database.ExecuteSqlInterpolatedAsync($"""
-                    INSERT dbo.DeskClaims(TenantId,HotelId,RoomId,ServiceDate,QuoteId,LineId,Exact)
-                    SELECT {t},{h},l.Physical,n.[Date],{id},l.LineId,CASE WHEN l.Room IS NULL THEN 0 ELSE 1 END
-                    FROM OPENJSON({row.Document},'$.Lines') WITH(Physical int,LineId uniqueidentifier,Room int '$.Input.Room',Nights nvarchar(max) AS JSON) l
-                    CROSS APPLY OPENJSON(l.Nights) WITH([Date] date) n
-                    """);
+                await HoldRooms(id,token,expiry,q,row.Document);
             }
             else
             {

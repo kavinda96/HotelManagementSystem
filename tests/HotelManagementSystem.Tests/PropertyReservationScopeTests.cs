@@ -772,6 +772,21 @@ public sealed class PropertyReservationScopeTests
                     Assert.NotEmpty((await DeskSearch.Load(db,busy)).Recommend().Choices);
                     Assert.Null(await new ReservationLifecycle(db).ApplyAsync(group.Id,ReservationAction.Cancel));
                     Assert.NotEmpty((await DeskSearch.Load(db,busy)).Recommend().Choices);
+                    var groupDesk=new DeskBooking(db);
+                    var block=await groupDesk.Block("Synthetic group",busy.Arrival,busy.Departure,
+                        DateTime.UtcNow.AddHours(1),"USD",2,[single.Id,dorm.Id]);
+                    Assert.Empty((await DeskSearch.Load(db,busy)).Recommend().Choices);
+                    var ticketsForBlock=await db.Database.SqlQuery<Guid>($"""
+                        SELECT QuoteId AS [Value] FROM dbo.GroupPicks
+                        WHERE TenantId={first.TenantId} AND HotelId={first.Id} AND BlockId={block}
+                        """).ToArrayAsync();
+                    Assert.Equal(2,ticketsForBlock.Length);
+                    var person=new RazorPagesMovie.Services.Contact("Synthetic visitor","TEST1","Example","LK","1234567890",null);
+                    var receipt=await groupDesk.Execute(ticketsForBlock[0],"confirm",person);
+                    Assert.Equal("Confirmed",receipt.State);
+                    Assert.Equal(receipt,await groupDesk.Execute(ticketsForBlock[0],"confirm",person));
+                    await groupDesk.Execute(ticketsForBlock[1],"release");
+                    Assert.NotEmpty((await DeskSearch.Load(db,busy)).Recommend().Choices);
                 });
                 await RequestAsync(member.Id,"/Reserve/Day",async(db,_,_)=>{
                     var review=new DayReview(db);
