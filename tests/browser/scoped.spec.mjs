@@ -532,3 +532,13 @@ test('recheck a suggested linked group and exclude sold components',async({page}
   await expect(page.getByRole('radio',{name:/Garden Villa/})).toBeChecked();
   await expect(page.locator('#Reservations_GuestCount')).toHaveValue('2');
 });
+
+test('manager reviews scheduled room nights by property date', async({page})=>{
+  await login(page);
+  await page.goto('/Reserve');
+  await page.getByRole('link',{name:'Daily reconciliation'}).click();
+  await page.locator('#BusinessDate').fill(new Date(Date.now()+24*86400000).toISOString().slice(0,10));
+  await page.getByRole('button',{name:'Review day'}).click();
+  await expect(page.locator('main')).toContainText('Assigned room nights');
+  await expect(page.locator('tbody tr')).not.toHaveCount(0);
+});

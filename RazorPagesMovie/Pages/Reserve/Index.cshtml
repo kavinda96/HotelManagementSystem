@@ -1,4 +1,5 @@
 ﻿@page
+@inject RazorPagesMovie.Data.RazorPagesMovieContext Scope
 @model RazorPagesMovie.Pages.Reserve.IndexModel
 
 @{
@@ -24,6 +25,10 @@
 
 <p>
     <a asp-page="Create" class="btn btn-primary btn-success">Create New</a>
+    @if (Scope.RequiresPropertyScope && Scope.CanManageProperty)
+    {
+        <a asp-page="Day" class="btn btn-outline-primary">Daily reconciliation</a>
+    }
 </p>
 
 <form method="get" class="d-flex align-items-center gap-2 p-2 border rounded shadow-sm bg-light flex-wrap">
