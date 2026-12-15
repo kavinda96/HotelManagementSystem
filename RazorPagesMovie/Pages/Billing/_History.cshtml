@@ -1,12 +1,13 @@
-@model List<RazorPagesMovie.Models.StayRevision>
+@model RazorPagesMovie.Pages.Billing.IndexModel
 @using RazorPagesMovie.Services
-@if (Model.Count > 0)
+@if (Model.HistoryRows.Count > 0)
 {
     <details class="border rounded p-2 my-3">
-        <summary>Reservation history · @Model.Count revision(s)</summary>
-        @foreach (var entry in Model)
+        <summary>Reservation history · @Model.HistoryRows.Count revision(s)</summary>
+        @foreach (var row in Model.HistoryRows)
         {
-            var stay = System.Text.Json.JsonSerializer.Deserialize<StaySnapshot>(entry.Snapshot)!;
+            var entry = row.Entry;
+            var stay = row.Stay;
             <details class="mt-2">
                 <summary>@entry.RecordedUtc.ToString("yyyy-MM-dd HH:mm") UTC · @entry.Action · @stay.Currency @stay.Nights.Sum(n => n.Gross).ToString("N2") gross</summary>
                 <div>Staff ID @entry.Actor · @stay.Guests guest(s) · Discount @stay.Discount% · @(stay.Agency ? "Agency" : "Direct")</div>
@@ -17,7 +18,7 @@
                     {
                         var n=line.First();
                         var a=n.Allocation!;
-                        <p>@n.SoldType · @(a.Exact?"Exact":"Type booking") · Room ID @line.Key · @(n.Plan?.Name??"Standard") @n.Plan?.Version
+                        <p>@n.SoldType · @(a.Exact?"Exact":"Type booking") · Room @Model.RoomNumber(stay, line.Key) · @(n.Plan?.Name??"Standard") @n.Plan?.Version
                         · Policy v@(a.PolicyVersion) · @stay.Currency @line.Sum(x=>x.Gross).ToString("N2")<br/>
                         @string.Join(", ",a.Guests.Select(x=>$"#{x.Slot} {x.Kind} {x.AgeYears}")) · @a.Beds extra beds · @a.Cots cots<br/>
                         @n.Plan?.Deposit @n.Plan?.Cancellation</p>
@@ -29,14 +30,18 @@
                     Deposit — @sold.Deposit<br />Cancellation — @sold.Cancellation<br />
                     Included plan adjustment @stay.Nights.Sum(n => n.Supplement).ToString("N2") @stay.Currency</p>
                 }
+                @if (stay.RoomNumbers == null)
+                {
+                    <div><small>Room numbers reflect the current catalogue for this older revision.</small></div>
+                }
                 <small>Changed fields @entry.Fields</small>
                 <div class="table-responsive">
                     <table class="table table-sm">
-                        <thead><tr><th>Night</th><th>Room ID</th><th>Sold type</th><th>Gross</th><th>Included tax</th><th>LKR per USD</th><th>Rate version</th></tr></thead>
+                        <thead><tr><th>Night</th><th>Room No.</th><th>Sold type</th><th>Gross</th><th>Included tax</th><th>LKR per USD</th><th>Rate version</th></tr></thead>
                         <tbody>
                         @foreach (var n in stay.Nights)
                         {
-                            <tr><td>@n.Date.ToString("yyyy-MM-dd")</td><td>@n.RoomId</td><td>@(n.SoldType ?? "Not recorded")</td><td>@n.Gross.ToString("N2")</td>
+                            <tr><td>@n.Date.ToString("yyyy-MM-dd")</td><td>@Model.RoomNumber(stay, n.RoomId)</td><td>@(n.SoldType ?? "Not recorded")</td><td>@n.Gross.ToString("N2")</td>
                             <td>@n.IncludedTax.ToString("N2") (@n.TaxPercent%)</td><td>@(n.LkrPerUsd?.ToString("0.######") ?? "Unavailable")</td>
                             <td>@(n.TariffVersion.HasValue ? $"{n.Source} v{n.TariffVersion}" : n.SeasonId?.ToString() ?? "Historical")</td></tr>
                         }

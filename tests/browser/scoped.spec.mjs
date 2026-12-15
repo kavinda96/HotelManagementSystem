@@ -415,6 +415,10 @@ test('type preview without allocation, revised prices and a same-type move', asy
   await expect(guest).toContainText('007');
   await guest.getByRole('link',{name:'Billing'}).click();
   await expect(page.locator('main')).toContainText('Reassign · USD 245.00 gross');
+  const revisions = page.locator('details details').filter({has:page.locator('table')});
+  await expect(revisions.first().locator('th').nth(1)).toHaveText('Room No.');
+  await expect(revisions.first().locator('tbody td:nth-child(2)')).toHaveText(['007','007']);
+  await expect(revisions.last().locator('tbody td:nth-child(2)')).toHaveText(['008','008']);
   await expect(page.locator('main')).toContainText('Policy 2');
 });
 
@@ -440,6 +444,12 @@ test('compare four adults, customise, hold and confirm two rooms',async({page})=
     await page.locator('#lead'+key).fill(value);
   await page.locator('#confirm').click();
   await expect(page.locator('#message')).toContainText('Confirmed reservation #');
+  await page.getByRole('link',{name:'View reservations'}).click();
+  await page.locator('#reservationGrid tr').filter({hasText:'Desk Party'}).getByRole('link',{name:'Billing'}).click();
+  const history=page.locator('details').filter({hasText:'Reservation history'}).first();
+  await expect(history).toContainText('Exact · Room 007');
+  await expect(history).toContainText('Type booking · Room 008');
+  await expect(history).not.toContainText('Room ID');
 });
 
 test('authorised policy publication and quote-specific review',async({page})=>{
