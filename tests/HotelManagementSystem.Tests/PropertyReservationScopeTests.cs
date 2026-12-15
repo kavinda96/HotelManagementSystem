@@ -798,6 +798,16 @@ public sealed class PropertyReservationScopeTests
                     Assert.Equal(360m-removedGross,remainder.Nights.Sum(x=>x.Gross));
                     Assert.All(remainder.Nights,n=>Assert.Equal(dorm.Id,n.RoomId));
                     Assert.NotEmpty((await DeskSearch.Load(db,busy)).Recommend().Choices);
+                    var change=new StayAmendment(db);
+                    var extension=await change.Review(group.Id,reduced.Id,busy.Departure.AddDays(1));
+                    Assert.Equal(remainder.Nights.Sum(x=>x.Gross),extension.Before);
+                    Assert.Equal(3,extension.Nights.Count);
+                    await Assert.ThrowsAsync<PricingUnavailable>(()=>change.Review(group.Id,reduced.Id,extension.Departure,"stale"));
+                    await change.Review(group.Id,reduced.Id,extension.Departure,extension.Stamp);
+                    var extended=await db.Revisions.Where(x=>x.ReservationId==group.Id).MaxAsync(x=>x.Id);
+                    var shorten=await change.Review(group.Id,extended,busy.Departure);
+                    await change.Review(group.Id,extended,busy.Departure,shorten.Stamp);
+                    Assert.Equal(extension.Before,shorten.Nights.Sum(x=>x.Gross));
                     Assert.Null(await new ReservationLifecycle(db).ApplyAsync(group.Id,ReservationAction.Cancel));
                     Assert.NotEmpty((await DeskSearch.Load(db,busy)).Recommend().Choices);
                     var groupDesk=new DeskBooking(db);

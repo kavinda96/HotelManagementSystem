@@ -2,6 +2,9 @@
 @inject RazorPagesMovie.Data.RazorPagesMovieContext Scope
 @{ Layout = "/Pages/Shared/_Layout.cshtml"; ViewData["Title"] = "Move a reservation"; }
 <h1 class="h3">Change room · reservation @Model.Booking</h1>
+@if(Scope.CanManageProperty && Model.Locks.Count>0){
+<a asp-page="/Reserve/Amend" asp-route-id="@Model.Booking" asp-route-revision="@Model.Revision">Review departure change</a>
+}
 <p>Keep the same accommodation type, booked dates and accepted nightly prices.</p>
 @foreach (var unit in Model.Sources)
 {
