@@ -36,14 +36,22 @@ namespace RazorPagesMovie.Pages.Reserve
 
         public async Task<IActionResult> OnGetMoveAsync(int id)
         {
-            var stay = await _context.Reservations.SingleOrDefaultAsync(s => s.Id == id && s.validity == 1 && s.status == ReservationLifecycle.Booked);
+            var stay = await _context.Reservations.SingleOrDefaultAsync(s => s.Id == id && s.validity == 1 && (s.status == ReservationLifecycle.Booked || s.status==ReservationLifecycle.CheckedIn && _context.CanManageProperty));
             if (stay == null || !_context.RequiresPropertyScope || await new LinkedInventory(_context).ProductFor(id) != null)
                 return NotFound();
             var revision = await _context.Revisions.Where(v => v.ReservationId == id).MaxAsync(v => (long?)v.Id);
             if (revision == null) return BadRequest("Review the historical booking contract first.");
             var assigned = await _context.RoomReservationcs.Where(a => a.ResevationId == id && a.Status == 1).Select(a => a.RoomId).ToListAsync();
             var units = await _context.AccommodationUnits.Where(u => !u.Retired).ToListAsync();
-            var available = await _reservationService.GetAvailableRooms(stay.CheckInDate,stay.ExpectedCheckOutDate);
+            var transfer=stay.status==ReservationLifecycle.CheckedIn;
+            var available = await _reservationService.GetAvailableRooms(transfer?ReservationBookingGuard.HotelToday(_context):stay.CheckInDate,stay.ExpectedCheckOutDate);
+            if(transfer)
+            {
+                var inspections=await new Housekeeping(_context).Current(true);
+                var occupied=await ReservationBookingGuard.OccupiedRooms(_context).Select(a=>a.RoomId).ToListAsync();
+                units.RemoveAll(u=>!assigned.Contains(u.RoomId) && (occupied.Contains(u.RoomId) ||
+                    !inspections.Any(i=>i.RoomId==u.RoomId && i.BedId==null && i.State=="Inspected")));
+            }
             var json=await _context.Revisions.Where(v=>v.ReservationId==id && v.Id==revision.Value).Select(v=>v.Snapshot).SingleAsync();
             var accepted=System.Text.Json.JsonSerializer.Deserialize<StaySnapshot>(json)!;
             var locks=accepted.Nights
@@ -51,9 +59,9 @@ namespace RazorPagesMovie.Pages.Reserve
             return Partial("_Move", new MoveOptions(id,revision.Value,units.Where(u => assigned.Contains(u.RoomId)).ToList(),
                 units.Where(u => available.Any(r => r.Id == u.RoomId)).ToList(),locks,
                 _context.CanManageProperty && !stay.IsThirdPartyBooking && stay.DiscountRate==0 && assigned.Count>1 &&
-                accepted.Nights.All(n=>n.Plan==null && n.Allocation!=null) ? accepted : null));
+                accepted.Nights.All(n=>n.Plan==null && n.Allocation!=null) ? accepted : null,transfer));
         }
-        public record MoveOptions(int Booking, long Revision, List<AccommodationUnit> Sources, List<AccommodationUnit> Targets,Dictionary<int,bool> Locks, StaySnapshot? Removable);
+        public record MoveOptions(int Booking, long Revision, List<AccommodationUnit> Sources, List<AccommodationUnit> Targets,Dictionary<int,bool> Locks, StaySnapshot? Removable,bool Transfer=false);
 
         public async Task<IActionResult> OnPostReleaseLineAsync(int id,int source,long revision,decimal gross,bool confirmed)
         {
@@ -72,9 +80,10 @@ namespace RazorPagesMovie.Pages.Reserve
             return RedirectToPage("./Index");
         }
 
-        public async Task<IActionResult> OnPostMoveAsync(int id,int source,int target,long revision,bool confirm=false)
+        public async Task<IActionResult> OnPostMoveAsync(int id,int source,int target,long revision,bool confirm=false,bool transfer=false,bool upgrade=false,bool consent=false)
         {
-            var error = await new UnitTransfer(_context).Move(id, source, target, revision,confirm);
+            if(transfer && (!consent || !_context.CanManageProperty)) return BadRequest("Manager and guest confirmation required.");
+            var error = await new UnitTransfer(_context).Move(id, source, target, revision,confirm,transfer:transfer,upgrade:upgrade);
             if (error != null) return StatusCode(409,error);
             return RedirectToPage("./Index");
         }

@@ -87,14 +87,10 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
                             .ToDictionaryAsync(r => r.Id);
                         if (rooms.Count != roomIds.Count)
                             return "An assigned room is missing or unavailable. Review the room assignment.";
-                        if(context.RequiresPropertyScope)
-                        {
-                            var care=await new Housekeeping(context).Current();
-                            if(roomIds.Any(id=>!care.Any(c=>c.RoomId==id && c.State=="Inspected")))
-                                return "Housekeeping inspection required before arrival.";
-                        }
                         var inventory = new LinkedInventory(context);
                         var sold = await inventory.ProductFor(id);
+                        if(context.RequiresPropertyScope && !await new Housekeeping(context).Ready(roomIds.ToList(),sold?.BedId))
+                            return "Housekeeping inspection required before arrival.";
                         var occupied = await inventory.ConflictingStays(ReservationBookingGuard.OccupiedRooms(context), sold?.BedId)
                             .FirstOrDefaultAsync(r => roomIds.Contains(r.RoomId));
                         if (occupied != null)

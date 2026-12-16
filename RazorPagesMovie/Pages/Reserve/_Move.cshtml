@@ -5,6 +5,31 @@
 @if(Scope.CanManageProperty && Model.Locks.Count>0){
 <a asp-page="/Reserve/Amend" asp-route-id="@Model.Booking" asp-route-revision="@Model.Revision">Review departure change</a>
 }
+@if(Model.Transfer){
+<p>Transfer from today, with the original sold type and nightly charges preserved. The vacated room will need inspection.</p>
+@foreach(var source in Model.Sources){
+    @foreach(var upgrade in new[]{false,true}){
+        var choices=Model.Targets.Where(u=>(u.TypeId!=source.TypeId)==upgrade).ToList();
+        if(choices.Count==0) continue;
+        <form method="post" asp-page="/Reserve/Edit" asp-page-handler="Move" class="card p-3 mb-3">
+            <input type="hidden" name="id" value="@Model.Booking"/>
+            <input type="hidden" name="revision" value="@Model.Revision"/>
+            <input type="hidden" name="source" value="@source.RoomId"/>
+            <input type="hidden" name="transfer" value="true"/>
+            <input type="hidden" name="upgrade" value="@(upgrade?"true":"false")"/>
+            <label>@(upgrade?"Complimentary upgrade":"Same-type transfer") · Room @source.Number
+            <select class="form-select" name="target" required><option value="">Choose destination</option>
+            @foreach(var target in choices){<option value="@target.RoomId">@target.Number</option>}
+            </select></label>
+            <label class="my-3"><input type="checkbox" name="consent" value="true" required/> I verified the destination, guest agreement and unchanged price.</label>
+            <button class="btn btn-primary">Transfer guest</button>
+        </form>
+    }
+}
+@if(Model.Targets.Count==0){<p>No inspected rooms available.</p>}
+<a asp-page="/Reserve/Index">Return to reservations</a>
+return;
+}
 <p>Keep the same accommodation type, booked dates and accepted nightly prices.</p>
 @foreach (var unit in Model.Sources)
 {

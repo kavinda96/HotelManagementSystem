@@ -88,7 +88,7 @@ public sealed class UnitTransfer(RazorPagesMovieContext db)
         return options.Where(id=>Score(id)>Score(source)).OrderByDescending(Score).Cast<int?>().FirstOrDefault();
     }
 
-    public async Task<string?> Move(int id, int source, int target, long revision, bool confirm=false,bool optimize=false)
+    public async Task<string?> Move(int id, int source, int target, long revision, bool confirm=false,bool optimize=false,bool transfer=false,bool upgrade=false)
     {
         if (!db.RequiresPropertyScope || !StaffPolicy.Allows(db.Access, "/Reserve/Edit") || string.IsNullOrEmpty(db.Actor))
             throw new UnauthorizedAccessException();
@@ -96,7 +96,11 @@ public sealed class UnitTransfer(RazorPagesMovieContext db)
         {
             await using var tx = await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
             var stay = await db.Reservations.SingleOrDefaultAsync(r => r.Id == id &&
-                r.validity == 1 && r.status == ReservationLifecycle.Booked);
+                r.validity == 1 && r.status == (transfer ? ReservationLifecycle.CheckedIn : ReservationLifecycle.Booked));
+            var today=ReservationBookingGuard.HotelToday(db);
+            if(upgrade && !transfer || transfer && (!db.CanManageProperty || optimize || confirm ||
+                stay==null || today<stay.CheckInDate || today>=stay.ExpectedCheckOutDate))
+                return "Only a manager can transfer an active in-house stay.";
             if (stay == null || confirm != (source == target) || await new LinkedInventory(db).ProductFor(id) != null ||
                 await db.Revisions.Where(v => v.ReservationId == id).MaxAsync(v => (long?)v.Id) != revision)
                 return "Booking changed or unavailable. Reload before moving.";
@@ -111,14 +115,17 @@ public sealed class UnitTransfer(RazorPagesMovieContext db)
                 target=candidate.Value;
             }
             if (old == null || !confirm && assignments.Any(r => r.RoomId == target) ||
-                await ReservationBookingGuard.HasConflictAsync(db,[target],stay.CheckInDate,stay.ExpectedCheckOutDate,id))
+                await ReservationBookingGuard.HasConflictAsync(db,[target],transfer?today:stay.CheckInDate,stay.ExpectedCheckOutDate,id))
                 return "Target is unavailable.";
             var room = await db.Room.SingleOrDefaultAsync(r => r.Id == target && r.IsAvailable == 1);
             var from = await db.AccommodationUnits.SingleOrDefaultAsync(u => u.RoomId == source);
             var to = await db.AccommodationUnits.SingleOrDefaultAsync(u => u.RoomId == target && !u.Retired);
-            if (room == null || from == null || to == null || from.TypeId != to.TypeId)
+            if (room == null || from == null || to == null || (from.TypeId != to.TypeId) != upgrade)
                 return "Choose a mapped unit of the same type.";
-            var type = await db.AccommodationTypes.SingleAsync(t => t.Id == from.TypeId);
+            var type = await db.AccommodationTypes.SingleAsync(t => t.Id == to.TypeId);
+            if(transfer && (type.Retired || old.CheckInDate>today || old.CheckOutDate!=stay.ExpectedCheckOutDate ||
+                await ReservationBookingGuard.OccupiedRooms(db).AnyAsync(x=>x.RoomId==target) ||
+                !await new Housekeeping(db).Ready([target]))) return "Choose an inspected, vacant destination.";
             var book = new StayBook(db);
             var nights = await book.ForStay(stay,assignments);
             var first = nights.First(n => n.RoomId == source);
@@ -140,7 +147,36 @@ public sealed class UnitTransfer(RazorPagesMovieContext db)
                 await tx.CommitAsync();
                 return null;
             }
-            if (first.Allocation is {} a)
+            if(transfer)
+            {
+                var original=await db.AccommodationTypes.SingleAsync(t=>t.Id==from.TypeId);
+                if((to.Adults??type.Adults)<(from.Adults??original.Adults) ||
+                    (to.Children??type.Children)<(from.Children??original.Children))
+                    return "The destination has less capacity.";
+                if(first.Allocation is {} line)
+                {
+                    var policy=(await new DeskPolicy(db).Read()).GetValueOrDefault(type.Id)??OccupancyRules.Default(type);
+                    if(policy.Check(line.Guests,line.Beds,line.Cots,to.Adults??type.Adults,to.Children??type.Children)!=null ||
+                        line.Access.Length>0 && !(to.Accessibility??type.Accessibility??"").Split(',',StringSplitOptions.TrimEntries)
+                            .Contains(line.Access,StringComparer.OrdinalIgnoreCase))
+                        return "Review guest capacity and accessibility requirements.";
+                    var (t,h)=DeskPolicy.Scope(db);
+                    await DeskBooking.Expire(db);
+                    var count=await db.Database.ExecuteSqlInterpolatedAsync($"""
+                        UPDATE dbo.DeskClaims SET RoomId={target},Exact=1
+                        WHERE TenantId={t} AND HotelId={h} AND QuoteId={line.QuoteId} AND LineId={line.LineId}
+                        AND RoomId={source} AND ServiceDate>={today} AND ServiceDate<{stay.ExpectedCheckOutDate}
+                        """);
+                    if(count!=(stay.ExpectedCheckOutDate-today).Days) return "Review remaining claims.";
+                }
+                else
+                {
+                    if(assignments.Count!=1) return "Review the guest allocation before transfer.";
+                    await new DeskPolicy(db).Quick([target],stay.GuestCount,first.Plan,null);
+                }
+                await new Housekeeping(db).Vacate(source);
+            }
+            else if (first.Allocation is {} a)
             {
                 if (a.Exact || type.Retired || first.TypeKey!=type.LegacyKey ||
                     a.Access.Length>0 && !(to.Accessibility??type.Accessibility??"").Split(',',StringSplitOptions.TrimEntries).Contains(a.Access,StringComparer.OrdinalIgnoreCase))
@@ -164,10 +200,13 @@ public sealed class UnitTransfer(RazorPagesMovieContext db)
                 return "Choose a destination with equivalent or greater capacity.";
             old.Status = 2;
             db.RoomReservationcs.Add(new RoomReservationcs { RoomId = target, ResevationId = id, Status = 1,
-                CheckInDate = old.CheckInDate, CheckOutDate = old.CheckOutDate, roomPrice = old.roomPrice });
-            var moved=nights.Select(n => n.RoomId == source ? n with { RoomId = target } : n).ToList();
+                CheckInDate = transfer?today:old.CheckInDate, CheckOutDate = old.CheckOutDate, roomPrice = old.roomPrice });
+            if(transfer && old.CheckInDate<today) old.CheckOutDate=today;
+            // The commercial line keeps its original sold terms. Physical dates live on the assignments.
+            var moved=nights.Select(n => n.RoomId == source ? n with { RoomId = target,
+                Allocation=transfer && n.Allocation!=null ? n.Allocation with {Exact=true} : n.Allocation } : n).ToList();
             await UpdateNumbers(stay,moved);
-            await book.SaveRecord(stay,optimize?"OptimizeAssignment":"Reassign",moved,new Dictionary<int,int> { [source] = target });
+            await book.SaveRecord(stay,transfer?(upgrade?"InHouseUpgrade":"InHouseTransfer"):optimize?"OptimizeAssignment":"Reassign",moved,new Dictionary<int,int> { [source] = target });
             await tx.CommitAsync();
             return null;
         }

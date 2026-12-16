@@ -32,7 +32,7 @@
     var amount = item.DisplayAmount is decimal value ? $"{item.SelectedCurrency} {value:N2}" : "Unavailable";
     var nights=(item.ExpectedCheckOutDate.Date-item.CheckInDate.Date).Days;
     var source=item.IsThirdPartyBooking ? item.ThirdPartyHandlerName ?? "Partner" : "Direct";
-    var edit=item.Status==0 && !item.Linked && Can("/Reserve/Edit");
+    var edit=(item.Status==0 || item.Status==1 && Db.CanManageProperty) && !item.Linked && Can("/Reserve/Edit");
     var cancel=item.Status==0 && Can("/Reserve/Delete");
     var billing=Can("/Billing/Index");
     <tr data-status="@item.Status">
@@ -96,7 +96,7 @@
         <td data-field="Amount">@amount<small>@item.AmountLabel</small></td>
         <td data-field="Created">@item.CreatedDate.ToString("d MMM yyyy")</td>
         <td data-field="Actions">
-            @if(edit && Db.RequiresPropertyScope){<a asp-page="/Reserve/Edit" asp-page-handler="Move" asp-route-id="@item.Id">Move</a>}
+            @if(edit && Db.RequiresPropertyScope){<a asp-page="/Reserve/Edit" asp-page-handler="Move" asp-route-id="@item.Id">@(item.Status==1?"Transfer":"Move")</a>}
             @if(billing){<a asp-page="/Billing/Index" asp-route-id="@item.Id">Billing</a>}
             <details><summary aria-label="More actions for reservation @item.Id">•••</summary>
                 <button type="button" data-open>Info</button>

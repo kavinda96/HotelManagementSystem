@@ -590,6 +590,13 @@ public sealed class PropertyReservationScopeTests
                     var w1 = mapped[dorm.Id].Id;
                     var w2 = mapped[single.Id].Id;
                     var beds = await db.PhysicalBeds.Where(b => b.UnitId == w1).OrderBy(b => b.Position).ToListAsync();
+                    var care = new Housekeeping(db);
+                    Assert.True(await care.Change(dorm.Id,0,"Clean",beds[0].Id));
+                    Assert.False(await care.Change(dorm.Id,0,"Clean",beds[0].Id));
+                    var inspectedBed=(await care.Current(true)).Single(x=>x.BedId==beds[0].Id);
+                    Assert.True(await care.Change(dorm.Id,inspectedBed.Version,"Inspected",beds[0].Id));
+                    Assert.False(await care.Change(single.Id,0,"Clean",beds[1].Id));
+                    Assert.DoesNotContain(await care.Current(true),x=>x.BedId==beds[1].Id);
                     Assert.Null(await stock.Resolve(foreign.Id, [dorm.Id]));
                     Assert.Empty(await db.InventoryProducts.ToListAsync());
                     Assert.StartsWith("Select distinct", await stock.Manage("bundle", "Repeat", [w1, w1]));
@@ -692,9 +699,11 @@ public sealed class PropertyReservationScopeTests
                 await RequestAsync(member.Id,"/Reserve/Mixed",async(db,_,_)=>{
                     var orders=new MixedOrder(db);
                     var basket=await orders.Hold(dates.AddDays(10),dates.AddDays(11),"USD",
-                        [new(0,bedOne,1),new(0,bedTwo,1),new(single.Id,null,1)]);
+                        [new(0,bedOne,1),new(0,bedTwo,1),new(single.Id,null,1,Departure:dates.AddDays(12))]);
                     var lead=new Contact("Shared party","TEST1","1 Road","LK","1234567890",null);
                     var receipt=await orders.Complete(basket,lead);
+                    Assert.True(await db.Reservations.AnyAsync(x=>x.CustomerName=="Shared party" &&
+                        x.SelectedRooms==single.Id.ToString() && x.ExpectedCheckOutDate==dates.AddDays(12)));
                     Assert.Equal(3,receipt.Split(',').Length);
                     Assert.Equal(receipt,await orders.Complete(basket,lead));
                     Assert.Equal(3,await db.Reservations.CountAsync(x=>x.CustomerName=="Shared party"));

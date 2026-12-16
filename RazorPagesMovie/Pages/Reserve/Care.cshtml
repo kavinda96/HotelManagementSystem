@@ -5,7 +5,7 @@
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
 <div class="ops">
 <h1>Housekeeping</h1>
-<p>Mark vacant rooms clean after servicing. A manager must inspect each room before arrival. Maintenance blocks still apply.</p>
+<p>Mark vacant rooms clean after servicing. A manager must inspect each room before arrival. A vacant bed can be serviced while other beds are occupied. Whole-room inspection covers all beds. Maintenance blocks still apply.</p>
 @if(Model.Notice!=null){<p role="alert">@Model.Notice</p>}
 <table class="table">
 <thead><tr><th>Room</th><th>Condition</th><th>Next action</th></tr></thead>
@@ -16,6 +16,7 @@
 else{
 <form method="post">
 <input type="hidden" name="room" value="@room.Id"/>
+@if(room.Bed!=null){<input type="hidden" name="bed" value="@room.Bed"/>}
 <input type="hidden" name="version" value="@room.Version"/>
 @if(room.State is "Unverified" or "Dirty"){<button class="btn btn-primary" name="next" value="Clean">Mark clean</button>}
 @if(room.State=="Clean" && Model.Manager){<button class="btn btn-primary" name="next" value="Inspected">Approve inspection</button>}

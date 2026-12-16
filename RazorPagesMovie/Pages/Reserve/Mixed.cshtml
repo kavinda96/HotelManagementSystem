@@ -5,13 +5,16 @@
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
 <div class="ops">
 <h1>Mixed booking</h1>
-<p>Direct Standard stays for adults. One lead guest, one stay period and separate reservation numbers and bills for each item.</p>
+<p>One lead guest, shared dates unless changed per item and separate reservation numbers and bills for each item.</p>
 @if(Model.Notice!=null){<p class="alert alert-info" role="status">@Model.Notice</p>}
 @if(Model.Sale is {} sale && Model.Order is {} order){
-<h2 class="h4">@sale.Start.ToString("d") – @sale.End.ToString("d")</h2>
+<h2 class="h4">Review stay dates and terms</h2>
 @foreach(var item in sale.Parts){
 <details class="border rounded p-2 mb-2">
-<summary>@item.Name · @string.Join(", ",item.Numbers) · Adults @item.Choice.Adults · @sale.Currency @item.Nights.Sum(x=>x.Gross).ToString("N2")</summary>
+<summary>@item.Name · @string.Join(", ",item.Numbers) · @((item.Choice.Arrival??sale.Start).ToString("d MMM yyyy")) – @((item.Choice.Departure??sale.End).ToString("d MMM yyyy")) · Adults @item.Choice.Adults · @sale.Currency @item.Nights.Sum(x=>x.Gross).ToString("N2")</summary>
+@if(item.Nights.First().Plan is {} plan){
+<p>@plan.Name v@(plan.Version) · @plan.Meals · Children @plan.Ages.Length</p>
+<p>Deposit — @plan.Deposit<br/>Cancellation — @plan.Cancellation</p>}
 @foreach(var night in item.Nights.GroupBy(n=>n.Date)){
 <p>@night.Key.ToString("d") · @night.Sum(x=>x.Gross).ToString("N2") including tax @night.Sum(x=>x.IncludedTax).ToString("N2")</p>}
 </details>}
@@ -43,7 +46,17 @@ else{
 @foreach(var entry in Model.Options){
 <div class="op-choice">
 <label><input type="checkbox" value="@entry.Key" name="selected"/> @entry.Name</label>
-<label>Adults <input type="number" name="adults-@entry.Key" value="1" min="1" max="10"/></label></div>}
+<label>Adults <input type="number" name="adults-@entry.Key" value="1" min="1" max="10"/></label>
+<details><summary>Dates and pricing</summary>
+<label>Arrival override<input type="date" name="arrival-@entry.Key" class="form-control"/></label>
+<label>Departure override<input type="date" name="departure-@entry.Key" class="form-control"/></label>
+@if(int.TryParse(entry.Key,out _)){
+<label>Plan<select name="plan-@entry.Key" class="form-select"><option value="">Standard</option>
+@foreach(var plan in Model.Plans){<option value="@plan.Id">@plan.Name</option>}
+</select></label>
+<label>Child ages with plan<input name="ages-@entry.Key" class="form-control" maxlength="40" placeholder="e.g. 4,8"/></label>
+}else{<p>Standard · adults only</p>}
+</details></div>}
 <button class="btn btn-primary mt-3">Hold for 10 minutes and review prices</button>
 </form>}
 </div>

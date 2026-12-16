@@ -15,6 +15,7 @@ public sealed class MixedModel(RazorPagesMovieContext db):PageModel
     public MixedOrder.Order? Order {get;set;}
     public MixedOrder.Contract? Sale {get;set;}
     public List<(string Key,string Name)> Options {get;}=[];
+    public List<(Guid Id,string Name)> Plans {get;}=[];
     [TempData] public string? Notice {get;set;}
     public async Task<IActionResult> OnGetAsync(Guid? id)
     {
@@ -27,6 +28,9 @@ public sealed class MixedModel(RazorPagesMovieContext db):PageModel
         }
         else
         {
+            foreach(var plan in await new PlanPricing(db).Latest().Where(p=>!p.Closed).OrderBy(p=>p.Code).ToListAsync())
+                if(!plan.Terms.PartnerOnly && plan.Terms.Types.Length>0)
+                    Plans.Add((plan.Id,$"{plan.Terms.Name} · {plan.Code} v{plan.Version}"));
             foreach(var u in await db.AccommodationUnits.Where(x=>!x.Retired).OrderBy(x=>x.Number).ToListAsync())
                 Options.Add((u.RoomId.ToString(),"Room "+u.Number));
             foreach(var offer in await db.InventoryProducts.Where(x=>!x.Retired).OrderBy(x=>x.Name).ToListAsync())
@@ -42,8 +46,16 @@ public sealed class MixedModel(RazorPagesMovieContext db):PageModel
         foreach(var key in selected)
         {
             if(!int.TryParse(Request.Form["adults-"+key],out var count)) return BadRequest();
-            if(int.TryParse(key,out var room)) choices.Add(new(room,null,count));
-            else if(Guid.TryParse(key,out var product)) choices.Add(new(0,product,count));
+            var plan=Request.Form["plan-"+key].ToString();
+            var ages=Request.Form["ages-"+key].ToString().Trim();
+            var first=Request.Form["arrival-"+key].ToString();
+            var last=Request.Form["departure-"+key].ToString();
+            if(!ReservationBookingGuard.TryReadDates(first==""?start.ToString("yyyy-MM-dd"):first,
+                last==""?end.ToString("yyyy-MM-dd"):last,out var arrival,out var departure) ||
+                ages.Length>40 || plan!="" && !Guid.TryParse(plan,out _)) return BadRequest();
+            Guid? rate=plan==""?null:Guid.Parse(plan);
+            if(int.TryParse(key,out var room)) choices.Add(new(room,null,count,rate,ages,arrival,departure));
+            else if(Guid.TryParse(key,out var product)) choices.Add(new(0,product,count,rate,ages,arrival,departure));
             else return BadRequest();
         }
         try
