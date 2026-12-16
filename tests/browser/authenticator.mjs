@@ -12,7 +12,9 @@ function code() {
 
 export async function authenticate(page) {
   if (!key) {
-    await page.waitForURL(/Manage\/EnableAuthenticator/i);
+    await page.waitForURL(/Manage\/EnableAuthenticator|LoginWith2fa/i);
+    if (/LoginWith2fa/i.test(new URL(page.url()).pathname))
+      throw new Error('The disposable MFA fixture was enrolled by a previous worker. Fix the first failure and rerun on a fresh database.');
     const secret = (await page.locator('kbd').innerText()).replaceAll(' ', '').toUpperCase();
     const bits = [...secret].map(c => 'ABCDEFGHIJKLMNOPQRSTUVWXYZ234567'.indexOf(c)
       .toString(2).padStart(5, '0')).join('');

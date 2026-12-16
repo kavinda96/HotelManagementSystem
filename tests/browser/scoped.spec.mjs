@@ -273,7 +273,7 @@ test('catalogue preview, replay, stale edits, overrides and retirement', async (
     date(n) + '&checkOutDate=' + date(n + 1))).text();
   expect(await query(29)).toContain('Room 007 -');
   expect(await query(30)).not.toContain('Room 007 -');
-  const first = page.locator('details').first();
+  const first = page.locator('main details').filter({hasText:'Room overrides and retirement'}).first();
   await first.locator('summary').click();
   await first.locator('[name=amenities]').fill('Garden terrace');
   await first.getByRole('button', { name: 'Save overrides' }).click();
