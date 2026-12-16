@@ -552,7 +552,7 @@ test('authorised policy publication and quote-specific review',async({page})=>{
 test('preview, publish and retire a property occasion without copying defaults',async({page})=>{
   await login(page);
   await page.goto('/RatePlans');
-  await page.getByRole('link',{name:'Seasonal occasions'}).click();
+  await page.getByRole('main').getByRole('link',{name:'Seasonal occasions'}).click();
   await page.locator('#Title').fill('Festival');
   await page.locator('#Start').fill('2031-12-20');
   await page.locator('#End').fill('2031-12-27');
