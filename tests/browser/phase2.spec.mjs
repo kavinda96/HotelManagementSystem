@@ -24,7 +24,7 @@ async function login(page, email, password) {
   }
   await authenticate(page);
   await expect(page).toHaveURL(/\/Homepage\/?$/i);
-  await expect(page.getByRole('heading', { name: /Hotel Management Dashboard/ })).toBeVisible();
+  await expect(page.locator('h1#greetingMessage')).toBeVisible();
 }
 
 const loginAdmin = page => login(page, adminEmail, process.env.HOTEL_BROWSER_ADMIN_PASSWORD);
@@ -57,7 +57,7 @@ async function availability(page, start, end, visible) {
   if (visible) {
     await expect(rooms).toContainText(roomNumber);
   } else {
-    await expect(rooms).toContainText('No rooms available');
+    await expect(page.locator('#avStatus')).toContainText('No rooms available');
     await expect(rooms).not.toContainText(roomNumber);
   }
 }
@@ -109,6 +109,7 @@ test('booking rejects a stale room selection, then cancellation releases the roo
 
   await test.step('cancel and verify the booking disappears and availability returns', async () => {
     await page.goto('/Reserve');
+    await bookingRow(page, first).locator('summary').click();
     await bookingRow(page, first).locator('a.delete-button').click();
     await page.getByRole('button', { name: 'Delete', exact: true }).click();
     await page.getByRole('button', { name: 'Yes, proceed!' }).click();
@@ -162,7 +163,7 @@ test('check-in, checkout, checkout replay and invoice finalization', async ({ pa
     await expect(charges).toHaveCount(1);
     await page.goto('/Finalized');
     const finalized = bookingRow(page, name);
-    await expect(finalized.getByRole('cell', { name: /^50(?:[.,]00)?$/ })).toBeVisible();
+    await expect(finalized.locator('[data-field=Amount]').filter({hasText:/USD 50[.,]00\b/})).toBeVisible();
   });
 });
 
