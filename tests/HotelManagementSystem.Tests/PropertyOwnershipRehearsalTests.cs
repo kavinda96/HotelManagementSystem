@@ -328,10 +328,14 @@ public sealed class PropertyOwnershipRehearsalTests
             Assert.Contains("independent restore", await LocalDbAudit.CatalogueRehearsal(connection.InitialCatalog));
             await migrator.MigrateAsync("20261215120000_CommercialDesk");
             Assert.Contains("independent restore", await LocalDbAudit.CatalogueRehearsal(connection.InitialCatalog));
-            Assert.Equal(new[]{"20261216090000_PropertyOperations","20261216120000_BedCare"},
+            Assert.Equal(new[]{"20261216090000_PropertyOperations","20261216120000_BedCare","20261216160000_TentativeStays"},
                 (await db.Database.GetPendingMigrationsAsync()).ToArray());
             await migrator.MigrateAsync("20261216090000_PropertyOperations");
-            Assert.Equal("20261216120000_BedCare",Assert.Single(await db.Database.GetPendingMigrationsAsync()));
+            Assert.Equal(new[]{"20261216120000_BedCare","20261216160000_TentativeStays"},
+                (await db.Database.GetPendingMigrationsAsync()).ToArray());
+            await migrator.MigrateAsync("20261216120000_BedCare");
+            Assert.Contains("independent restore",await LocalDbAudit.CatalogueRehearsal(connection.InitialCatalog));
+            Assert.Equal("20261216160000_TentativeStays",Assert.Single(await db.Database.GetPendingMigrationsAsync()));
             await db.Database.MigrateAsync();
             await db.Database.ExecuteSqlRawAsync(preview);
             Assert.Equal(0,await db.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS [Value] FROM dbo.ReservationGuestNights").SingleAsync());
