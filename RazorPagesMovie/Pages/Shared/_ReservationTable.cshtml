@@ -103,7 +103,7 @@
                 @if(billing && (item.Status==0 || item.Status==1)){
                     <a asp-page="/Billing/Index" asp-route-id="@item.Id" asp-fragment="@(item.Status==0?"checkinBtn":"checkOutBtn")">@(item.Status==0?"Check in":"Check out")</a>
                 }
-                @if(edit){<a asp-page="./Edit" asp-route-id="@item.Id" class="edit-button">Edit</a>}
+                @if(edit && item.Status==0){<a asp-page="./Edit" asp-route-id="@item.Id" class="edit-button">Edit</a>}
                 @if(cancel){<a asp-page="./Delete" asp-route-id="@item.Id" class="delete-button">Delete</a>}
             </details>
         </td>

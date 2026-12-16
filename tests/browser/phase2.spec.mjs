@@ -160,11 +160,11 @@ test('check-in, checkout, checkout replay and invoice finalization', async ({ pa
     await page.getByRole('button', { name: 'OK', exact: true }).click();
     await expect(page.getByText('Finalized Invoice', { exact: true }).first()).toBeVisible();
     const total = page.locator('#invoiceTable tr').filter({ hasText: 'Grand Total' });
-    await expect(total).toContainText(/\b50(?:[.,]00)?\b/);
+    await expect(total.locator("td").first()).toHaveText(/^50[.,]00$/);
     await expect(charges).toHaveCount(1);
     await page.goto('/Finalized');
     const finalized = bookingRow(page, name);
-    await expect(finalized.locator('[data-field=Amount]').filter({hasText:/USD 50[.,]00\b/})).toBeVisible();
+    await expect(finalized.locator('[data-field=Amount]').filter({hasText:/USD 50[.,]00(?![0-9])/})).toBeVisible();
   });
 });
 

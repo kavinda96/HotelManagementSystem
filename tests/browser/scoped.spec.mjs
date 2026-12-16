@@ -111,9 +111,17 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   const clean=page.getByRole('button',{name:'Mark clean'});
   const approveRoom=page.getByRole('button',{name:'Approve inspection'});
   await expect(clean.first()).toBeVisible();
-  for(let count=await clean.count();count>0;count--) await clean.first().click();
+  while(await clean.count()) {
+    const before=await clean.count();
+    await clean.first().click();
+    await expect.poll(()=>clean.count()).toBeLessThan(before);
+  }
   await expect(approveRoom.first()).toBeVisible();
-  for(let count=await approveRoom.count();count>0;count--) await approveRoom.first().click();
+  while(await approveRoom.count()) {
+    const before=await approveRoom.count();
+    await approveRoom.first().click();
+    await expect.poll(()=>approveRoom.count()).toBeLessThan(before);
+  }
   await expect(page.locator('main')).toContainText('Inspected');
   await page.goto(billingUrl);
   await expect(page.locator('main')).toContainText('USD 11.00 gross');
@@ -594,10 +602,11 @@ test('cancel one Standard room while preserving the remaining price',async({page
   await page.goto('/Reserve');
   const row=page.locator('#reservationGrid tr').filter({hasText:'Desk Party'});
   await row.getByRole('link',{name:'Move',exact:true}).click();
-  await page.getByText('Cancel one room and its guests',{exact:true}).click();
+  await page.getByText('Separate or cancel one room and its guests',{exact:true}).click();
   const form=page.locator('form').filter({hasText:'Cancel room 008'});
   await expect(form).toContainText('Remaining USD 525.00');
   await form.getByRole('checkbox').check();
+  page.once('dialog',dialog=>dialog.accept());
   await form.getByRole('button',{name:'Cancel room 008'}).click();
   await expect(row).toContainText('007');
   await row.getByRole('link',{name:'Billing'}).click();

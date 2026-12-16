@@ -1,4 +1,8 @@
-# KEEPER implementation status · 15 December 2026
+# KEEPER implementation status · 16 December 2026
+
+## Phase 07 operations · under review
+
+PR #12 builds on #10 and #11. See the [upgrade and acceptance guide](PHASE_07_OPERATIONS.md) for bed inspections, mixed stays, complimentary in-house transfers, separate Standard lines and reconciliation. The BedCare migration must precede use of this build. Keep the pilot gate open pending browser regression results, operator acceptance, a restore rehearsal with a property copy and representative workload measurements. No Phase 08 posting changes are included.
 
 ## 07D.2–07D.7 · implementation review
 
