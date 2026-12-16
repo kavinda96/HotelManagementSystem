@@ -11,6 +11,39 @@ const instant=value=>new Date(/(?:Z|[+-]\d\d:\d\d)$/i.test(value)?value:value+'Z
 const display=value=>hotelTime.format(instant(value));
 let ticket, busy=false, version=0;
 const msg=t=>$('message').textContent=t;
+function stage(index) {
+ Array.from($('bookingPath').children).forEach((item,i)=>{
+  item.classList.toggle('passed',i<index);
+  if(i===index)item.setAttribute('aria-current','step');
+  else item.removeAttribute('aria-current');
+ });
+}
+function visit(id){
+ const target=$(id);
+ target.focus({preventScroll:true});
+ target.scrollIntoView({block:'start'});
+}
+let holdClock;
+function showHold(expires){
+ $('heldStatus').classList.remove('elapsed');
+ $('heldStatus').querySelector('button')?.remove();
+ stage(3);
+ $('checkout').hidden=false;
+ $('heldLabel').textContent='Held until '+display(expires);
+ $('guestHint').textContent='Enter the lead guest’s details and select Confirm booking to finish. Release hold returns the rooms to inventory.';
+ const tick=()=>{
+  const seconds=Math.max(0,Math.ceil((instant(expires)-Date.now())/1000));
+  $('holdTime').textContent=seconds?Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+' remaining':'Hold time elapsed';
+  if(!seconds){
+   $('heldStatus').classList.add('elapsed');
+   clearInterval(holdClock);
+  }
+ };
+ clearInterval(holdClock);
+ holdClock=setInterval(tick,1000);
+ tick();
+ visit('heldStatus');
+}
 function node(parent,tag,text='',style=''){
  const el=document.createElement(tag); el.className=style; el.textContent=text; parent.append(el); return el;
 }
@@ -62,7 +95,7 @@ async function post(op,data,done){
   if(!response.ok)throw Error(result.error||'Review your entries.');
   if(start!==version && ['quote','recommend','distribute','linked'].includes(op))return;
   msg(''); if(['hold','release','confirm'].includes(op))window.dispatchEvent(new CustomEvent('holds-changed',{detail:{expires:result.expiresUtc,remove:op!=='hold'}})); done(result);
- }catch(e){msg(e.message);}finally{busy=false;}
+ }catch(e){msg(e.message);visit('message');}finally{busy=false;}
 }
 function ages(){return value(3).trim()?value(3).split(',').map(a=>/^\d+$/.test(a.trim())?Number(a):-1):[];}
 function party(){
@@ -70,11 +103,14 @@ function party(){
  return [...Array(count(2)).fill('Adult'),...ages().map(a=>'Child '+a),...Array(count(4)).fill('Infant')].map((v,i)=>(i+1)+' · '+v);
 }
 function remaining(){
+ if(!ticket)stage($('lines').childElementCount || $('choices').childElementCount ? 1 : 0);
+ Array.from($('lines').children).forEach((box,i)=>box.querySelector('legend').textContent='Room '+(i+1));
  const slots=Array.from($('lines').children,b=>b.read().slots).flat();
  const unique=new Set(slots);
  $('remaining').textContent=(party().length-unique.size)+' unallocated · '+(slots.length-unique.size)+' repeated';
 }
 function reset(){
+ clearInterval(holdClock);
  $('pendingStay').hidden=true;
  queueMicrotask(remaining);
  version++;ticket=null;$('linkedResults').replaceChildren();$('review').replaceChildren();$('choices').replaceChildren();msg('');
@@ -83,6 +119,7 @@ function reset(){
 function add(line={}){
  queueMicrotask(remaining);
  const box=node($('lines'),'fieldset','','border rounded p-3 mb-2');
+ node(box,'legend','','desk-legend');
  const grid=node(box,'div','','row g-2');
  function field(label,tag='select'){
   const e=node(node(grid,'label',label,'col-md-3'),tag,'',tag==='select'?'form-select':'form-control');
@@ -125,6 +162,10 @@ function add(line={}){
 $('editor').oninput=e=>{
  reset();
  if(['d2','d3','d4'].includes(e.target.id))Array.from($('lines').children).forEach(b=>b.draw());
+};
+$('manual').onclick=()=>{
+ if(!$('lines').childElementCount)$('add').click();
+ visit('roomSelection');
 };
 $('add').onclick=()=>{reset();add();};
 function request(manual){
@@ -174,10 +215,12 @@ function compare(cursor=null,previous=null){
  if(!cursor)reset();
  post('recommend',{request:request(false),cursor},r=>{
  previous?.remove();
+ stage(1);
  node($('choices'),'p',(r.incomplete?'Partial search. ':'')+(r.choices.length?'Choose a combination to customise.':'No standard fit found. Try another type, plan or manual allocation.'),'mt-2');
  r.choices.forEach(q=>button(render($('choices'),q),'Use combination',()=>{
-  reset();$('lines').replaceChildren();q.lines.forEach(l=>add(l.input));$('lines').scrollIntoView();
+  reset();$('lines').replaceChildren();q.lines.forEach(l=>add(l.input));visit('roomSelection');
  }));
+ if(!cursor)visit('choices');
  if(r.next){
   const more=button($('choices'),'Show more options',()=>compare(r.next,more));
  }
@@ -200,12 +243,23 @@ $('audit').onclick=()=>post('history',{},rows=>{
  }
 });
 $('quote').onclick=()=>{
+ if(busy)return;
+ if(!$('lines').childElementCount){msg('Choose a combination or add a room before reviewing.');visit('message');return;}
  reset();post('quote',{request:request(true)},r=>{
  ticket=r.id;
+ stage(2);
+ node($('review'),'h2',r.quote.request.commercialOnly?'Price estimate':'Review your stay');
+ node($('review'),'p',value(0)+' – '+value(1)+' · '+party().length+' guests');
  const el=render($('review'),r.quote);
- node(el,'p','Quote '+ticket+' · expires '+display(r.expiresUtc));
- if(r.quote.request.commercialOnly){node(el,'p','Price only. Clear price only and review again to check availability.');return;}
- node(el,'p','Availability can change until held.');
+ const quoteInfo=node(el,'div','','desk-decision');
+ node(quoteInfo,'p','Quote expires '+display(r.expiresUtc));
+ const reference=node(el,'details');
+ node(reference,'summary','Quote reference');
+ node(reference,'small',ticket);
+ const editButton=button(quoteInfo,'Edit rooms',()=>visit('roomSelection'));
+ visit('review');
+ if(r.quote.request.commercialOnly){node(quoteInfo,'p','Price only. Clear Price only and review again to check availability.');button(quoteInfo,'Go to price settings',()=>$('commercial').focus());return;}
+ node(quoteInfo,'p','Rooms are not reserved yet. Hold all rooms to enter guest details, or use Save as tentative below if the guest needs more time.');
  for(const l of r.quote.lines)for(const x of l.exceptions){
   node(el,'p',l.name+' · '+(l.separateApprover?'Different manager required':'Manager required')+' · physical limit '+l.ceiling+' · '+x.rule+' · '+x.original+' → '+x.requested,'text-danger');
   decide(el,ticket,l.lineId,x.rule,['Requested']);
@@ -221,36 +275,42 @@ $('quote').onclick=()=>{
   : 'No valid expiry remains today. Use immediate confirmation instead.';
  $('useSuggestion').onclick=()=>deadline.value=windowData.suggested;
  $('useLimit').onclick=()=>deadline.value=windowData.latest;
- button(el,'Hold all rooms',()=>{
+ el.append(quoteInfo);
+ const holdButton=button(quoteInfo,'Hold all rooms',()=>{
   if(busy)return;
   $('editor').disabled=true;
   post('hold',{id:ticket},h=>{
    el.querySelectorAll('button').forEach(b=>b.disabled=true);
    $('pendingStay').hidden=true;
-   $('checkout').hidden=false;
-   node(el,'strong','Held until '+display(h.expiresUtc));
+   quoteInfo.remove();
+   showHold(h.expiresUtc);
    const heldId=ticket;
    setTimeout(()=>{
     if(heldId!==ticket||$('checkout').hidden)return;
-    button(el,'Return to room selection',()=>{
+    $('guestHint').textContent='Hold time elapsed. Check reservations before retrying an interrupted confirmation.';
+    const back=button($('heldStatus'),'Return to room selection',()=>{
      if(busy)return;
-     $('checkout').hidden=true;$('editor').disabled=false;reset();
+     back.remove();$('checkout').hidden=true;$('editor').disabled=false;reset();
      msg('Check reservations before starting again if confirmation was interrupted.');
     });
    },Math.max(0,instant(h.expiresUtc)-Date.now()));
   }).finally(()=>{if($('checkout').hidden)$('editor').disabled=false;});
  });
- el.scrollIntoView();
+ quoteInfo.append(editButton);
+ holdButton.classList.replace('btn-outline-primary','btn-primary');
  });
 };
-$('release').onclick=()=>post('release',{id:ticket},()=>{$('checkout').hidden=true;$('editor').disabled=false;reset();$('editor').hidden=false;msg('Hold released.');});
+$('release').onclick=()=>post('release',{id:ticket},()=>{$('checkout').hidden=true;$('editor').disabled=false;reset();$('editor').hidden=false;msg('Hold released.');visit('message');});
 $('confirm').onclick=()=>{
  const contact={};
  for(const k of ['Name','Document','Country','Address','Mobile','Email'])contact[k]=$('lead'+k).value.trim()||null;
  post('confirm',{id:ticket,contact},r=>{
+  clearInterval(holdClock);
+  stage(4);
+  ticket=null;
   $('checkout').hidden=true;msg('Confirmed reservation #'+r.reservationId);
   node($('message'),'a',' View reservations').href='/Reserve';
-  $('message').scrollIntoView();
+  visit('message');
  });
 };
 $('savePending').onclick=()=>{
@@ -271,8 +331,8 @@ if($('resumeDesk')){
  [r.arrival.slice(0,10),r.departure.slice(0,10),r.adults,r.ages.join(','),r.infants,r.currency].forEach((v,i)=>input(i).value=v);
  $('editor').hidden=true;
  const summary=render($('review'),q);
- node(summary,'p',r.arrival.slice(0,10)+' – '+r.departure.slice(0,10)+' · Held until '+display(saved.expiresUtc));
- $('checkout').hidden=false;
+ node(summary,'p',r.arrival.slice(0,10)+' – '+r.departure.slice(0,10));
+ showHold(saved.expiresUtc);
  const resumedTicket=ticket;
  setTimeout(()=>{if(ticket!==resumedTicket)return;$('checkout').hidden=true;$('editor').hidden=false;reset();msg('Hold expired. Recheck availability.');},Math.max(0,instant(saved.expiresUtc)-Date.now()));
 }else if(prefill.get('tentative')==='1'){
