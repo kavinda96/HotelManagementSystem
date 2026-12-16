@@ -1,4 +1,6 @@
 @page
+@inject RazorPagesMovie.Data.RazorPagesMovieContext PropertyClock
+@using RazorPagesMovie.Services
 @model RazorPagesMovie.Pages.RatePlansModel
 @{ ViewData["Title"] = "Rate plans"; }
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
@@ -9,7 +11,7 @@
 <details><summary>Publication history</summary>
 @foreach (var v in Model.History)
 {
-    <p>@v.Code v@(v.Version) · @v.PublishedUtc UTC · @v.Terms.Name · @v.Terms.Mode · @v.Terms.Deposit · @v.Terms.Cancellation</p>
+    <p>@v.Code v@(v.Version) · @HotelClock.Display(v.PublishedUtc, PropertyClock.HotelTimeZoneId) · @v.Terms.Name · @v.Terms.Mode · @v.Terms.Deposit · @v.Terms.Cancellation</p>
 }
 </details>
 <p>Optional rates for mapped private rooms. Standard rates, beds and groups remain available separately.</p>

@@ -150,7 +150,7 @@ public sealed class DeskBooking(RazorPagesMovieContext db)
             units.Distinct().Count()!=units.Length || adults is <1 or >100 ||
             cutoffUtc<=DateTime.UtcNow || cutoffUtc>TimeZoneInfo.ConvertTimeToUtc(
                 DateTime.SpecifyKind(start,DateTimeKind.Unspecified),TimeZoneInfo.FindSystemTimeZoneById(db.HotelTimeZoneId!)))
-            throw new PricingUnavailable("Select two or more rooms and a future UTC cutoff by the start of arrival day.");
+            throw new PricingUnavailable("Select two or more rooms and a future hotel cutoff by the start of arrival day.");
         await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         await Expire(db);
         if(await ReservationBookingGuard.HasConflictAsync(db,units.ToList(),start,end)) throw Changed();

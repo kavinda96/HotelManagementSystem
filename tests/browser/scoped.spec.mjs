@@ -487,6 +487,7 @@ test('compare four adults, customise, hold and confirm two rooms',async({page})=
   const history=page.locator('details').filter({hasText:'Reservation history'}).first();
   await expect(history).toContainText('Exact · Room 007');
   await expect(history).toContainText('Type booking · Room 008');
+  await expect(history).toContainText('UTC+05:30');
   await expect(history).not.toContainText('Room ID');
   await page.goto('/Reserve');
   const group=page.locator('#reservationGrid tr').filter({hasText:'Desk Party'});
@@ -659,10 +660,11 @@ test('hold a group, pick up one room, release the other and verify the day',asyn
   await login(page);
   const day=n=>new Date(Date.now()+86400000*n).toISOString().slice(0,10);
   await page.goto('/Reserve/Blocks');
-  for(const [name,value] of Object.entries({label:'Training wedding',start:day(28),end:day(29),cutoff:day(26)+'T12:00'}))
+  for(const [name,value] of Object.entries({label:'Training wedding',start:day(28),end:day(29),hotelCutoff:day(26)+'T12:00'}))
     await page.locator('[name='+name+']').fill(value);
   for(const room of ['007','008']) await page.getByRole('checkbox',{name:room,exact:true}).check();
   await page.getByRole('button',{name:'Hold group'}).click();
+  await expect(page.locator('main')).toContainText('12:00 UTC+05:30');
   await expect(page.locator('main')).toContainText('Training wedding · 0 of 2 picked up');
   const picks=page.locator('main details');
   await picks.first().locator('summary').click();

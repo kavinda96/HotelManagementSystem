@@ -35,15 +35,20 @@ public sealed class BlocksModel(RazorPagesMovieContext db):PageModel
             Picks.Add((pick,JsonSerializer.Deserialize<DeskQuote>(pick.Document)!));
         return Page();
     }
-    public async Task<IActionResult> OnPostBlockAsync(string label,DateTime start,DateTime end,DateTime cutoff,
+    public async Task<IActionResult> OnPostBlockAsync(string label,DateTime start,DateTime end,DateTime hotelCutoff,
         string currency,int adults,int[] units)
     {
         if(!Allowed) return Forbid();
         if(!ModelState.IsValid || start<=ReservationBookingGuard.HotelToday(db) || end<=start || (end-start).Days>366)
         { Notice="Check dates, rooms and occupancy."; return RedirectToPage(); }
+        if (!HotelClock.TryCutoff(hotelCutoff, db.HotelTimeZoneId, out var cutoffUtc))
+        {
+            Notice="Choose a valid hotel time outside a skipped or repeated hour.";
+            return RedirectToPage();
+        }
         try
         {
-            await new DeskBooking(db).Block(label,start,end,DateTime.SpecifyKind(cutoff,DateTimeKind.Utc),currency,adults,units);
+            await new DeskBooking(db).Block(label,start,end,cutoffUtc,currency,adults,units);
             Notice="Group held. Review each room before pickup.";
         }
         catch(PricingUnavailable ex){Notice=ex.Message;}

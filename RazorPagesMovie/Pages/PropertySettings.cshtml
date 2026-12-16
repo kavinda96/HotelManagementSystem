@@ -1,4 +1,6 @@
 @page
+@inject RazorPagesMovie.Data.RazorPagesMovieContext PropertyClock
+@using RazorPagesMovie.Services
 @model RazorPagesMovie.Pages.PropertySettingsModel
 @{ ViewData["Title"] = "Property settings"; }
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
@@ -7,6 +9,11 @@
         <div><span>Administration</span><h1>Property settings</h1></div>
         <a asp-page="/Catalogue">Accommodation</a>
     </header>
+    <section class="card p-3 mb-3">
+        <h2 class="h5">Hotel time · @PropertyClock.HotelTimeZoneId</h2>
+        <p class="mb-0">@HotelClock.Display(DateTime.UtcNow, PropertyClock.HotelTimeZoneId) at page load</p>
+        <small>Hotel time determines arrivals, departures and group release times. The time zone is set during property setup.</small>
+    </section>
     <p>Save each field separately. Saving reloads this page and clears other unsaved edits.</p>
     @if (!Model.Settings.Any()) {
         <p class="op-hint">No property details are configured for this property.</p>

@@ -2,6 +2,13 @@
 'use strict';
 const $=id=>document.getElementById(id), config=JSON.parse($('deskData').textContent);
 const input=i=>$('d'+i), value=i=>input(i).value;
+const hotelTime=new Intl.DateTimeFormat('en-GB',{
+ timeZone:$('desk').dataset.zone,day:'2-digit',month:'short',year:'numeric',
+ hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZoneName:'longOffset'
+});
+// SQL-backed UTC fields can arrive without an ISO offset.
+const instant=value=>new Date(/(?:Z|[+-]\d\d:\d\d)$/i.test(value)?value:value+'Z');
+const display=value=>hotelTime.format(instant(value));
 let ticket, busy=false, version=0;
 const msg=t=>$('message').textContent=t;
 function node(parent,tag,text='',style=''){
@@ -186,7 +193,7 @@ $('audit').onclick=()=>post('history',{},rows=>{
   const same=x=>x.quoteId===d.quoteId&&x.lineId===d.lineId&&x.ruleCode===d.ruleCode;
   node(el,'strong',d.typeName+' · '+d.arrival.slice(0,10)+' to '+d.departure.slice(0,10)+' · '+d.currency+' '+d.lineTotal+' · '+d.stage);
   node(el,'div','Policy v'+d.policyVersion+' · physical limit '+d.ceiling+' · '+d.beds+' extra beds · '+d.cots+' cots · '+(d.separateApprover?'Independent manager required':'Manager required')+' · expires '+d.expiresUtc+' UTC');
-  node(el,'p',d.recordedUtc+' UTC · '+d.actor+' · '+d.decisionName+' · '+d.ruleCode+' · '+d.originalRule+' → '+d.requestedValue+' · '+d.reason+' · quote '+d.quoteId+' · line '+d.lineId);
+  node(el,'p',display(d.recordedUtc)+' · '+d.actor+' · '+d.decisionName+' · '+d.ruleCode+' · '+d.originalRule+' → '+d.requestedValue+' · '+d.reason+' · quote '+d.quoteId+' · line '+d.lineId);
   if(config.manager&&d.stage==='Quoted'&&d.decisionName==='Requested'&&!rows.some(x=>same(x)&&x.decisionName!=='Requested'))
     decide(el,d.quoteId,d.lineId,d.ruleCode,['Approved','Rejected']);
  }
@@ -195,7 +202,7 @@ $('quote').onclick=()=>{
  reset();post('quote',{request:request(true)},r=>{
  ticket=r.id;
  const el=render($('review'),r.quote);
- node(el,'p','Quote '+ticket+' · expires '+new Date(r.expiresUtc).toLocaleTimeString());
+ node(el,'p','Quote '+ticket+' · expires '+display(r.expiresUtc));
  if(r.quote.request.commercialOnly){node(el,'p','Price only. Clear price only and review again to check availability.');return;}
  node(el,'p','Availability can change until held.');
  for(const l of r.quote.lines)for(const x of l.exceptions){
@@ -208,7 +215,7 @@ $('quote').onclick=()=>{
   post('hold',{id:ticket},h=>{
    el.querySelectorAll('button').forEach(b=>b.disabled=true);
    $('checkout').hidden=false;
-   node(el,'strong','Held until '+new Date(h.expiresUtc).toLocaleTimeString());
+   node(el,'strong','Held until '+display(h.expiresUtc));
    const heldId=ticket;
    setTimeout(()=>{
     if(heldId!==ticket||$('checkout').hidden)return;
@@ -217,7 +224,7 @@ $('quote').onclick=()=>{
      $('checkout').hidden=true;$('editor').disabled=false;reset();
      msg('Check reservations before starting again if confirmation was interrupted.');
     });
-   },Math.max(0,new Date(h.expiresUtc)-Date.now()));
+   },Math.max(0,instant(h.expiresUtc)-Date.now()));
   }).finally(()=>{if($('checkout').hidden)$('editor').disabled=false;});
  });
  el.scrollIntoView();

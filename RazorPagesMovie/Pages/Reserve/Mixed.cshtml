@@ -1,4 +1,6 @@
 @page
+@inject RazorPagesMovie.Data.RazorPagesMovieContext PropertyClock
+@using RazorPagesMovie.Services
 @model RazorPagesMovie.Pages.Reserve.MixedModel
 @{ViewData["Title"]="Mixed booking";}
 <a asp-page="Index">All reservations</a>
@@ -22,7 +24,7 @@
 @if(order.Receipt!=null){<p role="status">@(order.Released?"Released":"Confirmed reservations "+order.Receipt)</p>}
 else if(order.ExpiresUtc<=DateTime.UtcNow){<p>Hold expired.</p>}
 else{
-<p>Held until @DateTime.SpecifyKind(order.ExpiresUtc,DateTimeKind.Utc).ToString("u")</p>
+<p>Held until @HotelClock.Display(order.ExpiresUtc, PropertyClock.HotelTimeZoneId)</p>
 <form method="post" asp-page-handler="Complete" class="op-panel op-fields">
 <input name="id" type="hidden" value="@order.Id"/>
 <label>Lead guest<input name="guest" maxlength="100" class="form-control"/></label>

@@ -29,3 +29,9 @@ Review the SQL, expected database, backup and restore results. The rehearsal upg
 ## Release gates
 
 Run the full Windows workflow, rehearse the actual upgrade on a copy and verify the manager and restricted staff paths. Test concurrent claims, stale writes, expired cutoff, post-publication rate changes and alternate currencies. Pilot only after measuring SQL waits and end-to-end search latency at representative inventory sizes. Production load measurements, contracted amendments, paid upgrades, a shared folio, and final operator acceptance remain outside this verification. Keep Phase 8 posting changes separate.
+
+## Property time
+
+Provision each hotel with a valid IANA TimeZoneId (Asia/Colombo for Hotel Blue Sky). Verify the zone and clock in Property settings before taking bookings. Treat later changes as controlled migrations because they change business-day boundaries. Keep audit events, holds and cutoffs in UTC. Render them in the active hotel's zone regardless of staff device location. Arrival, departure and nightly rate dates are calendar dates and remain unchanged.
+
+Enter group release times in hotel local time. Choose another minute if daylight saving skips or repeats the requested time. Reload open block forms after deployment. Existing UTC cutoffs retain their original instant.

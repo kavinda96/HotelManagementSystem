@@ -1,4 +1,5 @@
 @page
+@inject RazorPagesMovie.Data.RazorPagesMovieContext PropertyClock
 @model RazorPagesMovie.Pages.TypeRatesModel
 @using RazorPagesMovie.Services
 @using RazorPagesMovie.Models
@@ -92,7 +93,7 @@
         @foreach (var v in Model.History.Where(v => v.Code == pair.Key))
         {
             var past = RateCalendar.Read(v);
-            <div>v@(v.Version) · @v.PublishedUtc UTC · @past.Base.USD / @past.Base.LKR · @past.Decision</div>
+            <div>v@(v.Version) · @HotelClock.Display(v.PublishedUtc, PropertyClock.HotelTimeZoneId) · @past.Base.USD / @past.Base.LKR · @past.Decision</div>
         }
         </details>
     </section>

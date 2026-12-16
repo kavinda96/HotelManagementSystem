@@ -420,7 +420,7 @@ namespace RazorPagesMovie.Pages.Billing
                 }
 
 
-                DateTime currentDateTime = DateTime.Now;
+                DateTime currentDateTime = ReservationBookingGuard.HotelLocalTime(DateTime.UtcNow, _context.HotelTimeZoneId);
 
                 // Format the date-time as yyyymmddhhmm
                 string formattedDateTime = currentDateTime.ToString("yyyyMMddHHmm");
@@ -560,7 +560,7 @@ namespace RazorPagesMovie.Pages.Billing
             <p>The {hotelName} Team</p>
         </div>
         <div class='footer'>
-            <p>&copy; {DateTime.Now.Year} {hotelName}. All rights reserved.</p>
+            <p>&copy; {ReservationBookingGuard.HotelLocalTime(DateTime.UtcNow, _context.HotelTimeZoneId).Year} {hotelName}. All rights reserved.</p>
             <p>{hotelAddress1}, {hotelAddress2}</p>
         </div>
     </div>

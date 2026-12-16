@@ -1,8 +1,10 @@
 @page
+@inject RazorPagesMovie.Data.RazorPagesMovieContext PropertyClock
+@using RazorPagesMovie.Services
 @model RazorPagesMovie.Pages.Reserve.BuilderModel
 @{ViewData["Title"]="Reservation builder";}
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
-<section class="ops" id="desk">
+<section class="ops" id="desk" data-zone="@PropertyClock.HotelTimeZoneId">
 <header class="op-head"><div><span>Multi-room &amp; partner booking</span><h1>Reservation builder</h1></div>
 <a asp-page="/Reserve/Create">Quick booking · individual beds and exclusive groups</a>
 </header>
