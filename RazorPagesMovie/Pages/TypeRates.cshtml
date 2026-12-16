@@ -7,6 +7,11 @@
     ViewData["Title"] = "Type rates";
     string? Input(string field) => ViewData.ModelState[field]?.AttemptedValue;
 }
+@{
+    var stayStart = ReservationBookingGuard.HotelToday(PropertyClock);
+    var arrivalIso = stayStart.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+    var departureIso = stayStart.AddDays(1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+}
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
 <div class="ops">
 <h1 class="h3">Type rates and calendar</h1>
@@ -21,8 +26,8 @@
         <label class="col-md-4">Type<select class="form-select" name="key">@foreach (var pair in Model.Names) { <option value="@pair.Key" selected="@(Input("key") == pair.Key)">@pair.Value</option> }</select></label>
         <label class="col-md-4">Plan<select class="form-select" name="plan"><option value="">Standard</option>@foreach (var plan in Model.Plans) { <option value="@plan.Id" selected="@(Input("plan") == plan.Id.ToString())">@plan.Terms.Name · @plan.Code v@plan.Version</option> }</select></label>
         <label class="col-md-4">Currency<select class="form-select" name="currency"><option>USD</option><option selected="@(Input("currency") == "LKR")">LKR</option></select></label>
-        <label class="col-md-3">Arrival<input type="date" name="start" value="@Input("start")" required class="form-control"/></label>
-        <label class="col-md-3">Departure<input type="date" name="end" value="@Input("end")" required class="form-control"/></label>
+        <label class="col-md-3">Arrival<input type="date" name="start" value="@(Input("start") ?? arrivalIso)" required class="form-control"/></label>
+        <label class="col-md-3">Departure<input type="date" name="end" value="@(Input("end") ?? departureIso)" required class="form-control"/></label>
         <label class="col-md-3">Guests<input type="number" min="1" max="10" name="guests" required value="@(Input("guests") ?? "1")" class="form-control"/></label>
         <label class="col-md-3">Child ages<input name="ages" value="@Input("ages")" class="form-control"/></label>
     </div>

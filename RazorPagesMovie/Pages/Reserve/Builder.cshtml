@@ -3,6 +3,11 @@
 @using RazorPagesMovie.Services
 @model RazorPagesMovie.Pages.Reserve.BuilderModel
 @{ViewData["Title"]="Reservation builder";}
+@{
+    var stayStart = ReservationBookingGuard.HotelToday(PropertyClock);
+    var arrivalIso = stayStart.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+    var departureIso = stayStart.AddDays(1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+}
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
 <section class="ops" id="desk" data-zone="@PropertyClock.HotelTimeZoneId">
 <header class="op-head"><div><span>Multi-room &amp; partner booking</span><h1>Reservation builder</h1></div>
@@ -13,8 +18,8 @@
 <fieldset id="editor">
 <div class="card p-3 mb-3"><h2>Stay and party</h2>
 <div class="row g-2">
-<label class="col-sm-6 col-xl-3">Arrival<input class="form-control" id="d0" type="date" value="" /></label>
-<label class="col-sm-6 col-xl-3">Departure<input class="form-control" id="d1" type="date" value="" /></label>
+<label class="col-sm-6 col-xl-3">Arrival<input class="form-control" id="d0" type="date" value="@arrivalIso" /></label>
+<label class="col-sm-6 col-xl-3">Departure<input class="form-control" id="d1" type="date" value="@departureIso" /></label>
 <label class="col-sm-6 col-xl-3">Adults<input class="form-control" id="d2" type="number" value="2" min="0" max="100"/></label>
 <label class="col-sm-6 col-xl-3">Child ages, comma separated<input class="form-control" id="d3" type="text" value="" /></label>
 <label class="col-sm-6 col-xl-3">Infants<input class="form-control" id="d4" type="number" value="0" min="0" max="100"/></label>

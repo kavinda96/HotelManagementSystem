@@ -4,6 +4,11 @@
 @model RazorPagesMovie.Pages.Reserve.MixedModel
 @{ViewData["Title"]="Mixed booking";}
 <a asp-page="Index">All reservations</a>
+@{
+    var stayStart = ReservationBookingGuard.HotelToday(PropertyClock);
+    var arrivalIso = stayStart.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+    var departureIso = stayStart.AddDays(1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+}
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
 <div class="ops">
 <h1>Mixed booking</h1>
@@ -40,8 +45,8 @@ else{
 else{
 <form method="post" asp-page-handler="Hold" class="op-panel">
 <div class="row g-3 mb-3">
-<label class="col-md-4">Arrival<input required type="date" name="start" class="form-control"/></label>
-<label class="col-md-4">Departure<input required type="date" name="end" class="form-control"/></label>
+<label class="col-md-4">Arrival<input required type="date" name="start" value="@arrivalIso" class="form-control"/></label>
+<label class="col-md-4">Departure<input required type="date" name="end" value="@departureIso" class="form-control"/></label>
 <label class="col-md-4">Currency<select name="currency" class="form-select"><option>USD</option><option>LKR</option></select></label>
 </div>
 <p>Select 2–10 items. Each bed takes one adult. Availability is checked when you hold.</p>

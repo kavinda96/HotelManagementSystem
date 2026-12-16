@@ -45,9 +45,17 @@ namespace RazorPagesMovie.Pages.Reserve
                 var card=(await desk.Cards()).SingleOrDefault(x=>x.Entry.Id==resume);
                 if(snapshot==null || card==null) return NotFound();
                 Response.Headers.CacheControl="no-store";
+                Reservations.CheckInDate = card.Start;
+                Reservations.ExpectedCheckOutDate = card.End;
                 ResumeJson=System.Text.Json.JsonSerializer.Serialize(new { snapshot,card.Rooms,
                     Token=card.Entry.LinkId,Expires=DateTime.SpecifyKind(card.Entry.ExpiresUtc,DateTimeKind.Utc),
                     Arrival=card.Start.ToString("yyyy-MM-dd"),Departure=card.End.ToString("yyyy-MM-dd") });
+            }
+            else
+            {
+                var today = ReservationBookingGuard.HotelToday(_context);
+                Reservations.CheckInDate = today;
+                Reservations.ExpectedCheckOutDate = today.AddDays(1);
             }
             return Page();
         }
