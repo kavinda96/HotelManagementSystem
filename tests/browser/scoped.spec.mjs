@@ -47,10 +47,10 @@ test('hotel clock, branding and admin links follow the active property', async (
   await expect(mobile.getByRole('link', { name: 'Beverages' })).toBeVisible();
   await expect(mobile.getByRole('link', {name:'Rooms', exact:true})).toHaveCount(0);
   await mobile.getByRole('link', { name: 'Property settings' }).click();
-  const name = page.locator('input[name=value]');
+  const name = page.getByLabel('Property name',{exact:true});
   await expect(name).toHaveValue('First hotel');
   await name.fill('Updated hotel');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Save Property name', exact: true }).click();
   await page.reload();
   await expect(name).toHaveValue('Updated hotel');
   await expect(page.locator('.navbar-brand')).toHaveText('Updated hotel');
