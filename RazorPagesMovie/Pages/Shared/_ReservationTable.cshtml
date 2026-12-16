@@ -91,7 +91,7 @@
             </template>
         </td>
         <td data-field="Stay">@item.CheckInDate.ToString("d MMM yyyy")<small>to @item.ExpectedCheckOutDate.ToString("d MMM yyyy") · @nights @(nights==1?"night":"nights")</small></td>
-        <td data-field="Rooms">@item.SelectedRoomsNos @if(item.Linked){<small>Linked stay</small>}</td>
+        <td data-field="Rooms"><partial name="_RoomNumbers" model="DisplayValue(item.SelectedRoomsNos)"/> @if(item.Linked){<small>Linked stay</small>}</td>
         <td data-field="Status"><span class="kg-badge">@status</span></td>
         <td data-field="Amount">@amount<small>@item.AmountLabel</small></td>
         <td data-field="Created">@item.CreatedDate.ToString("d MMM yyyy")</td>

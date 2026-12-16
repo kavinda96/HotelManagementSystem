@@ -79,3 +79,7 @@
     .kg td:first-child { border:none; }
     .kg td:last-child { display:flex; flex-wrap:wrap; align-items:center; }
 }
+.kg-numbers { display:flex; flex-wrap:wrap; gap:.25rem .4rem; max-width:11rem; min-width:0; }
+.kg-numbers > span { display:inline-flex; align-items:center; gap:.2rem; overflow-wrap:anywhere; min-width:0; max-width:100%; }
+.kg-numbers abbr { background:#fff1d6; color:#804809; padding:.12rem .28rem; line-height:1.25; font-size:.65rem; font-weight:700; border-radius:.3rem; text-decoration:none; cursor:help; }
+@container (min-width:56.01rem) { .kg td[data-field=Rooms] { max-width:12.5rem; } }

@@ -493,14 +493,21 @@ test('tentative rooms remain protected until release',async({page})=>{
   await expect(page.locator('.stay.tentative')).toHaveCount(2);
   await page.goto('/Reserve/Tentative');
   const card=page.locator('main article').first();
+  await card.locator('summary.tent-row').click();
   await card.getByText('Change deadline or release').click();
   await card.locator('input[name=deadline]').fill(cutoff(6));
   await card.getByText('Extend hold').click();
   await expect(page.locator('main')).toContainText('Deadline extended');
+  await card.locator('summary.tent-row').click();
   await card.getByText('Change deadline or release').click();
   await card.getByLabel('Release all rooms').check();
   await card.getByText('Release hold').click();
   await expect(card).toContainText('Released');
+  await page.getByLabel('Filter holds').selectOption('Held');
+  await expect(card).toBeHidden();
+  await page.getByLabel('Filter holds').selectOption('Released');
+  await page.getByLabel('Search holds').fill('007');
+  await expect(card).toBeVisible();
 });
 
 test('compare four adults, customise, hold and confirm two rooms',async({page})=>{
@@ -537,13 +544,14 @@ test('compare four adults, customise, hold and confirm two rooms',async({page})=
   await expect(history).not.toContainText('Room ID');
   await page.goto('/Reserve');
   const group=page.locator('#reservationGrid tr').filter({hasText:'Desk Party'});
-  await expect(group).toContainText('008 (provisional)');
+  await expect(group.locator('.kg-numbers > span').filter({hasText:'008'}).locator('abbr')).toHaveText('PRV');
+  await expect(group.locator('.kg-numbers abbr')).toHaveAttribute('title','Provisional room assignment');
   await group.getByRole('link',{name:'Move',exact:true}).click();
   await expect(page.locator('main')).toContainText('Room 007 · Confirmed and locked');
   page.once('dialog',dialog=>dialog.accept());
   await page.getByRole('button',{name:'Confirm assignment · 008'}).click();
   await expect(group).toContainText('008');
-  await expect(group).not.toContainText('(provisional)');
+  await expect(group.locator('.kg-numbers abbr')).toHaveCount(0);
 });
 
 test('review, extend and restore a direct two-room departure',async({page})=>{
