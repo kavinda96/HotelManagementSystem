@@ -71,6 +71,10 @@ public sealed class PropertyReservationScopeTests
                     "20261214081500_TypePricing", MigrationsSqlGenerationOptions.NoTransactions);
                 foreach (var batch in System.Text.RegularExpressions.Regex.Split(linked, @"(?m)^GO\s*$"))
                     if (batch.Contains("CREATE TABLE [")) await database.Database.ExecuteSqlRawAsync(batch);
+                var shortDdl=migrator.GenerateScript("20261216160000_TentativeStays",
+                    "20261217090000_ShortHolds",MigrationsSqlGenerationOptions.NoTransactions);
+                foreach(var batch in System.Text.RegularExpressions.Regex.Split(shortDdl, @"(?m)^GO\s*$"))
+                    if(batch.Contains("CREATE TABLE dbo.ShortHolds")) await database.Database.ExecuteSqlRawAsync(batch);
                 var foundation = migrator.GenerateScript("20261214081500_TypePricing",
                     "20261215090000_ReservationFoundation", MigrationsSqlGenerationOptions.NoTransactions);
                 foreach (var batch in System.Text.RegularExpressions.Regex.Split(foundation, @"(?m)^GO\s*$"))
@@ -247,6 +251,30 @@ public sealed class PropertyReservationScopeTests
                     result = await new RoomHolds(db).Acquire([firstRoom.Id], dates, dates.AddDays(2));
                 });
                 return result;
+            }
+            if(!legacySchema)
+            {
+                var supervisor=new ApplicationUser {TwoFactorEnabled=true,UserName="hold-manager",SecondaryUserId=901};
+                database.Add(supervisor);
+                await database.SaveChangesAsync();
+                database.Add(new HotelMembership { UserId=supervisor.Id,TenantId=tenant.Id,HotelId=first.Id,IsActive=true });
+                database.UserClaims.Add(new IdentityUserClaim<string>{UserId=supervisor.Id,ClaimType="hotel:manage",ClaimValue=first.Id.ToString("D")});
+                await database.SaveChangesAsync();
+                var testHold=await TryHold();
+                Assert.NotNull(testHold);
+                await RequestAsync(supervisor.Id,"/Reserve/Holds",async (db,_,_)=>{
+                    var desk=new HoldDesk(db);
+                    Assert.Empty(await desk.Cards());
+                    var card=Assert.Single(await desk.Cards(true));
+                    Assert.Equal(testHold.Value,card.Entry.LinkId);
+                    await Assert.ThrowsAsync<PricingUnavailable>(()=>desk.Release(card.Entry.Id,""));
+                    await desk.Release(card.Entry.Id,"Duplicate request");
+                    Assert.Empty(await desk.Cards(true));
+                    Assert.Equal(1,await db.Database.SqlQuery<int>($"SELECT COUNT(*) AS Value FROM dbo.ShortHolds WHERE Id={card.Entry.Id} AND ReleasedBy={supervisor.Id} AND ReleaseReason='Duplicate request'").SingleAsync());
+                    await desk.Configure(15);
+                    Assert.Equal(15,await desk.Minutes());
+                    await desk.Configure(10);
+                });
             }
             var contenders = await Task.WhenAll(TryHold(), TryHold());
             var token = Assert.Single(contenders, t => t.HasValue)!.Value;
