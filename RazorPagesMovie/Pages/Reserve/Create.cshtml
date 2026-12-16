@@ -247,32 +247,6 @@
             }
         }
 
-        function showLoader() {
-            $("#loadingOverlay").show(); // Show the loader
-        }
-
-        function hideLoader() {
-            $("#loadingOverlay").hide(); // Hide the loader
-        }
-
-        $(document).ready(function () {
-            $(".quick > form").on("submit", function (e) {
-                e.preventDefault(); // Prevent the default form submission
-                e.stopPropagation(); // Stop further event propagation
-
-                // Validate the form
-                if (this.checkValidity()) {
-                    showLoader(); // Only show the loader if the form is valid
-                    this.submit(); // Submit the form programmatically if valid
-                } else {
-                    hideLoader(); // Ensure the loader stays hidden if invalid
-                    $(this).addClass("was-validated"); // Apply validation styling
-                }
-            });
-        });
-
-
-
         document.addEventListener("DOMContentLoaded", toggleThirdPartyFields);
         function toggleThirdPartyFields() {
             var thirdPartyBooking = document.getElementById('thirdPartyBooking').checked;

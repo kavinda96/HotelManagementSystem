@@ -45,8 +45,8 @@
             const answer = await Swal.fire({title:'Confirm action',text:form.dataset.confirm,
                 showCancelButton:true,confirmButtonText:'Yes, proceed!',icon:'question'});
             if (answer.isConfirmed) {
-                showLoader();
                 HTMLFormElement.prototype.submit.call(form);
+                pageProgress.begin();
             }
         },true);
     });
@@ -63,9 +63,9 @@
                 confirmButtonText: 'Yes, finalize it!'
             }).then((result) => {
                 if (result.isConfirmed) {
-                    showLoader();
                     const button = document.getElementById('finalizeBillBtn');
-                    if (button.disabled) { hideLoader(); return; }
+                    if (button.disabled) return;
+                    const finishLoading = pageProgress.begin();
                     button.disabled = true;
 
                     // A failed response can follow a successful commit. Only re-read the invoice.
@@ -106,7 +106,7 @@
                             const http = xhr.status ? ' (HTTP ' + xhr.status + ')' : '';
                             checkStatus(reason + http + ' Reload to check the saved status before trying again.');
                         },
-                        complete: hideLoader
+                        complete: finishLoading
                     });
                 }
             });
