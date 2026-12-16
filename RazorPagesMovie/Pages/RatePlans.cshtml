@@ -6,8 +6,7 @@
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
 <div class="ops">
 <h1 class="h3">Rates and pricing</h1>
-<a class="btn btn-outline-primary mb-3" asp-page="/TypeRates">Type rates, calendar and previews</a>
-<a class="btn btn-outline-primary mb-3" asp-page="/Occasions">Seasonal occasions</a>
+<partial name="_SectionTabs" />
 <details><summary>Publication history</summary>
 @foreach (var v in Model.History)
 {

@@ -5,6 +5,7 @@
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
 <div class="ops">
 <h1>Trade agreements</h1>
+<partial name="_SectionTabs" />
 @if(Model.Notice!=null){<p role="status" class="alert alert-info">@Model.Notice</p>}
 <p>Link a company or agent to a published rate plan. Use Rates and pricing to set negotiated amounts. Mark confidential plans partner-exclusive before publishing them. Republishing a plan requires a fresh agreement for new sales.</p>
 @if(Model.Terms.Count>0){

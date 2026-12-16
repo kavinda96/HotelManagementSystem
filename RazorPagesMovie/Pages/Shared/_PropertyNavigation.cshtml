@@ -46,6 +46,22 @@
         _=>current
     };
 }
+@if (ViewData["SectionTabs"] is true)
+{
+    var section = visible.FirstOrDefault(item => item.Page == current).Section;
+    var tabs = visible.Where(item => item.Section == section && item.Filter == null).ToList();
+    if (tabs.Count > 1)
+    {
+        <nav class="op-tabs" aria-label="@(section)">
+            @foreach (var tab in tabs)
+            {
+                <a asp-page="@tab.Page" asp-area="" aria-current="@(tab.Page == current ? "page" : null)">@tab.Name</a>
+            }
+        </nav>
+    }
+}
+else
+{
 <div class="keeper-menu">
 @if(StaffPolicy.Allows(Db.Access,"/Reserve/Create")){
     <partial name="_NewReservation"/>
@@ -64,3 +80,4 @@
     </details>
 }
 </div>
+}

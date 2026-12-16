@@ -10,7 +10,8 @@
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
 <div class="ops">
 <h1 class="h3">Type rates and calendar</h1>
-<a asp-page="/Occasions">Seasonal occasions</a> · <a asp-page="/Reserve/Builder">Preview a party across rooms</a> · <a asp-page="/RatePlans">Plans and restrictions</a> · <a asp-page="/Catalogue">Accommodation</a>
+<partial name="_SectionTabs" />
+<div class="op-buttons"><a asp-page="/Reserve/Builder">Preview a party across rooms</a><a asp-page="/Catalogue">Accommodation</a></div>
 @if (Model.Notice != null) { <p class="alert alert-success">@Model.Notice</p> }
 <div asp-validation-summary="All" class="text-danger"></div>
 <form method="post" asp-page-handler="Preview" class="card p-3 my-3">
