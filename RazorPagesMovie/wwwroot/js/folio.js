@@ -207,16 +207,45 @@
     // Build the attachment exclusively from the guest preview, never the staff ledger.
     function invoicePdf() {
         const doc = new window.jspdf.jsPDF();
-        const content = selector => [...root.querySelector(selector).children].map(el => [el.textContent.trim()]);
-        doc.autoTable({body:content('[data-invoice-head]'),theme:'plain',
-            styles:{cellPadding:1,textColor:[23,53,74]},didParseCell(cell) {
-                if (cell.row.index === 0) cell.cell.styles.fontSize = 18;
-            }});
-        doc.autoTable({html:'[data-invoice-lines]', startY:doc.lastAutoTable.finalY+6,showFoot:'lastPage',
-            headStyles:{fillColor:[18,93,119]},footStyles:{fillColor:[23,53,74]},
-            columnStyles:{1:{halign:'right'},2:{halign:'right'},3:{halign:'right'}}});
-        doc.autoTable({body:content('[data-invoice-terms]'),theme:'plain',
-            startY:doc.lastAutoTable.finalY+7,styles:{fontSize:9,cellPadding:1}});
+        const navy = [21,57,76], teal = [9,105,102];
+        const columns = selector => [...root.querySelector(selector).children].map(group =>
+            [...group.children].map(child => child.textContent.trim()).filter(Boolean));
+        const [hotel, reference] = columns('[data-invoice-head]');
+        const [guest, stay] = columns('.inv-stay');
+        const margin = { top:18, bottom:22, left:15, right:15 };
+        doc.setDrawColor(...teal).setLineWidth(1).line(15,13,195,13);
+        doc.autoTable({
+            theme:'plain', margin, styles:{fontSize:9,textColor:navy,cellPadding:1.3},
+            columnStyles:{0:{cellWidth:104},1:{halign:'right'}},
+            body:[[ {content:hotel.shift(),styles:{font:'times',fontStyle:'bold',fontSize:19}},
+                {content:reference.shift().toUpperCase(),styles:{fontSize:14,fontStyle:'bold',textColor:teal}} ],
+                [hotel.join('\n'),reference.join('\n')]]
+        });
+        doc.autoTable({
+            theme:'plain', margin, startY:doc.lastAutoTable.finalY+6,
+            styles:{fillColor:[242,247,248],textColor:navy,fontSize:10,cellPadding:3,cellWidth:90},
+            body:[[guest.join('\n'),stay.join('\n')]]
+        });
+        doc.autoTable({
+            html:'[data-invoice-lines]', margin, startY:doc.lastAutoTable.finalY+7,
+            showFoot:'lastPage', rowPageBreak:'avoid', theme:'striped',
+            styles:{fontSize:9,cellPadding:3,textColor:navy},
+            headStyles:{fillColor:teal,textColor:255},footStyles:{fillColor:navy,textColor:255,fontSize:11},
+            didParseCell({cell,column}) {
+                if (column.index > 0) cell.styles.halign='right';
+            }
+        });
+        const terms = [...root.querySelector('[data-invoice-terms]').children].map(el => [el.textContent.trim()]);
+        doc.autoTable({body:terms,theme:'plain',margin,pageBreak:'avoid',
+            startY:doc.lastAutoTable.finalY+7,styles:{fontSize:8,textColor:navy,cellPadding:1},
+            didParseCell({row,cell}) { if (!row.index) cell.styles.fontStyle='bold'; }});
+        const pages = doc.getNumberOfPages();
+        for (let page=1; page<=pages; page++) {
+            doc.setPage(page);
+            doc.setFont('helvetica','normal').setTextColor(...teal).setFontSize(9);
+            doc.text(root.querySelector('.inv-thanks').textContent.trim(),15,286);
+            doc.text(reference[0]+'   /   '+page+' of '+pages,195,286,{align:'right'});
+        }
         return doc.output('blob');
     }
     byId('printInvoice')?.addEventListener('click',() => window.print());

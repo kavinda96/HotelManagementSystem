@@ -175,6 +175,8 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await expect(page.locator('#invoiceTable tr').filter({ hasText: 'Grand Total' })).toContainText('14.00');
   await sections.getByText('Invoice', { exact: true }).click();
   await expect(page.locator('#invoice')).toBeVisible();
+  await expect(page.locator('.inv-ref h3')).toHaveText('Invoice');
+  await expect(page.locator('.inv-stay')).toContainText('Stay dates');
   await expect(page.locator('[data-invoice-lines] tfoot')).toContainText('14.00');
   await expect(page.locator('#invoice')).not.toContainText('Manager early arrival');
   await expect(page.locator('#invoice form, #sendBillButton, #foodDrawer')).toHaveCount(0);

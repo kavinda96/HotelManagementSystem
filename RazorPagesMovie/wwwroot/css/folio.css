@@ -52,7 +52,36 @@
 .fo-scroll tbody td strong { display:block; }
 .fo-scroll tbody tr:hover { background:#f6fafc; }
 .fo-paper p { margin:0 0 .25rem; }
-.fo-paper [data-invoice-head] { margin-bottom:1.5rem; }
+.fo-paper { color:#16354b; border-top:4px solid #087b78; overflow-wrap:anywhere; font-variant-numeric:tabular-nums; }
+.fo-paper [data-invoice-head],.inv-stay { display:grid; grid-template-columns:1fr 1fr; gap:1.25rem; break-inside:avoid; }
+.fo-paper [data-invoice-head] { padding:1.6rem 0; }
+.fo-paper [data-invoice-head] h2 { font:600 1.75rem/1.2 Georgia,serif; margin:0 0 .55rem; }
+.fo-paper p { color:#4d6575; font-size:.84rem; }
+.inv-ref { text-align:right; }
+.inv-ref h3,.inv-stay span { display:block; text-transform:uppercase; font-weight:700; letter-spacing:.13em; color:#096966; font-size:.72rem; margin:0 0 .45rem; }
+.inv-ref h3 { font-size:1.1rem; }
+.inv-ref .inv-draft { color:#874800; margin-top:.45rem; font-weight:650; }
+.inv-stay { padding:1rem; background:#f2f7f8; border-block:1px solid #d6e4e6; margin-bottom:1.4rem; }
+.inv-stay strong { display:block; font-size:.94rem; margin-bottom:.3rem; }
+.fo-paper thead th { font-size:.8rem; background:white; color:#496174; border-bottom:2px solid #8fabb5; }
+.fo-paper thead th:nth-child(2) { text-align:right; }
+.fo-paper tbody td:last-child { font-weight:650; }
+.fo-paper tfoot :is(th,td) { color:white; background:#15394c; padding:1rem; vertical-align:middle; }
+.fo-paper tfoot td { font-size:1.2rem; font-weight:700; }
+.fo-paper [data-invoice-terms] h3 { font-size:.86rem; margin-bottom:.5rem; }
+.fo-paper [data-invoice-terms] p { font-size:.77rem; }
+.fo-paper .inv-thanks { border-top:1px solid var(--edge); margin-top:1.25rem; padding-top:1rem; text-align:center; color:#096966; font:italic 1.1rem Georgia,serif; }
+@media screen and (max-width:640px) {
+    .fo-paper [data-invoice-head],.inv-stay { grid-template-columns:1fr; gap:.85rem; }
+    .inv-ref { text-align:left; }
+    .fo-paper :is(th,td) { padding:.65rem .35rem; font-size:.79rem; }
+}
+@media print {
+    .fo-paper { print-color-adjust:exact; -webkit-print-color-adjust:exact; }
+    .fo-paper tfoot :is(th,td) { background:white; color:#15394c; border-block:2px solid #15394c; }
+    .fo-paper tbody tr:last-child { break-after:avoid; }
+    .fo-paper .inv-thanks { break-before:avoid; }
+}
 .fo-paper [data-invoice-terms] { font-size:.8rem; color:#506679; }
 .fo-paper [data-invoice-lines] td:first-child { min-width:8rem; overflow-wrap:anywhere; }
 .fo-paper [data-invoice-lines] tbody td:nth-child(2) { min-width:0; text-align:right; }
