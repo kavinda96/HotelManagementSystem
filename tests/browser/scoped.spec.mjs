@@ -80,6 +80,14 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await fillReservation(page, 'Scoped Guest', hotelDate(3), hotelDate(4), 'VISIBLE-101');
   await page.locator('#holdRooms').click();
   await expect(page.locator('#holdStatus')).toContainText('Rooms held');
+  const recovery=await page.context().newPage();
+  await recovery.goto('/Reserve/Holds');
+  await recovery.reload();
+  const quick=recovery.locator('article[data-left]').filter({hasText:'VISIBLE-101'}).first();
+  await quick.getByText('Resume booking').click();
+  await expect(recovery.locator('#availableRooms')).toContainText('VISIBLE-101');
+  await expect(recovery.locator('#holdToken')).toHaveValue(await page.locator('#holdToken').inputValue());
+  await recovery.close();
   await page.locator('#holdRooms').click();
   await expect(page.locator('#holdStatus')).toContainText('Hold released');
   await page.locator('#holdRooms').click();
@@ -531,6 +539,10 @@ test('compare four adults, customise, hold and confirm two rooms',async({page})=
   await page.locator('#pendingStay summary').click();
   await page.getByText('Hold all rooms').click();
   await expect(page.locator('#checkout')).toBeVisible();
+  await page.reload();
+  await page.locator('#myHolds').click();
+  await page.locator('article[data-left]').filter({hasText:'007'}).first().getByText('Resume booking').click();
+  await expect(page.locator('#review')).toContainText('Exact 007');
   for(const [key,value] of Object.entries({Name:'Desk Party',Document:'TEST12',Address:'1 Road',Country:'LK',Mobile:'1234567890'}))
     await page.locator('#lead'+key).fill(value);
   await page.locator('#confirm').click();

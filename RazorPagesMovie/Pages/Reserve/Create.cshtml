@@ -13,6 +13,10 @@
         <a asp-page="/Reserve/Builder">Build a multi-room stay or compare options</a>
     }
 </header>
+@if(Model.ResumeJson!=null){
+    <script type="application/json" id="resumeQuick">@Html.Raw(Model.ResumeJson)</script>
+    <p class="alert alert-info">Resumed hold. Review room selections and prices. Re-enter guest and booking source details before confirming.</p>
+}
 <form method="post">
     <div asp-validation-summary="ModelOnly" class="text-danger mb-3" role="alert"></div>
     <section class="op-panel">

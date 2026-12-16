@@ -7,6 +7,11 @@
     var count = Model.DateRange.Count;
     var groups = Model.Rooms.GroupBy(Model.Category).OrderBy(g => g.Key).ToList();
     var bookings = Model.ReservationLookup.ToLookup(x => x.RoomId);
+    var destinations=new Dictionary<Guid,Guid>();
+    foreach(var card in await new RazorPagesMovie.Services.HoldDesk(Db).Cards(true)){
+        foreach(var token in System.Text.Json.JsonSerializer.Deserialize<Guid[]>(card.Entry.Tokens)!)
+            destinations[token]=card.Entry.Id;
+    }
     var holds = Model.Holds.ToLookup(x => x.RoomId);
     var blocks = Model.Blocks.ToLookup(x => x.RoomId);
     bool Can(string route) => RazorPagesMovie.Data.StaffPolicy.Allows(Db.Access,route);
@@ -97,6 +102,8 @@
         var party=Model.Groups.GetValueOrDefault(h.Token);
         @if(Model.Tentative.Contains(h.Token)){
             <span class="stay tentative" style="grid-column:@Span(h.Start,h.End)" title="Expires @RazorPagesMovie.Services.HotelClock.Display(h.ExpiresUtc,Db.HotelTimeZoneId)">Tentative</span>
+        }else if(destinations.TryGetValue(h.Token,out var holdId)){
+            <a asp-page="/Reserve/Holds" asp-fragment="hold-@holdId" class="stay held" style="grid-column:@Span(h.Start,h.End)">Held<small>@Model.HeldProducts.GetValueOrDefault(h.Token)</small></a>
         }else{
         <span class="stay @(party==null?"held":"party")" style="grid-column:@Span(h.Start,h.End)">@(party==null?"Held":"Group")<small>@(party ?? Model.HeldProducts.GetValueOrDefault(h.Token))</small></span>
         }

@@ -1,3 +1,4 @@
+@inject RazorPagesMovie.Data.RazorPagesMovieContext HoldContext
 @inject Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.Builder.SessionOptions> StaffSession
 @inject IHotelInfoService HotelInfoService
 @{
@@ -51,6 +52,9 @@
                 <ul class="navbar-nav flex-row ms-auto">
                     @if (signedIn)
                     {
+                        @if(new RazorPagesMovie.Services.HoldDesk(HoldContext).Enabled){
+                            <li class="nav-item"><a class="nav-link text-primary" asp-area="" asp-page="/Reserve/Holds" id="myHolds">My holds <span></span></a></li>
+                        }
                         <li class="nav-item">
                             <span class="nav-link text-dark d-none d-md-block">
                                 Hello, @User.Identity?.Name!
@@ -120,6 +124,7 @@
 
     @await RenderSectionAsync("Scripts", required: false)
 <script src="~/js/workspace.js" asp-append-version="true"></script>
+<script src="~/js/my-holds.js" asp-append-version="true" defer></script>
 </body>
 <script>
     function showLoader() {

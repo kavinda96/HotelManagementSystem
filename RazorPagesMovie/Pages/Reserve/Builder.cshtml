@@ -82,4 +82,5 @@
 <div id="history" class="text-break"></div>
 </section>
 <script type="application/json" id="deskData">@Html.Raw(Model.DataJson)</script>
+@if(Model.Recovery!=null){<script type="application/json" id="resumeDesk">@Html.Raw(Model.Recovery)</script>}
 <script src="~/js/desk.js" asp-append-version="true" defer></script>

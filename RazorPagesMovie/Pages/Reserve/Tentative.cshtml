@@ -9,8 +9,9 @@
 <link rel="stylesheet" href="~/css/keeper-grid.css" asp-append-version="true"/>
 <link rel="stylesheet" href="~/css/tentative.css" asp-append-version="true"/>
 <section class="kg tent" data-start="@DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()">
-<header><div><small>Reservations / My holds</small><h1>Tentative reservations</h1></div>
+<header><div><small>Reservations / My holds</small><h1>Holds &amp; Tentative</h1></div>
 <a class="btn btn-primary" asp-page="Builder">+ New tentative stay</a></header>
+<partial name="_HoldTabs"/>
 @if(Model.Notice!=null){<p role="status" class="alert alert-info">@Model.Notice</p>}
 <div class="tent-tools" hidden>
 <input class="form-control" type="search" aria-label="Search holds" placeholder="Guest, contact or room"/>

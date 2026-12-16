@@ -61,7 +61,7 @@ public sealed class MixedOrder(RazorPagesMovieContext db)
             end<=start || (end-start).Days>366 || choices.Count is <2 or >10 || currency is not ("USD" or "LKR")) throw Invalid();
         await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         var id=Guid.NewGuid();
-        var expiry=DateTime.UtcNow.AddMinutes(10);
+        var expiry=DateTime.UtcNow.AddMinutes(await new HoldDesk(db).Minutes());
         var contract=new Contract(start,end,currency,[]);
         foreach(var choice in choices.OrderBy(x=>x.Room).ThenBy(x=>x.Product))
         {
@@ -78,6 +78,7 @@ public sealed class MixedOrder(RazorPagesMovieContext db)
             INSERT dbo.MixedOrders(TenantId,HotelId,Id,Actor,Contract,ExpiresUtc)
             VALUES({t},{h},{id},{db.Actor},{JsonSerializer.Serialize(contract)},{expiry})
             """);
+        await new HoldDesk(db).Track("Mixed",id,contract.Parts.Select(x=>x.Token),expiry);
         await tx.CommitAsync();
         return id;
     }

@@ -13,9 +13,19 @@ namespace RazorPagesMovie.Pages.Reserve;
 public class BuilderModel(RazorPagesMovieContext db):PageModel
 {
     public string DataJson {get;private set;}="{}";
-    public async Task OnGetAsync()
+    public string? Recovery {get;private set;}
+    public async Task OnGetAsync(Guid? resume=null)
     {
         DeskPolicy.Scope(db);
+        if(resume.HasValue){
+            var desk=new HoldDesk(db);
+            var json=await desk.Quote(resume.Value);
+            var card=(await desk.Cards()).SingleOrDefault(x=>x.Entry.Id==resume);
+            Recovery=json==null || card==null ? "{}" : JsonSerializer.Serialize(new {
+                id=card.Entry.LinkId, quote=JsonSerializer.Deserialize<DeskQuote>(json),
+                expiresUtc=DateTime.SpecifyKind(card.Entry.ExpiresUtc,DateTimeKind.Utc)
+            },new JsonSerializerOptions(JsonSerializerDefaults.Web));
+        }
         var names=await RoomTypeNames.Load(db);
         var types=await db.AccommodationTypes.Where(t=>!t.Retired).OrderBy(t=>t.Code).ToListAsync();
         var plans=await new PlanPricing(db).Latest().Where(p=>!p.Closed).ToListAsync();

@@ -83,3 +83,6 @@
 .kg-numbers > span { display:inline-flex; align-items:center; gap:.2rem; overflow-wrap:anywhere; min-width:0; max-width:100%; }
 .kg-numbers abbr { background:#fff1d6; color:#804809; padding:.12rem .28rem; line-height:1.25; font-size:.65rem; font-weight:700; border-radius:.3rem; text-decoration:none; cursor:help; }
 @container (min-width:56.01rem) { .kg td[data-field=Rooms] { max-width:12.5rem; } }
+
+.kg article[data-left] { scroll-margin-top:6rem; }
+.kg article[data-left]:target { outline:2px solid #106780; background:#f3fafb; }

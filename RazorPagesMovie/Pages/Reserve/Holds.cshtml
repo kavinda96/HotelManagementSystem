@@ -1,0 +1,40 @@
+@page
+@model RazorPagesMovie.Pages.Reserve.HoldsModel
+@inject RazorPagesMovie.Data.RazorPagesMovieContext Db
+@using RazorPagesMovie.Services
+@{ViewData["Title"]="Holds & Tentative";}
+<link rel="stylesheet" href="~/css/keeper-grid.css" asp-append-version="true"/>
+<section class="kg">
+<header><h1>Holds &amp; Tentative</h1><a class="btn btn-primary" asp-page="Create">+ Quick booking</a></header>
+<partial name="_HoldTabs"/>
+@if(Model.Notice!=null){<p class="alert alert-info" role="status">@Model.Notice</p>}
+<p>New holds last @Model.Minutes minutes. Resuming keeps the original deadline · @Db.HotelTimeZoneId</p>
+@if(Db.CanManageProperty){
+<details class="mb-3"><summary>Manage temporary hold duration</summary>
+<form method="post" class="d-flex flex-wrap gap-2 align-items-end mt-2">
+<label>Minutes (1–60)<input class="form-control" type="number" name="minutes" min="1" max="60" value="@Model.Minutes" required/></label>
+<button class="btn btn-outline-primary">Save duration</button></form></details>
+}
+@if(Model.Cards.Count==0){<p class="p-4 border rounded">No active temporary holds.</p>}
+@foreach(var card in Model.Cards){
+    var x=card.Entry;
+    var mine=x.OwnerId==Db.Actor;
+    var target=x.Workflow switch {"Builder"=>Url.Page("Builder",new {resume=x.Id}),"Mixed"=>Url.Page("Mixed",new {id=x.LinkId}),_=>Url.Page("Create",new {resume=x.Id})};
+    <article class="border rounded-3 p-3 mb-2" id="hold-@x.Id" data-left="@((long)(x.ExpiresUtc-DateTime.UtcNow).TotalMilliseconds)">
+    <div class="d-flex justify-content-between gap-3 flex-wrap align-items-center">
+        <div><strong>Rooms · @card.Rooms</strong><small>@x.Workflow · @(mine?"You":card.Owner)</small></div>
+        <div>@card.Start.ToString("d MMM yyyy") – @card.End.ToString("d MMM yyyy")
+        <small>Expires @HotelClock.Display(x.ExpiresUtc,Db.HotelTimeZoneId)</small></div>
+        <strong class="kg-badge" data-timer>Held</strong>
+        @if(mine){<a class="btn btn-primary" href="@target">Resume booking</a>}
+    </div>
+    <details class="mt-2"><summary>Release hold</summary>
+    <form method="post" class="d-flex flex-wrap align-items-center gap-3 mt-2">
+    <input name="id" value="@x.Id" type="hidden"/>
+    @if(!mine){<label>Manager release reason<input class="form-control" name="reason" required maxlength="250"/></label>}
+    <label><input type="checkbox" name="confirmed" value="true" required/> Release all rooms in this hold</label>
+    <button class="btn btn-outline-danger">Confirm release</button>
+    </form></details>
+    </article>
+}
+</section>

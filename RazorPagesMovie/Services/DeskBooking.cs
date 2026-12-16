@@ -234,9 +234,10 @@ public sealed class DeskBooking(RazorPagesMovieContext db)
             }
             else if (action is "hold" or "tentative")
             {
-                expiry=action=="hold" ? DateTime.UtcNow.AddMinutes(10) :
+                expiry=action=="hold" ? DateTime.UtcNow.AddMinutes(await new HoldDesk(db).Minutes()) :
                     await pending.Deadline(tentative!.Deadline,r.Arrival,DateTime.UtcNow);
                 await HoldRooms(id,token,expiry,q,row.Document);
+                if(action=="hold") await new HoldDesk(db).Track("Builder",id,[token],expiry);
             }
             else
             {

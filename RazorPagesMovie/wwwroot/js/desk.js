@@ -61,7 +61,7 @@ async function post(op,data,done){
   const result=await response.json();
   if(!response.ok)throw Error(result.error||'Review your entries.');
   if(start!==version && ['quote','recommend','distribute','linked'].includes(op))return;
-  msg(''); done(result);
+  msg(''); if(['hold','release','confirm'].includes(op))window.dispatchEvent(new Event('holds-changed')); done(result);
  }catch(e){msg(e.message);}finally{busy=false;}
 }
 function ages(){return value(3).trim()?value(3).split(',').map(a=>/^\d+$/.test(a.trim())?Number(a):-1):[];}
@@ -243,7 +243,7 @@ $('quote').onclick=()=>{
  el.scrollIntoView();
  });
 };
-$('release').onclick=()=>post('release',{id:ticket},()=>{$('checkout').hidden=true;$('editor').disabled=false;reset();msg('Hold released.');});
+$('release').onclick=()=>post('release',{id:ticket},()=>{$('checkout').hidden=true;$('editor').disabled=false;reset();$('editor').hidden=false;msg('Hold released.');});
 $('confirm').onclick=()=>{
  const contact={};
  for(const k of ['Name','Document','Country','Address','Mobile','Email'])contact[k]=$('lead'+k).value.trim()||null;
@@ -263,7 +263,18 @@ $('savePending').onclick=()=>{
    .finally(()=>{$('editor').disabled=false;});
 };
 reset();
-if(prefill.get('tentative')==='1'){
+if($('resumeDesk')){
+ const saved=JSON.parse($('resumeDesk').textContent);
+ if(!saved.id){msg('Hold ended or unavailable. Check current availability.');return;}
+ ticket=saved.id;
+ const q=saved.quote,r=q.request;
+ [r.arrival.slice(0,10),r.departure.slice(0,10),r.adults,r.ages.join(','),r.infants,r.currency].forEach((v,i)=>input(i).value=v);
+ $('editor').hidden=true;
+ const summary=render($('review'),q);
+ node(summary,'p',r.arrival.slice(0,10)+' – '+r.departure.slice(0,10)+' · Held until '+display(saved.expiresUtc));
+ $('checkout').hidden=false;
+ setTimeout(()=>{$('checkout').hidden=true;$('editor').hidden=false;reset();msg('Hold expired. Recheck availability.');},Math.max(0,instant(saved.expiresUtc)-Date.now()));
+}else if(prefill.get('tentative')==='1'){
  $('pendingStay').open=true;
  input(2).value=prefill.get('adults')||1;
  input(3).value=new URLSearchParams(location.hash.slice(1)).get('ages')||'';

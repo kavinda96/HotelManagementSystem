@@ -59,6 +59,6 @@ else{
 <label>Child ages with plan<input name="ages-@entry.Key" class="form-control" maxlength="40" placeholder="e.g. 4,8"/></label>
 }else{<p>Standard · adults only</p>}
 </details></div>}
-<button class="btn btn-primary mt-3">Hold for 10 minutes and review prices</button>
+<button class="btn btn-primary mt-3">Hold for @(await new HoldDesk(PropertyClock).Minutes()) minutes and review prices</button>
 </form>}
 </div>
