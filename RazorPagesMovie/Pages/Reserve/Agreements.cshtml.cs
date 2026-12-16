@@ -18,18 +18,25 @@ public sealed class AgreementsModel(RazorPagesMovieContext db):PageModel
     public record Sample(string Name,List<Night> Nights,string? Problem);
     public List<Sample> Samples {get;}=[];
     public Agreement? Selected {get;private set;}
-    [BindProperty(SupportsGet=true)] public Guid? Preview {get;set;}
-    [BindProperty(SupportsGet=true)] public DateTime? Arrival {get;set;}
-    [BindProperty(SupportsGet=true)] public DateTime? Departure {get;set;}
-    [BindProperty(SupportsGet=true)] public int Guests {get;set;}=2;
-    [BindProperty(SupportsGet=true)] public string? Ages {get;set;}
-    [BindProperty(SupportsGet=true)] public string Currency {get;set;}="USD";
+    public Guid? Preview {get;set;}
+    public DateTime? Arrival {get;set;}
+    public DateTime? Departure {get;set;}
+    public int Guests {get;set;}=2;
+    public string? Ages {get;set;}
+    public string Currency {get;set;}="USD";
     public record Evidence(int ReservationId,string Document,bool Active);
     public List<(int Stay,DeskQuote Quote,bool Active)> Bookings {get;}=[];
     [TempData] public string? Notice {get;set;}
-    public async Task<IActionResult> OnGetAsync()
+    public async Task<IActionResult> OnGetAsync(Guid? preview, DateTime? arrival, DateTime? departure,
+        int guests=2, string? ages=null, string? currency=null)
     {
         if(!db.RequiresPropertyScope || !db.CanManageProperty) return Forbid();
+        Preview=preview;
+        Arrival=arrival;
+        Departure=departure;
+        Guests=guests;
+        Ages=ages;
+        Currency=currency??"USD";
         var (t,h)=DeskPolicy.Scope(db);
         Sources=await db.ThirdPartyHandlers.ToDictionaryAsync(x=>x.Id,x=>x.CompanyName??"");
         Plans=await new PlanPricing(db).Latest().Where(x=>!x.Closed).ToDictionaryAsync(x=>x.Id,x=>x.Code);
@@ -80,7 +87,13 @@ public sealed class AgreementsModel(RazorPagesMovieContext db):PageModel
         if(!db.RequiresPropertyScope || !db.CanManageProperty) return Forbid();
         try
         {
-            Notice=ModelState.IsValid && await new TradeTerms(db).Publish(partner,plan,code,starts,ends,commission)
+            if(!ModelState.IsValid)
+            {
+                Notice="Check the submitted values for "+string.Join(", ",ModelState.Where(x=>x.Value?.Errors.Count>0)
+                    .Select(x=>x.Key))+".";
+                return RedirectToPage();
+            }
+            Notice=await new TradeTerms(db).Publish(partner,plan,code,starts,ends,commission)
                 ? "Agreement published." : "Check source, plan, unique code, dates and commission.";
         }
         catch(Exception ex) when(ReservationBookingGuard.IsConcurrencyConflict(ex)){ Notice="Agreement changed. Review again."; }
