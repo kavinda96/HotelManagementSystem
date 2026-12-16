@@ -35,3 +35,7 @@ Verify linked-resource conflicts with synthetic inventory before pilot. Keep adv
 ## Operations review
 
 [Phase 7 operations and upgrade checks](PHASE_07_OPERATIONS.md) covers the follow-up work on mixed bookings, guest registration, group holds, agreements, housekeeping and day controls. Keep the release gate open until the remaining acceptance items are cleared.
+
+## Competitive planning boundary
+
+The [delivery plan](COMPETITIVE_PHASE_PLAN.md) maps proposed extensions to existing owners. Preserve overnight inventory, linked-resource contention tests, accepted terms and exact allocations. Before offering shorter stays, prove interval conflicts across every writer. Keep postponement disabled until Finance can reconcile retained credit. These conditional features do not reopen completed gates.

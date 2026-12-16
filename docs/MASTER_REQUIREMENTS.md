@@ -61,3 +61,52 @@ Proposed obligations. Each R number owns the matching roadmap phase, feature mat
 R07D requires complete nightly allocation in the builder. Each line can have a separate published plan. Manager approval may change only an enabled commercial constraint and cannot change money, identity or physical limits.
 
 [Review gates and operator instructions](PHASE_07D_IMPLEMENTATION_PLAN.md)
+
+## Competitive enhancements
+
+[Benchmark and design constraints](COMPETITIVE_ANALYSIS.md) · [Delivery sequence](COMPETITIVE_PHASE_PLAN.md)
+
+CE IDs qualify the owning R requirement. Apply X1–X5 throughout. Covered items reference existing obligations. Extensions add only the delta in the [matrix](FEATURE_MATRIX.md#competitive-enhancements). Proposed scope is conditional on [release decisions](PRODUCT_BACKLOG.md#competitive-enhancements).
+
+| ID | Owner | Required outcome |
+|---|---|---|
+| CE-01 | R07 | Sell a bounded daytime interval through shared inventory. |
+| CE-02 | R07 | Release selected future allocations and retain the original sale and liability reference. |
+| CE-03 | R07 | Version the charge basis on eligible type plans alongside age bands. |
+| CE-04 | R07 | Reserve capacity for timed non-resident passes without creating a room night. |
+| CE-05 | R07 | Link a driver line to real bed capacity and its own meal allowance. |
+| CE-06 | R07 | Rank verified adjacency and proximity separately from guaranteed allocation. |
+| CE-07 | R07 | Quote configured duration increments through the same interval guard. |
+| CE-08 | R07 | Snapshot versioned inclusions, quantities, charge basis and tax codes. |
+| CE-09 | R19 | Coordinate open checks and pending room posts with departure. |
+| CE-10 | R08 | Carry unapplied credit on the original debtor and journal authorised transfers. |
+| CE-11 | R08 | Require scoped approval, reason and a visible allowance against the original charge. |
+| CE-12 | R08 | Version eligible bases, exemptions, tax order and rounding. |
+| CE-13 | R08 | Derive meal balances from accepted plan inclusions by beneficiary and service period. |
+| CE-14 | R08 | Render versioned non-fiscal documents from saved quotes with expiry and terms. |
+| CE-15 | R08 | Version approved layouts around protected fiscal fields. |
+| CE-16 | R08 | Reconcile income and classified expenses separately from cash movements by business date. |
+| CE-17 | R09 | Edit type and plan calendars through pricing previews and versioned publication. |
+| CE-18 | R09 | Expose role-aware arrival, booking, transfer and departure commands from one workspace. |
+| CE-19 | R09 | Extend saved property views to personal dashboard widget choices. |
+| CE-20 | R09 | Provide reviewed Sinhala and Tamil staff resources with explicit fallback. |
+| CE-21 | R09 | Reuse responsive desk and housekeeping journeys. |
+| CE-22 | R10 | Guide staff through permitted setup tasks with contextual help. |
+| CE-23 | R15 | Send a scoped expiring quote link through approved messaging. |
+| CE-24 | R15 | Queue a transactional confirmation only after committed booking. |
+| CE-25 | R15 | Schedule property-local notices from current stay events and purpose. |
+| CE-26 | R15 | Route stay-authorised requests to the existing operational queue. |
+| CE-27 | R15 | Publish approved localised information with access tiers and opening hours. |
+| CE-28 | R15 | Request feedback after departure under a distinct communication purpose. |
+| CE-29 | R19 | Queue signed device operations and deduplicate each posting at the server. |
+| CE-30 | R19 | Bind a short-lived ordering session to a validated outlet and destination. |
+| CE-31 | R19 | Take authenticated touch orders against assigned service areas. |
+| CE-32 | R19 | Resolve service destination separately from payer and validate in-house posting rights. |
+| CE-33 | R19 | Maintain versioned outlet layouts over live table states. |
+| CE-34 | R19 | Track pickup and delivery stages with minimal contact data. |
+| CE-35 | R19 | Use recipe versions, yields, substitutions and unit conversions. |
+| CE-36 | R19 | Redeem accepted allowances through the shared balance before billing extras. |
+| CE-37 | R19 | Extend station routing to bar items with modifier and allergen context. |
+| CE-38 | R19 | Preserve item lineage, discounts, service charges and taxes across check transfers. |
+| CE-39 | R19 | Queue device-specific receipts and station slips with audited copies. |
+| CE-40 | R19 | Evaluate lot dates, wastage and reorder thresholds from stock movements. |

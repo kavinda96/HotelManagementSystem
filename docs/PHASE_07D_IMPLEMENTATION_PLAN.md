@@ -71,3 +71,7 @@ D2–D7 must retain all gates in section 24 of the owner brief. D2 validates eve
 07E owns independent amendments, cancellations, extensions, group release and pickup, negotiated agreements, upgrades and guest moves. Preserve unaffected line prices and release only affected claims. 07F links guest slots to profiles with consent. 07G owns physical arrivals, departures, locks and housekeeping. Derive partial statuses from lines and prohibit partial financial operations until postings reconcile. 07H reconciles sold nights, assignments and charges. Phase 08 owns folios, company and guest routing, allocations, discounts, taxes, commissions, reversals, receivables, refunds and night audit. Reference booking, line, service date and source event. Never charge twice.
 
 Phase 09 replaces staff presentation. Phase 10 exposes policy administration. 11–15 reuse the same commands across public booking, websites, payments, distribution and guest services. 16–17 gate production and pilot. 18–20 retain commercial platform, advanced operations and analytics scope.
+
+## Competitive planning boundary
+
+The [delivery plan](COMPETITIVE_PHASE_PLAN.md) maps proposed extensions to existing owners. Preserve overnight inventory, linked-resource contention tests, accepted terms and exact allocations. Before offering shorter stays, prove interval conflicts across every writer. Keep postponement disabled until Finance can reconcile retained credit. These conditional features do not reopen completed gates.
