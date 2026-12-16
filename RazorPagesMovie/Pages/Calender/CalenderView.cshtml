@@ -1,122 +1,117 @@
-﻿@page
+@page
 @model RazorPagesMovie.Pages.Calender.CalendarViewModel
+@inject RazorPagesMovie.Data.RazorPagesMovieContext Db
 @{
     ViewData["Title"] = "Calendar";
+    string Iso(DateTime date) => date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+    var count = Model.DateRange.Count;
+    var groups = Model.Rooms.GroupBy(Model.Category).OrderBy(g => g.Key).ToList();
+    var bookings = Model.ReservationLookup.ToLookup(x => x.RoomId);
+    var holds = Model.Holds.ToLookup(x => x.RoomId);
+    var blocks = Model.Blocks.ToLookup(x => x.RoomId);
+    bool Can(string route) => RazorPagesMovie.Data.StaffPolicy.Allows(Db.Access,route);
+    string Span(DateTime start,DateTime end) =>
+        $"{Math.Max(0,(start.Date-Model.StartDate).Days)+1} / {Math.Min(count,(end.Date-Model.StartDate).Days)+1}";
 }
-<link rel="stylesheet" href="~/css/calender.css" asp-append-version="true" />
-
-<div class="card mb-2 calendar-title" id="headbox">
-    <div class="card-body text-center">
-        <h2 class="m-0 display-6 display-md-5 display-lg-4">Reservations Calendar</h2>
+<link rel="stylesheet" href="~/css/keeper-grid.css" asp-append-version="true"/>
+<link rel="stylesheet" href="~/css/calender.css" asp-append-version="true"/>
+<section id="planner" data-today="@Iso(Model.Today)" style="--days:@count">
+<header>
+    <div><small>Workspace · @Db.HotelTimeZoneId</small><h1>Reservation calendar</h1></div>
+    <button type="button" id="expand">Full screen</button>
+</header>
+<form method="get" id="dates">
+    <div class="cal-row">
+        <button type="button" data-step="-1" aria-label="Previous period">←</button>
+        <button type="button" data-step="0">Today</button>
+        <button type="button" data-step="1" aria-label="Next period">→</button>
+        <strong>@Model.StartDate.ToString("d MMM yyyy") – @Model.EndDate.ToString("d MMM yyyy")</strong>
     </div>
-</div>
-
-<form method="get" class="calendar-controls">
-    <div>
-        <label for="startDate">Start date</label>
-        <input type="date" id="startDate" name="startDate" value="@Model.StartDate.ToString("yyyy-MM-dd")" class="form-control" required />
+    <div class="cal-row">
+        <button type="button" data-span="7">7 days</button>
+        <button type="button" data-span="14">14 days</button>
+        <button type="button" data-span="month">Month</button>
+        <details><summary>Custom dates</summary><div class="cal-row">
+            <label>Start date<input type="date" name="startDate" value="@Iso(Model.StartDate)" required/></label>
+            <label>End date<input type="date" name="endDate" value="@Iso(Model.EndDate)" required/></label>
+            <button>Apply</button>
+        </div></details>
     </div>
-    <div>
-        <label for="endDate">End date</label>
-        <input type="date" id="endDate" name="endDate" value="@Model.EndDate.ToString("yyyy-MM-dd")" class="form-control" required />
-    </div>
-    <button type="submit" id="filterButton" class="btn btn-primary">Filter</button>
-    <button type="button" id="fullScreenButton" class="btn btn-secondary" aria-label="Toggle full screen">
-        <i class="fas fa-expand" aria-hidden="true"></i>
-    </button>
 </form>
-
-<div class="calendar-wrapper" tabindex="0" role="region" aria-label="Room reservations by date">
-    <table>
-        <thead>
-            <tr>
-                <th scope="col">Room</th>
-                @foreach (var date in Model.DateRange)
-                {
-                    <th scope="col">@date.ToString("dd MMM")</th>
-                }
-            </tr>
-        </thead>
-        <tbody>
-            @foreach (var room in Model.Rooms)
-            {
-                <tr>
-                    <td>@room.RoomNo</td>
-                    @foreach (var date in Model.DateRange)
-                    {
-                        // Find the reservation for this room and date
-                        var reservation = Model.ReservationLookup
-                        .FirstOrDefault(r => r.RoomId == room.Id && r.CheckInDate.Date <= date && r.CheckOutDate.Date > date);
-
-                        if (Model.Blocks.Any(b => b.RoomId == room.Id && b.Start <= date && date < b.End))
-                        {
-                            <td class="table-secondary">Blocked</td>
-                        }
-                        else if (reservation != null && Model.Products.ContainsKey(reservation.ReservationId))
-                        {
-                            <td class="reserved">
-                            @foreach (var entry in Model.ReservationLookup.Where(r => r.RoomId == room.Id && r.CheckInDate.Date <= date && r.CheckOutDate.Date > date))
-                            {
-                                <a class="d-block" href="/Billing?id=@entry.ReservationId">@Model.Products.GetValueOrDefault(entry.ReservationId, "Stay")</a>
-                            }
-                            </td>
-                        }
-                        else if (reservation == null && Model.Holds.Any(h => h.RoomId == room.Id && h.Start <= date && date < h.End))
-                        {
-                            <td class="table-warning">Held</td>
-                        }
-                        else if (reservation != null)
-                        {
-                            // Determine the background color based on third-party handler or normal reservation
-                            string colorClass = "yellow"; // Default color for normal reservations
-
-                            if (reservation.IsThirdPartyBooking)
-                            {
-                                // Assign colors based on ThirdPartyHandlerId
-                                switch (reservation.ThirdPartyHandlerId)
-                                {
-                                    case 1: colorClass = "green"; break;
-                                    case 2: colorClass = "blue"; break;
-                                    case 3: colorClass = "red"; break;
-                                    case 4: colorClass = "pink"; break;
-                                    case 5: colorClass = "purple"; break;
-                                    // Add more handlers here as needed
-                                    default: colorClass = "yellow"; break;
-                                }
-                            }
-
-                            // Create a link for the reserved date with color styling
-                            <td class="reserved @colorClass">
-                                <a href="/Billing?id=@reservation.ReservationId" aria-label="Reservation @reservation.ReservationId">#@reservation.ReservationId</a>
-                            </td>
-                        }
-                        else
-                        {
-                            <td></td>
-                        }
-                    }
-                </tr>
-            }
-        </tbody>
-    </table>
+<div class="cal-row">
+    <input type="search" id="findRoom" aria-label="Room or guest" placeholder="Room or guest"/>
+    <select id="category" aria-label="Accommodation type"><option value="">All accommodation types</option>
+        @foreach(var group in groups){<option>@group.Key</option>}
+    </select>
+    <div class="cal-key"><span class="booked">Confirmed</span><span class="inside">In-house</span><span class="away">Checked out</span><span class="held">Held</span><span class="party">Group</span><span class="down">Maintenance</span></div>
 </div>
-
-<script>
-    // Full-screen function
-    function toggleFullScreen() {
-        if (!document.fullscreenElement) {
-            // Enter full-screen mode
-            document.documentElement.requestFullscreen();
-        } else {
-            // Exit full-screen mode
-            if (document.exitFullscreen) {
-                document.exitFullscreen();
-            }
+<p>Choose an empty night to check availability for one adult in USD. Adjust details before booking.</p>
+<div class="cal-scroll" tabindex="0" role="region" aria-label="Room reservations by date">
+<table>
+<thead><tr><th scope="col">Room</th>
+@foreach(var day in Model.DateRange){
+    <th scope="col" class="@(day==Model.Today?"now":"")"><small>@(day==Model.Today?"Today":day.ToString("ddd"))</small>@day.ToString("dd MMM")</th>
+}
+</tr></thead>
+@foreach(var group in groups){
+<tbody data-type="@group.Key">
+<tr><th colspan="@(count+1)" scope="rowgroup"><span>@group.Key</span></th></tr>
+@foreach(var room in group){
+    var stays = bookings[room.Id].Where(r=>r.CheckOutDate.Date>r.CheckInDate.Date && r.CheckOutDate.Date>Model.StartDate).ToList();
+    var blocked = blocks[room.Id];
+    var held = holds[room.Id];
+    <tr data-unit="@room.RoomNo">
+    <td>@room.RoomNo</td>
+    <td class="reserved" colspan="@count">
+    <div class="lanes">
+    <div class="nights">
+    @for(var i=0;i<count;i++){
+        var day=Model.DateRange[i];
+        var busy=stays.Any(r=>r.CheckInDate.Date<=day && day<r.CheckOutDate.Date) ||
+            blocked.Any(b=>b.Start<=day && day<b.End) || held.Any(h=>h.Start<=day && day<h.End);
+        <div class="night @(day==Model.Today?"now":"")" style="grid-column:@(i+1);grid-row:1">
+        @if(!busy && day>=Model.Today && room.IsAvailable==1 && Can("/Reserve/Create")){
+            <a asp-page="/Reserve/Create" asp-route-fromAvailability="1" asp-route-room="@room.Id" asp-route-arrival="@Iso(day)" asp-route-departure="@Iso(day.AddDays(1))" asp-route-adults="1" asp-route-currency="USD" aria-label="Check room @room.RoomNo on @Iso(day)">+</a>
         }
+        </div>
     }
-
-    // Attach event listener to the Full Screen button
-    document.getElementById('fullScreenButton').addEventListener('click', function () {
-        toggleFullScreen();
-    });
-</script>
+    </div>
+    @foreach(var stay in stays){
+        var tone=stay.State switch {0=>"booked",1=>"inside",_=>"away"};
+        var status=stay.State switch {0=>"Confirmed",1=>"In-house",3=>"Finalized",_=>"Checked out"};
+        var product=Model.Products.GetValueOrDefault(stay.ReservationId);
+        var label=$"{stay.Guest} · {status} · {stay.CheckInDate:d MMM} – {stay.CheckOutDate:d MMM} · #{stay.ReservationId}";
+        <a class="stay @tone" style="grid-column:@Span(stay.CheckInDate,stay.CheckOutDate)" href="/Billing?id=@stay.ReservationId"
+           data-state="@stay.State" data-guest="@stay.Guest" data-ref="@stay.ReservationId" data-status="@status" data-product="@product"
+           data-source="@(stay.IsThirdPartyBooking?"Partner":"Direct")" data-arrive="@stay.CheckInDate.ToString("d MMM yyyy")" data-leave="@stay.CheckOutDate.ToString("d MMM yyyy")"
+           data-room="@room.RoomNo@(stay.Provisional?" (provisional)":"")" title="@label" aria-label="@label">
+            <b>@stay.Guest</b><small>@(stay.Provisional?"Provisional · ":"")@(product ?? status)</small>
+        </a>
+    }
+    @foreach(var h in held){
+        var party=Model.Groups.GetValueOrDefault(h.Token);
+        <span class="stay @(party==null?"held":"party")" style="grid-column:@Span(h.Start,h.End)">@(party==null?"Held":"Group")<small>@(party ?? Model.HeldProducts.GetValueOrDefault(h.Token))</small></span>
+    }
+    @foreach(var b in blocked){
+        <span class="stay down" style="grid-column:@Span(b.Start,b.End)">Blocked<small>Maintenance</small></span>
+    }
+    @if(room.IsAvailable!=1){<span class="stay away" style="grid-column:1/-1">Inactive</span>}
+    </div></td></tr>
+}
+</tbody>
+}
+</table></div>
+<p id="noRooms" hidden role="status">No rooms match your filters.</p>
+<div class="kg">
+<dialog aria-label="Reservation details">
+<div class="kg-bar"><strong>Reservation details</strong><button type="button" autofocus>Close ×</button></div>
+<div data-detail>
+<section class="kg-lead"><span class="kg-badge" data-key="status"></span> Reservation #<span data-key="ref"></span><h2 data-key="guest"></h2></section>
+<section class="kg-stay"><div>Check-in<strong data-key="arrive"></strong></div><div>Checkout<strong data-key="leave"></strong></div></section>
+<h3>Rooms and beds</h3><div class="kg-rooms"></div>
+<h3>Source</h3><p data-key="source"></p>
+<div class="kg-actions">
+@if(Can("/Billing/Index")){<a class="btn btn-primary" id="openStay">Open billing</a>}
+</div></div></dialog></div>
+</section>
+<script src="~/js/calendar.js" asp-append-version="true" defer></script>

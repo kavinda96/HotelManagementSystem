@@ -66,7 +66,17 @@ async function calendar(page, start, end, billingHref, expectedNights) {
   await page.goto(`/Calender/CalenderView?startDate=${start}&endDate=${end}`);
   const row = page.getByRole('row').filter({ has: page.getByRole('cell', { name: roomNumber, exact: true }) });
   await expect(row).toHaveCount(1);
-  await expect(row.locator(`td.reserved a[href="${billingHref}"]`)).toHaveCount(expectedNights);
+  const bar=row.locator(`td.reserved a[href="${billingHref}"]`);
+  await expect(bar).toHaveCount(expectedNights ? 1 : 0);
+  if(expectedNights){
+    await expect(bar).toHaveCSS('grid-column-start','1');
+    await expect(bar).toHaveCSS('grid-column-end',String(expectedNights+1));
+    await bar.click();
+    const panel=page.getByRole('dialog',{name:'Reservation details'});
+    await expect(panel.locator('.kg-rooms')).toContainText(roomNumber);
+    await panel.getByRole('button',{name:/Close/}).click();
+    await expect(panel).toBeHidden();
+  }
 }
 
 test('administrator signs in and opens User Management', async ({ page }) => {
