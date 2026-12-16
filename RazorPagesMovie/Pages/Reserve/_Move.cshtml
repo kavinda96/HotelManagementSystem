@@ -2,10 +2,11 @@
 @inject RazorPagesMovie.Data.RazorPagesMovieContext Scope
 @{ Layout = "/Pages/Shared/_Layout.cshtml"; ViewData["Title"] = "Move a reservation"; }
 <h1 class="h3">Change room · reservation @Model.Booking</h1>
-@if(Scope.CanManageProperty && Model.Locks.Count>0){
+@if(!Model.Transfer && Scope.CanManageProperty && Model.Locks.Count>0){
 <a asp-page="/Reserve/Amend" asp-route-id="@Model.Booking" asp-route-revision="@Model.Revision">Review departure change</a>
 }
 @if(Model.Transfer){
+    var codes=ViewData["TransferTypes"] as Dictionary<Guid,string>;
 <p>Transfer from today, with the original sold type and nightly charges preserved. The vacated room will need inspection.</p>
 @foreach(var source in Model.Sources){
     @foreach(var upgrade in new[]{false,true}){
@@ -19,7 +20,7 @@
             <input type="hidden" name="upgrade" value="@(upgrade?"true":"false")"/>
             <label>@(upgrade?"Complimentary upgrade":"Same-type transfer") · Room @source.Number
             <select class="form-select" name="target" required><option value="">Choose destination</option>
-            @foreach(var target in choices){<option value="@target.RoomId">@target.Number</option>}
+            @foreach(var target in choices){<option value="@target.RoomId">@target.Number · @codes?.GetValueOrDefault(target.TypeId)</option>}
             </select></label>
             <label class="my-3"><input type="checkbox" name="consent" value="true" required/> I verified the destination, guest agreement and unchanged price.</label>
             <button class="btn btn-primary">Transfer guest</button>
@@ -78,7 +79,7 @@ return;
 <a asp-page="/Reserve/Index">Return to reservations</a>
 @if(Model.Removable is {} sale){
 <details class="mt-4">
-<summary>Cancel one room and its guests</summary>
+<summary>Separate or cancel one room and its guests</summary>
 <p>Direct Standard stays only. No fee will be posted. Remaining nightly prices stay fixed. Guest numbers may change.</p>
 @foreach(var unit in Model.Sources){
     var removed=sale.Nights.Where(n=>n.RoomId==unit.RoomId).ToList();
@@ -90,8 +91,10 @@ return;
     <input name="source" type="hidden" value="@unit.RoomId"/>
     <input name="gross" type="hidden" value="@gross"/>
     <p>Room @unit.Number · Guests @string.Join(", ",removed[0].Allocation!.Guests.Select(x=>x.Slot)) · Remove @sale.Currency @gross.ToString("N2") · Remaining @sale.Currency @((sale.Nights.Sum(n=>n.Gross)-gross).ToString("N2"))</p>
-    <label><input required type="checkbox" name="confirmed" value="true"/> I verified this cancellation</label>
-    <button class="btn btn-outline-danger">Cancel room @unit.Number</button>
+    <label><input required type="checkbox" name="confirmed" value="true"/> I verified this room and its guests</label>
+    <p>Separating creates a new reservation and bill immediately with the same lead, dates and accepted prices. Review its departure separately afterward.</p>
+    <button class="btn btn-outline-primary" name="separate" value="true" onclick="return confirm('Create an independent reservation now? This cannot be undone.')">Separate room @unit.Number</button>
+    <button class="btn btn-outline-danger" onclick="return confirm('Release this room without rebooking?')">Cancel room @unit.Number</button>
     </form>
 }
 </details>}

@@ -764,6 +764,45 @@ public sealed class PropertyReservationScopeTests
                     var suggested=Assert.Single((await DeskSearch.Load(db,search)).Recommend().Choices);
                     Assert.Equal(360m,suggested.Total);
                     var manual=search with {Lines=[new(type.Id,dorm.Id,null,[1,2]),new(type.Id,null,null,[3,4])]};
+                    var hotelDay=ReservationBookingGuard.HotelToday(db);
+                    var moveQuote=await desk.Quote(new DeskRequest(hotelDay,hotelDay.AddDays(2),2,[],0,"USD",
+                        [new(type.Id,single.Id,null,[1,2])],1,type.Id));
+                    await desk.Execute(moveQuote.Id,"hold");
+                    var inHouse=(await desk.Execute(moveQuote.Id,"confirm",new Contact("Transfer test","ID123","1 Road","LK","1234567890",null))).ReservationId!.Value;
+                    var lifecycle=new ReservationLifecycle(db);
+                    var inspections=new Housekeeping(db);
+                    foreach(var unitId in new[]{single.Id,dorm.Id})
+                    {
+                        Assert.True(await inspections.Change(unitId,0,"Clean"));
+                        var inspected=(await inspections.Current()).Single(x=>x.RoomId==unitId);
+                        Assert.True(await inspections.Change(unitId,inspected.Version,"Inspected"));
+                    }
+                    Assert.Null(await lifecycle.ApplyAsync(inHouse,ReservationAction.CheckIn));
+                    var startVersion=await db.Revisions.Where(x=>x.ReservationId==inHouse).MaxAsync(x=>x.Id);
+                    var mover=new UnitTransfer(db);
+                    Assert.Null(await mover.Move(inHouse,single.Id,dorm.Id,startVersion,transfer:true));
+                    Assert.NotNull(await mover.Move(inHouse,single.Id,dorm.Id,startVersion,transfer:true));
+                    Assert.Equal("Dirty",(await inspections.Current()).Single(x=>x.RoomId==single.Id).State);
+                    var afterTransfer=await db.Revisions.SingleAsync(x=>x.ReservationId==inHouse && x.Action=="InHouseTransfer");
+                    Assert.Equal(moveQuote.Quote.Total,System.Text.Json.JsonSerializer.Deserialize<StaySnapshot>(afterTransfer.Snapshot)!.Nights.Sum(n=>n.Gross));
+                    Assert.Null(await lifecycle.ApplyAsync(inHouse,ReservationAction.CheckOut));
+                    var splitQuote=await desk.Quote(manual with {Arrival=dates.AddDays(46),Departure=dates.AddDays(48)});
+                    await desk.Execute(splitQuote.Id,"hold");
+                    var receipt=await desk.Execute(splitQuote.Id,"confirm",new Contact("Split test","ID123","1 Road","LK","1234567890",null));
+                    var parentId=receipt.ReservationId!.Value;
+                    var prior=await db.Revisions.SingleAsync(x=>x.ReservationId==parentId);
+                    var originalSale=System.Text.Json.JsonSerializer.Deserialize<StaySnapshot>(prior.Snapshot)!;
+                    var lineGross=originalSale.Nights.Where(n=>n.RoomId==single.Id).Sum(n=>n.Gross);
+                    var separation=new UnitTransfer(db);
+                    Assert.Null(await separation.ReleaseLine(parentId,single.Id,prior.Id,lineGross,true));
+                    var childId=separation.SeparatedReservation!.Value;
+                    var childSnapshot=await db.Revisions.SingleAsync(x=>x.ReservationId==childId);
+                    Assert.Equal(lineGross,System.Text.Json.JsonSerializer.Deserialize<StaySnapshot>(childSnapshot.Snapshot)!.Nights.Sum(n=>n.Gross));
+                    Assert.Null(await new ReservationLifecycle(db).ApplyAsync(parentId,ReservationAction.Cancel));
+                    var independent=new StayAmendment(db);
+                    var shorter=await independent.Review(childId,childSnapshot.Id,dates.AddDays(47));
+                    await independent.Review(childId,childSnapshot.Id,shorter.Departure,shorter.Stamp);
+                    Assert.Null(await new ReservationLifecycle(db).ApplyAsync(childId,ReservationAction.Cancel));
                     var firstQuote=await desk.Quote(manual);
                     var secondQuote=await desk.Quote(manual);
                     tickets.Add(firstQuote.Id);

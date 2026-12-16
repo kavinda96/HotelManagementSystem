@@ -16,7 +16,9 @@ public sealed class UnitTransfer(RazorPagesMovieContext db)
         stay.SelectedRoomsNos=string.Join(", ",units.Select(n=>numbers[n.RoomId]+(n.Allocation is {Exact:false}?" (provisional)":"")));
     }
 
-    public async Task<string?> ReleaseLine(int id,int source,long revision,decimal reviewedGross)
+    public int? SeparatedReservation { get; private set; }
+
+    public async Task<string?> ReleaseLine(int id,int source,long revision,decimal reviewedGross,bool separate=false)
     {
         var (tenant,hotel)=DeskPolicy.Scope(db);
         if(!db.CanManageProperty) throw new UnauthorizedAccessException();
@@ -51,15 +53,39 @@ public sealed class UnitTransfer(RazorPagesMovieContext db)
                 return "Review registrations before removing or renumbering a registered guest.";
             kept=kept.Select(n=>n with {Allocation=n.Allocation! with {
                 Guests=n.Allocation.Guests.Select(x=>x with {Slot=numbering[x.Slot]}).ToArray()}}).ToList();
-            if(await db.Database.ExecuteSqlInterpolatedAsync($"""
+            if(separate)
+            {
+                if(await db.Database.SqlQuery<int>($"""
+                    SELECT COUNT(*) AS [Value] FROM dbo.DeskClaims WHERE TenantId={tenant} AND HotelId={hotel}
+                        AND RoomId={source} AND QuoteId={line.QuoteId} AND LineId={line.LineId}
+                    """).SingleAsync()!=released.Count) return "Inventory changed. Review the stay.";
+            }
+            else if(await db.Database.ExecuteSqlInterpolatedAsync($"""
                 DELETE dbo.DeskClaims WHERE TenantId={tenant} AND HotelId={hotel} AND RoomId={source}
                     AND QuoteId={line.QuoteId} AND LineId={line.LineId}
                 """)!=released.Count) return "Inventory changed. Review the stay.";
             selected.Status=2;
             stay.GuestCount=slots.Length;
             await UpdateNumbers(stay,kept);
-            await new StayBook(db).SaveRecord(stay,"CancelLine",kept);
+            Reservations? child=null;
+            if(separate)
+            {
+                var number=await db.Room.Where(r=>r.Id==source).Select(r=>r.RoomNo).SingleAsync();
+                var guests=line.Guests.OrderBy(g=>g.Slot).Select((g,i)=>g with {Slot=i+1}).ToArray();
+                var actor=await db.ApplicationUsers.SingleAsync(x=>x.Id==db.Actor);
+                child=new Reservations {
+                    CustomerName=stay.CustomerName,NIN=stay.NIN,Address=stay.Address,Country=stay.Country,
+                    Mobile=stay.Mobile,Email=stay.Email,GuestCount=guests.Length,SelectedCurrency=stay.SelectedCurrency,
+                    CheckInDate=stay.CheckInDate,ExpectedCheckOutDate=stay.ExpectedCheckOutDate,
+                    SelectedRooms=source.ToString(),SelectedRoomsNos=number+(line.Exact?"":" (provisional)"),
+                    MasterbillId=0,UserId=actor.SecondaryUserId.ToString()
+                };
+                var accepted=released.Select(n=>n with {Allocation=line with {Guests=guests}}).ToList();
+                await SaleWriter.Save(db,child,[source],[],null,accepted);
+            }
+            await new StayBook(db).SaveRecord(stay,separate?"SeparateLine":"CancelLine",kept);
             await tx.CommitAsync();
+            SeparatedReservation=child?.Id;
             return null;
         }
         catch(PricingUnavailable ex) {return ex.Message;}

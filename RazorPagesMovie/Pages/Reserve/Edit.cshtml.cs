@@ -44,6 +44,12 @@ namespace RazorPagesMovie.Pages.Reserve
             var assigned = await _context.RoomReservationcs.Where(a => a.ResevationId == id && a.Status == 1).Select(a => a.RoomId).ToListAsync();
             var units = await _context.AccommodationUnits.Where(u => !u.Retired).ToListAsync();
             var transfer=stay.status==ReservationLifecycle.CheckedIn;
+            if(transfer)
+            {
+                if(stay.ExpectedCheckOutDate<=ReservationBookingGuard.HotelToday(_context))
+                    return BadRequest("Review the overdue departure before transferring this guest.");
+                ViewData["TransferTypes"]=await _context.AccommodationTypes.Where(t=>!t.Retired).ToDictionaryAsync(t=>t.Id,t=>t.Code);
+            }
             var available = await _reservationService.GetAvailableRooms(transfer?ReservationBookingGuard.HotelToday(_context):stay.CheckInDate,stay.ExpectedCheckOutDate);
             if(transfer)
             {
@@ -63,11 +69,17 @@ namespace RazorPagesMovie.Pages.Reserve
         }
         public record MoveOptions(int Booking, long Revision, List<AccommodationUnit> Sources, List<AccommodationUnit> Targets,Dictionary<int,bool> Locks, StaySnapshot? Removable,bool Transfer=false);
 
-        public async Task<IActionResult> OnPostReleaseLineAsync(int id,int source,long revision,decimal gross,bool confirmed)
+        public async Task<IActionResult> OnPostReleaseLineAsync(int id,int source,long revision,decimal gross,bool confirmed,bool separate=false)
         {
             if(!_context.RequiresPropertyScope || !_context.CanManageProperty) return Forbid();
             if(!confirmed || id<=0 || source<=0 || revision<=0 || gross<=0) return BadRequest();
-            var error=await new UnitTransfer(_context).ReleaseLine(id,source,revision,gross);
+            var service=new UnitTransfer(_context);
+            var error=await service.ReleaseLine(id,source,revision,gross,separate);
+            if(error==null && service.SeparatedReservation is int child)
+            {
+                var version=await _context.Revisions.Where(x=>x.ReservationId==child).MaxAsync(x=>x.Id);
+                return RedirectToPage("./Amend",new {id=child,revision=version});
+            }
             if(error!=null) return StatusCode(409,error);
             return RedirectToPage("./Index");
         }
