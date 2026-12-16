@@ -17,8 +17,9 @@ public static partial class LocalDbAudit
                 .UseSqlServer(target).Options);
             var applied = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
             var known = db.Database.GetMigrations().ToArray();
-            if (applied.Length is not (3 or 4 or 5 or 6 or 7 or 8 or 9 or 10) || !known.Take(applied.Length).SequenceEqual(applied) ||
-                known[^2] != "20261215120000_CommercialDesk" || known.Last() != "20261216090000_PropertyOperations")
+            if (applied.Length is not (3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or 11 or 12) || !known.Take(applied.Length).SequenceEqual(applied) ||
+                known[^3] != "20261215120000_CommercialDesk" || known[^2] != "20261216090000_PropertyOperations" ||
+                known.Last() != "20261216120000_BedCare")
                 throw new InvalidOperationException("Unexpected migration history.");
             var before = await Capture(target);
             await db.Database.MigrateAsync();
@@ -67,6 +68,9 @@ public static partial class LocalDbAudit
             {
                 var values = new object[reader.FieldCount];
                 reader.GetValues(values);
+                // Historical inspections predate BedId. Normalize only the new trailing NULL.
+                if(table=="UnitCare" && reader.GetName(reader.FieldCount-1)=="BedId" && values[^1] is DBNull)
+                    values=values[..^1];
                 hash.AppendData(JsonSerializer.SerializeToUtf8Bytes(values));
             }
         }

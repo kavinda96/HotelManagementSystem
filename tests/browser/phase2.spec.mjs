@@ -128,10 +128,15 @@ test('check-in, checkout, checkout replay and invoice finalization', async ({ pa
   const row = await submitReservation(page, name);
   await row.getByRole('link', { name: 'Billing' }).click();
 
+  let action, token, sid;
   await test.step('check in and check out', async () => {
     await page.locator('#checkinBtn').click();
     await page.getByRole('button', { name: 'Yes, proceed!', exact: true }).click();
     await expect(page.locator('#invoiceTable')).toContainText('Check In : Date:');
+    const form = page.locator('#checkOutForm');
+    action = await form.getAttribute('action');
+    token = await form.locator('[name="__RequestVerificationToken"]').inputValue();
+    sid = await form.locator('[name="sid"]').inputValue();
     await page.locator('#checkOutBtn').click();
     await page.getByRole('button', { name: 'Yes, proceed!', exact: true }).click();
     await expect(page.locator('#invoiceTable')).toContainText('Checkout:Charges for 1 days stay');
@@ -139,10 +144,6 @@ test('check-in, checkout, checkout replay and invoice finalization', async ({ pa
 
   const charges = page.locator('#invoiceTable tbody tr').filter({ hasText: 'Checkout:Charges for' });
   await test.step('replay checkout through the authenticated browser session', async () => {
-    const form = page.locator('#checkOutForm');
-    const action = await form.getAttribute('action');
-    const token = await form.locator('[name="__RequestVerificationToken"]').inputValue();
-    const sid = await form.locator('[name="sid"]').inputValue();
     const response = await page.request.post(action, { form: { sid, __RequestVerificationToken: token } });
     expect(response.ok()).toBeTruthy();
     await page.reload();
