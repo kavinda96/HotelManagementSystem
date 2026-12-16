@@ -24,6 +24,7 @@ namespace RazorPagesMovie.Pages.Calender
 
         public DateTime Today { get; private set; }
         public Dictionary<string,string> Names { get; } = new();
+        public HashSet<Guid> Tentative { get; } = new();
         public Dictionary<Guid,string> Groups { get; } = new();
         public Dictionary<Guid,string> HeldProducts { get; } = new();
         public string Category(Room room) => Names.GetValueOrDefault(room.RoomType ?? "", "Unclassified");
@@ -134,6 +135,13 @@ namespace RazorPagesMovie.Pages.Calender
                         WHERE b.HotelId={_context.ActiveHotelId} AND b.TenantId={_context.ActiveTenantId}
                         AND q.State='Held' AND q.HoldToken IS NOT NULL AND q.ExpiresUtc>SYSUTCDATETIME()
                         """).ToListAsync();
+                    Tentative.UnionWith(await _context.Database.SqlQuery<Guid>($"""
+                        SELECT q.HoldToken AS Value FROM dbo.DeskQuotes q JOIN dbo.TentativeEvents e
+                        ON e.TenantId=q.TenantId AND e.HotelId=q.HotelId AND e.QuoteId=q.Id
+                        WHERE q.TenantId={_context.ActiveTenantId} AND q.HotelId={_context.ActiveHotelId}
+                          AND e.ActionName='Tentative' AND q.State='Held' AND q.HoldToken IS NOT NULL
+                          AND q.ExpiresUtc>SYSUTCDATETIME()
+                        """).ToListAsync());
                     foreach (var group in groups) Groups[group.Token] = group.Label;
                 }
                 Blocks = await new LinkedInventory(_context).Blocks(StartDate, EndDate.AddDays(1)).ToListAsync();

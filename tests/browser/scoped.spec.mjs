@@ -478,6 +478,9 @@ test('compare four adults, customise, hold and confirm two rooms',async({page})=
   await page.locator('#lines fieldset').first().getByLabel('Assignment').selectOption({label:'007'});
   await page.locator('#quote').click();
   await expect(page.locator('#review')).toContainText('Exact 007');
+  await page.locator('#pendingStay summary').click();
+  await expect(page.locator('#savePending')).toBeVisible();
+  await page.locator('#pendingStay summary').click();
   await page.getByText('Hold all rooms').click();
   await expect(page.locator('#checkout')).toBeVisible();
   for(const [key,value] of Object.entries({Name:'Desk Party',Document:'TEST12',Address:'1 Road',Country:'LK',Mobile:'1234567890'}))

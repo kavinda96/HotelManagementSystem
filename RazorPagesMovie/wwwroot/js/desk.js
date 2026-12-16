@@ -75,6 +75,7 @@ function remaining(){
  $('remaining').textContent=(party().length-unique.size)+' unallocated · '+(slots.length-unique.size)+' repeated';
 }
 function reset(){
+ $('pendingStay').hidden=true;
  queueMicrotask(remaining);
  version++;ticket=null;$('linkedResults').replaceChildren();$('review').replaceChildren();$('choices').replaceChildren();msg('');
  $('party').textContent=party().join('  /  ');
@@ -209,11 +210,13 @@ $('quote').onclick=()=>{
   node(el,'p',l.name+' · '+(l.separateApprover?'Different manager required':'Manager required')+' · physical limit '+l.ceiling+' · '+x.rule+' · '+x.original+' → '+x.requested,'text-danger');
   decide(el,ticket,l.lineId,x.rule,['Requested']);
  }
+ $('pendingStay').hidden=false;
  button(el,'Hold all rooms',()=>{
   if(busy)return;
   $('editor').disabled=true;
   post('hold',{id:ticket},h=>{
    el.querySelectorAll('button').forEach(b=>b.disabled=true);
+   $('pendingStay').hidden=true;
    $('checkout').hidden=false;
    node(el,'strong','Held until '+display(h.expiresUtc));
    const heldId=ticket;
@@ -240,5 +243,25 @@ $('confirm').onclick=()=>{
   $('message').scrollIntoView();
  });
 };
+$('savePending').onclick=()=>{
+ const read=id=>$('pending'+id).value.trim();
+ const tentative={guest:read('Guest'),contactInfo:read('Contact'),reason:read('Reason'),deadline:read('Deadline')};
+ if(!ticket || Object.values(tentative).some(x=>!x)){msg('Complete the guest, contact, reason and hotel deadline.');return;}
+ $('editor').disabled=true;
+ post('tentative',{id:ticket,tentative},()=>location.assign('/Reserve/Tentative'))
+   .finally(()=>{$('editor').disabled=false;});
+};
 reset();
+if(prefill.get('tentative')==='1'){
+ $('pendingStay').open=true;
+ input(2).value=prefill.get('adults')||1;
+ input(3).value=new URLSearchParams(location.hash.slice(1)).get('ages')||'';
+ reset();
+ const units=prefill.getAll('unit').map(id=>config.units.find(u=>String(u.id)===id));
+ const plan=prefill.get('plan')||null;
+ if(units.length && units.every(Boolean) && (!plan || availablePlans().some(p=>p.id===plan))){
+  units.forEach(u=>add({type:u.type,room:u.id,plan,slots:units.length===1?party().map((_,i)=>i+1):[]}));
+  msg('Check guest assignments and review the quote to save a tentative stay.');
+ }else msg('Check room and plan eligibility, then choose a combination and review the quote.');
+}
 })();

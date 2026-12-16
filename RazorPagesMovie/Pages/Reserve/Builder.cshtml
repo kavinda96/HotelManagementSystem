@@ -54,6 +54,16 @@
 </fieldset>
 <div role="status" id="message" class="my-3 fw-bold"></div>
 <div id="review" aria-live="polite"></div>
+<details id="pendingStay" hidden class="card p-3 mb-3">
+<summary class="fw-bold">Save as tentative</summary>
+<p>Reserve the quoted rooms while waiting for a guest decision. Maximum @(await new TentativeStays(PropertyClock).Limit()) hours from creation, through arrival day at the latest. Use this before Hold all rooms.</p>
+<div class="row g-2">
+<label class="col-md-6">Guest name<input id="pendingGuest" class="form-control" maxlength="100"/></label>
+<label class="col-md-6">Phone or email<input id="pendingContact" class="form-control" maxlength="180"/></label>
+<label class="col-md-6">Reason<input id="pendingReason" class="form-control" maxlength="250"/></label>
+<label class="col-md-6">Expires · @PropertyClock.HotelTimeZoneId<input type="datetime-local" id="pendingDeadline" class="form-control"/></label>
+</div><button class="btn btn-primary mt-3" id="savePending" type="button">Save tentative reservation</button>
+</details>
 <div id="checkout" hidden class="card p-3 mb-3">
 <h2 class="h5">Lead guest</h2><div class="row g-2">
 <label class="col-md-4">Name<input class="form-control" id="leadName"/></label>

@@ -45,3 +45,5 @@
 #planner[data-clock] th.now::after {
     content:attr(data-clock); display:block; font-size:.75rem; color:#a93812;
 }
+
+#planner .tentative { --ink:#963c08; --fill:#ffdfc4; }

@@ -32,7 +32,7 @@ public class BuilderModel(RazorPagesMovieContext db):PageModel
             manager=db.CanManageProperty
         });
     }
-    public record Command(DeskRequest? Request,Guid Id,Contact? Contact,Guid Line,string? Rule,string? Decision,string? Reason,string? Cursor=null);
+    public record Command(DeskRequest? Request,Guid Id,Contact? Contact,Guid Line,string? Rule,string? Decision,string? Reason,string? Cursor=null,TentativeInput? Tentative=null);
     public async Task<IActionResult> OnPostAsync(string operation,string payload)
     {
         var desk=new DeskBooking(db);
@@ -77,6 +77,7 @@ public class BuilderModel(RazorPagesMovieContext db):PageModel
                 "recommend" => (await DeskSearch.Load(db,c.Request??throw new JsonException())).Recommend(budget,limit,cursor:c.Cursor),
                 "quote" => await desk.Quote(c.Request??throw new JsonException()),
                 "history" => await desk.Audit(c.Id==Guid.Empty?null:c.Id),
+                "tentative" => await desk.Execute(c.Id,operation,tentative:c.Tentative),
                 _ => await desk.Execute(c.Id,operation,c.Contact)
             };
             return new JsonResult(result);

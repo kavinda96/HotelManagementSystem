@@ -1,0 +1,65 @@
+@page
+@model RazorPagesMovie.Pages.Reserve.TentativeModel
+@using RazorPagesMovie.Services
+@inject RazorPagesMovie.Data.RazorPagesMovieContext Db
+@{
+    ViewData["Title"]="Tentative reservations";
+    string Local(DateTime instant)=>HotelClock.Display(instant,Db.HotelTimeZoneId);
+}
+<link rel="stylesheet" href="~/css/operations.css" asp-append-version="true"/>
+<section class="ops">
+<header class="op-head"><div><span>Reservations</span><h1>Tentative reservations</h1></div>
+<a class="btn btn-primary" asp-page="Builder">New tentative stay</a></header>
+@if(Model.Notice!=null){<p role="status" class="alert alert-info">@Model.Notice</p>}
+<p>Your active holds and 30 most recent closed requests. Rooms reopen automatically at expiry. Times use @Db.HotelTimeZoneId.</p>
+<p>Maximum @Model.Limit hours from creation, through arrival day at the latest. Prices and availability are checked again at confirmation.</p>
+@if(Db.CanManageProperty){
+<details class="mb-3"><summary>Manage maximum duration</summary>
+<form method="post" class="d-flex gap-2 align-items-end">
+<label>Hours<input class="form-control" type="number" name="hours" min="1" max="720" value="@Model.Limit" required/></label>
+<button class="btn btn-outline-primary" name="action" value="limit">Save limit</button></form></details>
+}
+@if(Model.Items.Count==0){<p>No tentative stays yet. Review a quote in the builder and select Save as tentative.</p>}
+@foreach(var item in Model.Items){
+    var quote=System.Text.Json.JsonSerializer.Deserialize<DeskQuote>(item.Document)!;
+    var request=quote.Request;
+    var active=item.State=="Held";
+    <article class="op-panel mb-3">
+        <div class="d-flex flex-wrap justify-content-between">
+        <h2>@item.Guest · @(active?"Tentative":item.State)</h2>
+        <strong>@request.Currency @quote.Total.ToString("N2")</strong></div>
+        <p>@request.Arrival.ToString("d MMM yyyy") – @request.Departure.ToString("d MMM yyyy") · @item.ContactInfo</p>
+        @foreach(var line in quote.Lines){
+            <div>@line.Name · @line.Number @(line.Input.Room.HasValue?"":"(provisional)") · @line.Total.ToString("N2")</div>
+        }
+        <p>@item.Reason</p>
+        <strong>Deadline · @Local(item.DeadlineUtc)</strong>
+        @if(item.ReservationId.HasValue){<p>Reservation #@item.ReservationId</p>}
+        @if(active){
+        <details class="mt-3"><summary>Confirm reservation</summary>
+        <form method="post" class="row g-2">
+        <input type="hidden" name="id" value="@item.QuoteId"/>
+        <label class="col-md-4">Name<input class="form-control" name="name" required value="@item.Guest"/></label>
+        <label class="col-md-4">Document<input class="form-control" name="document" required/></label>
+        <label class="col-md-4">Country<input class="form-control" name="country" required/></label>
+        <label class="col-md-4">Address<input class="form-control" name="address" required/></label>
+        <label class="col-md-4">Mobile<input class="form-control" name="mobile" required value="@(item.ContactInfo.Contains('@')?"":item.ContactInfo)"/></label>
+        <label class="col-md-4">Email<input class="form-control" name="email" type="email" value="@(item.ContactInfo.Contains('@')?item.ContactInfo:"")"/></label>
+        <div><button name="action" value="confirm" class="btn btn-primary">Confirm booking</button></div></form></details>
+        <details class="mt-2"><summary>Change deadline or release</summary>
+        <form method="post" class="my-2"><input type="hidden" name="id" value="@item.QuoteId"/>
+        <label>New hotel deadline<input class="form-control" type="datetime-local" name="deadline" required/></label>
+        <button class="btn btn-outline-primary" name="action" value="extend">Extend hold</button></form>
+        <form method="post"><input type="hidden" name="id" value="@item.QuoteId"/>
+        <label><input type="checkbox" required/> Release all rooms</label>
+        <button class="btn btn-outline-danger" name="action" value="release">Release hold</button></form></details>
+        }
+        <details class="mt-2"><summary>History</summary>
+        @foreach(var change in Model.Changes.Where(x=>x.QuoteId==item.QuoteId)){
+            <p>@Local(change.RecordedUtc) · @change.ActionName · deadline @Local(change.DeadlineUtc)</p>
+        }
+        @if(item.State=="Expired"){<p>Expired automatically at @Local(item.DeadlineUtc)</p>}
+        </details>
+    </article>
+}
+</section>

@@ -55,6 +55,10 @@
         <div id="availableRooms" aria-live="polite">
             <p class="op-hint">Choose your dates and check availability to see rooms and stay prices.</p>
         </div>
+        @if(DeskDb.RequiresPropertyScope){
+            <button type="button" class="btn btn-outline-primary" id="tentativeQuick">Hold reservation · review as tentative</button>
+            <small>Direct room bookings only. Select rooms before placing a temporary hold. Review guest allocation and pricing in the builder.</small>
+        }
     </section>
     <section class="op-panel">
         <h2>Booking source</h2>
@@ -178,6 +182,20 @@
             checkAvailability(params.get('linked'),fromSearch && params.get('room'));
         });
         let availabilityRequest;
+        document.getElementById('tentativeQuick')?.addEventListener('click',()=>{
+            const read=id=>document.getElementById(id)?.value||'';
+            const rooms=[...document.querySelectorAll('#availableRooms [name="SelectedRoomIds"]:checked')];
+            if(!rooms.length || document.querySelector('[name="linkedOffer"]:checked,[name="Reservations.IsThirdPartyBooking"]:checked')){
+                alert('Select direct private rooms for a tentative booking. Use the builder for partner bookings.');return;
+            }
+            const ages=read('ages').trim();
+            const adults=Number(read('Reservations_GuestCount'))-(ages?ages.split(',').length:0);
+            if(adults<1){alert('Check the guest count and child ages.');return;}
+            const args=new URLSearchParams({tentative:1,fromAvailability:1,arrival:read('checkInDate').slice(0,10),
+                departure:read('checkOutDate').slice(0,10),currency:read('Reservations_SelectedCurrency'),adults,plan:read('planId')});
+            rooms.forEach(r=>args.append('unit',r.value));
+            location.assign('/Reserve/Builder?'+args+'#'+new URLSearchParams({ages}));
+        });
         function checkAvailability(linked, requestedRoom) {
             availabilityRequest?.abort();
             var checkInDate = document.getElementById('checkInDate').value;

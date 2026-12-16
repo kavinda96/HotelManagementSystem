@@ -46,7 +46,7 @@
     <select id="category" aria-label="Accommodation type"><option value="">All accommodation types</option>
         @foreach(var group in groups){<option>@group.Key</option>}
     </select>
-    <div class="cal-key"><span class="booked">Confirmed</span><span class="inside">In-house</span><span class="away">Checked out</span><span class="held">Held</span><span class="party">Group</span><span class="down">Maintenance</span></div>
+    <div class="cal-key"><span class="booked">Confirmed</span><span class="inside">In-house</span><span class="away">Checked out</span><span class="held">Held</span><span class="tentative">Tentative</span><span class="party">Group</span><span class="down">Maintenance</span></div>
 </div>
 <p>Bars run from arrival afternoon to checkout morning. Choose an empty night to check availability for one adult in USD. Adjust details before booking.</p>
 <div class="cal-scroll" tabindex="0" role="region" aria-label="Room reservations by date">
@@ -95,7 +95,11 @@
     }
     @foreach(var h in held){
         var party=Model.Groups.GetValueOrDefault(h.Token);
+        @if(Model.Tentative.Contains(h.Token)){
+            <span class="stay tentative" style="grid-column:@Span(h.Start,h.End)" title="Expires @RazorPagesMovie.Services.HotelClock.Display(h.ExpiresUtc,Db.HotelTimeZoneId)">Tentative</span>
+        }else{
         <span class="stay @(party==null?"held":"party")" style="grid-column:@Span(h.Start,h.End)">@(party==null?"Held":"Group")<small>@(party ?? Model.HeldProducts.GetValueOrDefault(h.Token))</small></span>
+        }
     }
     @foreach(var b in blocked){
         <span class="stay down" style="grid-column:@Span(b.Start,b.End,false)">Blocked<small>Maintenance</small></span>

@@ -767,6 +767,16 @@ public sealed class PropertyReservationScopeTests
                     var hotelDay=ReservationBookingGuard.HotelToday(db);
                     var moveQuote=await desk.Quote(new DeskRequest(hotelDay,hotelDay.AddDays(2),2,[],0,"USD",
                         [new(type.Id,single.Id,null,[1,2])],1,type.Id));
+                    var pendingService=new TentativeStays(db);
+                    var localNow=ReservationBookingGuard.HotelLocalTime(DateTime.UtcNow,db.HotelTimeZoneId);
+                    var trial=await desk.Quote(manual);
+                    await Assert.ThrowsAsync<PricingUnavailable>(()=>desk.Execute(trial.Id,"tentative",
+                        tentative:new("Trial","123456789","Phone",localNow.AddDays(3))));
+                    await desk.Execute(trial.Id,"tentative",tentative:new("Trial","123456789","Phone",localNow.AddMinutes(15)));
+                    await desk.Execute(trial.Id,"extend",extendTo:localNow.AddMinutes(30));
+                    Assert.Equal(2,await pendingService.History().CountAsync(x=>x.QuoteId==trial.Id));
+                    await desk.Execute(trial.Id,"release");
+                    Assert.Equal("Released",(await pendingService.Mine().SingleAsync(x=>x.QuoteId==trial.Id)).State);
                     await desk.Execute(moveQuote.Id,"hold");
                     var inHouse=(await desk.Execute(moveQuote.Id,"confirm",new Contact("Transfer test","ID123","1 Road","LK","1234567890",null))).ReservationId!.Value;
                     var lifecycle=new ReservationLifecycle(db);
