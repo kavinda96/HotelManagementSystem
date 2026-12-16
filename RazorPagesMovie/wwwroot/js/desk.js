@@ -211,6 +211,16 @@ $('quote').onclick=()=>{
   decide(el,ticket,l.lineId,x.rule,['Requested']);
  }
  $('pendingStay').hidden=false;
+ const deadline=$('pendingDeadline'), windowData=r.window;
+ deadline.value=windowData?.suggested||'';
+ deadline.min=windowData?.earliest||'';
+ deadline.max=windowData?.latest||'';
+ deadline.disabled=$('savePending').disabled=$('useSuggestion').disabled=$('useLimit').disabled=!windowData;
+ $('expiryHint').textContent=windowData
+  ? 'Suggested hold based on arrival · '+windowData.hours+' h, capped at '+windowData.latest.replace('T',' ')+' hotel time. You can edit the expiry.'
+  : 'No valid expiry remains today. Use immediate confirmation instead.';
+ $('useSuggestion').onclick=()=>deadline.value=windowData.suggested;
+ $('useLimit').onclick=()=>deadline.value=windowData.latest;
  button(el,'Hold all rooms',()=>{
   if(busy)return;
   $('editor').disabled=true;
@@ -244,6 +254,7 @@ $('confirm').onclick=()=>{
  });
 };
 $('savePending').onclick=()=>{
+ if(!$('pendingDeadline').reportValidity())return;
  const read=id=>$('pending'+id).value.trim();
  const tentative={guest:read('Guest'),contactInfo:read('Contact'),reason:read('Reason'),deadline:read('Deadline')};
  if(!ticket || Object.values(tentative).some(x=>!x)){msg('Complete the guest, contact, reason and hotel deadline.');return;}

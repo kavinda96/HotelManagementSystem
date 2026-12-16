@@ -72,10 +72,16 @@ public class BuilderModel(RazorPagesMovieContext db):PageModel
             var config=HttpContext.RequestServices.GetRequiredService<IConfiguration>();
             var budget=Math.Clamp(config.GetValue("DeskSearch:Milliseconds",2500),100,3000);
             var limit=Math.Clamp(config.GetValue("DeskSearch:Nodes",10000),100,50000);
+            if(operation=="quote")
+            {
+                var ticket=await desk.Quote(c.Request??throw new JsonException());
+                var window=ExpiryWindow.For(DateTime.UtcNow,ticket.Quote.Request.Arrival,db.HotelTimeZoneId,
+                    await new TentativeStays(db).Limit());
+                return new JsonResult(new {ticket.Id,ticket.ExpiresUtc,ticket.Quote,window});
+            }
             object result=operation switch {
                 "distribute" => (await DeskSearch.Load(db,c.Request??throw new JsonException())).Recommend(budget,limit,distribute:true),
                 "recommend" => (await DeskSearch.Load(db,c.Request??throw new JsonException())).Recommend(budget,limit,cursor:c.Cursor),
-                "quote" => await desk.Quote(c.Request??throw new JsonException()),
                 "history" => await desk.Audit(c.Id==Guid.Empty?null:c.Id),
                 "tentative" => await desk.Execute(c.Id,operation,tentative:c.Tentative),
                 _ => await desk.Execute(c.Id,operation,c.Contact)

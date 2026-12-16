@@ -61,7 +61,10 @@
 <label class="col-md-6">Guest name<input id="pendingGuest" class="form-control" maxlength="100"/></label>
 <label class="col-md-6">Phone or email<input id="pendingContact" class="form-control" maxlength="180"/></label>
 <label class="col-md-6">Reason<input id="pendingReason" class="form-control" maxlength="250"/></label>
-<label class="col-md-6">Expires · @PropertyClock.HotelTimeZoneId<input type="datetime-local" id="pendingDeadline" class="form-control"/></label>
+<label class="col-md-6">Expires · @PropertyClock.HotelTimeZoneId<input type="datetime-local" id="pendingDeadline" class="form-control" aria-describedby="expiryHint"/></label>
+<div class="col-12"><small id="expiryHint"></small>
+<button type="button" class="btn btn-sm btn-outline-secondary" id="useSuggestion">Use suggested time</button>
+<button type="button" class="btn btn-sm btn-outline-secondary" id="useLimit">Use latest time</button></div>
 </div><button class="btn btn-primary mt-3" id="savePending" type="button">Save tentative reservation</button>
 </details>
 <div id="checkout" hidden class="card p-3 mb-3">

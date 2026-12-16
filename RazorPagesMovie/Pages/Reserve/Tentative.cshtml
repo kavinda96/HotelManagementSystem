@@ -47,9 +47,12 @@
         <label class="col-md-4">Email<input class="form-control" name="email" type="email" value="@(item.ContactInfo.Contains('@')?item.ContactInfo:"")"/></label>
         <div><button name="action" value="confirm" class="btn btn-primary">Confirm booking</button></div></form></details>
         <details class="mt-2"><summary>Change deadline or release</summary>
+        @if(ExpiryWindow.For(DateTime.UtcNow,request.Arrival,Db.HotelTimeZoneId,Model.Limit,item.RecordedUtc,item.DeadlineUtc) is { } window){
         <form method="post" class="my-2"><input type="hidden" name="id" value="@item.QuoteId"/>
-        <label>New hotel deadline<input class="form-control" type="datetime-local" name="deadline" required/></label>
-        <button class="btn btn-outline-primary" name="action" value="extend">Extend hold</button></form>
+        <label>New hotel deadline<input class="form-control" type="datetime-local" name="deadline" min="@window.Earliest" max="@window.Latest" value="@window.Suggested" required/></label>
+        <button class="btn btn-outline-primary" name="action" value="extend">Extend hold</button>
+        <p>Latest permitted expiry · @window.Latest.Replace("T"," ") hotel time</p></form>
+        }else{<p>No further extension is available under the current limit.</p>}
         <form method="post"><input type="hidden" name="id" value="@item.QuoteId"/>
         <label><input type="checkbox" required/> Release all rooms</label>
         <button class="btn btn-outline-danger" name="action" value="release">Release hold</button></form></details>

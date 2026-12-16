@@ -483,7 +483,9 @@ test('tentative rooms remain protected until release',async({page})=>{
   await page.locator('#pendingGuest').fill('Tentative guest');
   await page.locator('#pendingContact').fill('1234567890');
   await page.locator('#pendingReason').fill('Waiting for call');
-  await page.locator('#pendingDeadline').fill(cutoff(3));
+  const expiry=page.locator('#pendingDeadline');
+  await expect(expiry).toHaveValue(await expiry.getAttribute('max'));
+  await expiry.fill(cutoff(3));
   await page.locator('#savePending').click();
   await expect(page.locator('main article').first()).toContainText('Tentative guest');
   await expect(page.locator('main article').first()).toContainText(/USD 1,?050\.00/);

@@ -8,6 +8,41 @@ public record TentativeSummary(Guid QuoteId,string Guest,string ContactInfo,stri
     DateTime DeadlineUtc,string State,string Document,int? ReservationId);
 public record TentativeChange(Guid QuoteId,string ActionName,DateTime RecordedUtc,DateTime DeadlineUtc);
 
+public sealed record ExpiryWindow(string Earliest,string Suggested,string Latest,int Hours)
+{
+    // HTML datetime-local uses whole minutes in the hotel's wall clock.
+    public static ExpiryWindow? For(DateTime nowUtc,DateTime arrival,string zoneId,int limit,
+        DateTime? createdUtc=null,DateTime? currentUtc=null)
+    {
+        var zone=HotelClock.Zone(zoneId);
+        DateTime Local(DateTime utc)=>TimeZoneInfo.ConvertTimeFromUtc(utc,zone);
+        var now=DateTime.SpecifyKind(nowUtc,DateTimeKind.Utc);
+        var lead=(arrival.Date-Local(now).Date).Days;
+        if(lead<0) return null;
+        var hours=lead switch { 0=>1, 1=>6, <7=>24, _=>48 };
+        var baseline=currentUtc.HasValue && currentUtc.Value>now
+            ? DateTime.SpecifyKind(currentUtc.Value,DateTimeKind.Utc) : now;
+        var cap=DateTime.SpecifyKind(createdUtc??now,DateTimeKind.Utc).AddHours(limit);
+        DateTime Floor(DateTime instant)=>instant.AddTicks(-(instant.Ticks%TimeSpan.TicksPerMinute));
+        var first=Floor(baseline).AddMinutes(1);
+        var last=Floor(cap);
+        if(Local(last).Date>arrival.Date)
+        {
+            var wall=DateTime.SpecifyKind(arrival.Date.AddDays(1).AddMinutes(-1),DateTimeKind.Unspecified);
+            while(zone.IsInvalidTime(wall)||zone.IsAmbiguousTime(wall)) wall=wall.AddMinutes(-1);
+            last=TimeZoneInfo.ConvertTimeToUtc(wall,zone);
+        }
+        while(first<=last && zone.IsAmbiguousTime(Local(first))) first=first.AddMinutes(1);
+        while(last>=first && zone.IsAmbiguousTime(Local(last))) last=last.AddMinutes(-1);
+        if(first>last) return null;
+        var target=Floor(baseline.AddHours(hours));
+        if(target>last) target=last;
+        while(target<last && zone.IsAmbiguousTime(Local(target))) target=target.AddMinutes(1);
+        string Format(DateTime instant)=>Local(instant).ToString("yyyy-MM-dd'T'HH:mm",System.Globalization.CultureInfo.InvariantCulture);
+        return new(Format(first),Format(target),Format(last),hours);
+    }
+}
+
 public sealed class TentativeStays(RazorPagesMovieContext db)
 {
     public async Task<int> Limit()
