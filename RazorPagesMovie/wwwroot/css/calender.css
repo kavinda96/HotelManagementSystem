@@ -20,7 +20,7 @@
 .cal-scroll tbody th { background:#edf4f7; color:#356077; font-size:.82rem; }
 .cal-scroll tbody th span { position:sticky; left:0; display:inline-block; padding:.45rem .7rem; }
 .lanes,.nights { display:grid; grid-template-columns:repeat(var(--days),minmax(0,1fr)); grid-auto-flow:row dense; }
-.lanes { position:relative; min-height:3.7rem; }
+.lanes { grid-template-columns:repeat(calc(2 * var(--days)),minmax(0,1fr)); position:relative; min-height:3.7rem; }
 .nights { position:absolute; inset:0; }
 .night { border-right:1px solid var(--edge); }
 .night a { display:grid; place-items:center; height:100%; color:transparent; text-decoration:none; font-size:1.3rem; }
@@ -32,6 +32,16 @@
 #planner .held { --ink:#854e06; --fill:#fff2cd; }
 #planner .party { --ink:#6637a1; --fill:#f1eaff; }
 #planner .down { --ink:#a72d41; --fill:#ffe7ea; }
-.cal-scroll .stay { position:relative; margin:.25rem .16rem; border-radius:.45rem; border-left:3px solid var(--ink); background:var(--fill); color:var(--ink); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; padding:.35rem .5rem; font-size:.83rem; text-decoration:none; }
+.cal-scroll .stay { position:relative; margin:.25rem .16rem; border-radius:.7rem; border-left:3px solid var(--ink); background:var(--fill); color:var(--ink); overflow:hidden; white-space:nowrap; text-overflow:ellipsis; padding:.35rem .5rem; font-size:.83rem; text-decoration:none; }
 .cal-scroll a.stay:hover,.cal-scroll a.stay:focus-visible { outline:2px solid var(--ink); }
 @media(max-width:640px){ #planner { --room:4.6rem; } #planner .cal-key { margin:0; } }
+
+.night.turnover a { margin-left:50%; }
+.night.now { position:relative; }
+#planner[data-clock] .night.now::after {
+    content:""; position:absolute; inset-block:0; left:var(--hotel-time);
+    border-left:2px solid #cf4a22; z-index:1; pointer-events:none;
+}
+#planner[data-clock] th.now::after {
+    content:attr(data-clock); display:block; font-size:.75rem; color:#a93812;
+}

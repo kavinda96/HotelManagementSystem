@@ -10,12 +10,15 @@
     var holds = Model.Holds.ToLookup(x => x.RoomId);
     var blocks = Model.Blocks.ToLookup(x => x.RoomId);
     bool Can(string route) => RazorPagesMovie.Data.StaffPolicy.Allows(Db.Access,route);
-    string Span(DateTime start,DateTime end) =>
-        $"{Math.Max(0,(start.Date-Model.StartDate).Days)+1} / {Math.Min(count,(end.Date-Model.StartDate).Days)+1}";
+    // Two tracks per day. The midpoint is a visual handover marker only.
+    int Boundary(DateTime date, bool overnight) =>
+        1 + Math.Clamp(2 * (date.Date - Model.StartDate).Days + (overnight ? 1 : 0), 0, 2 * count);
+    string Span(DateTime start, DateTime end, bool overnight = true) =>
+        $"{Boundary(start, overnight)} / {Boundary(end, overnight)}";
 }
 <link rel="stylesheet" href="~/css/keeper-grid.css" asp-append-version="true"/>
 <link rel="stylesheet" href="~/css/calender.css" asp-append-version="true"/>
-<section id="planner" data-today="@Iso(Model.Today)" style="--days:@count">
+<section id="planner" data-zone="@Db.HotelTimeZoneId" data-today="@Iso(Model.Today)" style="--days:@count">
 <header>
     <div><small>Workspace · @Db.HotelTimeZoneId</small><h1>Reservation calendar</h1></div>
     <button type="button" id="expand">Full screen</button>
@@ -45,7 +48,7 @@
     </select>
     <div class="cal-key"><span class="booked">Confirmed</span><span class="inside">In-house</span><span class="away">Checked out</span><span class="held">Held</span><span class="party">Group</span><span class="down">Maintenance</span></div>
 </div>
-<p>Choose an empty night to check availability for one adult in USD. Adjust details before booking.</p>
+<p>Bars run from arrival afternoon to checkout morning. Choose an empty night to check availability for one adult in USD. Adjust details before booking.</p>
 <div class="cal-scroll" tabindex="0" role="region" aria-label="Room reservations by date">
 <table>
 <thead><tr><th scope="col">Room</th>
@@ -57,9 +60,9 @@
 <tbody data-type="@group.Key">
 <tr><th colspan="@(count+1)" scope="rowgroup"><span>@group.Key</span></th></tr>
 @foreach(var room in group){
-    var stays = bookings[room.Id].Where(r=>r.CheckOutDate.Date>r.CheckInDate.Date && r.CheckOutDate.Date>Model.StartDate).ToList();
+    var stays = bookings[room.Id].Where(r=>r.CheckOutDate.Date>r.CheckInDate.Date && r.CheckOutDate.Date>=Model.StartDate).ToList();
     var blocked = blocks[room.Id];
-    var held = holds[room.Id];
+    var held = holds[room.Id].Where(h=>h.End.Date>=Model.StartDate).ToList();
     <tr data-unit="@room.RoomNo">
     <td>@room.RoomNo</td>
     <td class="reserved" colspan="@count">
@@ -69,7 +72,7 @@
         var day=Model.DateRange[i];
         var busy=stays.Any(r=>r.CheckInDate.Date<=day && day<r.CheckOutDate.Date) ||
             blocked.Any(b=>b.Start<=day && day<b.End) || held.Any(h=>h.Start<=day && day<h.End);
-        <div class="night @(day==Model.Today?"now":"")" style="grid-column:@(i+1);grid-row:1">
+        <div class="night @(stays.Any(r=>r.CheckOutDate.Date==day) || held.Any(h=>h.End.Date==day) ? "turnover" : "") @(day==Model.Today?"now":"")" style="grid-column:@(i+1);grid-row:1">
         @if(!busy && day>=Model.Today && room.IsAvailable==1 && Can("/Reserve/Create")){
             <a asp-page="/Reserve/Create" asp-route-fromAvailability="1" asp-route-room="@room.Id" asp-route-arrival="@Iso(day)" asp-route-departure="@Iso(day.AddDays(1))" asp-route-adults="1" asp-route-currency="USD" aria-label="Check room @room.RoomNo on @Iso(day)">+</a>
         }
@@ -80,12 +83,14 @@
         var tone=stay.State switch {0=>"booked",1=>"inside",_=>"away"};
         var status=stay.State switch {0=>"Confirmed",1=>"In-house",3=>"Finalized",_=>"Checked out"};
         var product=Model.Products.GetValueOrDefault(stay.ReservationId);
-        var label=$"{stay.Guest} · {status} · {stay.CheckInDate:d MMM} – {stay.CheckOutDate:d MMM} · #{stay.ReservationId}";
+        var nights=(stay.CheckOutDate.Date-stay.CheckInDate.Date).Days;
+        var duration=nights==1 ? "1 night" : $"{nights} nights";
+        var label=$"{stay.Guest} · {duration} · {status} · {stay.CheckInDate:d MMM} – {stay.CheckOutDate:d MMM} · #{stay.ReservationId}";
         <a class="stay @tone" style="grid-column:@Span(stay.CheckInDate,stay.CheckOutDate)" href="/Billing?id=@stay.ReservationId"
-           data-state="@stay.State" data-guest="@stay.Guest" data-ref="@stay.ReservationId" data-status="@status" data-product="@product"
+           data-duration="@duration" data-state="@stay.State" data-guest="@stay.Guest" data-ref="@stay.ReservationId" data-status="@status" data-product="@product"
            data-source="@(stay.IsThirdPartyBooking?"Partner":"Direct")" data-arrive="@stay.CheckInDate.ToString("d MMM yyyy")" data-leave="@stay.CheckOutDate.ToString("d MMM yyyy")"
            data-room="@room.RoomNo@(stay.Provisional?" (provisional)":"")" title="@label" aria-label="@label">
-            <b>@stay.Guest</b><small>@(stay.Provisional?"Provisional · ":"")@(product ?? status)</small>
+            <b>@stay.Guest</b><small>@duration · @(stay.Provisional?"Provisional · ":"")@(product ?? status)</small>
         </a>
     }
     @foreach(var h in held){
@@ -93,7 +98,7 @@
         <span class="stay @(party==null?"held":"party")" style="grid-column:@Span(h.Start,h.End)">@(party==null?"Held":"Group")<small>@(party ?? Model.HeldProducts.GetValueOrDefault(h.Token))</small></span>
     }
     @foreach(var b in blocked){
-        <span class="stay down" style="grid-column:@Span(b.Start,b.End)">Blocked<small>Maintenance</small></span>
+        <span class="stay down" style="grid-column:@Span(b.Start,b.End,false)">Blocked<small>Maintenance</small></span>
     }
     @if(room.IsAvailable!=1){<span class="stay away" style="grid-column:1/-1">Inactive</span>}
     </div></td></tr>
@@ -106,7 +111,7 @@
 <dialog aria-label="Reservation details">
 <div class="kg-bar"><strong>Reservation details</strong><button type="button" autofocus>Close ×</button></div>
 <div data-detail>
-<section class="kg-lead"><span class="kg-badge" data-key="status"></span> Reservation #<span data-key="ref"></span><h2 data-key="guest"></h2></section>
+<section class="kg-lead"><span class="kg-badge" data-key="status"></span> Reservation #<span data-key="ref"></span><h2 data-key="guest"></h2><span data-key="duration"></span></section>
 <section class="kg-stay"><div>Check-in<strong data-key="arrive"></strong></div><div>Checkout<strong data-key="leave"></strong></div></section>
 <h3>Rooms and beds</h3><div class="kg-rooms"></div>
 <h3>Source</h3><p data-key="source"></p>

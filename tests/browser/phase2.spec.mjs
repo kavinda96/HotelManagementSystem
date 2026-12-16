@@ -69,8 +69,9 @@ async function calendar(page, start, end, billingHref, expectedNights) {
   const bar=row.locator(`td.reserved a[href="${billingHref}"]`);
   await expect(bar).toHaveCount(expectedNights ? 1 : 0);
   if(expectedNights){
-    await expect(bar).toHaveCSS('grid-column-start','1');
-    await expect(bar).toHaveCSS('grid-column-end',String(expectedNights+1));
+    await expect(bar).toHaveCSS('grid-column-start','2');
+    await expect(bar).toHaveCSS('grid-column-end',String(2*expectedNights+2));
+    await expect(bar).toContainText(expectedNights+' nights');
     await bar.click();
     const panel=page.getByRole('dialog',{name:'Reservation details'});
     await expect(panel.locator('.kg-rooms')).toContainText(roomNumber);
@@ -115,6 +116,11 @@ test('booking rejects a stale room selection, then cancellation releases the roo
     await availability(page, start, end, false);
     await availability(page, end, hotelDate(10), true);
     await calendar(page, start, end, billingHref, 2);
+    await page.goto(`/Calender/CalenderView?startDate=${end}&endDate=${end}`);
+    const departure=page.locator(`a.stay[href="${billingHref}"]`).first();
+    await expect(departure).toHaveCSS('grid-column-start','1');
+    await expect(departure).toHaveCSS('grid-column-end','2');
+    await expect(departure.locator('xpath=ancestor::div[contains(@class,"lanes")]').locator('.night a')).toBeVisible();
   });
 
   await test.step('cancel and verify the booking disappears and availability returns', async () => {

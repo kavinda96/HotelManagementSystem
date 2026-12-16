@@ -79,7 +79,9 @@ namespace RazorPagesMovie.Pages.Calender
             DateRange = Enumerable.Range(0, (EndDate - StartDate).Days + 1)
                 .Select(i => StartDate.AddDays(i)).ToList();
 
-            Holds = await new RoomHolds(_context).Active(StartDate, EndDate.AddDays(1)).ToListAsync();
+            // Include the departure half of a hold ending on the first visible day.
+            var previous = StartDate == DateTime.MinValue ? StartDate : StartDate.AddDays(-1);
+            Holds = await new RoomHolds(_context).Active(previous, EndDate.AddDays(1)).ToListAsync();
             Rooms = await _context.Room.AsNoTracking().OrderBy(r => r.RoomNo).ToListAsync();
             foreach (var pair in await RoomTypeNames.Load(_context))
                 Names[pair.Key] = pair.Value;
@@ -89,7 +91,7 @@ namespace RazorPagesMovie.Pages.Calender
             // Fetch reservations that overlap with the selected date range and join with Reservations table
             ReservationLookup = await _context.RoomReservationcs
             .Where(rr => rr.CheckInDate < EndDate.AddDays(1)
-                         && rr.CheckOutDate >= StartDate.AddDays(1)
+                         && rr.CheckOutDate >= StartDate
                          && rr.Status == 1)
             .Join(
                 _context.Reservations, // Joining with Reservations table

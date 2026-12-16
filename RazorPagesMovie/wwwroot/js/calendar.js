@@ -1,5 +1,25 @@
 (() => {
     const root = document.querySelector('#planner');
+    const today = root.querySelector('th.now');
+    if (today) {
+        const clock = new Intl.DateTimeFormat('en-GB', {
+            timeZone:root.dataset.zone, hourCycle:'h23', hour:'2-digit', minute:'2-digit',
+            year:'numeric', month:'2-digit', day:'2-digit'
+        });
+        function tick() {
+            const {year,month,day,hour,minute} = Object.fromEntries(
+                clock.formatToParts(new Date()).map(part=>[part.type,part.value]));
+            if ([year,month,day].join('-') !== root.dataset.today) {
+                delete root.dataset.clock;
+                today.querySelector('small').textContent = 'Refresh dates';
+                return;
+            }
+            today.dataset.clock = root.dataset.clock = hour+':'+minute;
+            root.style.setProperty('--hotel-time', ((Number(hour)*60+Number(minute))/1440*100)+'%');
+        }
+        tick();
+        setInterval(tick,30000);
+    }
     const form = root.querySelector('#dates');
     const start = form.elements.startDate, end = form.elements.endDate;
     const iso = d => d.toISOString().slice(0,10);
