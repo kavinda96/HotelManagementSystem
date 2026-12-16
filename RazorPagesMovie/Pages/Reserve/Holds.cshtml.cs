@@ -12,11 +12,10 @@ public sealed class HoldsModel(RazorPagesMovieContext db):PageModel
     public List<HoldCard> Cards {get;private set;}=[];
     public int Minutes {get;private set;}
     [TempData] public string? Notice {get;set;}
-    public async Task<IActionResult> OnGetAsync(bool countOnly=false)
+    public async Task<IActionResult> OnGetAsync()
     {
         var desk=new HoldDesk(db);
         if(!desk.Enabled) return Forbid();
-        if(countOnly) return new JsonResult(new {count=(await desk.Cards()).Count});
         Cards=await desk.Cards(true);
         Minutes=await desk.Minutes();
         return Page();

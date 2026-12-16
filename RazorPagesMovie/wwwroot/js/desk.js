@@ -61,7 +61,7 @@ async function post(op,data,done){
   const result=await response.json();
   if(!response.ok)throw Error(result.error||'Review your entries.');
   if(start!==version && ['quote','recommend','distribute','linked'].includes(op))return;
-  msg(''); if(['hold','release','confirm'].includes(op))window.dispatchEvent(new Event('holds-changed')); done(result);
+  msg(''); if(['hold','release','confirm'].includes(op))window.dispatchEvent(new CustomEvent('holds-changed',{detail:{expires:result.expiresUtc,remove:op!=='hold'}})); done(result);
  }catch(e){msg(e.message);}finally{busy=false;}
 }
 function ages(){return value(3).trim()?value(3).split(',').map(a=>/^\d+$/.test(a.trim())?Number(a):-1):[];}
@@ -273,7 +273,8 @@ if($('resumeDesk')){
  const summary=render($('review'),q);
  node(summary,'p',r.arrival.slice(0,10)+' – '+r.departure.slice(0,10)+' · Held until '+display(saved.expiresUtc));
  $('checkout').hidden=false;
- setTimeout(()=>{$('checkout').hidden=true;$('editor').hidden=false;reset();msg('Hold expired. Recheck availability.');},Math.max(0,instant(saved.expiresUtc)-Date.now()));
+ const resumedTicket=ticket;
+ setTimeout(()=>{if(ticket!==resumedTicket)return;$('checkout').hidden=true;$('editor').hidden=false;reset();msg('Hold expired. Recheck availability.');},Math.max(0,instant(saved.expiresUtc)-Date.now()));
 }else if(prefill.get('tentative')==='1'){
  $('pendingStay').open=true;
  input(2).value=prefill.get('adults')||1;

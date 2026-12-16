@@ -1,17 +1,24 @@
 (()=>{
  const link=document.getElementById('myHolds');
  if(!link)return;
- async function refresh(){
-  if(document.hidden)return;
-  try{
-   const response=await fetch(link.href+'?countOnly=true',{cache:'no-store'});
-   if(response.ok&&!response.redirected)link.querySelector('span').textContent='('+(await response.json()).count+')';
-  }catch{link.querySelector('span').textContent='';}
- }
- window.addEventListener('pageshow',refresh);
- window.addEventListener('holds-changed',refresh);
- document.addEventListener('visibilitychange',refresh);
  const start=performance.now();
+ const deadlines=link.dataset.durations.split(',').filter(Boolean).map(n=>Date.now()+Number(n));
+ function refresh(){
+  link.querySelector('span').textContent='('+deadlines.filter(d=>d>Date.now()).length+')';
+ }
+ window.addEventListener('holds-changed',event=>{
+  const {expires,remove}=event.detail;
+  const at=Date.parse(expires);
+  if(!Number.isFinite(at))return;
+  if(remove){
+   const index=deadlines.findIndex(d=>Math.abs(d-at)<5000);
+   if(index>=0)deadlines.splice(index,1);
+  }else deadlines.push(at);
+  refresh();
+ });
+ window.addEventListener('pageshow',refresh);
+ document.addEventListener('visibilitychange',refresh);
+ setInterval(refresh,5000);
  const cards=[...document.querySelectorAll('article[data-left]')];
  function tick(){
   for(const card of cards){

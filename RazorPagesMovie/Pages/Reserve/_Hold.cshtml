@@ -20,6 +20,7 @@
     }
     function hold(id,expires){
         token.value=id;
+        token.dataset.expires=expires;
         button.textContent='Release hold';
         const left=Date.parse(expires)-Date.now();
         status.textContent='Rooms held · '+Math.max(0,Math.ceil(left/60000))+' min remaining at load. Release before changing rooms or dates.';
@@ -77,13 +78,14 @@
                 status.textContent = 'Cannot update hold. Check your session, dates and room selection.';
                 return;
             }
-            window.dispatchEvent(new Event('holds-changed'));
+            if(releasing)window.dispatchEvent(new CustomEvent('holds-changed',{detail:{expires:token.dataset.expires,remove:true}}));
             if(releasing){
                 if(document.getElementById('resumeQuick')){location.assign(location.pathname);return;}
                 return clearHold('Hold released.');
             }
             const result=await response.json();
             hold(result.token,result.expires);
+            window.dispatchEvent(new CustomEvent('holds-changed',{detail:{expires:result.expires}}));
         } catch {
             status.textContent = 'Could not verify hold. Check availability before continuing.';
         } finally { button.disabled = false; }

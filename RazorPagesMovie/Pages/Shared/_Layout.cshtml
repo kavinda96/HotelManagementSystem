@@ -53,7 +53,8 @@
                     @if (signedIn)
                     {
                         @if(new RazorPagesMovie.Services.HoldDesk(HoldContext).Enabled){
-                            <li class="nav-item"><a class="nav-link text-primary" asp-area="" asp-page="/Reserve/Holds" id="myHolds">My holds <span></span></a></li>
+                            var left=await new RazorPagesMovie.Services.HoldDesk(HoldContext).Remaining();
+                            <li class="nav-item"><a class="nav-link text-primary" asp-area="" asp-page="/Reserve/Holds" id="myHolds" data-durations="@string.Join(",",left)">My holds <span>(@left.Length)</span></a></li>
                         }
                         <li class="nav-item">
                             <span class="nav-link text-dark d-none d-md-block">

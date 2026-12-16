@@ -54,6 +54,18 @@ public sealed class HoldDesk(RazorPagesMovieContext db)
             """);
     }
 
+    public async Task<long[]> Remaining()
+    {
+        if(!Enabled) return [];
+        var entries=await Open().ToListAsync();
+        if(entries.Count==0) return [];
+        var active=await db.Holds.Where(x=>x.Actor==db.Actor && x.ReleasedUtc==null && x.ReservationId==null &&
+            x.ExpiresUtc>DateTime.UtcNow).Select(x=>x.Token).Distinct().ToListAsync();
+        var now=DateTime.UtcNow;
+        return entries.Where(x=>JsonSerializer.Deserialize<Guid[]>(x.Tokens)!.Any(active.Contains))
+            .Select(x=>(long)(x.ExpiresUtc-now).TotalMilliseconds).Where(n=>n>0).ToArray();
+    }
+
     public async Task<List<HoldCard>> Cards(bool team=false)
     {
         if(!Enabled) return [];
