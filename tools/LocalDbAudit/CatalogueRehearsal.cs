@@ -17,9 +17,9 @@ public static partial class LocalDbAudit
                 .UseSqlServer(target).Options);
             var applied = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
             var known = db.Database.GetMigrations().ToArray();
-            if (applied.Length is not (3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or 11 or 12) || !known.Take(applied.Length).SequenceEqual(applied) ||
-                known[^3] != "20261215120000_CommercialDesk" || known[^2] != "20261216090000_PropertyOperations" ||
-                known.Last() != "20261216120000_BedCare")
+            if (applied.Length is not (3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or 11 or 12 or 13) || !known.Take(applied.Length).SequenceEqual(applied) ||
+                known[^4] != "20261215120000_CommercialDesk" || known[^3] != "20261216090000_PropertyOperations" ||
+                known[^2] != "20261216120000_BedCare" || known.Last() != "20261216160000_TentativeStays")
                 throw new InvalidOperationException("Unexpected migration history.");
             var before = await Capture(target);
             await db.Database.MigrateAsync();
@@ -41,7 +41,7 @@ public static partial class LocalDbAudit
                      "PhysicalBeds", "CatalogueChanges", "AccommodationUnits", "InventoryProducts", "ProductUnits", "LinkedClaims", "InventoryBlocks", "RatePlans", "TypeRates", "UnitRecords",
                      "CommercialVersions", "ReservationLines", "ReservationLineVersions", "ReservationLineAssignments",
                      "ReservationLineNights", "ReservationPartySlots", "ReservationGuestNights", "DeskPolicies",
-                     "DeskQuotes", "DeskDecisions", "DeskClaims", "GuestCards", "GuestRegistration", "GuestEvents", "UnitCare", "GroupPicks", "TradeTerms", "MixedOrders" })
+                     "DeskQuotes", "DeskDecisions", "DeskClaims", "GuestCards", "GuestRegistration", "GuestEvents", "UnitCare", "GroupPicks", "TradeTerms", "MixedOrders", "TentativeEvents" })
         {
             hash.AppendData(JsonSerializer.SerializeToUtf8Bytes(table));
             // D1 adds legacy booking headers. Hash only pre-existing, unchanged contracts.

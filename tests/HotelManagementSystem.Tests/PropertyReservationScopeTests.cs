@@ -768,7 +768,7 @@ public sealed class PropertyReservationScopeTests
                     var moveQuote=await desk.Quote(new DeskRequest(hotelDay,hotelDay.AddDays(2),2,[],0,"USD",
                         [new(type.Id,single.Id,null,[1,2])],1,type.Id));
                     var pendingService=new TentativeStays(db);
-                    var localNow=ReservationBookingGuard.HotelLocalTime(DateTime.UtcNow,db.HotelTimeZoneId);
+                    var localNow=DateTime.SpecifyKind(ReservationBookingGuard.HotelLocalTime(DateTime.UtcNow,db.HotelTimeZoneId),DateTimeKind.Unspecified);
                     var trial=await desk.Quote(manual);
                     await Assert.ThrowsAsync<PricingUnavailable>(()=>desk.Execute(trial.Id,"tentative",
                         tentative:new("Trial","123456789","Phone",localNow.AddDays(3))));

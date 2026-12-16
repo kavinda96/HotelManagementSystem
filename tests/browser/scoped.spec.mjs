@@ -462,6 +462,45 @@ test('type preview without allocation, revised prices and a same-type move', asy
   await expect(page.locator('main')).toContainText('Policy 2');
 });
 
+test('tentative rooms remain protected until release',async({page})=>{
+  const day=n=>new Date(Date.now()+n*86400000).toISOString().slice(0,10);
+  await login(page);
+  await page.goto('/Reserve/Builder');
+  await page.locator('#d0').fill(day(24));
+  await page.locator('#d1').fill(day(27));
+  await page.locator('#d2').fill('4');
+  await page.locator('#d6').fill('2');
+  await page.locator('#d7').selectOption({label:'Updated Suite'});
+  await page.locator('#recommend').click();
+  await expect(page.locator('#choices')).toContainText('USD 1050.00');
+  await page.getByText('Use combination').first().click();
+  await expect(page.locator('#lines fieldset')).toHaveCount(2);
+  await page.locator('#lines fieldset').first().getByLabel('Assignment').selectOption({label:'007'});
+  await page.locator('#quote').click();
+  await expect(page.locator('#review')).toContainText('Exact 007');
+  const cutoff=hours=>new Date(Date.now()+(hours+5.5)*3600000).toISOString().slice(0,16);
+  await page.locator('#pendingStay summary').click();
+  await page.locator('#pendingGuest').fill('Tentative guest');
+  await page.locator('#pendingContact').fill('1234567890');
+  await page.locator('#pendingReason').fill('Waiting for call');
+  await page.locator('#pendingDeadline').fill(cutoff(3));
+  await page.locator('#savePending').click();
+  await expect(page.locator('main article').first()).toContainText('Tentative guest');
+  await expect(page.locator('main article').first()).toContainText(/USD 1,?050\.00/);
+  await page.goto('/Calender/CalenderView?startDate='+day(24)+'&endDate='+day(27));
+  await expect(page.locator('.stay.tentative')).toHaveCount(2);
+  await page.goto('/Reserve/Tentative');
+  const card=page.locator('main article').first();
+  await card.getByText('Change deadline or release').click();
+  await card.locator('input[name=deadline]').fill(cutoff(6));
+  await card.getByText('Extend hold').click();
+  await expect(page.locator('main')).toContainText('Deadline extended');
+  await card.getByText('Change deadline or release').click();
+  await card.getByLabel('Release all rooms').check();
+  await card.getByText('Release hold').click();
+  await expect(card).toContainText('Released');
+});
+
 test('compare four adults, customise, hold and confirm two rooms',async({page})=>{
   const day=n=>new Date(Date.now()+n*86400000).toISOString().slice(0,10);
   await login(page);
