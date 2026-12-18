@@ -833,3 +833,34 @@ test('manager merges matching profiles and resets optional contact consent',asyn
   await expect(page.getByRole('link',{name:'Synthetic Visitor',exact:true})).toBeVisible();
   await expect(page.getByRole('link',{name:'Synthetic Visitor Two'})).toHaveCount(0);
 });
+
+test('finance reconciles a drawer and rejects changed replay and property mismatch', async ({page}) => {
+  await login(page);
+  await page.goto('/Finance');
+  const form = page.locator('form:has(#Entry_Kind)');
+  async function submit(kind, amount='0') {
+    await page.locator('#Entry_Kind').selectOption(kind);
+    await page.locator('#Entry_Currency').selectOption('LKR');
+    if (kind !== 'Open') await page.locator('#Entry_Amount').fill(amount);
+    await page.locator('#Entry_Memo').fill('Synthetic '+kind);
+    const payload = await form.evaluate(el => Object.fromEntries(new FormData(el)));
+    page.once('dialog', d => d.accept());
+    await form.getByRole('button',{name:'Record transaction'}).click();
+    await expect(page.getByRole('status').filter({hasText:kind+' recorded'})).toBeVisible();
+    return payload;
+  }
+  await submit('Open');
+  await submit('Float','100');
+  const expense = await submit('Expense','20');
+  for (const [override, message] of [
+    [{}, 'Already recorded'],
+    [{'Entry.Amount':'21'}, 'Request reused with different details'],
+    [{'Entry.HotelId':'00000000-0000-0000-0000-000000000001'}, 'Property changed']
+  ]) {
+    const response=await page.request.post('/Finance',{form:{...expense,...override}});
+    expect(await response.text()).toContain(message);
+  }
+  await submit('Count','80');
+  await expect(page.locator('summary').filter({hasText:'· Expense ·'})).toHaveCount(1);
+  await expect(page.locator('summary').filter({hasText:'· Count ·'})).toHaveCount(1);
+});

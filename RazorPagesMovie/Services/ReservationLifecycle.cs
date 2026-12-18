@@ -46,6 +46,7 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
                 reservation.TotalFinalAmount = total;
                 reservation.TotalAmount = total - reservation.DiscountedPrice;
                 reservation.status = Finalized;
+                await new FinancialDesk(context).Invoice(reservation);
             }
             else
             {
@@ -126,6 +127,7 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
             await transaction.CommitAsync();
             return null;
         }
+        catch (FinanceError error) { return error.Message; }
         catch (PricingUnavailable error) { return error.Message; }
         catch (Exception exception) when (ReservationBookingGuard.IsConcurrencyConflict(exception))
         {

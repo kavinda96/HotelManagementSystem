@@ -33,6 +33,7 @@ const env = {
   DOTNET_ENVIRONMENT: 'Development',
   ASPNETCORE_HTTPS_PORT: '',
   ConnectionStrings__RazorPagesMovieContext: `Server=(localdb)\\MSSQLLocalDB;Database=${database};Integrated Security=True;MultipleActiveResultSets=True`,
+  Finance__AllowOpening: String(scoped && !workload),
   EmailSettings__Enabled: 'false',
   ExchangeRates__Enabled: 'false',
   DevelopmentSetup__Enabled: 'false',

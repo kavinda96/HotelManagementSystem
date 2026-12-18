@@ -79,6 +79,11 @@ public sealed class PropertyReservationScopeTests
                     "20261215090000_ReservationFoundation", MigrationsSqlGenerationOptions.NoTransactions);
                 foreach (var batch in System.Text.RegularExpressions.Regex.Split(foundation, @"(?m)^GO\s*$"))
                     if (batch.Contains("CREATE TABLE dbo.CommercialBookings")) await database.Database.ExecuteSqlRawAsync(batch);
+                var finance = migrator.GenerateScript("20261217090000_ShortHolds",
+                    "20261218090000_FinancialJournal", MigrationsSqlGenerationOptions.NoTransactions);
+                foreach (var batch in System.Text.RegularExpressions.Regex.Split(finance, @"(?m)^GO\s*$"))
+                    if (batch.Contains("CREATE TABLE dbo.FinancialJournal") || batch.Contains("CREATE TRIGGER dbo.FinanceImmutable"))
+                        await database.Database.ExecuteSqlRawAsync(batch);
             }
             else
                 await database.Database.MigrateAsync();

@@ -1,0 +1,156 @@
+@page
+@model RazorPagesMovie.Pages.FinanceModel
+@using RazorPagesMovie.Services
+@{
+    ViewData["Title"]="Finance";
+    var book=Model.Book;
+    var rows=book.Rows;
+    var daily=rows.Where(x=>x.BusinessDate==Model.ReportDate).ToList();
+}
+<link rel="stylesheet" href="~/css/operations.css" asp-append-version="true"/>
+<section class="ops">
+<header class="op-head">
+<div><span>Business date · @book.Day.ToString("dd MMM yyyy")</span><h1>Finance</h1></div>
+@if(book.Base!=""){<strong>Functional currency · @book.Base</strong>}
+</header>
+@if(Model.Notice!=null){<p class="alert alert-info" role="status">@Model.Notice</p>}
+@if(book.Base==""){
+<p class="alert alert-warning">Books are inactive. A manager must first reconcile existing accounts and approve the functional currency. Opening starts today and does not import historical invoices.
+@if(Model.Manager && !Model.CanOpen){<strong>Opening is disabled in this environment.</strong>}</p>
+}else{
+<form method="get" class="op-buttons">
+<label>Reservation number<input type="number" class="form-control" min="1" name="stay" value="@Model.Stay"/></label>
+@if(Model.Reports){<label>Report date<input class="form-control" type="date" name="date" value="@Model.ReportDate.ToString("yyyy-MM-dd")"/></label>}
+<button class="btn btn-outline-primary">View balances</button><a asp-page="/Finance">Clear</a>
+</form>
+@if(Model.Stay.HasValue){
+<section class="op-panel">
+<h2>Reservation #@Model.Stay · current balances</h2>
+<p>Charges appear after night audit or invoice finalisation. Deposits remain separate until applied.</p>
+@foreach(var group in rows.Where(x=>x.StayId==Model.Stay).GroupBy(x=>x.Currency)){
+<strong>@group.Key</strong>
+<dl class="row">
+@foreach(var account in new[]{"Room","Guest","Company","Deposit"}){
+<dt class="col-7">@(account=="Deposit"?"Unapplied deposit":account)</dt>
+<dd class="col-5">@((JournalRules.Net(group,account)*(account=="Deposit"?-1:1)).ToString("N2"))</dd>
+}
+</dl>
+}
+</section>
+}
+}
+@if(Model.Cashier && (book.Base!="" || Model.CanOpen)){
+<form method="post" class="op-panel" onsubmit="return confirm('Record this financial action? Review the amount, currency and reservation first.')">
+<input asp-for="Entry.TenantId" type="hidden"/><input asp-for="Entry.HotelId" type="hidden"/>
+<input asp-for="Entry.Version" type="hidden"/><input asp-for="Entry.RequestId" type="hidden"/>
+<h2>Record a transaction</h2>
+<div class="row g-3">
+<label class="col-md-6">Action<select class="form-select" asp-for="Entry.Kind" required>
+<option value="">Choose an action</option>
+@if(book.Base==""){<option value="Open">Open books in selected currency</option>}
+else{
+<optgroup label="Cashier">
+<option value="Float">Start shift with opening float</option>
+<option value="Count">End shift with counted cash</option>
+<option value="Expense">Cash paid out</option>
+</optgroup>
+<optgroup label="Settlement">
+<option value="Deposit">Receive advance</option><option value="Apply">Apply deposit</option>
+<option value="Pay">Receive payment</option><option value="Transfer">Transfer folio balance</option>
+<option value="Collect">Collect receivable</option>
+</optgroup>
+@if(Model.Manager){
+<optgroup label="Manager">
+<option value="Rate">Set foreign rate for this day</option>
+<option value="Refund">Refund payment</option><option value="RefundDeposit">Return deposit</option>
+<option value="InvoiceAR">Move to receivables</option><option value="Reverse">Reverse posting</option>
+<option value="ApproveVariance">Approve variance</option><option value="Close">Run night audit and close day</option>
+</optgroup>
+}
+}
+</select></label>
+<label class="col-md-3">Currency<select asp-for="Entry.Currency" required class="form-select"><option value="">Select</option><option>USD</option><option>LKR</option></select></label>
+@if(book.Base!=""){
+<label class="col-md-3">Amount<input asp-for="Entry.Amount" type="number" min="0" step=".01" class="form-control"/></label>
+<label class="col-md-3">Reservation<input asp-for="Entry.StayId" class="form-control" min="1"/></label>
+<label class="col-md-3">Tender<select asp-for="Entry.Tender" class="form-select"><option>Cash</option><option>Card</option><option>Bank</option></select></label>
+<label class="col-md-3">Folio<select asp-for="Entry.Window" class="form-select"><option>Guest</option><option>Room</option><option>Company</option></select></label>
+<label class="col-md-3">Transfer to<select asp-for="Entry.Destination" class="form-select"><option>Company</option><option>Guest</option><option>Room</option></select></label>
+<label class="col-md-3">Source journal #<input asp-for="Entry.Original" class="form-control" min="1"/></label>
+@if(Model.Manager){
+<label class="col-md-3">Debtor reference<input asp-for="Entry.Debtor" class="form-control" maxlength="60"/></label>
+<label class="col-md-3">Due date<input asp-for="Entry.Due" type="date" class="form-control"/></label>
+<label class="col-md-3">@book.Base per foreign unit<input asp-for="Entry.Rate" type="number" step=".000001" min="0" class="form-control"/></label>
+}
+}
+@if(Model.Manager && book.Base!=""){
+<details class="col-12">
+<summary>Night audit · verified room and bed counts</summary>
+<p>Use the reconciled inventory for @book.Day.ToString("dd MMM yyyy"). Exclude blocked units and avoid counting the same inventory twice. Enter zero for unused categories.</p>
+<div class="row g-2">
+<label class="col-md-4">Rooms available<input class="form-control" asp-for="Entry.RoomsAvailable" min="0"/></label>
+<label class="col-md-4">Rooms occupied<input class="form-control" asp-for="Entry.RoomsOccupied" min="0"/></label>
+<label class="col-md-4">Rooms sold<input class="form-control" asp-for="Entry.RoomsSold" min="0"/></label>
+<label class="col-md-4">Beds available<input class="form-control" asp-for="Entry.BedsAvailable" min="0"/></label>
+<label class="col-md-4">Beds occupied<input class="form-control" asp-for="Entry.BedsOccupied" min="0"/></label>
+<label class="col-md-4">Beds sold<input class="form-control" asp-for="Entry.BedsSold" min="0"/></label>
+<label>Net bed revenue in @book.Base<input asp-for="Entry.BedRevenue" class="form-control" type="number" step=".01" min="0"/></label>
+</div></details>
+}
+<label class="col-12">Reason or external reference<input asp-for="Entry.Memo" class="form-control" maxlength="200" required/></label>
+</div>
+<p class="mt-3">Never enter card details. Use one entry per tender. Clear the reservation for shifts, expenses and day controls. Refunds, reversals, collections and variance approvals require the source journal number.</p>
+<button class="btn btn-primary">Record transaction</button>
+</form>
+}
+@if(Model.Reports && book.Base!=""){
+<section class="op-panel">
+<h2>Daily trial balance · @Model.ReportDate.ToString("dd MMM yyyy")</h2>
+<p>Revenue and tax are credits. Expenses and receivables are debits. Cash receipts include deposits, which remain liabilities.</p>
+@foreach(var group in daily.GroupBy(x=>x.Currency)){
+<table class="table"><caption>@group.Key · @group.Count() journal records</caption>
+<thead><tr><th>Account</th><th>Debit</th><th>Credit</th><th>Net @book.Base</th></tr></thead><tbody>
+@foreach(var a in group.SelectMany(x=>x.Read()).GroupBy(x=>x.Account)){
+<tr><td>@a.Key</td><td>@a.Sum(x=>Math.Max(x.Amount,0)).ToString("N2")</td>
+<td>@a.Sum(x=>Math.Max(-x.Amount,0)).ToString("N2")</td><td>@a.Sum(x=>x.Functional).ToString("N2")</td></tr>
+}
+</tbody></table>
+}
+@if(daily.SingleOrDefault(x=>x.Kind=="Close")?.Statistics is string data){
+var snapshot=System.Text.Json.JsonSerializer.Deserialize<CloseSummary>(data)!;
+<h2>Closed day · manager-verified inventory</h2>
+@foreach(var item in new[]{("Rooms",snapshot.Rooms),("Beds",snapshot.Beds)}){
+<p>@item.Item1 · Occupancy @(item.Item2.Occupancy==null ? "Unavailable" : item.Item2.Occupancy+"%") · ADR @(item.Item2.Adr?.ToString("N2")??"Unavailable") · Revenue per available unit @(item.Item2.RevPar?.ToString("N2")??"Unavailable") @book.Base</p>
+}
+}
+<h2>Outstanding receivables</h2>
+@foreach(var debt in rows.Where(x=>x.BusinessDate<=Model.ReportDate)
+.SelectMany(x=>x.Read().Where(l=>l.Account.StartsWith("AR|")).Select(l=>new{x.StayId,x.Currency,l.Account,l.Amount}))
+.GroupBy(x=>new{x.StayId,x.Currency,x.Account}).Where(x=>x.Sum(y=>y.Amount)>0)){
+var parts=debt.Key.Account.Split('|');
+var days=(Model.ReportDate-DateTime.ParseExact(parts[1],"yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture)).Days;
+<p>#@debt.Key.StayId · @parts[2] · @debt.Key.Currency @debt.Sum(x=>x.Amount).ToString("N2") · due @parts[1] · @Math.Max(0,days) days overdue</p>
+}
+</section>
+}
+<h2>Journal</h2>
+<p>Open an entry to review its reference and signed amounts. Positive values are debits and negative values are credits.</p>
+@foreach(var row in rows.Where(x=>Model.Stay.HasValue?x.StayId==Model.Stay:Model.Reports && x.BusinessDate==Model.ReportDate).OrderByDescending(x=>x.Id)){
+<details class="mb-2">
+<summary>#@row.Id · @row.Kind · @row.Currency · @row.BusinessDate.ToString("dd MMM yyyy") · Reservation @row.StayId</summary>
+<p>@row.Memo · Source @row.Original · Rate @row.Rate</p>
+@if(Model.Reports){<p>Staff @row.Actor · @row.RecordedUtc.ToString("u")</p>}
+@foreach(var line in row.Read()){<div>@line.Account · @line.Amount.ToString("N2")</div>}
+@if(row.Kind is "Pay" or "Deposit" or "Collect" or "Refund" or "RefundDeposit"){
+    <section class="op-panel">
+        <h3>Payment record #@row.Id</h3>
+        <p>Reservation #@row.StayId · @row.Kind · @row.BusinessDate.ToString("dd MMM yyyy")</p>
+        @foreach(var tender in row.Read().Where(x=>x.Account is "Cash" or "Card" or "Bank")){
+            <strong>@tender.Account · @row.Currency @Math.Abs(tender.Amount).ToString("N2")</strong>
+        }
+        @if(rows.Any(x=>x.Kind=="Reverse" && x.Original==row.Id)){<strong>Reversed</strong>}
+    </section>
+}
+</details>
+}
+</section>

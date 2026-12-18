@@ -172,6 +172,14 @@ namespace RazorPagesMovie.Data
         protected override void OnModelCreating(ModelBuilder modelBuilder)
         {
             base.OnModelCreating(modelBuilder);
+            modelBuilder.Entity<RoomChargeResult>().Property(x => x.TotalRoomCharge).HasColumnType("decimal(18,2)");
+            modelBuilder.Entity<Bill>().Property(x => x.ItemPrice).HasColumnType("decimal(18,2)");
+            modelBuilder.Entity<Bill>().Property(x => x.itemVat).HasColumnType("decimal(18,2)");
+            modelBuilder.Entity<RoomReservationcs>().Property(x => x.roomPrice).HasColumnType("decimal(18,2)");
+            modelBuilder.Entity<Reservations>().Property(x => x.DiscountRate).HasColumnType("decimal(18,2)");
+            modelBuilder.Entity<Reservations>().Property(x => x.DiscountedPrice).HasColumnType("decimal(18,2)");
+            modelBuilder.Entity<Reservations>().Property(x => x.TotalAmount).HasColumnType("decimal(18,2)");
+            modelBuilder.Entity<Reservations>().Property(x => x.TotalFinalAmount).HasColumnType("decimal(18,2)");
             PropertyOwnershipModel.Configure(modelBuilder);
             FilterPropertyRows<InventoryHold>(modelBuilder);
             FilterPropertyRows<Season>(modelBuilder);
