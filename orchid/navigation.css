@@ -132,3 +132,39 @@
 @media print {
   [data-orchid-shell], [data-orchid-rail], .orchid-drawer { display: none !important; }
 }
+
+.orchid-skip:not(:focus) { position: fixed; clip-path: inset(100%); width: 1px; height: 1px; overflow: hidden; }
+.orchid-skip:focus { position: fixed; inset: 8px auto auto 8px; z-index: 1100; padding: 12px; background: #fff; color: #482279; }
+@media screen {
+  .orchid-active #sidebarOffcanvas,
+  .orchid-active #sidebarOffcanvas :is(.sidebar-left,.keeper-menu) {
+    background: var(--surface); color: var(--ink); border-color: var(--line);
+  }
+  .orchid-active #sidebarOffcanvas :is(summary,a) {
+    color: var(--ink); min-height: 44px; overflow-wrap: anywhere;
+  }
+  .orchid-active #sidebarOffcanvas :is(.current-section > summary,a:hover,summary:hover) {
+    background: var(--selected); color: var(--action);
+  }
+  .orchid-active #sidebarOffcanvas a[aria-current] { background: #6736b0; color: white; font-weight: 700; }
+  .orchid-active[data-orchid="dark"] :is(#sidebarOffcanvas .btn-close,#mainnavbar .navbar-toggler-icon) {
+    filter: brightness(0) invert(1); opacity: 1;
+  }
+  .orchid-active #mainnavbar .navbar-toggler { min-height: 44px; border-color: var(--action); }
+  .orchid-active :is(#sidebarOffcanvas,#keeper-main) :focus-visible,
+  .orchid-active #keeper-main:focus-visible {
+    outline: 2px solid var(--action); outline-offset: 2px;
+  }
+  .orchid-active #sidebarOffcanvas a[aria-current]:focus-visible { outline-offset: 2px; }
+  .orchid-active #keeper-main :is(.rs-views,.op-tabs,.ac-tabs,.fo-nav) a:focus-visible { outline-offset: -3px; }
+}
+@media screen and (prefers-reduced-motion: reduce) {
+  .orchid-active :is(#sidebarOffcanvas,.orchid-drawer,.orchid-rail,.keeper-workspace,.keeper-workspace *) {
+    transition-duration: 0s !important; animation-duration: .01ms !important; animation-iteration-count: 1 !important;
+    scroll-behavior: auto !important;
+  }
+}
+@media (forced-colors: active) {
+  .orchid-active a[aria-current] { text-decoration: underline; border-inline-start: 3px solid Highlight; }
+  .orchid-active :focus-visible { outline: 2px solid Highlight !important; }
+}

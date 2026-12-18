@@ -65,6 +65,10 @@
     
     <link rel="icon" type="image/png" href="~/favicon.png">
     <link rel="stylesheet" href="~/css/layout.css" asp-append-version="true" />
+    @if (orchid)
+    {
+        <script type="module" src="~/orchid/navigation.js" asp-append-version="true"></script>
+    }
     <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
     <link rel="stylesheet" href="https://code.jquery.com/ui/1.12.1/themes/base/jquery-ui.css">
     <script src="https://code.jquery.com/ui/1.12.1/jquery-ui.js"></script>
@@ -75,7 +79,6 @@
     @if (orchid)
     {
         <link rel="stylesheet" href="~/orchid/navigation.css" asp-append-version="true" />
-        <script type="module" src="~/orchid/navigation.js" asp-append-version="true"></script>
     }
     @if (accountTheme)
     {
@@ -84,6 +87,10 @@
     }
 </head>
 <body>
+    @if (orchid)
+    {
+        <a class="orchid-skip" href="#keeper-main">Skip to content</a>
+    }
     <!-- Top Navigation -->
     <header>
         <nav class="navbar navbar-expand-md navbar-light bg-white border-bottom fixed-top" id="mainnavbar">
@@ -150,7 +157,7 @@
 
 
     <div class="content @(signedIn?"keeper-workspace":"")">
-        <main role="main" class="pb-3">
+        <main id="keeper-main" tabindex="-1" role="main" class="pb-3">
             @if (accountTheme)
             {
                 <button hidden type="button" data-account-theme-toggle aria-pressed="false">Dark theme</button>

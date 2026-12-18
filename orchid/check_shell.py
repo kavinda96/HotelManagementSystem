@@ -16,6 +16,7 @@ html = """
 @media(max-width:767px){.sidebar-left{display:none}}
 @media(min-width:768px){.navbar-toggler{display:none}}
 </style>
+<a class="orchid-skip" href="#keeper-main">Skip to content</a>
 <header><nav id="mainnavbar"><div class="container-fluid">
 <button class="navbar-toggler">Menu</button><a class="navbar-brand" href="/">Hotel Example</a>
 <div data-orchid-shell="1" data-route="/Calender/CalenderView"></div>
@@ -85,10 +86,17 @@ def respond(route):
         })
         cases["Agreements"] = '<nav class="op-tabs"><a href="/ThirdParty">Partner directory</a><a aria-current="page" href="/Reserve/Agreements">Trade agreements</a></nav>'
         cases["Mixed"] = "<h1>Mixed booking</h1>"
+        for screen in ("Edit", "Amend", "Delete", "Details", "/Finalized/Index"):
+            cases[screen] = f'<h1>{screen}</h1><section class="op-panel"><a href="/Reserve">Reservations</a></section>'
         for name, content in cases.items():
             if route.request.url.endswith("?case=" + name):
                 markup = html.replace("/Calender/CalenderView", name if name.startswith("/") else "/Reserve/" + name, 1).replace(
                     "<main>Calendar", "<main><div data-reservation-tools></div>" + content)
+        if "calendar-test" in url:
+            stays = "".join(f'<a class="stay {kind}" href="#">{kind}</a>' for kind in
+                            ("away", "held", "party", "down", "tentative", "booked", "inside"))
+            markup = html.replace("<main>Calendar", '<main><section id="planner" data-plan-view="calendar">'
+                '<span data-plan-tools></span><div class="cal-scroll">' + stays + '</div></section>')
         if "overview" in url:
             markup = html.replace("<main>Calendar", "<main>" + overview)
         if "restricted" in url:
@@ -97,7 +105,7 @@ def respond(route):
             markup = html.replace('href="/Reserve"', 'href="https://other.invalid/"')
         if "blocked" in url:
             markup = html.replace('href="/navigation.css"', 'href="/blocked.css"')
-        route.fulfill(content_type="text/html", body=markup)
+        route.fulfill(content_type="text/html", body=markup.replace("<main>", '<main id="keeper-main" tabindex="-1">'))
     elif url in ("https://example.test/navigation.css", "https://example.test/navigation.js"):
         route.fulfill(path=assets / url.split("/")[-1])
     else:
@@ -112,9 +120,21 @@ with sync_playwright() as pw:
         page.goto("https://example.test/?desk")
         toggle = page.get_by_role("button", name="Dark navigation theme")
         expect(toggle).to_have_attribute("aria-pressed", "false")
+        page.keyboard.press("Tab")
+        expect(page.locator(".orchid-skip")).to_be_focused()
+        page.keyboard.press("Enter")
+        expect(page.locator("main")).to_be_focused()
         toggle.press("Space")
         expect(page.locator("body")).to_have_attribute("data-orchid", "dark")
         expect(page.locator(".keeper-workspace main")).to_have_css("background-color", "rgb(36, 32, 54)")
+        if width < 768:
+            page.evaluate("""document.body.insertAdjacentHTML('beforeend',
+                '<div id="sidebarOffcanvas"><nav class="sidebar-left"><div class="keeper-menu"></div></nav></div>')""")
+            for _ in range(2):
+                dark = toggle.get_attribute("aria-pressed") == "true"
+                expect(page.locator("#sidebarOffcanvas .keeper-menu")).to_have_css("background-color",
+                    "rgb(36, 32, 54)" if dark else "rgb(255, 255, 255)")
+                toggle.click()
         page.reload()
         expect(toggle).to_have_attribute("aria-pressed", "true")
         expect(page.locator("#mainnavbar #myHolds")).to_have_count(0)
@@ -147,9 +167,24 @@ with sync_playwright() as pw:
             page.goto("https://example.test/?" + scenario)
             expect(find).to_have_count(0)
             expect(page.locator(".keeper-menu" if width >= 768 else ".navbar-toggler")).to_be_visible()
+        page.goto("https://example.test/?calendar-test")
+        page.add_style_tag(path=assets.parent / "css/calender.css")
+        for _ in range(2):
+            dark = toggle.get_attribute("aria-pressed") == "true"
+            expect(page.locator("#planner")).to_have_css("background-color",
+                "rgb(36, 32, 54)" if dark else "rgb(255, 255, 255)")
+            for color in page.locator(".stay").evaluate_all("els => els.map(e => getComputedStyle(e).backgroundColor)"):
+                assert color.startswith("rgb(") and (int(color[4:].split(",")[0]) < 128) == dark, color
+            toggle.click()
         page.goto("https://example.test/?overview")
         expect(page.locator(".orchid-overview")).to_be_visible()
-        expect(page.locator(".hotel-home")).to_be_hidden()
+        for _ in range(2):
+            dark = toggle.get_attribute("aria-pressed") == "true"
+            for surface in ("#planner", ".op-card"):
+                expect(page.locator(surface).first).to_have_css("background-color",
+                    "rgb(36, 32, 54)" if dark else "rgb(255, 255, 255)")
+            expect(page.locator(".hotel-home")).to_be_hidden()
+            toggle.click()
         expect(page.locator(".op-guest")).to_contain_text("Guest <example>")
         expect(page.locator(".op-tiles")).to_contain_text("Inspected")
         page.get_by_role("button", name="Departures 0").click()
@@ -164,6 +199,16 @@ with sync_playwright() as pw:
         def visit(name):
             page.goto("https://example.test/?case=" + name)
             expect(page.locator("main.orchid-reservations")).to_be_visible()
+        for screen in ("Index", "Create", "Builder", "Mixed", "Blocks", "Holds", "Tentative",
+                       "Care", "Agreements", "Edit", "Amend", "Delete", "Details", "/Finalized/Index"):
+            visit(screen)
+            for _ in range(2):
+                dark = toggle.get_attribute("aria-pressed") == "true"
+                expect(page.locator("body")).to_have_css("background-color",
+                    "rgb(23, 20, 36)" if dark else "rgb(246, 245, 250)")
+                assert page.evaluate("document.body.scrollWidth <= innerWidth"), (screen, width, dark)
+                toggle.click()
+                expect(toggle).to_have_attribute("aria-pressed", "false" if dark else "true")
         visit("Agreements")
         expect(page.locator(".rs-views")).to_have_count(0)
         expect(page.locator(".op-tabs a")).to_have_text(["Partner directory", "Trade agreements"])

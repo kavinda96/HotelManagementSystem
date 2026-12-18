@@ -6,6 +6,17 @@ export async function checkOrchid(page) {
   const rail = page.locator('.orchid-rail');
   await expect(rail).toBeVisible();
   await expect(classic).toBeHidden();
+  await page.locator('.orchid-skip').press('Enter');
+  await expect(page.locator('#keeper-main')).toBeFocused();
+  const theme = page.getByRole('button', { name: 'Dark navigation theme' });
+  const initialTheme = await theme.getAttribute('aria-pressed');
+  for (const state of [initialTheme === 'true' ? 'false' : 'true', initialTheme]) {
+    await theme.click();
+    await expect(theme).toHaveAttribute('aria-pressed', state);
+    await expect(page.locator('body')).toHaveCSS('background-color',
+      state === 'true' ? 'rgb(23, 20, 36)' : 'rgb(246, 245, 250)');
+    await expect(classic).toBeHidden();
+  }
   const hrefs = links => links.evaluateAll(nodes => nodes.map(a => a.href).sort());
   const allowed = await hrefs(classic.locator('details[data-section] a'));
   const booking = await hrefs(classic.locator('.keeper-new a'));

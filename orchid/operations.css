@@ -107,3 +107,12 @@ body.orchid-planning .keeper-workspace main {
   .orchid-planning #planner .cal-scroll { max-height: 52vh; }
   .orchid-planning #planner .cal-row { max-width: 100%; }
 }
+
+@media screen {
+  .orchid-planning[data-orchid="dark"] #planner .away { --ink: #ded9f0; --fill: #39354b; }
+  .orchid-planning[data-orchid="dark"] #planner .held { --ink: #ffdf8c; --fill: #483819; }
+  .orchid-planning[data-orchid="dark"] #planner .party { --ink: #ecc8ff; --fill: #513361; }
+  .orchid-planning[data-orchid="dark"] #planner .down { --ink: #ffbfc9; --fill: #552637; }
+  .orchid-planning[data-orchid="dark"] #planner .tentative { --ink: var(--rust); --fill: var(--peach); }
+  .orchid-planning #planner .night a:hover { background: var(--selected); color: var(--action); }
+}
