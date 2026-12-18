@@ -1,0 +1,103 @@
+/* Presentation only. Leave the print invoice and classic workspace independent. */
+@media screen {
+  main.orchid-reservations[data-stay] {
+    --stay-total: #482377;
+    --stay-alert: #fee6eb;
+    overflow-wrap: anywhere;
+    min-width: 0;
+  }
+  body[data-orchid=dark] main[data-stay] { --stay-alert: #492335; --stay-total: #503078; }
+  main[data-stay] :is(h2,[data-panel]) { scroll-margin-top: calc(var(--bar, 80px) + 16px); }
+  main[data-stay] :is(h1,h2,h3) { color: var(--rs-text); letter-spacing: -.025em; }
+  main[data-stay] :is(summary,button,a,input,select,textarea):focus-visible {
+    outline: 3px solid var(--action); outline-offset: 3px;
+  }
+  main[data-stay] :is(input,select,textarea) { max-width:100%; min-width:0; accent-color:var(--rs-button); }
+  main[data-stay] :is(input[type=checkbox],input[type=radio]) { width:18px; height:18px; vertical-align:middle; }
+  main[data-stay] :is(label,dd,form,.row > *,section,.fo-main) { min-width:0; }
+  main[data-stay] :is(.btn,.stay-index button) { min-height:44px; white-space:normal; }
+  main[data-stay] :is(.stay-index,.fo-nav) {
+    display:flex; gap:6px; padding:5px; margin:0 0 18px;
+    background:var(--surface); border:1px solid var(--rs-line); border-radius:14px;
+    overflow-x:auto; scroll-padding:8px;
+  }
+  main[data-stay] :is(.stay-index button,.fo-nav a) {
+    flex:none; font:inherit; font-weight:600; font-size:.92rem;
+    color:var(--rs-text); background:transparent; border:0; border-radius:10px;
+    padding:11px 15px; text-decoration:none;
+  }
+  main[data-stay] :is(.stay-index button:hover,.fo-nav a:hover,.fo-nav a[aria-current]) {
+    color:var(--action); background:var(--selected);
+  }
+  main[data-stay] :is(.fo-head,.op-head) { padding: 6px 0 18px; }
+  main[data-stay] :is(.fo-head p,.folio small,.folio dt,.fo-paper p,.fo-paper [data-invoice-terms],caption,.text-muted) {
+    color:var(--rs-muted) !important;
+  }
+  main[data-stay] :is(.border,.border-bottom,.border-top,.offcanvas-header) { border-color:var(--rs-line)!important; }
+  main[data-stay] :is(.folio,.fo-drawer) {
+    --ink:var(--rs-text); --edge:var(--rs-line); --soft:var(--wash); --accent:var(--action);
+    color:var(--rs-text); max-width:100%;
+  }
+  main[data-stay] :is(.folio [data-panel],.folio aside,.fo-drawer,.table-responsive,.op-buttons),
+  main[data-stay=guests] .ops > :is(form,.border-bottom),
+  main[data-stay=day] > form {
+    background:var(--surface); color:var(--rs-text); border:1px solid var(--rs-line);
+    padding:clamp(14px,1.5vw,24px); border-radius:16px; margin-bottom:16px;
+  }
+  main[data-stay] .fo-drawer { margin:0; padding:0; border-radius:0; }
+  main[data-stay] .fo-drawer :is(.ui-menu,.ui-menu-item-wrapper) {
+    background:var(--surface); color:var(--rs-text); border-color:var(--rs-line);
+  }
+  main[data-stay] .fo-drawer .ui-menu .ui-state-active { background:var(--selected); color:var(--action); }
+  main[data-stay] :is(.fo-info,.fo-dates div,.inv-stay,.fo-paper thead th,.fo-scroll tbody tr:hover,details[open]) {
+    background:var(--wash); color:var(--rs-text); border-color:var(--rs-line);
+  }
+  main[data-stay] :is(.fo-paper,.fo-dates strong) { color:var(--rs-text); border-color:var(--action); }
+  main[data-stay] :is(.inv-ref h3,.inv-stay span,.fo-paper .inv-thanks,summary) { color:var(--action)!important; }
+  main[data-stay] .fo-paper .inv-ref .inv-draft { color:var(--rs-rust)!important; }
+  main[data-stay] :is(.fo-paper tfoot th,.fo-paper tfoot td,.fo-total) {
+    background:var(--stay-total); color:white; font-variant-numeric:tabular-nums;
+  }
+  main[data-stay] .fo-total :is(strong,small,span,dt,dd) { color:white!important; }
+  main[data-stay] :is(.fo-status,.alert-info) { background:var(--selected); color:var(--action); border-color:var(--rs-line); }
+  main[data-stay] :is(.folio[data-state="1"] .fo-status,.folio[data-state="3"] .fo-status,.alert-success) {
+    background:var(--rs-mint); color:var(--rs-teal);
+  }
+  main[data-stay] :is(.folio[data-state="2"] .fo-status,.alert-warning) {
+    background:var(--rs-warm); color:var(--rs-rust);
+  }
+  main[data-stay] :is(.alert-danger,.validation-summary-errors) {
+    background:var(--stay-alert); color:var(--rs-danger); border-color:currentColor;
+  }
+  main[data-stay] :is(.fo-scroll,.table-responsive,.op-panel) { max-width:100%; overflow-x:auto; }
+  main[data-stay] table { width:100%; font-variant-numeric:tabular-nums; color:var(--rs-text); }
+  main[data-stay] :is(th,td) { border-color:var(--rs-line); }
+  main[data-stay] .table thead th { background:var(--wash); color:var(--rs-text); }
+  main[data-stay] details { padding:12px; border:1px solid var(--rs-line); border-radius:12px; min-width:0; }
+  main[data-stay] summary { cursor:pointer; font-weight:600; }
+  main[data-stay] details[open] > summary { margin-bottom:12px; }
+  main[data-stay=guests] .ops > form { align-items:end; }
+  main[data-stay=guests] input[name=term] { display:block; width:100%; margin-top:5px; padding-inline:12px; }
+  main[data-stay=guests] .ops > form > label { flex:1 1 18rem; }
+  main[data-stay=guests] .row.g-4 { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,25rem),1fr)); margin-inline:0; gap:18px; }
+  main[data-stay=guests] .row.g-4 > section { width:100%; margin:0; }
+  main[data-stay=finance] .op-panel .row { margin-inline:0; }
+  main[data-stay=finance] .op-buttons { align-items:end; }
+  main[data-stay=day] > form { display:flex; align-items:center; gap:12px; flex-wrap:wrap; }
+  body.orchid-active:has(main[data-stay]) .swal2-popup {
+    background:var(--surface); color:var(--ink); border:1px solid var(--line); border-radius:18px;
+  }
+  body.orchid-active:has(main[data-stay]) .swal2-popup :is(.swal2-title,.swal2-html-container,.swal2-close) { color:var(--ink); }
+  body[data-orchid=dark] main[data-stay] .btn-close { filter:invert(1); }
+  @media (max-width: 1000px) {
+    main[data-stay] .fo-layout { grid-template-columns:minmax(0,1fr); }
+    main[data-stay] .folio aside { position:static; }
+  }
+  @media (max-width: 600px) {
+    main[data-stay] :is(.fo-head,.fo-buttons,.op-buttons) { flex-direction:column; align-items:stretch; }
+    main[data-stay] .folio dl { grid-template-columns:minmax(0,1fr); gap:4px; }
+    main[data-stay] .folio dd { margin-bottom:10px; }
+    main[data-stay] :is(.fo-dates,.inv-stay,.fo-paper [data-invoice-head]) { grid-template-columns:minmax(0,1fr); }
+    main[data-stay] .fo-head form .btn { width:100%; }
+  }
+}

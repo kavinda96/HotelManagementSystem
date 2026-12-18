@@ -70,9 +70,19 @@ def respond(route):
             "Builder": '<div class="ops"><div id="lines"></div></div>',
             "Blocks": '<progress class="keeper-pickup" hidden max="4" value="2"></progress>'
         }
+        tabs = ("overview", "folio", "guest", "notes", "history", "invoice")
+        cases.update({
+            "Guests": '<div class="ops"><form><label>Guest<input name="term"></label></form><h2>Matches</h2><div class="row g-4"><section class="col-lg-6"><h2>Profile</h2><input type="checkbox" required></section></div></div>',
+            "Day": '<form><input type="date"></form><div class="table-responsive"><table class="table"><tr><td>Overdue</td></tr></table></div>',
+            "/Finance": '<section class="ops"><section class="op-panel"><h2>Daily operations</h2></section><section class="op-panel"><h2>Journal</h2><details><summary>Record</summary>USD</details></section></section>',
+            "/Billing/Index": '<div class="folio" data-folio data-state="0" data-page="/Billing"><input type="hidden" name="__RequestVerificationToken" value="fixture"><nav class="fo-nav">' +
+                ''.join(f'<a href="#{tab}">{tab}</a>' for tab in tabs) + '</nav><div class="fo-layout"><div class="fo-main">' +
+                ''.join(f'<section data-panel id="{tab}"><h2>{tab}</h2></section>' for tab in tabs) +
+                '</div><aside><div class="fo-total">USD 50</div></aside></div></div><div class="fo-drawer">Charges</div>'
+        })
         for name, content in cases.items():
             if route.request.url.endswith("?case=" + name):
-                markup = html.replace("/Calender/CalenderView", "/Reserve/" + name, 1).replace(
+                markup = html.replace("/Calender/CalenderView", name if name.startswith("/") else "/Reserve/" + name, 1).replace(
                     "<main>Calendar", "<main><div data-reservation-tools></div>" + content)
         if "overview" in url:
             markup = html.replace("<main>Calendar", "<main>" + overview)
@@ -203,6 +213,54 @@ with sync_playwright() as pw:
             expect(page.locator(".rs-deadlines")).to_contain_text("0 active")
         visit("Blocks")
         expect(page.locator(".keeper-pickup")).to_be_visible()
+        for case in ("Guests", "Day", "/Finance", "/Billing/Index"):
+            visit(case)
+            page.add_style_tag(content=operations)
+            if case == "/Billing/Index":
+                page.add_style_tag(path=assets.parent / "css/folio.css")
+                page.locator("#notes").evaluate("el=>el.innerHTML='<div id=notesList></div>'")
+                page.locator("#invoice").evaluate("el=>el.innerHTML='<div class=fo-paper><p>Invoice</p></div>'")
+                page.locator(".folio").evaluate("""el => {
+                    for (const name of ['Check in','Check out']) {
+                        el.insertAdjacentHTML('afterbegin', '<form method="post" data-confirm="'+name+'?"><button class="btn btn-primary" disabled data-await-confirm>'+name+'</button></form>')
+                    }
+                }""")
+                page.add_script_tag(path=assets.parent / "js/folio.js")
+                surface = page.locator(".fo-nav")
+            else:
+                surface = page.locator({"Guests": ".col-lg-6", "Day": ".table-responsive", "/Finance": ".op-panel"}[case]).first
+            for dark in (False, True):
+                if toggle.get_attribute("aria-pressed") != str(dark).lower():
+                    toggle.click()
+                color = "rgb(36, 32, 54)" if dark else "rgb(255, 255, 255)"
+                expect(surface).to_have_css("background-color", color)
+                if case == "/Billing/Index":
+                    dialogs = []
+                    def dismiss(dialog):
+                        dialogs.append(dialog.message)
+                        dialog.dismiss()
+                    for action in ("Check in", "Check out"):
+                        page.once("dialog", dismiss)
+                        page.get_by_role("button", name=action, exact=True).click()
+                        assert dialogs[-1] == action + "?"
+                    for tab in ("overview", "folio", "guest", "notes", "history", "invoice"):
+                        page.locator(f'.fo-nav a[href="#{tab}"]').click()
+                        expect(page.locator("#" + tab)).to_be_visible()
+                        expect(page.locator("#" + tab)).to_have_css("background-color", color)
+                    expect(page.locator(".fo-drawer")).to_have_css("background-color", color)
+                    expect(page.locator(".fo-paper p")).to_have_css("color", "rgb(199, 191, 220)" if dark else "rgb(101, 92, 120)")
+                if case in ("Guests", "/Finance"):
+                    page.locator(".stay-index button").last.click()
+                    expect(page.locator("main h2").last).to_be_focused()
+                assert page.evaluate("document.body.scrollWidth <= innerWidth"), (case, width, dark)
+        def restricted_finance(route):
+            markup = html.replace("/Calender/CalenderView", "/Finance", 1).replace(
+                "<main>Calendar", '<main><div data-reservation-tools></div><section class="ops"><h2>Daily operations</h2></section>')
+            route.fulfill(content_type="text/html", body=markup)
+        page.route("**/*limited", restricted_finance)
+        page.goto("https://example.test/?limited")
+        expect(page.locator('main[data-stay="finance"]')).to_be_visible()
+        expect(page.locator(".stay-index,main form,main button")).to_have_count(0)
         page.close()
         print(width, "passed")
     browser.close()

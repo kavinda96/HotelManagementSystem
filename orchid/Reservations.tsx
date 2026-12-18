@@ -2,6 +2,26 @@ import { useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Workspace } from "./management";
 import "./reservations.css";
+import "./stay.css";
+
+const workspaces = new Map([
+  ["/Reserve/Guests", "guests"], ["/Billing/Index", "billing"],
+  ["/Finance", "finance"], ["/Reserve/Day", "day"]
+]);
+
+// A local index of server-rendered sections. Never infer a grant or recreate a form.
+function SectionIndex({ main }: { main: HTMLElement }) {
+  const headings = Array.from(main.querySelectorAll<HTMLElement>("h2"))
+    .filter(h => !h.closest("[hidden],details:not([open])"));
+  if (headings.length < 2) return null;
+  return <nav className="stay-index" aria-label="Jump to section">
+    {headings.map((heading, i) => <button key={i} type="button" onClick={() => {
+      heading.tabIndex = -1;
+      heading.focus({ preventScroll: true });
+      heading.scrollIntoView({ block: "start" });
+    }}>{heading.textContent}</button>)}
+  </nav>;
+}
 
 const grid = "/Reserve/Index";
 const final = "/Finalized/Index";
@@ -142,19 +162,24 @@ export function Reservations({ model }: { model: Workspace }) {
   const slot = document.querySelector<HTMLElement>("[data-reservation-tools]");
   const main = slot?.closest("main");
   const route = model.route;
-  const active = routes.has(route);
+  const workspace = workspaces.get(route);
+  const active = routes.has(route) || !!workspace;
   useLayoutEffect(() => {
     if (!active || !main) return;
     main.classList.add("orchid-reservations");
+    if (workspace) main.dataset.stay = workspace;
     const bars = main.querySelectorAll<HTMLProgressElement>(".keeper-pickup");
     bars.forEach(element => element.hidden = false);
     return () => {
+      delete main.dataset.stay;
       main.classList.remove("orchid-reservations");
       bars.forEach(element => element.hidden = true);
     };
-  }, [main, active]);
+  }, [main, active, workspace]);
 
   if (!slot || !main || !active) return null;
+  if (workspace) return workspace === "guests" || workspace === "finance"
+    ? createPortal(<SectionIndex main={main}/>, slot) : null;
   const state = main.querySelector<HTMLSelectElement>(".kg-tools select[name=state]");
   const target = main.querySelector(".kg-tools") ?? main.querySelector(".op-head") ?? slot;
   return <>
