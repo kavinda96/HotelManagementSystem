@@ -1,73 +1,95 @@
-import { ThemeSwitch } from "./ThemeSwitch";
 import { useLayoutEffect, useState } from "react";
+import { createPortal } from "react-dom";
 import { createRoot } from "react-dom/client";
+import { ThemeSwitch } from "./ThemeSwitch";
+import { Drawer, Icon, PageLink, type IconName } from "./Controls";
+import { readWorkspace, type Workspace } from "./management";
 import "./navigation.css";
 
-type Destination = Readonly<{ label: string; href: string; current: boolean }>;
-type Section = Readonly<{ name: string; links: readonly Destination[] }>;
+const shortcuts: [string, IconName, string][] = [
+  ["/Homepage/Index", "overview", "Overview"],
+  ["/Calender/CalenderView", "calendar", "Calendar"],
+  ["/Reserve/Index", "bookings", "Reservations"],
+  ["/Reserve/Care", "rooms", "Rooms"],
+  ["/Reserve/Guests", "guests", "Guests"]
+];
 
-// Import only links already rendered by the server for the current request.
-function readMenu(source: HTMLElement): Section[] {
-  return Array.from(source.querySelectorAll(":scope > details"), group => {
-    const name = group.querySelector("summary")?.textContent?.trim();
-    const links = Array.from(group.querySelectorAll("a[href]"), anchor => {
-      const label = anchor.textContent?.trim();
-      const url = new URL(anchor.getAttribute("href")!, document.baseURI);
-      if (!label || url.origin !== location.origin || !/^https?:$/.test(url.protocol))
-        throw new Error("Invalid navigation destination");
-      return { label, href: url.href, current: anchor.getAttribute("aria-current") === "page" };
-    });
-    if (!name || !links.length) throw new Error("Incomplete navigation");
-    return { name, links };
-  });
-}
-
-function Navigation({ source, sections }: { source: HTMLElement; sections: Section[] }) {
+function Shell({ model, rail, restore }: {
+  model: Workspace; rail: HTMLElement; restore: () => void
+}) {
+  const [panel, setPanel] = useState<"pages" | "booking" | null>(null);
   const [term, setTerm] = useState("");
+  const links = model.sections.flatMap(group => group.links);
   const query = term.trim().toLowerCase();
-  const visible = sections.map(section => ({
-    ...section,
-    links: section.links.filter(link =>
-      (section.name + " " + link.label).toLowerCase().includes(query))
-  })).filter(section => section.links.length);
+  const groups = panel === "booking" && model.booking ? [model.booking] : model.sections;
+  const results = groups.map(group => ({
+    ...group,
+    links: group.links.filter(link =>
+      (group.name + " " + link.label).toLowerCase().includes(query))
+  })).filter(group => group.links.length);
 
   useLayoutEffect(() => {
-    source.hidden = true;
-    return () => { source.hidden = false; };
-  }, [source]);
+    document.body.classList.add("orchid-active");
+    return () => document.body.classList.remove("orchid-active");
+  }, []);
+  function openPages() {
+    setTerm("");
+    setPanel("pages");
+  }
 
-  return <div className="orchid-menu">
-    <strong>KEEPER</strong>
-    <input type="search" aria-label="Filter navigation" placeholder="Find a page"
-      value={term} onChange={event => setTerm(event.target.value)} />
-    {visible.length === 0 && <p role="status">No matching pages</p>}
-    {visible.map(section => <details key={section.name}
-      open={!!query || section.links.some(link => link.current) || section.name === "+ New reservation"}>
-      <summary>{section.name}</summary>
-      {section.links.map(link => <a key={link.href} href={link.href}
-        aria-current={link.current ? "page" : undefined}>{link.label}</a>)}
-    </details>)}
-    <button type="button" onClick={() => {
-      source.hidden = false;
-      source.querySelector("summary")?.focus();
-      source.nextElementSibling?.setAttribute("hidden", "");
-    }}>Use classic menu</button>
-  </div>;
+  return <>
+    {createPortal(<div className="orchid-rail">
+      <svg aria-hidden="true" width="32" height="32" viewBox="0 0 34 34" fill="currentColor">
+        <path d="M0 0h8v34H0z M11 16 24 0h10L20 16z M11 18h9l14 16H24z"/>
+      </svg>
+      {shortcuts.map(([path, icon, title]) => {
+        const link = links.find(item => item.page === path && !item.filter);
+        return link && <PageLink key={path} link={link}><Icon name={icon}/>{title}</PageLink>;
+      })}
+      <button type="button" onClick={openPages} aria-haspopup="dialog">
+        <Icon name="more"/>All pages
+      </button>
+    </div>, rail)}
+    <button className="orchid-search" type="button" aria-haspopup="dialog"
+      aria-label="Find a page" onClick={openPages}><Icon name="search"/></button>
+    <ThemeSwitch/>
+    {model.booking && <button type="button" className="orchid-book" aria-haspopup="dialog"
+      aria-label="New reservation" onClick={() => { setTerm(""); setPanel("booking"); }}>
+      ＋ New<span> reservation</span>
+    </button>}
+    {panel && createPortal(<Drawer title={panel === "pages" ? "All pages" : "New reservation"}
+      close={() => setPanel(null)}>
+      {panel === "pages" && <input type="search" value={term} placeholder="Find a page"
+        aria-label="Filter navigation" onChange={event => setTerm(event.target.value)}/>}
+      {!results.length && <p role="status">No matching pages</p>}
+      {results.map(group => <section key={group.name}>
+        {panel === "pages" && <h3>{group.name}</h3>}
+        {group.links.map(link => <PageLink key={link.href} link={link}/>)}
+      </section>)}
+      {panel === "pages" && <button type="button" onClick={restore}>Use classic menu</button>}
+    </Drawer>, document.body)}
+  </>;
 }
 
-for (const host of document.querySelectorAll<HTMLElement>("[data-orchid-navigation]")) {
-  const source = host.previousElementSibling;
-  if (!(source instanceof HTMLElement) || !source.matches(".keeper-menu")) continue;
+const host = document.querySelector<HTMLElement>("[data-orchid-shell]");
+const rail = document.querySelector<HTMLElement>("[data-orchid-rail]");
+const source = rail?.parentElement?.querySelector<HTMLElement>(".keeper-menu");
+if (host && rail && source && typeof HTMLDialogElement !== "undefined"
+    && getComputedStyle(host).getPropertyValue("--orchid-ready").trim() === "1") {
   try {
-    const sections = readMenu(source);
-    if (sections.length) createRoot(host, {
-      onUncaughtError: () => { source.hidden = false; host.hidden = true; }
-    }).render(<Navigation source={source} sections={sections} />);
+    const model = readWorkspace(host, source);
+    const root = createRoot(host, { onUncaughtError: () => {
+      document.body.classList.remove("orchid-active");
+      delete document.body.dataset.orchid;
+    } });
+    function restore() {
+      root.unmount();
+      const button = document.querySelector<HTMLElement>("#mainnavbar .navbar-toggler");
+      if (button?.offsetWidth) button.focus();
+      else source?.querySelector("summary")?.focus();
+    }
+    root.render(<Shell model={model} rail={rail} restore={restore}/>);
   } catch {
-    source.hidden = false;
-    console.warn("Orchid navigation unavailable. Using classic links.");
+    console.warn("Orchid unavailable. Using classic navigation.");
   }
 }
-
-const themeHost = document.querySelector("[data-orchid-theme]");
-if (themeHost) createRoot(themeHost).render(<ThemeSwitch />);

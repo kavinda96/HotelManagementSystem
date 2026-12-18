@@ -4,9 +4,13 @@
 @inject IHotelInfoService HotelInfoService
 @{
     var signedIn = User.Identity?.IsAuthenticated == true;
+    var orchidPage = ViewContext.RouteData.Values["page"]?.ToString();
+    bool Enabled(string key) => string.Equals(OrchidConfiguration[key], "true", StringComparison.OrdinalIgnoreCase);
     var orchid = signedIn && HoldContext.RequiresPropertyScope
-        && ViewContext.RouteData.Values["page"]?.ToString() == "/Calender/CalenderView"
-        && string.Equals(OrchidConfiguration["Orchid:CalendarNavigation"], "true", StringComparison.OrdinalIgnoreCase);
+        && string.IsNullOrEmpty(ViewContext.RouteData.Values["area"]?.ToString())
+        && RazorPagesMovie.Data.StaffPolicy.Allows(HoldContext.Access, orchidPage)
+        && !Enabled("Orchid:Classic:" + orchidPage)
+        && (Enabled("Orchid:Shell") || (orchidPage == "/Calender/CalenderView" && Enabled("Orchid:CalendarNavigation")));
     var hotelName = signedIn ? await HotelInfoService.GetHotelNameAsync() : "KEEPER";
 }
 
@@ -59,7 +63,7 @@
 
                 @if (orchid)
                 {
-                    <div data-orchid-theme></div>
+                    <div data-orchid-shell="1" data-route="@orchidPage"></div>
                 }
                 <!-- Authentication Links -->
                 <ul class="navbar-nav flex-row ms-auto">
@@ -101,18 +105,13 @@
             </div>
             <nav class="offcanvas-body sidebar-left" aria-label="Mobile navigation">
                 <partial name="_PropertyNavigation" />
-            @if (orchid)
-            {
-                <div data-orchid-navigation></div>
-            }
+
             </nav>
         </div>
         <nav class="sidebar-left bg-light d-none d-md-block" aria-label="Main navigation">
+            @if (orchid) { <div data-orchid-rail></div> }
             <partial name="_PropertyNavigation" />
-            @if (orchid)
-            {
-                <div data-orchid-navigation></div>
-            }
+
         </nav>
     }
 

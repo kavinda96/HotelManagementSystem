@@ -1,3 +1,4 @@
+import { checkOrchid } from './orchid.mjs';
 import { authenticate } from './authenticator.mjs';
 import { expect, test } from '@playwright/test';
 import { fillReservation } from './booking.mjs';
@@ -68,6 +69,8 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await login(page);
   for (const route of ['/Availability', '/Calender/CalenderView', '/Finalized', '/ThirdParty', '/FoodData']) {
     expect((await page.goto(route)).status(), route).toBe(200);
+    if (route === '/Calender/CalenderView' && process.env.Orchid__CalendarNavigation === 'true')
+      await checkOrchid(page);
     await expect(page.locator('body')).not.toContainText('HIDDEN-202');
   }
   const hotelDate = days => new Date(Date.now() + (330 + days * 1440) * 60000).toISOString().slice(0, 10);
