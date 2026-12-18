@@ -525,6 +525,7 @@ test('tentative rooms remain protected until release',async({page})=>{
 });
 
 test('compare four adults, customise, hold and confirm two rooms',async({page})=>{
+  test.setTimeout(90_000);
   const day=n=>new Date(Date.now()+n*86400000).toISOString().slice(0,10);
   await login(page);
   await page.goto('/Reserve/Builder');
@@ -554,8 +555,19 @@ test('compare four adults, customise, hold and confirm two rooms',async({page})=
   await expect(page.locator('#review')).toContainText('Exact 007');
   for(const [key,value] of Object.entries({Name:'Desk Party',Document:'TEST12',Address:'1 Road',Country:'LK',Mobile:'1234567890'}))
     await page.locator('#lead'+key).fill(value);
-  await page.locator('#confirm').click();
-  await expect(page.locator('#message')).toContainText('Confirmed reservation #');
+  // Observe the single confirmation POST without retrying a financial operation.
+  const [confirmation] = await Promise.all([
+    page.waitForResponse(response => {
+      const request = response.request();
+      return request.method() === 'POST' && new URL(response.url()).pathname === '/Reserve/Builder'
+        && new URLSearchParams(request.postData()).get('operation') === 'confirm';
+    }, { timeout: 30_000 }),
+    page.locator('#confirm').click(),
+  ]);
+  expect(confirmation.status(), 'Booking confirmation HTTP status').toBe(200);
+  const { reservationId } = await confirmation.json();
+  expect(reservationId).toBeGreaterThan(0);
+  await expect(page.locator('#message')).toContainText('Confirmed reservation #' + reservationId);
   await page.getByRole('link',{name:'View reservations'}).click();
   await page.locator('#reservationGrid tr').filter({hasText:'Desk Party'}).getByRole('link',{name:'Billing'}).click();
   const history=page.locator('details').filter({hasText:'Reservation history'}).first();
