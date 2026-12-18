@@ -33,7 +33,7 @@ const env = {
   DOTNET_ENVIRONMENT: 'Development',
   ASPNETCORE_HTTPS_PORT: '',
   ConnectionStrings__RazorPagesMovieContext: `Server=(localdb)\\MSSQLLocalDB;Database=${database};Integrated Security=True;MultipleActiveResultSets=True`,
-  Finance__AllowOpening: String(scoped && !workload),
+  Finance__AllowOpening: 'false',
   EmailSettings__Enabled: 'false',
   ExchangeRates__Enabled: 'false',
   DevelopmentSetup__Enabled: 'false',
@@ -69,7 +69,12 @@ try {
     run('powershell.exe', ['-NoProfile', '-NonInteractive', '-File',
       fileURLToPath(new URL('./seed-scope.ps1', import.meta.url)), database]);
   }
-  const browserEnv = { ...env, PropertyScope__ReservationsEnabled: String(scoped) };
+  // Only the scoped browser host may open books. EF, seeding and cleanup run unscoped.
+  const browserEnv = {
+    ...env,
+    PropertyScope__ReservationsEnabled: String(scoped),
+    Finance__AllowOpening: String(scoped && !workload),
+  };
   browserEnv.KEEPER_WORKLOAD_DB = workload ? database : '';
   delete browserEnv.DevelopmentSetup__AdminPassword;
   browserEnv.HOTEL_BROWSER_ADMIN_PASSWORD = env.DevelopmentSetup__AdminPassword;
