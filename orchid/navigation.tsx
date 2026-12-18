@@ -1,3 +1,4 @@
+import { Reservations } from "./Reservations";
 import { Operations } from "./Operations";
 import { useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
@@ -40,6 +41,7 @@ function Shell({ model, rail, restore }: {
 
   return <>
     <Operations/>
+    <Reservations model={model}/>
     {createPortal(<div className="orchid-rail">
       <svg aria-hidden="true" width="32" height="32" viewBox="0 0 34 34" fill="currentColor">
         <path d="M0 0h8v34H0z M11 16 24 0h10L20 16z M11 18h9l14 16H24z"/>

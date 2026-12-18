@@ -1,0 +1,160 @@
+@media screen {
+  body.orchid-active .keeper-workspace main.orchid-reservations {
+    --rs-text: var(--ink);
+    --rs-line: var(--line);
+    --rs-muted: #655c78;
+    --rs-danger: #a12b3f;
+    --rs-warm: #ffe7d6;
+    --rs-rust: #8b3509;
+    --rs-mint: #d5f4ec;
+    --rs-teal: #005e58;
+    --rs-button: #6837b1;
+    background: transparent;
+    color: var(--rs-text);
+    padding: 0 !important;
+    font-variant-numeric: tabular-nums;
+  }
+  body.orchid-active[data-orchid=dark] .keeper-workspace main.orchid-reservations {
+    color-scheme: dark;
+    --rs-muted: #c7bfdc;
+    --rs-danger: #ffaeb8;
+    --rs-warm: #513122;
+    --rs-rust: #ffc79f;
+    --rs-mint: #173e3d;
+    --rs-teal: #a0efdc;
+  }
+  .orchid-reservations .keeper-trail,
+  .orchid-reservations .kg[data-grid] header .keeper-new { display: none; }
+  .orchid-reservations :is(.ops,.kg) {
+    --ink: var(--rs-text);
+    --edge: var(--rs-line);
+    --line: var(--rs-line);
+    --muted: var(--rs-muted);
+    --accent: var(--action);
+    color: var(--rs-text);
+    margin: 0 auto 2rem;
+    max-width: none;
+  }
+  .orchid-reservations h1 { letter-spacing: -.035em; font-size: clamp(23px,2vw,30px); }
+  .orchid-reservations :is(.op-head,.kg header) { padding: 10px 0; border: none; margin-bottom: 10px; }
+  .orchid-reservations :is(.op-head span,.op-head a,.kg a,.kg [data-open],.ops summary,.tent-row strong,.tent-body summary,a:not(.btn)) {
+    color: var(--action);
+    font-weight: 600;
+  }
+  .orchid-reservations :is(.kg small,.kg-lead,.kg dialog dt,.kg td::before,.tent-meta,.ops label,.ops small,.ops p:not(.alert)) {
+    color: var(--rs-muted);
+  }
+  .orchid-reservations :is(.op-panel,.ops .card,.card,.ops div.border.rounded,.ops details.border,
+    .kg-tools,.kg-scroll,.tent-tools,.tent-list,.kg article[data-left],.ops form.row,.table-responsive) {
+    background: var(--surface);
+    color: var(--rs-text);
+    border: 1px solid var(--rs-line) !important;
+    border-radius: 14px;
+    box-shadow: 0 3px 10px #29164405;
+    scroll-margin-top: calc(var(--bar,65px) + 12px);
+  }
+  .orchid-reservations :is(.kg-tools,.tent-tools,.ops form.row) { padding: 14px; margin-inline: 0; gap: 10px; }
+  .orchid-reservations .ops form.row { row-gap: 8px; column-gap: 0; }
+  .orchid-reservations :is(.kg dialog,.kg-bar,.kg-actions,.kg .kg-rooms span,.ops table,.table,.table td,.table th) {
+    color: var(--rs-text);
+    background: var(--surface);
+    border-color: var(--rs-line);
+  }
+  .orchid-reservations :is(.kg-stay strong,.kg-lead h2,.kg dialog dd) { color: var(--rs-text); }
+  .orchid-reservations :is(.kg-stay,.kg-tools details[open],.kg td summary,.tent-head,.tent-meta details[open],
+    .kg tbody tr:hover,.kg tbody tr:focus-within,.tent-entry[open] > summary,.tent-entry > summary:hover,
+    .desk-path li,.ops .op-hint,.desk-decision,.ops #remaining:not(:empty),.ops #party:not(:empty)) {
+    background: var(--wash);
+    color: var(--rs-text);
+  }
+  .orchid-reservations :is(.form-control,.form-select,input:not([type=checkbox],[type=radio],[type=hidden],[type=submit]),select,textarea,
+    .kg-tools input:not([type=checkbox]),.kg-tools select,.kg dialog button) {
+    background-color: var(--surface);
+    border-color: var(--rs-line);
+    border-radius: 9px;
+    min-height: 42px;
+    color: var(--rs-text);
+  }
+  .orchid-reservations input::placeholder { color: var(--rs-muted); opacity: 1; }
+  .orchid-reservations :is(input,select,textarea):disabled { opacity: .75; }
+  .orchid-reservations :is(.btn-primary,.kg a.btn-primary,.ops .btn-primary,.kg-tools button[type=submit],
+    .desk-path [aria-current=step],.btn-outline-primary:hover) {
+    background: var(--rs-button);
+    border-color: var(--rs-button);
+    color: white;
+    font-weight: 650;
+    border-radius: 9px;
+  }
+  .orchid-reservations :is(.btn-outline-primary,.ops .btn-outline-primary,.btn-outline-dark,.btn-outline-secondary,.btn-link) {
+    border-color: var(--rs-line);
+    color: var(--action);
+  }
+  .orchid-reservations :is(.btn-primary,.btn-outline-primary,.btn-outline-dark,.btn-outline-secondary):hover {
+    color: white;
+    background: #502389;
+    border-color: #502389;
+  }
+  .orchid-reservations :is(.text-danger,.kg .delete-button,.btn-outline-danger:not(:hover),.tent [data-urgent=true] [data-clock]) { color: var(--rs-danger) !important; }
+  .orchid-reservations :is(.input-validation-error,.form-control.input-validation-error) { border-color: var(--rs-danger); }
+  .orchid-reservations :focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+  .rs-views,.rs-path,.rs-status,.rs-deadlines { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
+  .rs-views { border-bottom: 1px solid var(--rs-line); margin-bottom: 14px; }
+  .orchid-reservations .rs-views a:not(.btn) {
+    color: var(--rs-muted); font-size: .9rem; text-decoration: none;
+    padding: 11px 13px; border-bottom: 3px solid transparent;
+  }
+  .orchid-reservations .rs-views a:is([aria-current],:hover):not(.btn) {
+    background: var(--selected); color: var(--action); border-bottom-color: var(--action);
+    border-radius: 9px 9px 0 0;
+  }
+  .rs-status { flex-basis: 100%; padding-top: 10px; border-top: 1px solid var(--rs-line); }
+  .orchid-reservations :is(.rs-status button,.rs-path button,.rs-summary,.rs-deadlines span) {
+    color: var(--rs-text); background: var(--wash); border: 1px solid var(--rs-line);
+    border-radius: 9px; font: 600 .85rem/1.4 system-ui; padding: 8px 12px;
+  }
+  .orchid-reservations :is(.rs-status button[aria-pressed=true],.rs-status button:hover,.rs-path button:hover,
+    .rs-summary,.kg [data-status="0"] .kg-badge,.kg [data-status="3"] .kg-badge,.kg-rooms span,
+    .ops .op-choice:has(input:checked),.kg article[data-left]:target) {
+    color: var(--action); background: var(--selected);
+  }
+  .rs-path { margin-bottom: 14px; }
+  .rs-path button span { color: var(--action); margin-right: 9px; }
+  .orchid-reservations .rs-summary { display: inline-block; margin: 4px 0; }
+  .rs-deadlines { justify-content: space-between; padding: 10px 0; }
+  .orchid-reservations :is(.kg [data-status="1"] .kg-badge,.desk-path li.passed,.desk-hold,.tent [data-state=Confirmed] .kg-badge) {
+    background: var(--rs-mint); color: var(--rs-teal);
+  }
+  .orchid-reservations :is(.kg [data-status="2"] .kg-badge,.kg-numbers abbr,.desk-hold.elapsed,.rs-deadlines [data-warning=true],
+    .tent [data-urgent=true] .kg-badge,article[data-urgency=soon] [data-timer]) {
+    color: var(--rs-rust); background: var(--rs-warm);
+  }
+  .orchid-reservations .kg-badge { background: var(--selected); color: var(--action); }
+  .orchid-reservations :is(.tent article[data-urgent=true],.kg article[data-urgency=soon]) { border-left: 4px solid var(--rs-rust) !important; }
+  .orchid-reservations .tent-body { border-left-color: var(--action); }
+  .orchid-reservations .kg th { background: var(--wash); color: var(--rs-muted); font-size: .8rem; }
+  .orchid-reservations .kg td { vertical-align: middle; font-size: .88rem; }
+  .orchid-reservations .kg:not(.compact) td { padding-block: .78rem; }
+  .orchid-reservations .kg td[data-field=Amount] { font-weight: 650; white-space: nowrap; }
+  .orchid-reservations .kg-numbers > span { background: var(--wash); border-radius: 6px; padding: 3px 6px; }
+  .orchid-reservations .keeper-pickup { width: min(100%,28rem); height: 10px; accent-color: var(--action); }
+  .orchid-reservations .op-picks label { padding: .5rem .75rem; border: 1px solid var(--rs-line); border-radius: 9px; }
+  .orchid-reservations .op-picks label:has(:checked) { background: var(--selected); color: var(--action); }
+  .orchid-reservations #desk #message:not(:empty) { background: var(--selected); color: var(--rs-text); }
+  .orchid-reservations :is([data-results][inert],#message[aria-busy=true]) {
+    border-top: 3px solid var(--action);
+    animation: rs-check 1.2s ease-in-out infinite alternate;
+  }
+  @keyframes rs-check { to { border-top-color: var(--rs-warm); } }
+  @media (prefers-reduced-motion: reduce) {
+    .orchid-reservations :is([data-results][inert],#message[aria-busy=true]) { animation: none; }
+  }
+  @media(max-width: 760px) {
+    .rs-views { flex-wrap: nowrap; overflow-x: auto; }
+    .rs-views a { white-space: nowrap; }
+    .orchid-reservations :is(.rs-path button,.rs-status button,.btn,.kg summary) { min-height:44px; }
+    .orchid-reservations .kg td { overflow-wrap: anywhere; }
+    .orchid-reservations .kg-scroll { padding: 0 8px 8px; }
+    .orchid-reservations .kg td[data-field=Amount] { white-space: normal; }
+    .rs-path button { flex: 1 1 40%; }
+  }
+}

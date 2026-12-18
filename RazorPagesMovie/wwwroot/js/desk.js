@@ -97,7 +97,7 @@ options(input(9),[{id:'Price',name:'Lowest total'},{id:'Property',name:'Property
 async function post(op,data,done){
  if(busy)return;
  const start=version;
- busy=true; msg('Checking…');
+ busy=true; $('message').setAttribute('aria-busy','true'); msg('Checking…');
  try{
   const body=new URLSearchParams({operation:op,payload:JSON.stringify(data),__RequestVerificationToken:$('desk').querySelector('[name=__RequestVerificationToken]').value});
   const response=await fetch(location.pathname,{method:'POST',body});
@@ -107,7 +107,7 @@ async function post(op,data,done){
   if(!response.ok)throw Error(result.error||'Review your entries.');
   if(start!==version && ['quote','recommend','distribute','linked'].includes(op))return;
   msg(''); if(['hold','release','confirm'].includes(op))window.dispatchEvent(new CustomEvent('holds-changed',{detail:{expires:result.expiresUtc,remove:op!=='hold'}})); done(result);
- }catch(e){msg(e.message);visit('message');}finally{busy=false;}
+ }catch(e){msg(e.message);visit('message');}finally{busy=false;$('message').removeAttribute('aria-busy');}
 }
 function ages(){return value(3).trim()?value(3).split(',').map(a=>/^\d+$/.test(a.trim())?Number(a):-1):[];}
 function party(){

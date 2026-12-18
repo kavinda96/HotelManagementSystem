@@ -115,6 +115,10 @@
     <div class="content @(signedIn?"keeper-workspace":"")">
         <main role="main" class="pb-3">
             @if(signedIn){<nav class="keeper-trail" aria-label="Breadcrumb" hidden></nav>}
+            @if (orchid)
+            {
+                <div data-reservation-tools></div>
+            }
             @RenderBody()
         </main>
     </div>

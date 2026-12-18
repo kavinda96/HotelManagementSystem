@@ -24,6 +24,8 @@
   for(const card of cards){
    const secs=Math.ceil((Number(card.dataset.left)-performance.now()+start)/1000);
    const timer=card.querySelector('[data-timer]');
+   const urgency=secs<=0?'expired':secs<=120?'soon':'active';
+   if(card.dataset.urgency!==urgency)card.dataset.urgency=urgency;
    if(secs<=0){
     if(timer.textContent!=='Expired'){
      timer.textContent='Expired';

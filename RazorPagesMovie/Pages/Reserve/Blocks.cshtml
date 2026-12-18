@@ -23,6 +23,7 @@
 </fieldset><button class="btn btn-primary">Hold group</button></form>
 @foreach(var group in Model.Picks.GroupBy(x=>x.Pick.BlockId)){
 <h2 class="h4">@group.First().Pick.Label · @group.Count(x=>x.Pick.State=="Confirmed") of @group.Count() picked up</h2>
+<progress class="keeper-pickup" hidden aria-label="Rooms picked up" value="@(group.Count(x => x.Pick.State == "Confirmed"))" max="@group.Count()"></progress>
 <p>Cutoff @HotelClock.Display(group.First().Pick.CutoffUtc, PropertyClock.HotelTimeZoneId)</p>
 @foreach(var item in group){
 var q=item.Sale;

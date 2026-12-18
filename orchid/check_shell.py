@@ -59,6 +59,17 @@ def respond(route):
     url = route.request.url
     if url.startswith("https://example.test/?"):
         markup = html
+        cases = {
+            "Index": '<form class="kg-tools"><select name="state"><option value="">All</option><option value="0">Booked</option></select></form>',
+            "Create": '<div class="quick"><form><section class="op-panel"><h2>Dates</h2><input type="date" id="checkInDate" value="2026-12-18"><input type="date" id="checkOutDate" value="2026-12-20"></section><section class="op-panel"><h2>Rooms</h2><div id="availableRooms"><input type="checkbox" name="SelectedRoomIds"></div></section></form></div>',
+            "Holds": '<article data-left="60" data-urgency="soon"></article>',
+            "Tentative": '<article data-state="Held" data-urgent="true"></article>',
+            "Blocks": '<progress class="keeper-pickup" hidden max="4" value="2"></progress>'
+        }
+        for name, content in cases.items():
+            if route.request.url.endswith("?case=" + name):
+                markup = html.replace("/Calender/CalenderView", "/Reserve/" + name, 1).replace(
+                    "<main>Calendar", "<main><div data-reservation-tools></div>" + content)
         if "overview" in url:
             markup = html.replace("<main>Calendar", "<main>" + overview)
         if "restricted" in url:
@@ -130,6 +141,28 @@ with sync_playwright() as pw:
         page.get_by_text("Use classic menu").click()
         expect(page.locator(".hotel-home")).to_be_visible()
         expect(page.locator(".orchid-overview")).to_be_hidden()
+        def visit(name):
+            page.goto("https://example.test/?case=" + name)
+            expect(page.locator("main.orchid-reservations")).to_be_visible()
+        visit("Index")
+        expect(page.locator(".rs-views a")).to_have_count(2)
+        page.locator(".kg-tools").evaluate("form => form.onsubmit = e => { e.preventDefault(); form.dataset.sent = form.elements.state.value }")
+        page.locator(".rs-status button").last.click()
+        expect(page.locator(".kg-tools")).to_have_attribute("data-sent", "0")
+        visit("Create")
+        expect(page.locator(".rs-summary")).to_contain_text("2 nights")
+        page.locator("#checkOutDate").fill("2026-12-19")
+        page.locator("[name=SelectedRoomIds]").check()
+        expect(page.locator(".rs-summary")).to_have_text("1 night · 1 selected")
+        page.locator(".rs-path button").last.click()
+        expect(page.locator("h2").last).to_be_focused()
+        for name in ("Holds", "Tentative"):
+            visit(name)
+            expect(page.locator(".rs-deadlines")).to_contain_text("1 expiring")
+            page.locator("article").evaluate("a => { a.dataset.urgency='expired'; a.dataset.state='Expired' }")
+            expect(page.locator(".rs-deadlines")).to_contain_text("0 active")
+        visit("Blocks")
+        expect(page.locator(".keeper-pickup")).to_be_visible()
         page.close()
         print(width, "passed")
     browser.close()
