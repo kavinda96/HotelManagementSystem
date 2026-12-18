@@ -86,6 +86,8 @@ def check_management(page, html, assets, width):
                 page.locator("#avCompact").click()
             elif content in (directory, menu):
                 if content == menu:
+                    if width == 1440:
+                        assert page.locator(".menu-items tbody tr").bounding_box()["height"] <= 52
                     expect(page.locator(".menu-actions a")).to_have_text(["Edit", "Details", "Delete"])
                     assert page.locator(".menu-items").evaluate("el => el.scrollWidth <= el.clientWidth + 1"), (width, dark)
                     page.locator("[data-search] input").fill("1023")

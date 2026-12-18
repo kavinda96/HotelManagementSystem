@@ -254,7 +254,7 @@
     margin:0; width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums;
   }
   main[data-stay=directory] .menu-items table.table :is(td,th) {
-    padding:14px 16px; vertical-align:middle; text-align:start;
+    padding:5px 12px; vertical-align:middle; text-align:start;
     border:0; border-bottom:1px solid var(--rs-line);
   }
   main[data-stay=directory] .menu-items table.table thead th {
@@ -283,7 +283,17 @@
     main[data-stay=directory] .menu-items table.table :is(th,td):not(:first-child) {
       width:1%; white-space:nowrap;
     }
-    main[data-stay=directory] .menu-items table.table .menu-name { min-width:10rem; max-width:30rem; }
+    main[data-stay=directory] .menu-items table.table .menu-name { min-width:10rem; }
+    main[data-stay=directory] .menu-name :is(strong,small,div) {
+      display:inline; margin:0; line-height:1.4;
+    }
+    main[data-stay=directory] .menu-name strong { font-size:1rem; }
+    main[data-stay=directory] .menu-name small { margin-inline-start:10px; white-space:nowrap; }
+    main[data-stay=directory] .menu-name div::before { content:" · "; }
+    main[data-stay=directory] .menu-items table.table thead th { padding-block:9px; }
+    @media (pointer:fine) {
+      main[data-stay=directory] .op-directory .menu-items td.menu-actions a { min-height:34px; padding:4px 9px; }
+    }
     main[data-stay=directory] .menu-items table.table :is(th,td):last-child { text-align:end; }
     main[data-stay=directory] .menu-items table.table tbody tr:hover td { background:var(--wash); }
   }
@@ -293,8 +303,8 @@
     }
     main[data-stay=directory] .op-directory.has-labels .menu-items table.table { background:transparent; }
     main[data-stay=directory] .op-directory.has-labels .menu-items table.table tbody tr:not([hidden]) {
-      display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px;
-      padding:16px; background:var(--surface); border:1px solid var(--rs-line);
+      display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:5px;
+      padding:10px 12px; background:var(--surface); border:1px solid var(--rs-line);
     }
     main[data-stay=directory] .op-directory.has-labels .menu-items table.table td {
       grid-column:1/-1; padding:0; border:0; background:transparent;
