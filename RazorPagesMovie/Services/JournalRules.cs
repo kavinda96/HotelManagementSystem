@@ -63,6 +63,8 @@ public sealed class MoneyRequest
     public int? BedsOccupied {get;set;}
     public int? BedsSold {get;set;}
     public decimal? BedRevenue {get;set;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public int? ReplacementStayId {get;set;}
     public string Hash(string actor) => Convert.ToHexString(SHA256.HashData(
         Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new {actor, request=this}))));
 }
@@ -71,6 +73,30 @@ public sealed class FinanceError(string message) : Exception(message);
 
 public static class JournalRules
 {
+    public static void Authorize(string kind,bool manager,bool cashier)
+    {
+        if(kind is "Open" or "Rate" or "Close" or "ApproveVariance" or "Refund" or "RefundDeposit"
+            or "Reverse" or "InvoiceAR" or "MoveDeposit" or "Complimentary" or "ServiceCharge" or "Opening")
+            Require(manager,"Manager authorisation is required.");
+        else Require(manager || cashier,"Cashier access required.");
+    }
+
+    public static decimal ServiceFee(decimal basis, decimal percent)
+    {
+        Require(basis>0 && percent>0 && percent<=100 && Round(percent)==percent,
+            "Enter a service percentage above zero and up to 100.");
+        var fee=Round(basis*percent/100m);
+        Require(fee>0,"Service charge rounds to zero.");
+        return fee;
+    }
+
+    public static (Posting[] Source,Posting[] Target) MoveCredit(decimal available,decimal amount,decimal rate)
+    {
+        Require(amount>0 && amount<=available,"Transfer exceeds unapplied credit.");
+        return (Balance(rate,("Deposit",amount),("Deposit clearing",-amount)),
+            Balance(rate,("Deposit clearing",amount),("Deposit",-amount)));
+    }
+
     public static decimal Round(decimal value) => decimal.Round(value,2,MidpointRounding.AwayFromZero);
     public static void Require(bool condition,string message)
     {
@@ -126,6 +152,9 @@ public static class JournalRules
             case "RefundDeposit":
                 Require(amount<=deposit,"Refund exceeds unapplied credit.");
                 return Balance(rate,("Deposit",amount),(request.Tender,-amount));
+            case "Complimentary":
+                Require(amount<=balance,"Allowance exceeds outstanding charges.");
+                return Balance(rate,("Complimentary",amount),(window,-amount));
             case "Pay":
             case "Apply":
             case "Transfer":
@@ -152,7 +181,11 @@ public static class JournalRules
             case "Collect":
                 var ar=rows.SingleOrDefault(x=>x.Id==request.Original && x.Kind=="InvoiceAR")?.Read()
                     .SingleOrDefault(x=>x.Account.StartsWith("AR|"))?.Account;
-                Require(ar!=null && amount<=Net(rows.Where(x=>x.Id==request.Original || x.Original==request.Original),ar) && amount<=Net(rows,ar),"Select an open receivable with sufficient balance.");
+                var reversed=rows.Where(x=>x.Kind=="Reverse").Select(x=>x.Original).ToHashSet();
+                var outstanding=rows.Where(x=>x.Id==request.Original ||
+                    (x.Original==request.Original && x.Kind=="Collect" && !reversed.Contains(x.Id)));
+                Require(ar!=null && !reversed.Contains(request.Original) && amount<=Net(outstanding,ar)
+                    && amount<=Net(rows,ar),"Select an open receivable with sufficient balance.");
                 return Balance(rate,(request.Tender,amount),(ar!,-amount));
             case "Refund":
                 var payment=rows.SingleOrDefault(x=>x.Id==request.Original && x.Kind=="Pay");

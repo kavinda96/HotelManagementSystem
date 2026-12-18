@@ -53,3 +53,18 @@ dotnet test tests/HotelManagementSystem.Tests
 dotnet run --project tests/FinanceChecks
 node tests/browser/run-localdb.mjs --scoped
 ```
+
+## R08 recovery and adjustment review
+
+The prior Windows baseline passed 111 regression tests, 18 finance checks and the scoped browser run per operator report. Repeat the three commands above on this revision. The expanded finance harness has 36 checks. The nonlegacy property scope fixture creates a dedicated synthetic hotel, injects SQL failures after expense, deposit refund and Close inserts, and retries through fresh request scopes. Two submissions of the same expense must yield one posting and one replay. Verify that drawer variance is zero. This fault injection covers transaction rollback and lost acknowledgements. It does not simulate a SQL Server process crash or a populated nightly accrual failure.
+
+| Control | Rehearsal procedure | Expected evidence |
+|---|---|---|
+| Opening | Immediately after Open, use Opening once for counted base-currency safe cash | Safe debit and opening equity credit. No historical balances inferred |
+| CE-02 / CE-10 | Register the same guest in slot one on both stays. Cancel the booked source through the existing cancellation workflow and book the replacement. Transfer part of its retained deposit as manager | Original history remains, inventory released by cancellation. Two linked same-currency entries net to zero in clearing. Reject excess credit, unrelated guests and other properties |
+| CE-11 | Approve an allowance against an outstanding folio with a reason, then reverse the allowance | Debt decreases and returns. No tender or change to the issued invoice |
+| CE-12 | Enter a percentage as Amount on the invoiced Guest folio | Food, drinks and other extras form the basis. One active adjustment per invoice. Reverse before replacing. This is a manual non-fiscal rehearsal, not an automatic property tax rule |
+| CE-16 | Compare daily operating totals against account legs in base currency | Exclude deposits and tax from revenue. Deduct allowances and show paid-out expenses separately. Difference is not statutory profit |
+| AR | Reverse a partial collection and collect the restored amount | Original invoice limit restored exactly once |
+
+Record manager and cashier evidence without guest details. Confirm finance-only users cannot write, including replay after a role change. Normal postings and finalisation select the open period plus related stays, activation and retry records. Reporting and close still read property history. G08 stays open pending remaining evidence above and B06 approval. Keep live activation off.

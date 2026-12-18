@@ -57,3 +57,26 @@ Check(figures.Occupancy==80 && figures.Adr==100 && figures.RevPar==70,"daily ope
 var none=new NightCounts(0,0,0,0);
 Check(none.Adr==null && none.Occupancy==null && none.RevPar==null,"zero denominators");
 Reject(()=>new NightCounts(1,2,1,25).Validate(),"capacity counts");
+
+foreach(var kind in new[]{"MoveDeposit","Opening","Complimentary","ServiceCharge","Reverse","Refund","Close"})
+    Reject(()=>Authorize(kind,false,true),"cashier cannot execute or replay "+kind);
+Reject(()=>Authorize("Pay",false,false),"report-only user cannot take payment");
+Check(ServiceFee(10.05m,10)==1.01m,"service fee rounds once");
+Reject(()=>ServiceFee(10,101),"service percentage limit");
+Reject(()=>ServiceFee(0,10),"no service fee without eligible extras");
+var move=MoveCredit(50,35,305);
+Check(move.Source.Concat(move.Target).GroupBy(x=>x.Account).All(g=>g.Sum(x=>x.Amount)==0 &&
+    g.Sum(x=>x.Functional)==0) && move.Source[0].Amount==35,"transfer preserves deposit liability");
+Reject(()=>MoveCredit(15,16,305),"cannot transfer used credit");
+cmd.ReplacementStayId=17;
+var transferHash=cmd.Hash("actor");
+cmd.ReplacementStayId=18;
+Check(transferHash!=cmd.Hash("actor"),"cannot redirect a retry");
+Post("Complimentary",5);
+Check(Net(rows,"Room")==5 && Net(rows,"Complimentary")==5,"approved allowance reduces debt");
+Reject(()=>Post("Complimentary",6),"allowance cannot create guest credit");
+rows.Add(new(){Id=10,StayId=7,Currency="USD",Kind="Reverse",Original=9,
+    Entries=JsonSerializer.Serialize(Balance(300,("Bank",-12),("AR|2027-01-01|ACME",12)))});
+Post("Collect",30,tender:"Bank",original:8);
+Check(Net(rows,"AR|2027-01-01|ACME")==0,"reversed collection restores source limit");
+Reject(()=>Post("Collect",1,original:8),"settled source cannot be collected twice");
