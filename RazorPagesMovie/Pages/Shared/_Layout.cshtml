@@ -7,6 +7,10 @@
     var orchidPage = ViewContext.RouteData.Values["page"]?.ToString();
     var orchid = signedIn && string.IsNullOrEmpty(ViewContext.RouteData.Values["area"]?.ToString())
         && RazorPagesMovie.Data.OrchidRoutes.Enabled(OrchidConfiguration, HoldContext, orchidPage);
+    // Visual preference only. Account administration retains its independent policy and menu.
+    var accountTheme = signedIn && string.Equals(OrchidConfiguration["Orchid:Shell"], "true", StringComparison.OrdinalIgnoreCase)
+        && !string.Equals(OrchidConfiguration["Orchid:Classic:" + orchidPage], "true", StringComparison.OrdinalIgnoreCase)
+        && (orchidPage == "/UserManagement/Index" || (orchidPage == "/Account/Register" && ViewContext.RouteData.Values["area"]?.ToString() == "Identity"));
     var hotelName = signedIn ? await HotelInfoService.GetHotelNameAsync() : "KEEPER";
 }
 
@@ -72,6 +76,11 @@
     {
         <link rel="stylesheet" href="~/orchid/navigation.css" asp-append-version="true" />
         <script type="module" src="~/orchid/navigation.js" asp-append-version="true"></script>
+    }
+    @if (accountTheme)
+    {
+        <link rel="stylesheet" href="~/css/account-theme.css" asp-append-version="true" />
+        <script src="~/js/account-theme.js" asp-append-version="true"></script>
     }
 </head>
 <body>
@@ -146,6 +155,10 @@
 
     <div class="content @(signedIn?"keeper-workspace":"")">
         <main role="main" class="pb-3">
+            @if (accountTheme)
+            {
+                <button hidden type="button" data-account-theme-toggle aria-pressed="false">Dark theme</button>
+            }
             @if(signedIn){<nav class="keeper-trail" aria-label="Breadcrumb" hidden></nav>}
             @if (orchid)
             {

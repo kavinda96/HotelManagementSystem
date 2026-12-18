@@ -3,6 +3,7 @@ import { createPortal } from "react-dom";
 import type { Workspace } from "./management";
 import "./reservations.css";
 import "./stay.css";
+import { managementPages, ManagementTools } from "./ManagementTools";
 
 const workspaces = new Map([
   ["/Reserve/Guests", "guests"], ["/Billing/Index", "billing"],
@@ -162,7 +163,8 @@ export function Reservations({ model }: { model: Workspace }) {
   const slot = document.querySelector<HTMLElement>("[data-reservation-tools]");
   const main = slot?.closest("main");
   const route = model.route;
-  const workspace = workspaces.get(route);
+  const management = managementPages.get(route);
+  const workspace = workspaces.get(route) ?? management;
   const active = routes.has(route) || !!workspace;
   useLayoutEffect(() => {
     if (!active || !main) return;
@@ -178,6 +180,7 @@ export function Reservations({ model }: { model: Workspace }) {
   }, [main, active, workspace]);
 
   if (!slot || !main || !active) return null;
+  if (management) return createPortal(<ManagementTools main={main} route={route} model={model}/>, slot);
   if (workspace) return workspace === "guests" || workspace === "finance"
     ? createPortal(<SectionIndex main={main}/>, slot) : null;
   const state = main.querySelector<HTMLSelectElement>(".kg-tools select[name=state]");

@@ -1,5 +1,6 @@
 """Run after npm run build with Python Playwright and Chromium."""
 import os
+from check_management import check_management
 import html as markup_tools
 import json
 from pathlib import Path
@@ -261,6 +262,7 @@ with sync_playwright() as pw:
         page.goto("https://example.test/?limited")
         expect(page.locator('main[data-stay="finance"]')).to_be_visible()
         expect(page.locator(".stay-index,main form,main button")).to_have_count(0)
+        check_management(page, html, assets, width)
         page.close()
         print(width, "passed")
     browser.close()
