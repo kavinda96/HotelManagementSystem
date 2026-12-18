@@ -186,3 +186,57 @@
     padding-right: .75rem;
   }
 }
+
+@media screen {
+  /* Dynamic recommendation articles and booking review sections use Bootstrap borders. */
+  body.orchid-active main.orchid-reservations .ops :is(article.border,section.border,section.col-lg-6,.card,.op-panel,div.border.rounded) {
+    background: var(--surface);
+    color: var(--rs-text);
+    border-color: var(--rs-line) !important;
+  }
+  body.orchid-active main.orchid-reservations .ops :is(.op-hint,#party:not(:empty),#remaining:not(:empty),.desk-decision) {
+    background: var(--wash);
+    color: var(--rs-text);
+  }
+  body.orchid-active[data-orchid=dark] main.orchid-reservations .ops :is(.op-state,.op-tabs a:hover,.op-tabs [aria-current],.op-choice:has(input:checked),.op-picks label:has(input:checked),.alert-info) {
+    background: var(--selected);
+    color: var(--action);
+    border-color: var(--action);
+  }
+  body[data-orchid=dark] .orchid-reservations .ops :is(.alert-warning,.alert-danger,.desk-hold.elapsed) {
+    background: var(--rs-warm);
+    color: var(--rs-rust);
+    border-color: currentColor;
+  }
+  body[data-orchid=dark] .orchid-reservations .ops :is(.alert-success,.op-state[data-available=Yes],.desk-hold:not(.elapsed)) {
+    background: var(--rs-mint);
+    color: var(--rs-teal);
+  }
+  body[data-orchid=dark] main.orchid-reservations .ops table.table :is(thead th,tbody tr:hover td) {
+    background: var(--wash);
+    color: var(--rs-text);
+    --bs-table-accent-bg: transparent;
+  }
+  body[data-orchid=dark] .orchid-reservations .ops .text-muted { color: var(--rs-muted) !important; }
+  body[data-orchid=dark] .orchid-reservations .care-unit { --tone: var(--rs-muted); }
+  .orchid-reservations .care-unit .care-state { color: var(--tone); }
+  .orchid-reservations .care-unit form .btn { min-height: 44px; }
+  body[data-orchid=dark] .orchid-reservations .care-unit[data-state=Dirty] {
+    --wash: #402a29; --line: #986047; --tone: var(--rs-rust);
+  }
+  body[data-orchid=dark] .orchid-reservations .care-unit[data-state=Clean] {
+    --wash: #222e49; --line: #586e9f; --tone: #bcd8ff;
+  }
+  body[data-orchid=dark] .orchid-reservations .care-unit[data-state=Inspected] {
+    --wash: var(--rs-mint); --line: #427f77; --tone: var(--rs-teal);
+  }
+  body[data-orchid=dark] .orchid-reservations .care-unit :is(.care-meta,small) { color: #e2dcee; }
+  body[data-orchid=dark] .orchid-reservations .care-unit[data-occupancy=occupied] .care-meta span:last-child {
+    color: #eedaff;
+  }
+  body[data-orchid=dark] .orchid-reservations .care-unit form .btn-outline-secondary:not(:hover,:active) {
+    color: var(--rs-text);
+    background: var(--surface);
+    border-color: var(--rs-muted);
+  }
+}

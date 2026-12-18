@@ -12,7 +12,7 @@ const dates = {
   "/Reserve/Blocks": ["input[name=start]", "input[name=end]"],
   "/Reserve/Agreements": ["#Arrival", "#Departure"]
 } as const;
-const routes = new Set([grid, final, "/Reserve/Holds", "/Reserve/Tentative",
+const routes = new Set([grid, final, "/Reserve/Care", "/Reserve/Holds", "/Reserve/Tentative",
   "/Reserve/Edit", "/Reserve/Amend", "/Reserve/Delete", "/Reserve/Details", ...Object.keys(dates)]);
 
 function Views({ model }: { model: Workspace }) {
@@ -158,7 +158,7 @@ export function Reservations({ model }: { model: Workspace }) {
   const state = main.querySelector<HTMLSelectElement>(".kg-tools select[name=state]");
   const target = main.querySelector(".kg-tools") ?? main.querySelector(".op-head") ?? slot;
   return <>
-    {createPortal(<Views model={model}/>, slot)}
+    {route !== "/Reserve/Care" && createPortal(<Views model={model}/>, slot)}
     {(route === "/Reserve/Holds" || route === "/Reserve/Tentative") &&
       createPortal(<Deadlines main={main} tentative={route === "/Reserve/Tentative"}/>, slot)}
     {state && createPortal(<StatusFilters field={state}/>, target)}

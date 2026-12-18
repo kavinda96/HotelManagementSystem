@@ -64,6 +64,9 @@ def respond(route):
             "Create": '<div class="quick"><form><section class="op-panel"><h2>Dates</h2><input type="date" id="checkInDate" value="2026-12-18"><input type="date" id="checkOutDate" value="2026-12-20"></section><section class="op-panel"><h2>Rooms</h2><div id="availableRooms"><input type="checkbox" name="SelectedRoomIds"></div></section></form></div>',
             "Holds": '<article data-left="60" data-urgency="soon"></article>',
             "Tentative": '<article data-state="Held" data-urgent="true"></article>',
+            "Care": '<div class="ops care"><div class="care-grid">' + ''.join(
+                f'<article class="care-unit" data-state="{state}"><span class="care-state">{state}</span><form><button class="btn btn-outline-secondary">Reset</button></form></article>'
+                for state in ("Dirty", "Clean", "Inspected")) + '</div></div>',
             "Builder": '<div class="ops"><div id="lines"></div></div>',
             "Blocks": '<progress class="keeper-pickup" hidden max="4" value="2"></progress>'
         }
@@ -178,6 +181,21 @@ with sync_playwright() as pw:
             toggle.click()
         expect(page.locator("#lines fieldset")).to_have_css("background-color", "rgb(23, 20, 36)")
         expect(page.locator("#lines legend")).to_have_css("color", "rgb(250, 247, 255)")
+        operations = (assets.parent / "css/operations.css").read_text(encoding="utf-8-sig")
+        page.add_style_tag(content=operations)
+        page.locator(".ops").evaluate("""node => node.insertAdjacentHTML('beforeend',
+            '<article class="border rounded">Suggested rooms</article><p class="op-hint">Choose a plan</p>')""")
+        expect(page.locator("article.border")).to_have_css("background-color", "rgb(36, 32, 54)")
+        expect(page.locator(".op-hint")).to_have_css("background-color", "rgb(23, 20, 36)")
+        visit("Care")
+        page.add_style_tag(content=operations)
+        expect(page.locator(".rs-views")).to_have_count(0)
+        for state, color in zip(("Dirty", "Clean", "Inspected"), ("64, 42, 41", "34, 46, 73", "23, 62, 61")):
+            unit = page.locator(f'.care-unit[data-state="{state}"]')
+            expect(unit).to_have_css("background-color", f"rgb({color})")
+            expect(unit.locator("button")).to_have_css("background-color", "rgb(36, 32, 54)")
+        toggle.click()
+        expect(page.locator(".care-unit").first).to_have_css("background-color", "rgb(255, 240, 219)")
         for name in ("Holds", "Tentative"):
             visit(name)
             expect(page.locator(".rs-deadlines")).to_contain_text("1 expiring")
