@@ -95,6 +95,7 @@ with sync_playwright() as pw:
         expect(toggle).to_have_attribute("aria-pressed", "false")
         toggle.press("Space")
         expect(page.locator("body")).to_have_attribute("data-orchid", "dark")
+        expect(page.locator(".keeper-workspace main")).to_have_css("background-color", "rgb(36, 32, 54)")
         page.reload()
         expect(toggle).to_have_attribute("aria-pressed", "true")
         expect(page.locator("#myHolds")).to_have_attribute("href", "/holds")

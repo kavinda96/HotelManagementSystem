@@ -1,5 +1,6 @@
 [data-orchid-shell] { --orchid-ready: 1; }
 @media screen {
+  html:has(> body.orchid-active[data-orchid="dark"]) { background: #171424; }
   .orchid-active {
     --rail: 104px;
     --surface: #fff;
@@ -39,7 +40,7 @@
   .orchid-active > .sidebar-left > .keeper-menu { display: none !important; }
   .orchid-active #mainnavbar #myHolds, .orchid-active .keeper-trail a { color: var(--action) !important; }
   .orchid-active .keeper-trail { padding: 10px 14px; border: 1px solid; border-radius: 10px; }
-  .orchid-active .keeper-workspace main { background: white; border-radius: 14px; padding: clamp(10px,1vw,20px); }
+  .orchid-active .keeper-workspace main { background: var(--surface); color: var(--ink); border-radius: 14px; padding: clamp(10px,1vw,20px); }
   [data-orchid-shell] { display: flex; align-items: center; gap: 4px; }
   .orchid-active :is([data-orchid-shell], .orchid-rail, .orchid-drawer) :is(button, a, input) {
     min-height: 44px;

@@ -32,6 +32,7 @@ function Shell({ model, rail, restore }: {
 
   useLayoutEffect(() => {
     document.body.classList.add("orchid-active");
+    delete document.documentElement.dataset.orchidBoot;
     return () => document.body.classList.remove("orchid-active");
   }, []);
   function openPages() {
