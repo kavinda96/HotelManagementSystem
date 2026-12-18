@@ -12,7 +12,9 @@ if (process.platform !== 'win32') {
 }
 
 const source = fileURLToPath(new URL('../../RazorPagesMovie/', import.meta.url));
-const scoped = process.argv.includes('--scoped');
+const workload = process.argv.includes('--workload');
+const scoped = workload || process.argv.includes('--scoped');
+if (workload && process.argv.length !== 3) throw new Error('Run --workload alone.');
 const database = `${scoped ? 'HotelPhase05Tenancy' : 'HotelBrowserSmoke'}_${randomUUID().replaceAll('-', '')}`;
 const password = () => `Aa1!${randomBytes(18).toString('hex')}`;
 const listener = createServer();
@@ -67,10 +69,11 @@ try {
       fileURLToPath(new URL('./seed-scope.ps1', import.meta.url)), database]);
   }
   const browserEnv = { ...env, PropertyScope__ReservationsEnabled: String(scoped) };
+  browserEnv.KEEPER_WORKLOAD_DB = workload ? database : '';
   delete browserEnv.DevelopmentSetup__AdminPassword;
   browserEnv.HOTEL_BROWSER_ADMIN_PASSWORD = env.DevelopmentSetup__AdminPassword;
   const cli = fileURLToPath(new URL('./node_modules/@playwright/test/cli.js', import.meta.url));
-  const result = spawnSync(process.execPath, [cli, 'test', ...process.argv.slice(2).filter(arg => arg !== '--scoped')], {
+  const result = spawnSync(process.execPath, [cli, 'test', ...process.argv.slice(2).filter(arg => arg !== '--scoped' && arg !== '--workload')], {
     env: browserEnv, cwd: fileURLToPath(new URL('./', import.meta.url)), stdio: 'inherit',
   });
   if (result.error) throw result.error;
@@ -104,4 +107,7 @@ try {
     }
   }
   rmSync(work, { recursive: true, force: true });
+  if (workload) console.log(process.exitCode === 0
+    ? 'KEEPER workload passed. Results in tests/browser/test-results/*/workload.json'
+    : 'KEEPER workload failed. Check the first error above.');
 }

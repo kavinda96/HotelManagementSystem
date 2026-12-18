@@ -1,0 +1,9 @@
+# Phase 07 workload rehearsal
+
+From tests/browser on Windows with the normal browser test prerequisites installed, run `node run-localdb.mjs --workload`. Use an idle LocalDB instance and the same PowerShell policy that allowed seed-scope.ps1. No database name or server URL is accepted. The normal runner builds a temporary app, generates a new LocalDB database, seeds disposable accounts and removes that database in its cleanup block. Check the final exit code. A forced process termination may interrupt cleanup.
+
+The scoped hotel grows from one legacy room to 20, 100 and 500 rooms including that room. The other hotel has a hidden control room. Each stage adds one two-night booking via two competing Create submissions from the same authenticated operator in separate tabs. The test checks a single redirect, one conflict, one extra assignment, and exclusion of room 001 from availability. Race time is one pair of requests through response headers, with no percentile inferred.
+
+After one warm-up per metric, each size measures 20 samples. Availability is the authenticated results endpoint in batches of four with response validation. Calendar is a two-week browser navigation through DOM readiness and row count. Recommendations measure a four-adult two-room comparison through rendered choices. Results are wall-clock milliseconds using nearest-rank percentiles. Database reads and writes are physical file operations. Lock wait milliseconds are instance-wide deltas and can include other databases. SQL snapshots cover the race and warm-ups too.
+
+Save the aggregate workload.json from test-results before another Playwright run. Record revision, machine, and operating conditions. Review timings with the operator against agreed targets. A zero exit means functional checks, audit and cleanup succeeded. This sparse synthetic workload does not establish production capacity, heavy occupancy performance, or operator acceptance.
