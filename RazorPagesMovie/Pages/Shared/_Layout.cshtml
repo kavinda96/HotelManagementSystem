@@ -1,8 +1,12 @@
+@inject Microsoft.Extensions.Configuration.IConfiguration OrchidConfiguration
 @inject RazorPagesMovie.Data.RazorPagesMovieContext HoldContext
 @inject Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.Builder.SessionOptions> StaffSession
 @inject IHotelInfoService HotelInfoService
 @{
     var signedIn = User.Identity?.IsAuthenticated == true;
+    var orchid = signedIn && HoldContext.RequiresPropertyScope
+        && ViewContext.RouteData.Values["page"]?.ToString() == "/Calender/CalenderView"
+        && string.Equals(OrchidConfiguration["Orchid:CalendarNavigation"], "true", StringComparison.OrdinalIgnoreCase);
     var hotelName = signedIn ? await HotelInfoService.GetHotelNameAsync() : "KEEPER";
 }
 
@@ -32,6 +36,11 @@
     <style>
         
     </style>
+    @if (orchid)
+    {
+        <link rel="stylesheet" href="~/orchid/navigation.css" asp-append-version="true" />
+        <script type="module" src="~/orchid/navigation.js" asp-append-version="true"></script>
+    }
 </head>
 <body>
     <!-- Top Navigation -->
@@ -88,10 +97,18 @@
             </div>
             <nav class="offcanvas-body sidebar-left" aria-label="Mobile navigation">
                 <partial name="_PropertyNavigation" />
+            @if (orchid)
+            {
+                <div data-orchid-navigation></div>
+            }
             </nav>
         </div>
         <nav class="sidebar-left bg-light d-none d-md-block" aria-label="Main navigation">
             <partial name="_PropertyNavigation" />
+            @if (orchid)
+            {
+                <div data-orchid-navigation></div>
+            }
         </nav>
     }
 

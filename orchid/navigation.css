@@ -1,0 +1,33 @@
+.orchid-menu {
+  --plum: #2b1746;
+  --apricot: #ffb584;
+  --lavender: #eee6ff;
+  --active: #55337b;
+  min-height: 100%;
+  padding: 1rem .75rem;
+  background: var(--plum);
+  color: white;
+  font: 500 .925rem/1.45 system-ui, sans-serif;
+}
+.orchid-menu strong { color: var(--apricot); letter-spacing: .22em; }
+.orchid-menu :is(input, button, summary, a) {
+  display: block;
+  min-height: 44px;
+  width: 100%;
+  border-radius: .55rem;
+  padding: .75rem;
+  color: inherit;
+  text-align: left;
+  cursor: pointer;
+  text-decoration: none;
+}
+.orchid-menu :is(input, button) { background: transparent; margin: 1rem 0; border: 1px solid #a695c6; }
+.orchid-menu input { cursor: text; }
+.orchid-menu input::placeholder { color: var(--lavender); }
+.orchid-menu summary { font-weight: 700; }
+.orchid-menu summary::after { content: "+"; float: right; }
+.orchid-menu details[open] summary::after { content: "−"; }
+.orchid-menu a { color: var(--lavender); padding-left: 1.3rem; }
+.orchid-menu :is(a,summary,button):hover { background: var(--active); }
+.orchid-menu a[aria-current] { background: var(--active); box-shadow: inset 3px 0 var(--apricot); font-weight: 700; }
+.orchid-menu :focus-visible { outline: 3px solid var(--apricot); outline-offset: -3px; }
