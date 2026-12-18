@@ -36,8 +36,11 @@ const dates = {
 const routes = new Set([grid, final, "/Reserve/Care", "/Reserve/Holds", "/Reserve/Tentative",
   "/Reserve/Edit", "/Reserve/Amend", "/Reserve/Delete", "/Reserve/Details", ...Object.keys(dates)]);
 
+const bookingPages = new Set(["/Reserve/Create", "/Reserve/Builder", "/Reserve/Mixed", "/Reserve/Blocks"]);
+
 function Views({ model }: { model: Workspace }) {
   const list = model.route === grid || model.route === final;
+  if (!list && !bookingPages.has(model.route)) return null;
   const links = model.sections.flatMap(section => section.links);
   const labels: Record<string, string> = {
     "": "All stays", arrivals: "Arrivals", departures: "Departures",
@@ -186,7 +189,7 @@ export function Reservations({ model }: { model: Workspace }) {
   const state = main.querySelector<HTMLSelectElement>(".kg-tools select[name=state]");
   const target = main.querySelector(".kg-tools") ?? main.querySelector(".op-head") ?? slot;
   return <>
-    {route !== "/Reserve/Care" && createPortal(<Views model={model}/>, slot)}
+    {createPortal(<Views model={model}/>, slot)}
     {(route === "/Reserve/Holds" || route === "/Reserve/Tentative") &&
       createPortal(<Deadlines main={main} tentative={route === "/Reserve/Tentative"}/>, slot)}
     {state && createPortal(<StatusFilters field={state}/>, target)}

@@ -81,6 +81,8 @@ def respond(route):
                 ''.join(f'<section data-panel id="{tab}"><h2>{tab}</h2></section>' for tab in tabs) +
                 '</div><aside><div class="fo-total">USD 50</div></aside></div></div><div class="fo-drawer">Charges</div>'
         })
+        cases["Agreements"] = '<nav class="op-tabs"><a href="/ThirdParty">Partner directory</a><a aria-current="page" href="/Reserve/Agreements">Trade agreements</a></nav>'
+        cases["Mixed"] = "<h1>Mixed booking</h1>"
         for name, content in cases.items():
             if route.request.url.endswith("?case=" + name):
                 markup = html.replace("/Calender/CalenderView", name if name.startswith("/") else "/Reserve/" + name, 1).replace(
@@ -160,6 +162,12 @@ with sync_playwright() as pw:
         def visit(name):
             page.goto("https://example.test/?case=" + name)
             expect(page.locator("main.orchid-reservations")).to_be_visible()
+        visit("Agreements")
+        expect(page.locator(".rs-views")).to_have_count(0)
+        expect(page.locator(".op-tabs a")).to_have_text(["Partner directory", "Trade agreements"])
+        for booking in ("Create", "Builder", "Mixed", "Blocks"):
+            visit(booking)
+            expect(page.locator(".rs-views a")).to_have_text("Quick booking")
         visit("Index")
         expect(page.locator(".rs-views a")).to_have_count(2)
         page.locator(".kg-tools").evaluate("form => form.onsubmit = e => { e.preventDefault(); form.dataset.sent = form.elements.state.value }")
