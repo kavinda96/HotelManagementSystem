@@ -158,3 +158,31 @@
     .rs-path button { flex: 1 1 40%; }
   }
 }
+
+@media screen {
+  .orchid-reservations #availableRooms fieldset {
+    background: var(--wash) !important;
+    color: var(--rs-text);
+  }
+  .orchid-reservations #availableRooms .border { border-color: var(--rs-line) !important; }
+  .orchid-reservations #availableRooms .text-muted { color: var(--rs-muted) !important; }
+  .orchid-reservations #availableRooms :is(legend,label,strong) { color: var(--rs-text); }
+  .orchid-reservations #availableRooms legend {
+    background: var(--surface);
+    border-radius: 6px;
+    max-width: 100%;
+  }
+  .orchid-reservations #availableRooms label.border {
+    background: var(--surface);
+    cursor: pointer;
+  }
+  .orchid-reservations #availableRooms label.border:has(input:checked) {
+    background: var(--selected);
+    border-color: var(--action) !important;
+  }
+  body[data-orchid=dark] .orchid-reservations .form-select {
+    background-image: none;
+    appearance: auto;
+    padding-right: .75rem;
+  }
+}
