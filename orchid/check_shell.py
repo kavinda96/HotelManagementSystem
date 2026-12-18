@@ -64,6 +64,7 @@ def respond(route):
             "Create": '<div class="quick"><form><section class="op-panel"><h2>Dates</h2><input type="date" id="checkInDate" value="2026-12-18"><input type="date" id="checkOutDate" value="2026-12-20"></section><section class="op-panel"><h2>Rooms</h2><div id="availableRooms"><input type="checkbox" name="SelectedRoomIds"></div></section></form></div>',
             "Holds": '<article data-left="60" data-urgency="soon"></article>',
             "Tentative": '<article data-state="Held" data-urgent="true"></article>',
+            "Builder": '<div class="ops"><div id="lines"></div></div>',
             "Blocks": '<progress class="keeper-pickup" hidden max="4" value="2"></progress>'
         }
         for name, content in cases.items():
@@ -169,6 +170,14 @@ with sync_playwright() as pw:
         expect(page.locator(".rs-summary")).to_have_text("1 night · 1 selected")
         page.locator(".rs-path button").last.click()
         expect(page.locator("h2").last).to_be_focused()
+        visit("Builder")
+        page.add_style_tag(content=".ops #lines fieldset{background:#f7fafc}")
+        page.locator("#lines").evaluate("""node => node.innerHTML =
+          '<fieldset class="border"><legend>Room 1</legend></fieldset>'""")
+        if toggle.get_attribute("aria-pressed") == "false":
+            toggle.click()
+        expect(page.locator("#lines fieldset")).to_have_css("background-color", "rgb(23, 20, 36)")
+        expect(page.locator("#lines legend")).to_have_css("color", "rgb(250, 247, 255)")
         for name in ("Holds", "Tentative"):
             visit(name)
             expect(page.locator(".rs-deadlines")).to_contain_text("1 expiring")

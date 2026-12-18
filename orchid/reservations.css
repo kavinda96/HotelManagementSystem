@@ -160,23 +160,23 @@
 }
 
 @media screen {
-  .orchid-reservations #availableRooms fieldset {
+  .orchid-reservations :is(#availableRooms, #lines) fieldset {
     background: var(--wash) !important;
     color: var(--rs-text);
   }
-  .orchid-reservations #availableRooms .border { border-color: var(--rs-line) !important; }
-  .orchid-reservations #availableRooms .text-muted { color: var(--rs-muted) !important; }
-  .orchid-reservations #availableRooms :is(legend,label,strong) { color: var(--rs-text); }
-  .orchid-reservations #availableRooms legend {
+  .orchid-reservations :is(#availableRooms, #lines) .border { border-color: var(--rs-line) !important; }
+  .orchid-reservations :is(#availableRooms, #lines) .text-muted { color: var(--rs-muted) !important; }
+  .orchid-reservations :is(#availableRooms, #lines) :is(legend,label,strong) { color: var(--rs-text); }
+  .orchid-reservations :is(#availableRooms, #lines) legend {
     background: var(--surface);
     border-radius: 6px;
     max-width: 100%;
   }
-  .orchid-reservations #availableRooms label.border {
+  .orchid-reservations :is(#availableRooms, #lines) label.border {
     background: var(--surface);
     cursor: pointer;
   }
-  .orchid-reservations #availableRooms label.border:has(input:checked) {
+  .orchid-reservations :is(#availableRooms, #lines) label.border:has(input:checked) {
     background: var(--selected);
     border-color: var(--action) !important;
   }

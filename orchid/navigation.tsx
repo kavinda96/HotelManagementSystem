@@ -1,7 +1,7 @@
 import { Reservations } from "./Reservations";
 import { Operations } from "./Operations";
 import { useLayoutEffect, useState } from "react";
-import { createPortal } from "react-dom";
+import { createPortal, flushSync } from "react-dom";
 import { createRoot } from "react-dom/client";
 import { ThemeSwitch } from "./ThemeSwitch";
 import { Drawer, Icon, PageLink, type IconName } from "./Controls";
@@ -93,7 +93,7 @@ if (host && rail && source && typeof HTMLDialogElement !== "undefined"
       if (button?.offsetWidth) button.focus();
       else source?.querySelector("summary")?.focus();
     }
-    root.render(<Shell model={model} rail={rail} restore={restore}/>);
+    flushSync(() => root.render(<Shell model={model} rail={rail} restore={restore}/>));
   } catch {
     console.warn("Orchid unavailable. Using classic navigation.");
   }

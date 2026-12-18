@@ -18,13 +18,19 @@
     @if (orchid)
     {
         <style media="screen">
-            html[data-orchid-boot], html[data-orchid-boot] body {
-                background-color: #171424 !important;
-                color: #faf7ff;
-            }
-            html[data-orchid-boot] :is(#mainnavbar, .keeper-workspace main, .keeper-trail, footer.footer) {
-                background-color: #242036 !important;
-                color: #faf7ff;
+            html[data-orchid-boot] { background: #f6f5fa; color: #6736b0; }
+            html[data-orchid-boot="dark"] { background: #171424; color: #d2b2ff; }
+            html[data-orchid-boot] body { visibility: hidden; background: transparent !important; }
+            html[data-orchid-boot]::before {
+                content: "KEEPER";
+                position: fixed;
+                inset: 0;
+                display: grid;
+                place-items: center;
+                font: 700 1rem system-ui, sans-serif;
+                letter-spacing: .2em;
+                background: inherit;
+                z-index: 2147483647;
             }
         </style>
         <script>
@@ -32,13 +38,12 @@
                 const root = document.documentElement;
                 let saved = null;
                 try { saved = localStorage.getItem("keeper.shell.dark"); } catch {}
-                if (saved === "true" || (saved === null && matchMedia("(prefers-color-scheme: dark)").matches)) {
-                    root.dataset.orchidBoot = "dark";
-                    // Restore classic styling if the module is missing or cannot mount.
-                    const clear = () => { delete root.dataset.orchidBoot; };
-                    window.addEventListener("DOMContentLoaded", clear, { once: true });
-                    setTimeout(clear, 8000);
-                }
+                const dark = saved === null ? matchMedia("(prefers-color-scheme: dark)").matches : saved === "true";
+                const clear = () => { delete root.dataset.orchidBoot; };
+                // The module mounts synchronously before DOMContentLoaded. Fail open if blocked.
+                window.addEventListener("DOMContentLoaded", clear, { once: true });
+                setTimeout(clear, 4000);
+                root.dataset.orchidBoot = dark ? "dark" : "light";
             })();
         </script>
     }
