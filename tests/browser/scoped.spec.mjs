@@ -582,7 +582,16 @@ test('compare four adults, customise, hold and confirm two rooms',async({page})=
   await group.getByRole('link',{name:'Move',exact:true}).click();
   await expect(page.locator('main')).toContainText('Room 007 · Confirmed and locked');
   page.once('dialog',dialog=>dialog.accept());
-  await page.getByRole('button',{name:'Confirm assignment · 008'}).click();
+  const [assignment] = await Promise.all([
+    page.waitForResponse(response => {
+      const request = response.request();
+      return request.isNavigationRequest() && request.method() === 'POST' &&
+        request.frame() === page.mainFrame();
+    }, { timeout: 30_000 }),
+    page.getByRole('button', { name: 'Confirm assignment · 008' }).click({ noWaitAfter: true })
+  ]);
+  expect(assignment.status(), 'Room assignment should redirect to reservations').toBe(302);
+  await expect(page.locator('#reservationGrid')).toBeVisible({ timeout: 30_000 });
   await expect(group).toContainText('008');
   await expect(group.locator('.kg-numbers abbr')).toHaveCount(0);
 });
