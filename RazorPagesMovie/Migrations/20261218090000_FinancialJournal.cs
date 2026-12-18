@@ -19,7 +19,7 @@ public sealed class FinancialJournal : Migration
             Actor nvarchar(450) NOT NULL, Kind varchar(24) NOT NULL,
             StayId int NULL, Original bigint NULL, Currency char(3) NOT NULL,
             Rate decimal(18,6) NOT NULL CHECK(Rate>0),
-            Memo nvarchar(200) NOT NULL, Statistics nvarchar(max) NULL CHECK(Statistics IS NULL OR ISJSON(Statistics)=1),
+            Memo nvarchar(200) NOT NULL, [Statistics] nvarchar(max) NULL CHECK([Statistics] IS NULL OR ISJSON([Statistics])=1),
             Entries nvarchar(max) NOT NULL CHECK(ISJSON(Entries)=1),
             UNIQUE(TenantId,HotelId,RequestId), UNIQUE(TenantId,HotelId,Id),
             FOREIGN KEY(TenantId,HotelId,Original) REFERENCES dbo.FinancialJournal(TenantId,HotelId,Id),

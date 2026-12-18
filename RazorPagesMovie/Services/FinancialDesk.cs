@@ -31,7 +31,7 @@ public sealed class FinancialDesk(RazorPagesMovieContext db)
                 """);
         }
         Rows=await db.Database.SqlQuery<JournalRow>($"""
-            SELECT Id,RequestId,Fingerprint,BusinessDate,RecordedUtc,Actor,Kind,StayId,Original,Currency,Rate,Memo,Statistics,Entries
+            SELECT Id,RequestId,Fingerprint,BusinessDate,RecordedUtc,Actor,Kind,StayId,Original,Currency,Rate,Memo,[Statistics],Entries
             FROM dbo.FinancialJournal WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId} ORDER BY Id
             """).ToListAsync();
         Day=Rows.LastOrDefault(x=>x.Kind=="Close")?.BusinessDate.AddDays(1)
@@ -49,7 +49,7 @@ public sealed class FinancialDesk(RazorPagesMovieContext db)
         Require(memo.Length<=200,"Shorten the memo.");
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT INTO dbo.FinancialJournal
-                (TenantId,HotelId,RequestId,Fingerprint,BusinessDate,Actor,Kind,StayId,Original,Currency,Rate,Memo,Statistics,Entries)
+                (TenantId,HotelId,RequestId,Fingerprint,BusinessDate,Actor,Kind,StayId,Original,Currency,Rate,Memo,[Statistics],Entries)
             VALUES ({db.ActiveTenantId},{db.ActiveHotelId},{cmd.RequestId},{cmd.Hash(db.Actor)},{Day},{db.Actor},
                 {cmd.Kind},{cmd.StayId},{cmd.Original},{cmd.Currency},{fx},{memo},{statistics},{json})
             """);

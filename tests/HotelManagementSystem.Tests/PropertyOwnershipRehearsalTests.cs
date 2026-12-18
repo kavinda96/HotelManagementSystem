@@ -21,6 +21,22 @@ public sealed class PropertyOwnershipRehearsalTests
     }
 
     [Fact]
+    public void JournalMigrationQuotesReservedColumnAndPreservesPostedEntries()
+    {
+        var options = new DbContextOptionsBuilder<RazorPagesMovieContext>()
+            .UseSqlServer(@"Server=(localdb)\MSSQLLocalDB;Database=FinanceScriptOnly;Integrated Security=True").Options;
+        using var db = new RazorPagesMovieContext(options);
+        var migrator = db.GetService<IMigrator>();
+        const string from = "20261217090000_ShortHolds";
+        const string to = "20261218090000_FinancialJournal";
+        var script = migrator.GenerateScript(from, to);
+        Assert.Contains("[Statistics] nvarchar(max)", script);
+        Assert.Contains("CHECK([Statistics] IS NULL OR ISJSON([Statistics])=1)", script);
+        Assert.Contains("CREATE TRIGGER dbo.FinanceImmutable", script);
+        Assert.Contains("IF EXISTS(SELECT 1 FROM dbo.FinancialJournal) THROW", migrator.GenerateScript(to, from));
+    }
+
+    [Fact]
     public void PropertyLinkScriptValidatesExistingRowsAfterOwnership()
     {
         var options = new DbContextOptionsBuilder<RazorPagesMovieContext>()
