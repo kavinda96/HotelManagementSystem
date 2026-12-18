@@ -5,12 +5,8 @@
 @{
     var signedIn = User.Identity?.IsAuthenticated == true;
     var orchidPage = ViewContext.RouteData.Values["page"]?.ToString();
-    bool Enabled(string key) => string.Equals(OrchidConfiguration[key], "true", StringComparison.OrdinalIgnoreCase);
-    var orchid = signedIn && HoldContext.RequiresPropertyScope
-        && string.IsNullOrEmpty(ViewContext.RouteData.Values["area"]?.ToString())
-        && RazorPagesMovie.Data.StaffPolicy.Allows(HoldContext.Access, orchidPage)
-        && !Enabled("Orchid:Classic:" + orchidPage)
-        && (Enabled("Orchid:Shell") || (orchidPage == "/Calender/CalenderView" && Enabled("Orchid:CalendarNavigation")));
+    var orchid = signedIn && string.IsNullOrEmpty(ViewContext.RouteData.Values["area"]?.ToString())
+        && RazorPagesMovie.Data.OrchidRoutes.Enabled(OrchidConfiguration, HoldContext, orchidPage);
     var hotelName = signedIn ? await HotelInfoService.GetHotelNameAsync() : "KEEPER";
 }
 

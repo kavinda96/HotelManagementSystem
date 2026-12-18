@@ -1,5 +1,7 @@
 """Run after npm run build with Python Playwright and Chromium."""
 import os
+import html as markup_tools
+import json
 from pathlib import Path
 from playwright.sync_api import sync_playwright, expect
 
@@ -32,10 +34,33 @@ html = """
 """
 
 
+desk = {
+    "date": "Fri, 18 Dec 2026",
+    "queues": [
+        {"label": "Arrivals", "count": 1, "url": "/Reserve?arrivals=true",
+         "stays": [{"guest": "Guest <example>", "rooms": "101", "url": "/Billing?id=1"}]},
+        {"label": "Departures", "count": 0, "url": "/Reserve?departures=true", "stays": []},
+        {"label": "In house", "count": 0, "url": "/Reserve?inHouse=true", "stays": []}
+    ],
+    "conditions": [{"number": "101", "state": "Inspected"}], "total": 1, "care": "/Reserve/Care"
+}
+overview = f"""
+<div class="orchid-overview" hidden>
+  <div class="orchid-week"><section id="planner" data-plan-view="overview">
+    <header><h1>Room plan</h1><span data-plan-tools></span></header>
+  </section></div>
+  <aside data-desk="{markup_tools.escape(json.dumps(desk))}"></aside>
+</div>
+<div class="hotel-home">Classic home</div>
+"""
+
+
 def respond(route):
     url = route.request.url
     if url.startswith("https://example.test/?"):
         markup = html
+        if "overview" in url:
+            markup = html.replace("<main>Calendar", "<main>" + overview)
         if "restricted" in url:
             markup = html.split('<details class="keeper-new">')[0] + html.split("</details>", 1)[1]
         if "invalid" in url:
@@ -91,6 +116,20 @@ with sync_playwright() as pw:
             page.goto("https://example.test/?" + scenario)
             expect(find).to_have_count(0)
             expect(page.locator(".keeper-menu" if width >= 768 else ".navbar-toggler")).to_be_visible()
+        page.goto("https://example.test/?overview")
+        expect(page.locator(".orchid-overview")).to_be_visible()
+        expect(page.locator(".hotel-home")).to_be_hidden()
+        expect(page.locator(".op-guest")).to_contain_text("Guest <example>")
+        expect(page.locator(".op-tiles")).to_contain_text("Inspected")
+        page.get_by_role("button", name="Departures 0").click()
+        expect(page.locator(".op-card").first).to_contain_text("No reservations")
+        page.get_by_role("button", name="Compact").click()
+        expect(page.locator("#planner")).not_to_have_class("op-compact")
+        assert page.evaluate("document.body.scrollWidth <= innerWidth")
+        find.click()
+        page.get_by_text("Use classic menu").click()
+        expect(page.locator(".hotel-home")).to_be_visible()
+        expect(page.locator(".orchid-overview")).to_be_hidden()
         page.close()
         print(width, "passed")
     browser.close()

@@ -29,3 +29,27 @@ export async function checkOrchid(page) {
   await expect(classic).toBeVisible();
   await expect(rail).toHaveCount(0);
 }
+
+export async function checkRoomPlan(page) {
+  const overview = page.locator('.orchid-overview');
+  await expect(overview).toBeVisible();
+  await expect(page.locator('.hotel-home')).toBeHidden();
+  await expect(overview.locator('[data-unit="VISIBLE-101"]')).toHaveCount(1);
+  await expect(overview.locator('[data-unit="HIDDEN-202"]')).toHaveCount(0);
+  await expect(overview.locator('thead th')).toHaveCount(8);
+  await expect(overview.locator('.op-switch button')).toHaveCount(3);
+  await expect(overview.locator('.op-tiles')).not.toContainText('HIDDEN-202');
+  await overview.getByRole('button', { name: /^Departures/ }).click();
+  await expect(overview.locator('.op-switch [aria-pressed=true]')).toContainText('Departures');
+  const initial = await overview.locator('[name=startDate]').inputValue();
+  await overview.getByRole('button', { name: 'Next period' }).click();
+  await expect(overview.locator('[name=startDate]')).not.toHaveValue(initial);
+  const start = await overview.locator('[name=startDate]').inputValue();
+  const end = await overview.locator('[name=endDate]').inputValue();
+  await overview.locator('.orchid-open').click();
+  const calendar = page.locator('#planner[data-plan-view="calendar"]');
+  await expect(calendar.locator('[name=startDate]')).toHaveValue(start);
+  await expect(calendar.locator('[name=endDate]')).toHaveValue(end);
+  await expect(calendar.locator('[data-unit="HIDDEN-202"]')).toHaveCount(0);
+  await expect(calendar.locator('[data-unit="VISIBLE-101"]')).toHaveCount(1);
+}

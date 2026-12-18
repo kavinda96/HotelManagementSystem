@@ -1,4 +1,4 @@
-import { checkOrchid } from './orchid.mjs';
+import { checkOrchid, checkRoomPlan } from './orchid.mjs';
 import { authenticate } from './authenticator.mjs';
 import { expect, test } from '@playwright/test';
 import { fillReservation } from './booking.mjs';
@@ -67,6 +67,7 @@ test('hotel clock, branding and admin links follow the active property', async (
 
 test('scoped booking reaches billing and the operational pages load', async ({ page }) => {
   await login(page);
+  if (process.env.Orchid__Shell === 'true') await checkRoomPlan(page);
   for (const route of ['/Availability', '/Calender/CalenderView', '/Finalized', '/ThirdParty', '/FoodData']) {
     expect((await page.goto(route)).status(), route).toBe(200);
     if (route === '/Calender/CalenderView' && process.env.Orchid__CalendarNavigation === 'true')
