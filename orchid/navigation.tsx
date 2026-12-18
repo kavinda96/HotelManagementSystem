@@ -1,3 +1,4 @@
+import { ThemeSwitch } from "./ThemeSwitch";
 import { useLayoutEffect, useState } from "react";
 import { createRoot } from "react-dom/client";
 import "./navigation.css";
@@ -67,3 +68,6 @@ for (const host of document.querySelectorAll<HTMLElement>("[data-orchid-navigati
     console.warn("Orchid navigation unavailable. Using classic links.");
   }
 }
+
+const themeHost = document.querySelector("[data-orchid-theme]");
+if (themeHost) createRoot(themeHost).render(<ThemeSwitch />);

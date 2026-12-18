@@ -57,6 +57,10 @@
 
                 <a class="navbar-brand" asp-area="@(signedIn ? "" : "Identity")" asp-page="@(signedIn ? "/Homepage/Index" : "/Account/Login")">@hotelName</a>
 
+                @if (orchid)
+                {
+                    <div data-orchid-theme></div>
+                }
                 <!-- Authentication Links -->
                 <ul class="navbar-nav flex-row ms-auto">
                     @if (signedIn)

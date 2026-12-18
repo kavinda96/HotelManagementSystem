@@ -31,3 +31,47 @@
 .orchid-menu :is(a,summary,button):hover { background: var(--active); }
 .orchid-menu a[aria-current] { background: var(--active); box-shadow: inset 3px 0 var(--apricot); font-weight: 700; }
 .orchid-menu :focus-visible { outline: 3px solid var(--apricot); outline-offset: -3px; }
+
+/* Shell only. Leave calendar status colours and legacy forms untouched. */
+@media screen {
+  body[data-orchid] {
+    --orchid-surface: #fff;
+    --orchid-ink: #272443;
+    --orchid-action: #6736b0;
+    --orchid-border: #e4def5;
+  }
+  body[data-orchid="dark"] {
+    --orchid-surface: #242036;
+    --orchid-ink: #faf7ff;
+    --orchid-action: #d2b2ff;
+    --orchid-border: #514565;
+  }
+  body[data-orchid] #mainnavbar {
+    background: var(--orchid-surface) !important;
+    border-color: var(--orchid-border) !important;
+  }
+  body[data-orchid] #mainnavbar :is(.navbar-brand, .nav-link, .orchid-theme) {
+    color: var(--orchid-ink) !important;
+    overflow-wrap: anywhere;
+  }
+  body[data-orchid] #mainnavbar :is(#myHolds, .orchid-theme) {
+    color: var(--orchid-action) !important;
+  }
+  body[data-orchid] #mainnavbar :is(.container-fluid, .navbar-nav) { flex-wrap: wrap; }
+  body[data-orchid] #mainnavbar .navbar-brand { white-space: normal; max-width: 65%; font-weight: 650; }
+  body[data-orchid="dark"] #mainnavbar .navbar-toggler-icon { filter: invert(1); }
+  .orchid-theme {
+    width: 44px;
+    height: 44px;
+    background: transparent;
+    border: 1px solid var(--orchid-border);
+    border-radius: .7rem;
+  }
+  body[data-orchid] #mainnavbar :focus-visible {
+    outline: 3px solid var(--orchid-action);
+    outline-offset: -3px;
+  }
+  .sidebar-left:has(.orchid-menu):not(:has([data-orchid-navigation][hidden])) {
+    background: #2b1746 !important;
+  }
+}
