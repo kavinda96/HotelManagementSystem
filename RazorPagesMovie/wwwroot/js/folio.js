@@ -42,13 +42,18 @@
         form.addEventListener('submit',async event => {
             event.preventDefault();
             event.stopImmediatePropagation();
-            const answer = await Swal.fire({title:'Confirm action',text:form.dataset.confirm,
+            const answer = typeof window.Swal?.fire !== 'function'
+                ? { isConfirmed: window.confirm(form.dataset.confirm) }
+                : await Swal.fire({title:'Confirm action',text:form.dataset.confirm,
                 showCancelButton:true,confirmButtonText:'Yes, proceed!',icon:'question'});
             if (answer.isConfirmed) {
                 HTMLFormElement.prototype.submit.call(form);
                 pageProgress.begin();
             }
         },true);
+        // Never allow the browser's default POST before confirmation is wired.
+        const action = form.querySelector('[data-await-confirm]');
+        if (action) action.disabled = false;
     });
 
     byId('finalizeBillBtn')?.addEventListener('click',finalizeBill);

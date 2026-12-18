@@ -146,7 +146,14 @@ test('check-in, checkout, checkout replay and invoice finalization', async ({ pa
 
   let action, token, sid;
   await test.step('check in and check out', async () => {
-    await page.locator('#checkinBtn').click();
+    const checkIn = page.locator('#checkinBtn');
+    await checkIn.click();
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Yes, proceed!', exact: true })).toBeHidden();
+    await page.reload();
+    await expect(checkIn).toBeEnabled();
+    await expect(page.locator('#invoiceTable tr').filter({ hasText: 'Check In : Date:' })).toHaveCount(0);
+    await checkIn.click();
     await page.getByRole('button', { name: 'Yes, proceed!', exact: true }).click();
     await expect(page.locator('#invoiceTable')).toContainText('Check In : Date:');
     const form = page.locator('#checkOutForm');

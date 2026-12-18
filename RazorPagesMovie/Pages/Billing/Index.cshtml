@@ -46,12 +46,12 @@ else
             @if (active && stay.status == 0) {
                 <form method="post" asp-page-handler="CheckIn" id="checkInForm" data-confirm="Check in this guest?">
                     <input type="hidden" name="sid" value="@stay.Id"/>
-                    <button class="btn btn-primary" id="checkinBtn">Check in</button>
+                    <button class="btn btn-primary" id="checkinBtn" disabled data-await-confirm>Check in</button>
                 </form>
             } else if (live) {
                 <form method="post" asp-page-handler="CheckOut" id="checkOutForm" data-confirm="Check out this guest and post the stay charges?">
                     <input type="hidden" name="sid" value="@stay.Id"/>
-                    <button class="btn btn-primary" id="checkOutBtn">Check out</button>
+                    <button class="btn btn-primary" id="checkOutBtn" disabled data-await-confirm>Check out</button>
                 </form>
             } else if (active && stay.status == 2) {
                 <button type="button" id="finalizeBillBtn" class="btn btn-primary">Finalize bill</button>
