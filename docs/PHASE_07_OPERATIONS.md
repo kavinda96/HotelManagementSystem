@@ -2,7 +2,7 @@
 
 ## Deployment and recovery
 
-Review PRs 10, 11 and 12 together, in order. BedCare adds a nullable bed identifier and lookup index to the existing inspection log. Existing room entries stay unchanged. PropertyOperations adds SQL-owned tables and a scoped unique index after CommercialDesk. No guest records are inferred from booking contacts. No room is deemed inspected by migration. Stop older writers, verify the server and database selected by EF, make a checksum backup outside the repo and test an independent restore. Keep all private reports and backups outside source control.
+Review PRs 10, 11 and 12 together, in order. The current Phase 07 migration target is `20261217090000_ShortHolds`. After BedCare, TentativeStays adds the tentative event history and ShortHolds records temporary inventory holds and limits. Use the last applied migration as the script starting point. If already at ShortHolds, there is no schema change for the readiness fixes. BedCare adds a nullable bed identifier and lookup index to the existing inspection log. Existing room entries stay unchanged. PropertyOperations adds SQL-owned tables and a scoped unique index after CommercialDesk. No guest records are inferred from booking contacts. No room is deemed inspected by migration. Stop older writers, verify the server and database selected by EF, make a checksum backup outside the repo and test an independent restore. Keep all private reports and backups outside source control.
 
 From RazorPagesMovie in Windows Developer PowerShell, run the following with the development database at CommercialDesk. For a database already on PropertyOperations, start the script at `20261216090000_PropertyOperations`. Drain existing mixed orders before deploying the new hold contract. Use the actual project path and a private directory for the review script.
 
@@ -10,10 +10,10 @@ From RazorPagesMovie in Windows Developer PowerShell, run the following with the
 dotnet build
 dotnet ef migrations list
 dotnet run --project ../tools/LocalDbAudit -- HotelBlueSkyDev --catalogue-rehearsal
-dotnet ef migrations script 20261215120000_CommercialDesk 20261216120000_BedCare --output "$env:TEMP\keeper-operations.sql"
+dotnet ef migrations script 20261215120000_CommercialDesk 20261217090000_ShortHolds --output "$env:TEMP\keeper-operations.sql"
 ```
 
-Review the SQL, expected database, backup and restore results. The rehearsal upgrades a disposable copy twice and compares fingerprints with a second restore. For a separately approved upgrade only, use `dotnet ef database update 20261216120000_BedCare` against the verified target. Do not mix builds or apply intermediate versions of the draft migration. Check the migration list again. Compare reservation, assignment and invoice controls by property and currency. Retain the pre-upgrade backup. For failure, stop writes, preserve the failed copy, restore and reconcile in isolation before switching applications. Replay and reconcile any intervening sales. Down intentionally refuses to discard operational evidence.
+Review the SQL, expected database, backup and restore results. The rehearsal upgrades a disposable copy twice and compares fingerprints with a second restore. For a separately approved upgrade only, use `dotnet ef database update 20261217090000_ShortHolds` against the verified target. Do not mix builds or apply intermediate versions of the draft migration. Check the migration list again. Compare reservation, assignment and invoice controls by property and currency. Retain the pre-upgrade backup. For failure, stop writes, preserve the failed copy, restore and reconcile in isolation before switching applications. Replay and reconcile any intervening sales. Down intentionally refuses to discard operational evidence.
 
 ## Staff review by workspace
 
@@ -35,3 +35,10 @@ Run the full Windows workflow, rehearse the actual upgrade on a copy and verify 
 Provision each hotel with a valid IANA TimeZoneId (Asia/Colombo for Hotel Blue Sky). Verify the zone and clock in Property settings before taking bookings. Treat later changes as controlled migrations because they change business-day boundaries. Keep audit events, holds and cutoffs in UTC. Render them in the active hotel's zone regardless of staff device location. Arrival, departure and nightly rate dates are calendar dates and remain unchanged.
 
 Enter group release times in hotel local time. Choose another minute if daylight saving skips or repeats the requested time. Reload open block forms after deployment. Existing UTC cutoffs retain their original instant.
+
+
+## Final acceptance checks
+
+- Inspect a shared room, then mark one bed dirty. The room must no longer pass whole-room check-in or transfer. An unaffected bed keeps its own status. A whole-room inspection submitted from a stale tab must fail even when another bed has since been serviced. Refresh before proceeding.
+- In the builder hold two rooms and resume after refresh. Check expiry and return to selection, then repeat with confirmation during expiry. Verify exactly one outcome against inventory and reservation history. The client timer is advisory.
+- Reconcile assignments, accepted nights, hold releases, deposits excluded from this phase and posted charge controls across the rehearsal. Attach redacted evidence to the review. Keep G07 open pending Windows LocalDB, authenticated Playwright, recovery and workload evidence and operator sign-off.

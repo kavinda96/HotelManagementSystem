@@ -623,6 +623,7 @@ public sealed class PropertyReservationScopeTests
                     Assert.False(await care.Change(dorm.Id,0,"Clean",beds[0].Id));
                     var inspectedBed=(await care.Current(true)).Single(x=>x.BedId==beds[0].Id);
                     Assert.True(await care.Change(dorm.Id,inspectedBed.Version,"Inspected",beds[0].Id));
+                    Assert.False(await care.Change(dorm.Id,0,"Clean"));
                     Assert.False(await care.Change(single.Id,0,"Clean",beds[1].Id));
                     Assert.DoesNotContain(await care.Current(true),x=>x.BedId==beds[1].Id);
                     Assert.Null(await stock.Resolve(foreign.Id, [dorm.Id]));
@@ -811,7 +812,8 @@ public sealed class PropertyReservationScopeTests
                     var inspections=new Housekeeping(db);
                     foreach(var unitId in new[]{single.Id,dorm.Id})
                     {
-                        Assert.True(await inspections.Change(unitId,0,"Clean"));
+                        var initial=Housekeeping.RoomStatus(await inspections.Current(true),unitId);
+                        Assert.True(await inspections.Change(unitId,initial.Version,"Clean"));
                         var inspected=(await inspections.Current()).Single(x=>x.RoomId==unitId);
                         Assert.True(await inspections.Change(unitId,inspected.Version,"Inspected"));
                     }

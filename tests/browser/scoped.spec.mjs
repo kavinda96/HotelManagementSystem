@@ -537,8 +537,11 @@ test('compare four adults, customise, hold and confirm two rooms',async({page})=
   await page.locator('#pendingStay summary').click();
   await expect(page.locator('#savePending')).toBeVisible();
   await page.locator('#pendingStay summary').click();
-  await page.getByText('Hold all rooms').click();
+  await page.getByRole('button',{name:'Hold all rooms',exact:true}).click();
   await expect(page.locator('#checkout')).toBeVisible();
+  await expect(page.locator('#heldStatus')).toContainText('Held until');
+  await expect(page.locator('#bookingPath [aria-current]')).toContainText('Guest & confirm');
+  await expect(page.locator('#review')).not.toContainText('Rooms are not reserved yet');
   await page.reload();
   await page.locator('#myHolds').click();
   await page.locator('article[data-left]').filter({hasText:'007'}).first().getByText('Resume booking').click();
@@ -610,7 +613,7 @@ test('authorised policy publication and quote-specific review',async({page})=>{
   await page.locator('#history').getByLabel('Reason').fill('Physical limit verified');
   await page.getByRole('button',{name:'Approved',exact:true}).click();
   await expect(page.locator('#message')).toContainText('Decision recorded');
-  await page.getByText('Hold all rooms').click();
+  await page.getByRole('button',{name:'Hold all rooms',exact:true}).click();
   await expect(page.locator('#checkout')).toBeVisible();
   await page.locator('#release').click();
   await expect(page.locator('#message')).toContainText('Hold released');

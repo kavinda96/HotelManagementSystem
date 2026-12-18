@@ -56,7 +56,7 @@ namespace RazorPagesMovie.Pages.Reserve
                 var inspections=await new Housekeeping(_context).Current(true);
                 var occupied=await ReservationBookingGuard.OccupiedRooms(_context).Select(a=>a.RoomId).ToListAsync();
                 units.RemoveAll(u=>!assigned.Contains(u.RoomId) && (occupied.Contains(u.RoomId) ||
-                    !inspections.Any(i=>i.RoomId==u.RoomId && i.BedId==null && i.State=="Inspected")));
+                    Housekeeping.RoomStatus(inspections,u.RoomId).State!="Inspected"));
             }
             var json=await _context.Revisions.Where(v=>v.ReservationId==id && v.Id==revision.Value).Select(v=>v.Snapshot).SingleAsync();
             var accepted=System.Text.Json.JsonSerializer.Deserialize<StaySnapshot>(json)!;

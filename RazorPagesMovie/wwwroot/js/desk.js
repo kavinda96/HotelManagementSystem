@@ -31,12 +31,24 @@ function showHold(expires){
  $('checkout').hidden=false;
  $('heldLabel').textContent='Held until '+display(expires);
  $('guestHint').textContent='Enter the lead guest’s details and select Confirm booking to finish. Release hold returns the rooms to inventory.';
+ const heldId=ticket;
  const tick=()=>{
+  if(heldId!==ticket || $('checkout').hidden)return;
   const seconds=Math.max(0,Math.ceil((instant(expires)-Date.now())/1000));
   $('holdTime').textContent=seconds?Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+' remaining':'Hold time elapsed';
   if(!seconds){
    $('heldStatus').classList.add('elapsed');
    clearInterval(holdClock);
+   $('guestHint').textContent='Hold time elapsed. Check reservations before retrying an interrupted confirmation.';
+   button($('heldStatus'),'Return to room selection',()=>{
+    if(busy || ticket!==heldId)return;
+    $('checkout').hidden=true;
+    $('editor').hidden=false;
+    $('editor').disabled=false;
+    reset();
+    msg('Recheck availability. If confirmation was interrupted, check reservations before booking again.');
+    visit('message');
+   });
   }
  };
  clearInterval(holdClock);
@@ -284,16 +296,7 @@ $('quote').onclick=()=>{
    $('pendingStay').hidden=true;
    quoteInfo.remove();
    showHold(h.expiresUtc);
-   const heldId=ticket;
-   setTimeout(()=>{
-    if(heldId!==ticket||$('checkout').hidden)return;
-    $('guestHint').textContent='Hold time elapsed. Check reservations before retrying an interrupted confirmation.';
-    const back=button($('heldStatus'),'Return to room selection',()=>{
-     if(busy)return;
-     back.remove();$('checkout').hidden=true;$('editor').disabled=false;reset();
-     msg('Check reservations before starting again if confirmation was interrupted.');
-    });
-   },Math.max(0,instant(h.expiresUtc)-Date.now()));
+
   }).finally(()=>{if($('checkout').hidden)$('editor').disabled=false;});
  });
  quoteInfo.append(editButton);
@@ -333,8 +336,7 @@ if($('resumeDesk')){
  const summary=render($('review'),q);
  node(summary,'p',r.arrival.slice(0,10)+' – '+r.departure.slice(0,10));
  showHold(saved.expiresUtc);
- const resumedTicket=ticket;
- setTimeout(()=>{if(ticket!==resumedTicket)return;$('checkout').hidden=true;$('editor').hidden=false;reset();msg('Hold expired. Recheck availability.');},Math.max(0,instant(saved.expiresUtc)-Date.now()));
+
 }else if(prefill.get('tentative')==='1'){
  $('pendingStay').open=true;
  input(2).value=prefill.get('adults')||1;

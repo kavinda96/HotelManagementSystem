@@ -25,11 +25,25 @@ public sealed class Housekeeping(RazorPagesMovieContext db)
             AND Id=(SELECT MAX(Id) FROM dbo.UnitCare b WHERE (b.BedId=c.BedId OR b.BedId IS NULL AND c.BedId IS NULL) AND TenantId=c.TenantId AND HotelId=c.HotelId AND RoomId=c.RoomId)
             """).ToListAsync();
     }
+    // The room token includes every bed change. A whole-room action supersedes
+    // earlier bed entries, so it must never silently overwrite a newer inspection.
+    public static Entry RoomStatus(IEnumerable<Entry> current,int room)
+    {
+        var rows=current.Where(x=>x.RoomId==room).ToList();
+        var parent=rows.SingleOrDefault(x=>x.BedId==null);
+        var state=parent?.State??"Unverified";
+        var later=rows.Where(x=>x.BedId!=null && x.Version>(parent?.Version??0)).ToList();
+        if(later.Any(x=>x.State=="Dirty")) state="Dirty";
+        else if(state=="Inspected" && later.Any(x=>x.State!="Inspected")) state="Clean";
+        return new Entry { RoomId=room,State=state,Version=rows.Max(x=>(long?)x.Version)??0 };
+    }
+
     internal async Task<bool> Ready(List<int> ids,Guid? bed=null)
     {
         var entries=await Current(true);
+        if(bed==null) return ids.All(room=>RoomStatus(entries,room).State=="Inspected");
         return ids.All(room=>entries.Any(x=>x.RoomId==room && x.BedId==null && x.State=="Inspected" &&
-            !entries.Any(b=>b.RoomId==room && b.BedId!=null && (bed==null || b.BedId==bed) &&
+            !entries.Any(b=>b.RoomId==room && b.BedId!=null && b.BedId==bed &&
                 b.Version>x.Version && b.State!="Inspected")));
     }
     internal Task Vacate(int room)=>Record(room,"Dirty",null);
@@ -56,10 +70,11 @@ public sealed class Housekeeping(RazorPagesMovieContext db)
             await new LinkedInventory(db).ConflictingStays(ReservationBookingGuard.OccupiedRooms(db),bed).AnyAsync(x=>x.RoomId==room)) return false;
         if(bed!=null && !await (from b in db.PhysicalBeds join u in db.AccommodationUnits on b.UnitId equals u.Id
             where b.Id==bed && u.RoomId==room && !u.Retired select b.Id).AnyAsync()) return false;
-        var row=(await Current(true)).Where(x=>x.RoomId==room && (x.BedId==null || x.BedId==bed))
+        var current=await Current(true);
+        var row=bed==null ? RoomStatus(current,room) : current.Where(x=>x.RoomId==room && (x.BedId==null || x.BedId==bed))
             .MaxBy(x=>x.Version);
         if((row?.Version??0)!=version || !(next switch {
-            "Clean"=>row==null || row.State=="Dirty",
+            "Clean"=>row==null || row.State is "Dirty" or "Unverified",
             "Inspected"=>db.CanManageProperty && row?.State=="Clean",
             "Dirty"=>row?.State!="Dirty",
             _=>false
