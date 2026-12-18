@@ -46,6 +46,15 @@ async function expand(page, previous, size) {
     await page.getByRole('button',{name:'Add rooms'}).click();
     await expect(page).toHaveURL(/\/Accommodation\/Units/i);
   }
+  // Price publication alone does not create bookable units.
+  await page.goto('/Catalogue');
+  const mapping = page.locator('section').filter({hasText:'Workload Suite'}).locator('form').first();
+  const pending = size - previous;
+  for (const [field,value] of Object.entries({code:'WORK', adults:'2', children:'1', layout:'Twin'}))
+    await mapping.locator('[name='+field+']').fill(value);
+  await mapping.getByRole('button',{name:'Save defaults and map '+pending+' rooms',exact:true})
+    .click({noWaitAfter:true});
+  await expect(page.locator('main')).toContainText('Newly mapped rooms: '+pending+'.',{timeout:60000});
   if (previous !== 1) return;
   await page.goto('/TypeRates');
   const form = page.locator('section').filter({has:page.getByRole('heading',{name:/Workload Suite/})}).locator('form');
@@ -99,26 +108,13 @@ test('synthetic hotel workload', async ({page}, info) => {
   for (const size of [20,100,500]) {
     console.log('Preparing',size,'rooms');
     await expand(page,previous,size);
+    await page.goto('/Reserve/Builder');
+    await expect(page.locator('#d7 option')).toContainText(['Workload Suite']);
     previous = size;
     const before = snapshot();
     expect(before.rooms).toBe(size);
     const offset = 7 + report.length*4;
     const raceMs = await contend(page,size,offset);
-    const availability = await measure(async () => {
-      const r = await page.request.get('/Availability?handler=AvailableRooms&checkInDate='+day(offset)+'&checkOutDate='+day(offset+2));
-      try {
-        expect(r.status()).toBe(200);
-        const html = await r.text();
-        expect(html).toContain('Workload Suite');
-        expect(html).not.toContain('HIDDEN-202');
-        expect(html).not.toContain('Room 001</h3>');
-        expect(html).toContain('Room 002</h3>');
-      } finally { await r.dispose(); }
-    },4);
-    const calendar = await measure(async () => {
-      await page.goto('/Calender/CalenderView?startDate='+day(5)+'&endDate='+day(19),{waitUntil:'domcontentloaded'});
-      await expect(page.locator('tr[data-unit]')).toHaveCount(size);
-    });
     await page.goto('/Reserve/Builder');
     await page.locator('#d0').fill(day(offset));
     await page.locator('#d1').fill(day(offset+2));
@@ -134,6 +130,21 @@ test('synthetic hotel workload', async ({page}, info) => {
       expect(response.status()).toBe(200);
       expect((await response.json()).choices.length).toBeGreaterThan(0);
       await expect(page.locator('#choices')).toContainText('Use combination');
+    });
+    const availability = await measure(async () => {
+      const r = await page.request.get('/Availability?handler=AvailableRooms&checkInDate='+day(offset)+'&checkOutDate='+day(offset+2));
+      try {
+        expect(r.status()).toBe(200);
+        const html = await r.text();
+        expect(html).toContain('Workload Suite');
+        expect(html).not.toContain('HIDDEN-202');
+        expect(html).not.toContain('Room 001</h3>');
+        expect(html).toContain('Room 002</h3>');
+      } finally { await r.dispose(); }
+    },4);
+    const calendar = await measure(async () => {
+      await page.goto('/Calender/CalenderView?startDate='+day(5)+'&endDate='+day(19),{waitUntil:'domcontentloaded'});
+      await expect(page.locator('tr[data-unit]')).toHaveCount(size);
     });
     const after = snapshot();
     expect(after.assignments-before.assignments).toBe(1);
