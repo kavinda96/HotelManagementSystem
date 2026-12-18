@@ -5,6 +5,12 @@ import { fillReservation } from './booking.mjs';
 // Surface a missing control early so subsequent inventory checks have useful diagnostics.
 test.use({ actionTimeout: 15000, navigationTimeout: 15000 });
 
+// The grid is server-rendered. Wait for the saved list, independent of slow page assets.
+async function submitToGrid(page) {
+  await page.getByRole('button', { name: 'Create', exact: true }).click({ noWaitAfter: true });
+  await expect(page.locator('#reservationGrid')).toBeVisible({ timeout: 30_000 });
+}
+
 async function login(page) {
   await page.goto('/Identity/Account/Login');
   await expect(page.locator('.navbar-brand')).toHaveText('KEEPER');
@@ -93,7 +99,7 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await page.locator('#holdRooms').click();
   await expect(page.locator('#holdStatus')).toContainText('Rooms held');
   await expect(page.locator('#stayQuote')).toContainText('USD 11.00');
-  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await submitToGrid(page);
   const row = page.locator('#reservationGrid tr').filter({ hasText: 'Scoped Guest' });
   await row.getByRole('link', { name: 'Billing' }).click();
   await expect(page.locator('main')).toContainText('Scoped Guest');
@@ -250,7 +256,7 @@ test('manager adds a batch and books the same inventory by type and number', asy
   await count.selectOption('2');
   await expect(group.locator(':checked[type=checkbox]')).toHaveCount(2);
   await expect(page.locator('#stayQuote')).toContainText('USD 400.00');
-  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await submitToGrid(page);
   const row = page.locator('#reservationGrid tr').filter({ hasText: 'Type Guest' });
   await expect(row).toContainText('007');
   await expect(row).toContainText('008');
@@ -341,7 +347,7 @@ test('linked offers share availability with rooms, holds and maintenance', async
   } finally {
     await second.close();
   }
-  await page.getByRole('button', {name:'Create', exact:true}).click();
+  await submitToGrid(page);
   await expect(page.locator('#reservationGrid')).toContainText('Shared 1');
   const occupied = await query(6);
   expect(occupied).toContain('Shared 2');
@@ -373,7 +379,7 @@ test('linked offers share availability with rooms, holds and maintenance', async
   await fillReservation(page, 'Villa Guest', day(7), day(8), '007');
   await page.getByRole('radio', {name:/Garden Villa/}).check();
   await expect(page.locator('#stayQuote')).toContainText('USD 200.00');
-  await page.getByRole('button', {name:'Create', exact:true}).click();
+  await submitToGrid(page);
   await expect(page.locator('#reservationGrid')).toContainText('Garden Villa');
   const exclusive = await query(7);
   for (const label of ['Shared 1', 'Shared 2', 'Room 007 -', 'Room 008 -', 'Garden Villa'])
@@ -418,7 +424,7 @@ test('mixed plan nights, stale terms, capacity and original contract', async ({p
   await page.getByRole('button', {name:'Create', exact:true}).click();
   await expect(page.locator('main')).toContainText('Plan changed or unavailable');
   await search();
-  await page.getByRole('button', {name:'Create', exact:true}).click();
+  await submitToGrid(page);
   const row = page.locator('#reservationGrid tr').filter({hasText:'Plan Guest'});
   await expect(row).toBeVisible();
   await revise(3);
