@@ -80,3 +80,32 @@ rows.Add(new(){Id=10,StayId=7,Currency="USD",Kind="Reverse",Original=9,
 Post("Collect",30,tender:"Bank",original:8);
 Check(Net(rows,"AR|2027-01-01|ACME")==0,"reversed collection restores source limit");
 Reject(()=>Post("Collect",1,original:8),"settled source cannot be collected twice");
+
+var trial=ParseOpening("-,Safe,120.25\n7,Deposit,-50\n-,Opening equity,-70.25",120.25m);
+Check(trial.Length==3 && trial.Sum(x=>x.Value)==0,"balanced opening with carried liability");
+Reject(()=>ParseOpening("-,Safe,50\n-,Opening equity,-50",45),"opening debit control");
+Reject(()=>ParseOpening("-,Safe,50\n-,Opening equity,-49",50),"unbalanced opening");
+Reject(()=>ParseOpening("-,Safe,50\n-,Safe,10\n-,Opening equity,-60",60),"duplicate opening line");
+Reject(()=>ParseOpening("-,Safe,50\n-,Deposit,-50",50),"unassigned advance");
+Reject(()=>ParseOpening("7,Deposit,10\n-,Opening equity,-10",10),"wrong deposit sign");
+Reject(()=>ParseOpening("-,Safe,5.005\n-,Opening equity,-5.005",5.005m),"opening minor units");
+Reject(()=>Authorize("CarryForward",false,true),"cashier cannot import");
+Reject(()=>Authorize("Reconcile",false,true),"cashier cannot approve treasury");
+Check(new Reconciliation("Bank",110,105).Difference==-5,"statement shortage");
+var b1=Guid.NewGuid();
+var b2=Guid.NewGuid();
+BedOffer[] offers=[new(2,b1),new(2,b2)];
+var combined=Inventory([1,2,3],offers,[new(1,null,true),new(2,b1,true),new(3,null,false)],75,20);
+Check(combined.Rooms==new NightCounts(2,2,1,75) && combined.Beds==new NightCounts(2,1,1,20),"separate room and bed nights");
+var privateSale=Inventory([1,2],offers,[new(2,null,true)],40,0);
+Check(privateSale.Beds.Available==0 && privateSale.Rooms.Available==2,"private hire removes entire bed pool");
+Reject(()=>Inventory([1,2],offers,[new(2,null,true),new(2,b1,true)],40,20),"mixed double sale");
+Reject(()=>Inventory([1,2],offers,[new(2,b1,true),new(2,b1,true)],0,40),"duplicate bed");
+Reject(()=>Inventory([1],offers,[new(2,b1,true)],0,20),"blocked room removes bed capacity");
+var adjusted=Inventory([],[],[],0,0,-30,20);
+Check(adjusted.RoomCorrections==-30 && adjusted.Rooms.Adr==null,"prior period correction without phantom night");
+var scale=Enumerable.Range(1,500).Select(i=>new UnitSale(i,null,true)).ToArray();
+var watch=System.Diagnostics.Stopwatch.StartNew();
+for(var day=0;day<365;day++)
+    if(Inventory(Enumerable.Range(1,500),[],scale,50000,0).Rooms.RevPar!=100) throw new Exception("inventory scale");
+Console.WriteLine($"PASS 365 x 500 synthetic room nights in {watch.ElapsedMilliseconds}ms (calculation only)");

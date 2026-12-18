@@ -7,7 +7,7 @@ using static RazorPagesMovie.Services.JournalRules;
 
 namespace RazorPagesMovie.Services;
 
-public sealed class FinancialDesk(RazorPagesMovieContext db)
+public sealed partial class FinancialDesk(RazorPagesMovieContext db)
 {
     public List<JournalRow> Rows { get; private set; }=[];
     public DateTime Day { get; private set; }
@@ -16,7 +16,7 @@ public sealed class FinancialDesk(RazorPagesMovieContext db)
     private decimal Exchange => Rows.LastOrDefault(x=>x.Kind=="Rate" && x.BusinessDate==Day)?.Rate ?? 0;
     private decimal Rate(string currency) => currency==Base ? 1 : Exchange;
 
-    public async Task Read(bool exclusive=false,MoneyRequest? command=null,int? invoiceStay=null)
+    public async Task Read(bool exclusive=false,MoneyRequest? command=null,int? invoiceStay=null,DateTime? report=null)
     {
         if(!StaffPolicy.Allows(db.Access,"/Finance") || !db.RequiresPropertyScope || db.ActiveHotelId==null || db.ActiveTenantId==null ||
             string.IsNullOrWhiteSpace(db.Actor)) throw new UnauthorizedAccessException();
@@ -30,7 +30,7 @@ public sealed class FinancialDesk(RazorPagesMovieContext db)
                 IF @result<0 THROW 51001,'Finance is busy. Refresh before retry.',1;
                 """);
         }
-        var limited=invoiceStay.HasValue || (command!=null && command.Kind!="Close");
+        var limited=exclusive || report.HasValue || invoiceStay.HasValue;
         var stay=invoiceStay??command?.StayId;
         var token=command?.RequestId??Guid.Empty;
         var target=command?.ReplacementStayId;
@@ -38,6 +38,9 @@ public sealed class FinancialDesk(RazorPagesMovieContext db)
             SELECT Id,RequestId,Fingerprint,BusinessDate,RecordedUtc,Actor,Kind,StayId,Original,Currency,Rate,Memo,[Statistics],Entries
             FROM dbo.FinancialJournal WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId}
             AND ({limited}=0 OR Kind='Open' OR RequestId={token} OR StayId={stay} OR StayId={target}
+                OR BusinessDate={report}
+                OR (Kind='Reverse' AND Original IN (SELECT Id FROM dbo.FinancialJournal
+                    WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId} AND BusinessDate={report}))
                 OR Id>=(SELECT ISNULL(MAX(Id),0) FROM dbo.FinancialJournal
                     WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId} AND Kind='Close'))
             ORDER BY Id
@@ -46,7 +49,7 @@ public sealed class FinancialDesk(RazorPagesMovieContext db)
             ?? Rows.FirstOrDefault()?.BusinessDate ?? ReservationBookingGuard.HotelToday(db);
     }
 
-    private async Task Write(MoneyRequest cmd,decimal rate,Posting[] entries, CloseSummary? stats=null)
+    private async Task Write(MoneyRequest cmd,decimal rate,Posting[] entries, object? stats=null)
     {
         Require(rate>0 && rate<=1000000 && decimal.Round(rate,6)==rate,"Record a valid daily conversion rate first.");
         Require(entries.Sum(x=>x.Amount)==0 && entries.Sum(x=>x.Functional)==0,"Journal does not balance.");
@@ -85,7 +88,7 @@ public sealed class FinancialDesk(RazorPagesMovieContext db)
         Require(cmd.Currency is "USD" or "LKR","Select a currency.");
         Require(cmd.Kind!="Open" || cmd.Version==0,"Already activated.");
         Require((Base=="")==(cmd.Kind=="Open"),"A manager must open the books exactly once.");
-        Require(cmd.Kind is "Opening" or "MoveDeposit" or "Complimentary" or "ServiceCharge" or "Float" or "Count" or "Expense" or "Deposit" or "Apply" or "Pay" or "Transfer" or "Collect" or "Refund" or "RefundDeposit" or "InvoiceAR" || cmd.Amount==0,
+        Require(cmd.Kind is "CarryForward" or "Reconcile" or "Opening" or "MoveDeposit" or "Complimentary" or "ServiceCharge" or "Float" or "Count" or "Expense" or "Deposit" or "Apply" or "Pay" or "Transfer" or "Collect" or "Refund" or "RefundDeposit" or "InvoiceAR" || cmd.Amount==0,
             "Leave the amount at zero for this action.");
         var today=ReservationBookingGuard.HotelToday(db);
         var rate=Rate(cmd.Currency);
@@ -95,16 +98,30 @@ public sealed class FinancialDesk(RazorPagesMovieContext db)
         var shift=currencyRows.LastOrDefault(x=>x.Actor==db.Actor && x.Kind is "Float" or "Count");
         bool open=shift?.Kind=="Float";
         Posting[] entries=[];
-        CloseSummary? stats=null;
+        object? stats=null;
         if(cmd.Kind is "Open" or "Rate" or "Close" or "Float" or "Count" or "Expense" or "ApproveVariance")
             Require(cmd.StayId==null,"Clear the reservation number for this operation.");
         if(cmd.Kind is not ("ApproveVariance" or "Refund" or "Reverse" or "Collect"))
             Require(cmd.Original==null,"Clear the source entry.");
         Posting[]? incoming=null;
+        Require(cmd.Kind=="CarryForward" || string.IsNullOrWhiteSpace(cmd.OpeningLines),"Clear opening balances.");
         switch(cmd.Kind)
         {
             case "Open":
                 rate=1;
+                break;
+            case "CarryForward":
+                Require(cmd.Currency==Base && cmd.StayId==null && Rows.All(x=>x.Kind=="Open"),
+                    "Import once before any other transaction, in functional currency.");
+                var lines=ParseOpening(cmd.OpeningLines,amount);
+                await ImportOpening(cmd,lines);
+                stats=lines;
+                break;
+            case "Reconcile":
+                Require(cmd.StayId==null && cmd.Tender is "Bank" or "Card" or "Cash",
+                    "Select the tender to reconcile and clear reservation.");
+                var treasury=await Treasury(cmd.Currency,cmd.Tender);
+                stats=new Reconciliation(cmd.Tender,treasury,amount);
                 break;
             case "Opening":
                 Require(cmd.Currency==Base && cmd.StayId==null && amount>0 &&
@@ -147,16 +164,12 @@ public sealed class FinancialDesk(RazorPagesMovieContext db)
                 Require(daily.GroupBy(x=>x.Currency).All(g=>g.SelectMany(x=>x.Read()).Sum(x=>x.Amount)==0)
                     && daily.SelectMany(x=>x.Read()).Sum(x=>x.Functional)==0,"Trial balance failed.");
                 await Accrue();
-                await Read();
+                await Read(false,cmd,report:Day);
                 decimal revenue=-Rows.Where(x=>x.BusinessDate==Day).SelectMany(x=>x.Read())
                     .Where(x=>x.Account=="Accommodation").Sum(x=>x.Functional);
-                decimal beds=cmd.BedRevenue??0;
-                Require(beds>=0 && beds<=revenue,"Check bed revenue against functional accommodation revenue.");
-                var roomCounts=new NightCounts(cmd.RoomsAvailable??-1,cmd.RoomsOccupied??-1,cmd.RoomsSold??-1,revenue-beds);
-                var bedCounts=new NightCounts(cmd.BedsAvailable??-1,cmd.BedsOccupied??-1,cmd.BedsSold??-1,beds);
-                roomCounts.Validate();
-                bedCounts.Validate();
-                stats=new(roomCounts,bedCounts);
+                Require(daily.All(x=>x.Kind!="Reconcile" || x.Statistics!=null),"Missing reconciliation detail.");
+                await VerifyTreasury(daily);
+                stats=await CalculateInventory(revenue);
                 break;
             default:
                 var stay=await db.Reservations.SingleOrDefaultAsync(r=>r.Id==cmd.StayId);
@@ -238,26 +251,60 @@ public sealed class FinancialDesk(RazorPagesMovieContext db)
 
     private async Task Accrue()
     {
-        var stays=await db.Reservations.Where(x=>x.validity==1 && x.status==1 &&
+        var stays=await db.Reservations.AsNoTracking().Where(x=>x.validity==1 && x.status==1 &&
             x.CheckInDate<Day.AddDays(1) && !x.IsThirdPartyBooking).ToListAsync();
+        var ids=stays.Select(x=>x.Id).ToList();
+        if(ids.Count==0) return;
+        var assignments=(await db.RoomReservationcs.AsNoTracking().Where(x=>ids.Contains(x.ResevationId) && x.Status==1)
+            .ToListAsync()).ToLookup(x=>x.ResevationId);
+        var latest=db.Revisions.Where(x=>ids.Contains(x.ReservationId))
+            .GroupBy(x=>x.ReservationId).Select(g=>g.Max(x=>x.Id));
+        var snapshots=await db.Revisions.AsNoTracking().Where(x=>latest.Contains(x.Id))
+            .ToDictionaryAsync(x=>x.ReservationId,x=>x.Snapshot);
         foreach(var stay in stays)
         {
-            var rooms=await db.RoomReservationcs.Where(x=>x.ResevationId==stay.Id && x.Status==1).ToListAsync();
-            var nights=(await new StayBook(db).ForStay(stay,rooms)).Where(x=>x.Date.Date==Day).ToList();
-            Require(nights.Count>0,"Review missing room nights.");
+            var rooms=assignments[stay.Id].Where(x=>x.CheckInDate<Day.AddDays(1) && x.CheckOutDate>Day).ToList();
+            Require(rooms.Count>0,"Review missing room nights.");
+            List<Night> nights;
+            if(snapshots.TryGetValue(stay.Id,out var data))
+            {
+                var accepted=JsonSerializer.Deserialize<StaySnapshot>(data)!;
+                Require(accepted.Currency==stay.SelectedCurrency,"Resolve changed currency before close.");
+                nights=accepted.Nights.Where(n=>n.Date.Date==Day).ToList();
+                Require(nights.Select(x=>x.RoomId).Order().SequenceEqual(rooms.Select(r=>r.RoomId).Order()),
+                    "Reconcile accepted nights and assignments before close.");
+            }
+            else
+            {
+                Require(rooms.All(r=>r.roomPrice>0),"Missing legacy rate. Review before close.");
+                nights=rooms.Select(r=>new Night(r.RoomId,Day,r.roomPrice,0,0,null,null,null)).ToList();
+            }
+            Require(!Rows.Any(x=>x.Kind=="Night" && x.StayId==stay.Id && x.BusinessDate==Day),
+                "Night already posted. Reconcile before closing.");
             var factor=1-stay.DiscountRate/100;
             var rate=Rate(stay.SelectedCurrency!);
             await Write(new(){RequestId=Guid.NewGuid(),Kind="Night",Currency=stay.SelectedCurrency!,StayId=stay.Id},
-                rate,Revenue(rate,Round(nights.Sum(x=>x.Gross)*factor),Round(nights.Sum(x=>x.IncludedTax)*factor),0));
+                rate,Revenue(rate,Round(nights.Sum(x=>x.Gross)*factor),Round(nights.Sum(x=>x.IncludedTax)*factor),0),
+                new TaxBasis(nights.Sum(x=>x.Gross),stay.DiscountRate,nights.Sum(x=>x.IncludedTax),
+                    Round(nights.Sum(x=>x.IncludedTax)*factor),0,false));
         }
     }
 
-    // Called inside the existing serializable finalisation transaction.
-    public async Task Invoice(Reservations stay)
+    private int? PreparedStay;
+    internal async Task PrepareInvoice(int id)
     {
         if(!db.RequiresPropertyScope) return;
         Require(db.Database.CurrentTransaction!=null,"Finalisation requires a transaction.");
-        await Read(true,invoiceStay:stay.Id);
+        await Read(true,invoiceStay:id);
+        PreparedStay=id;
+    }
+
+    // Called inside the existing serializable finalisation transaction.
+    internal async Task Invoice(Reservations stay)
+    {
+        if(!db.RequiresPropertyScope) return;
+        Require(db.Database.CurrentTransaction!=null,"Finalisation requires a transaction.");
+        Require(PreparedStay==stay.Id,"Lock this reservation before finalisation.");
         if(Base=="") return;
         Require(stay.SelectedCurrency is "USD" or "LKR","Check invoice currency.");
         var rooms=await db.RoomReservationcs.Where(x=>x.ResevationId==stay.Id && x.Status==1).ToListAsync();
@@ -278,6 +325,9 @@ public sealed class FinancialDesk(RazorPagesMovieContext db)
         Require(Net(Rows.Where(x=>x.StayId==stay.Id),"Room")+amount>=0,
             "Reverse room settlements exceeding the revised invoice before finalising.");
         await Write(new(){RequestId=Guid.NewGuid(),Kind="Invoice",Currency=stay.SelectedCurrency!,StayId=stay.Id,
-            Memo=$"Reservation #{stay.Id}"},rate,Revenue(rate,amount,tax+Net(accrued,"Tax"),extras,meals));
+            Memo=$"Reservation #{stay.Id}"},rate,ClearFx(Revenue(rate,amount,tax+Net(accrued,"Tax"),extras,meals),
+                Rows.Where(x=>x.StayId==stay.Id && x.Currency==stay.SelectedCurrency)),
+            new TaxBasis(nights.Sum(x=>x.Gross),stay.DiscountRate,nights.Sum(x=>x.IncludedTax),
+                tax+Net(accrued,"Tax"),-Net(accrued,"Tax"),stay.IsThirdPartyBooking));
     }
 }

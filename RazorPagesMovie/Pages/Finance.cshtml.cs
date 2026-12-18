@@ -17,14 +17,16 @@ public sealed class FinanceModel(RazorPagesMovieContext db, IConfiguration confi
     public bool Cashier=>Manager || db.Access.HasFlag(StaffAccess.Cashier);
     [BindProperty] public MoneyRequest Entry {get;set;}=new();
     [TempData] public string? Notice {get;set;}
+    public List<FinancialDesk.Debt> Debts {get;private set;}=[];
     public int? Stay {get;set;}
     public DateTime ReportDate {get;set;}
     public async Task<IActionResult> OnGetAsync(int? stay,DateTime? date)
     {
         if(!db.RequiresPropertyScope || !StaffPolicy.Allows(db.Access,"/Finance")) return Forbid();
-        await Book.Read();
+        await Book.Read(invoiceStay:stay,report:date?.Date??ReservationBookingGuard.HotelToday(db));
         Stay=stay;
         ReportDate=date?.Date??Book.Day;
+        if(Reports && Book.Base!="") Debts=await Book.Receivables(ReportDate);
         Entry=new(){TenantId=db.ActiveTenantId,HotelId=db.ActiveHotelId,Version=Book.Version,RequestId=Guid.NewGuid(),StayId=stay,Currency=Book.Base};
         return Page();
     }

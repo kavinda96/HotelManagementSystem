@@ -17,7 +17,18 @@ public sealed record NightCounts(int Available,int Occupied,int Sold,decimal Rev
             Revenue==JournalRules.Round(Revenue) && (Sold>0 || Revenue==0),"Verify inventory counts and revenue allocation.");
     }
 }
-public sealed record CloseSummary(NightCounts Rooms,NightCounts Beds);
+public sealed record CloseSummary(NightCounts Rooms,NightCounts Beds,
+    decimal RoomCorrections=0,decimal BedCorrections=0);
+
+public sealed record TaxBasis(decimal GrossBeforeDiscount,decimal DiscountPercent,decimal IncludedBeforeDiscount,
+    decimal RecognizedTax,decimal PreviouslyPostedTax,bool Agency);
+public sealed record UnitSale(int RoomId,Guid? BedId,bool Sold);
+public sealed record BedOffer(int RoomId,Guid BedId);
+public sealed record OpeningLine(int? Reservation,string Account,decimal Value);
+public sealed record Reconciliation(string Tender,decimal Expected,decimal Observed)
+{
+    public decimal Difference => Observed-Expected;
+}
 
 public sealed class JournalRow
 {
@@ -65,6 +76,8 @@ public sealed class MoneyRequest
     public decimal? BedRevenue {get;set;}
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public int? ReplacementStayId {get;set;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? OpeningLines {get;set;}
     public string Hash(string actor) => Convert.ToHexString(SHA256.HashData(
         Encoding.UTF8.GetBytes(JsonSerializer.Serialize(new {actor, request=this}))));
 }
@@ -76,7 +89,7 @@ public static class JournalRules
     public static void Authorize(string kind,bool manager,bool cashier)
     {
         if(kind is "Open" or "Rate" or "Close" or "ApproveVariance" or "Refund" or "RefundDeposit"
-            or "Reverse" or "InvoiceAR" or "MoveDeposit" or "Complimentary" or "ServiceCharge" or "Opening")
+            or "Reverse" or "InvoiceAR" or "MoveDeposit" or "Complimentary" or "ServiceCharge" or "Opening" or "CarryForward" or "Reconcile")
             Require(manager,"Manager authorisation is required.");
         else Require(manager || cashier,"Cashier access required.");
     }
@@ -95,6 +108,59 @@ public static class JournalRules
         Require(amount>0 && amount<=available,"Transfer exceeds unapplied credit.");
         return (Balance(rate,("Deposit",amount),("Deposit clearing",-amount)),
             Balance(rate,("Deposit clearing",amount),("Deposit",-amount)));
+    }
+
+    public static CloseSummary Inventory(IEnumerable<int> sellable,IEnumerable<BedOffer> offers,
+        IReadOnlyList<UnitSale> sales,decimal roomRevenue,decimal bedRevenue,
+        decimal roomCorrections=0,decimal bedCorrections=0)
+    {
+        var rooms=sellable.ToHashSet();
+        var beds=offers.Where(b=>rooms.Contains(b.RoomId)).ToHashSet();
+        var soldBeds=sales.Where(s=>s.BedId.HasValue).ToList();
+        var whole=sales.Where(s=>!s.BedId.HasValue).ToList();
+        var privateRooms=whole.Select(s=>s.RoomId).ToHashSet();
+        var shared=soldBeds.Select(s=>s.RoomId).ToHashSet();
+        Require(privateRooms.IsSubsetOf(rooms) && !privateRooms.Overlaps(shared) &&
+            whole.Count==privateRooms.Count && soldBeds.Select(s=>s.BedId).Distinct().Count()==soldBeds.Count &&
+            soldBeds.All(s=>beds.Contains(new(s.RoomId,s.BedId!.Value))),
+            "Resolve blocked, duplicate or retired units before close.");
+        // An unsold dual-use room contributes only to its bed pool.
+        var bedRooms=beds.Select(b=>b.RoomId).ToHashSet();
+        var room=new NightCounts(rooms.Count(r=>privateRooms.Contains(r)||!bedRooms.Contains(r)),
+            whole.Count,whole.Count(x=>x.Sold),roomRevenue);
+        var bed=new NightCounts(beds.Count(b=>!privateRooms.Contains(b.RoomId)),
+            soldBeds.Count,soldBeds.Count(x=>x.Sold),bedRevenue);
+        room.Validate();
+        bed.Validate();
+        return new(room,bed,roomCorrections,bedCorrections);
+    }
+
+    public static OpeningLine[] ParseOpening(string? input,decimal debitControl)
+    {
+        Require(!string.IsNullOrWhiteSpace(input) && input.Length<=16000,"Enter opening lines.");
+        var lines=new List<OpeningLine>();
+        foreach(var row in input!.Split('\n',StringSplitOptions.RemoveEmptyEntries|StringSplitOptions.TrimEntries))
+        {
+            var fields=row.Split(',',StringSplitOptions.TrimEntries);
+            Require(fields.Length==3,"Each opening row needs reservation, account and signed amount.");
+            var parsed=decimal.TryParse(fields[2],System.Globalization.NumberStyles.AllowLeadingSign |
+                System.Globalization.NumberStyles.AllowDecimalPoint,System.Globalization.CultureInfo.InvariantCulture,out var value);
+            Require(parsed && value!=0 && Math.Abs(value)<=999999999m && value==Round(value),"Invalid opening value.");
+            int? stay=null;
+            if(fields[1] is "Guest" or "Room" or "Company" or "Deposit")
+            {
+                Require(int.TryParse(fields[0],out var id) && id>0 && (fields[1]=="Deposit" ? value<0 : value>0),
+                    "Check reservation number and credit or debit sign.");
+                stay=id;
+            }
+            else Require(fields[0]=="-" && (fields[1]=="Opening equity" ||
+                (fields[1] is "Safe" or "Bank" or "Card" && value>0)),"Unsupported opening account.");
+            lines.Add(new(stay,fields[1],value));
+        }
+        Require(lines.Count is >=2 and <=250 && lines.DistinctBy(x=>(x.Reservation,x.Account)).Count()==lines.Count &&
+            lines.Sum(x=>x.Value)==0 && lines.Sum(x=>Math.Max(x.Value,0))==debitControl,
+            "Opening must match the debit control, balance to zero and contain unique lines.");
+        return lines.ToArray();
     }
 
     public static decimal Round(decimal value) => decimal.Round(value,2,MidpointRounding.AwayFromZero);

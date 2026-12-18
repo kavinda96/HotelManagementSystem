@@ -61,10 +61,11 @@ else{
 </optgroup>
 @if(Model.Manager){
 <optgroup label="Manager">
-@if(rows.Count==1){<option value="Opening">Opening safe cash</option>}
+@if(rows.Count==1){<option value="Opening">Opening safe cash</option><option value="CarryForward">Import opening trial balance</option>}
 <option value="MoveDeposit">Transfer retained deposit</option>
 <option value="Complimentary">Approve complimentary allowance</option>
 <option value="ServiceCharge">Service charge · enter percentage in Amount</option>
+<option value="Reconcile">Reconcile treasury balance</option>
 <option value="Rate">Set foreign rate for this day</option>
 <option value="Refund">Refund payment</option><option value="RefundDeposit">Return deposit</option>
 <option value="InvoiceAR">Move to receivables</option><option value="Reverse">Reverse posting</option>
@@ -95,17 +96,17 @@ else{
 <p>Service charge uses Amount as a percentage of invoiced food, drinks and other extras. Select Guest. This separate journal adjustment leaves the issued invoice unchanged. For complimentary allowances enter the approved monetary amount and reason.</p>
 </details>
 <details class="col-12">
-<summary>Night audit · verified room and bed counts</summary>
-<p>Use the reconciled inventory for @book.Day.ToString("dd MMM yyyy"). Exclude blocked units and avoid counting the same inventory twice. Enter zero for unused categories.</p>
-<div class="row g-2">
-<label class="col-md-4">Rooms available<input class="form-control" asp-for="Entry.RoomsAvailable" min="0"/></label>
-<label class="col-md-4">Rooms occupied<input class="form-control" asp-for="Entry.RoomsOccupied" min="0"/></label>
-<label class="col-md-4">Rooms sold<input class="form-control" asp-for="Entry.RoomsSold" min="0"/></label>
-<label class="col-md-4">Beds available<input class="form-control" asp-for="Entry.BedsAvailable" min="0"/></label>
-<label class="col-md-4">Beds occupied<input class="form-control" asp-for="Entry.BedsOccupied" min="0"/></label>
-<label class="col-md-4">Beds sold<input class="form-control" asp-for="Entry.BedsSold" min="0"/></label>
-<label>Net bed revenue in @book.Base<input asp-for="Entry.BedRevenue" class="form-control" type="number" step=".01" min="0"/></label>
-</div></details>
+<summary>Night audit and reconciliation</summary>
+<p>Close calculates available, occupied and sold units for @book.Day.ToString("dd MMM yyyy"). Dual-use rooms count in the bed pool unless sold as a whole. Adjustments without a sold night appear separately.</p>
+<p>To reconcile, choose Cash for safe cash, Card for card clearing or Bank for the bank ledger. Enter the observed cumulative balance in Amount and the statement reference in Reason. Resolve any difference before close.</p>
+</details>
+@if(rows.Count==1){
+<details class="col-12">
+<summary>Opening trial balance · rehearsal only</summary>
+<p>Enter the independent debit control in Amount. Use one line per reservation and account, with negative credits. Use a dash for Safe, Bank, Card or Opening equity. Guest, Room and Company require a finalized reservation. Deposit requires a negative amount. Review every line before submitting.</p>
+<label class="w-100">Reservation, account, signed value<textarea class="form-control font-monospace" rows="5" maxlength="16000" asp-for="Entry.OpeningLines" placeholder="-,Safe,100.00&#10;-,Opening equity,-100.00"></textarea></label>
+</details>
+}
 }
 <label class="col-12">Reason or external reference<input asp-for="Entry.Memo" class="form-control" maxlength="200" required/></label>
 </div>
@@ -135,18 +136,17 @@ else{
 }
 @if(daily.SingleOrDefault(x=>x.Kind=="Close")?.Statistics is string data){
 var snapshot=System.Text.Json.JsonSerializer.Deserialize<CloseSummary>(data)!;
-<h2>Closed day · manager-verified inventory</h2>
+<h2>Closed day · inventory</h2>
+<p>Adjustments without sold nights · Rooms @snapshot.RoomCorrections.ToString("N2") · Beds @snapshot.BedCorrections.ToString("N2")</p>
 @foreach(var item in new[]{("Rooms",snapshot.Rooms),("Beds",snapshot.Beds)}){
-<p>@item.Item1 · Occupancy @(item.Item2.Occupancy==null ? "Unavailable" : item.Item2.Occupancy+"%") · ADR @(item.Item2.Adr?.ToString("N2")??"Unavailable") · Revenue per available unit @(item.Item2.RevPar?.ToString("N2")??"Unavailable") @book.Base</p>
+<p>@item.Item1 · Available @item.Item2.Available · Occupied @item.Item2.Occupied · Sold @item.Item2.Sold · Net @item.Item2.Revenue.ToString("N2") · Occupancy @(item.Item2.Occupancy==null ? "Unavailable" : item.Item2.Occupancy+"%") · ADR @(item.Item2.Adr?.ToString("N2")??"Unavailable") · Revenue per available unit @(item.Item2.RevPar?.ToString("N2")??"Unavailable") @book.Base</p>
 }
 }
 <h2>Outstanding receivables</h2>
-@foreach(var debt in rows.Where(x=>x.BusinessDate<=Model.ReportDate)
-.SelectMany(x=>x.Read().Where(l=>l.Account.StartsWith("AR|")).Select(l=>new{x.StayId,x.Currency,l.Account,l.Amount}))
-.GroupBy(x=>new{x.StayId,x.Currency,x.Account}).Where(x=>x.Sum(y=>y.Amount)>0)){
-var parts=debt.Key.Account.Split('|');
+@foreach(var debt in Model.Debts){
+var parts=debt.Account.Split('|');
 var days=(Model.ReportDate-DateTime.ParseExact(parts[1],"yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture)).Days;
-<p>#@debt.Key.StayId · @parts[2] · @debt.Key.Currency @debt.Sum(x=>x.Amount).ToString("N2") · due @parts[1] · @Math.Max(0,days) days overdue</p>
+<p>#@debt.StayId · @parts[2] · @debt.Currency @debt.Amount.ToString("N2") · due @parts[1] · @Math.Max(0,days) days overdue</p>
 }
 </section>
 }
@@ -156,6 +156,14 @@ var days=(Model.ReportDate-DateTime.ParseExact(parts[1],"yyyy-MM-dd",System.Glob
 <details class="mb-2">
 <summary>#@row.Id · @row.Kind · @row.Currency · @row.BusinessDate.ToString("dd MMM yyyy") · Reservation @row.StayId</summary>
 <p>@row.Memo · Source @row.Original · Rate @row.Rate</p>
+@if(Model.Reports && (row.Kind is "Night" or "Invoice") && row.Statistics!=null){
+var basis=System.Text.Json.JsonSerializer.Deserialize<TaxBasis>(row.Statistics)!;
+<p>Accommodation · Gross @basis.GrossBeforeDiscount.ToString("N2") · Discount @basis.DiscountPercent% · Included tax before discount @basis.IncludedBeforeDiscount.ToString("N2") · Previously posted @basis.PreviouslyPostedTax.ToString("N2") · Tax posted now @basis.RecognizedTax.ToString("N2") · @(basis.Agency?"Agency":"Direct")</p>
+}
+@if(Model.Reports && row.Kind=="Reconcile" && row.Statistics!=null){
+var statement=System.Text.Json.JsonSerializer.Deserialize<Reconciliation>(row.Statistics)!;
+<p>@(statement.Tender=="Cash"?"Safe":statement.Tender) · Expected @statement.Expected.ToString("N2") · Observed @statement.Observed.ToString("N2") · Difference @statement.Difference.ToString("N2")</p>
+}
 @if(Model.Reports){<p>Staff @row.Actor · @row.RecordedUtc.ToString("u")</p>}
 @foreach(var line in row.Read()){<div>@line.Account · @line.Amount.ToString("N2")</div>}
 @if(row.Kind is "Pay" or "Deposit" or "Collect" or "Refund" or "RefundDeposit"){

@@ -1102,6 +1102,15 @@ public sealed class PropertyReservationScopeTests
                 recoveryStay.validity=1;
                 recoveryStay.status=ReservationLifecycle.Booked;
                 Stamp(recoveryStay,recoveryHotel);
+                var auditRoom=new Room { RoomNo="A01",RoomType="Test",PriceUSD=50,BedsCount=1,IsAvailable=1 };
+                Stamp(auditRoom,recoveryHotel);
+                var occupied=Guest("Audit night",DateTime.UtcNow.Date.AddDays(-1));
+                occupied.status=ReservationLifecycle.CheckedIn;
+                occupied.validity=1;
+                Stamp(occupied,recoveryHotel);
+                await database.SaveChangesAsync();
+                Stamp(new RoomReservationcs {RoomId=auditRoom.Id,ResevationId=occupied.Id,Status=1,
+                    CheckInDate=occupied.CheckInDate,CheckOutDate=occupied.ExpectedCheckOutDate,roomPrice=50},recoveryHotel);
                 await database.SaveChangesAsync();
                 MoneyRequest Command(string action,long version,decimal value) => new()
                 {
@@ -1131,6 +1140,11 @@ public sealed class PropertyReservationScopeTests
                     VALUES({tenant.Id},{recoveryHotel.Id},NEWID(),REPLICATE('0',64),DATEADD(day,-1,CONVERT(date,SYSUTCDATETIME())),
                         {operatorId},'Open','USD',1,'Synthetic prior day','[]')
                     """);
+                var opening=Command("CarryForward",(await Journal()).Last().Id,100);
+                opening.OpeningLines="-,Safe,100\n-,Opening equity,-100";
+                await Send(opening);
+                Assert.StartsWith("Already recorded",await Send(opening));
+                Assert.Equal(100m,JournalRules.Net(await Journal(),"Safe"));
                 await Send(Command("Float",(await Journal()).Last().Id,100));
                 var spend=Command("Expense",(await Journal()).Last().Id,70);
                 async Task Interrupt(MoneyRequest attempt)
@@ -1155,9 +1169,9 @@ public sealed class PropertyReservationScopeTests
                 }
                 await Interrupt(spend);
                 var replies=await Task.WhenAll(Send(spend),Send(spend));
-                Assert.Single(replies.Where(x=>x.StartsWith("Already recorded")));
+                Assert.Single(replies,x=>x.StartsWith("Already recorded"));
                 var ledger=await Journal();
-                Assert.Single(ledger.Where(x=>x.Kind=="Expense"));
+                Assert.Single(ledger,x=>x.Kind=="Expense");
                 Assert.Equal(30m,JournalRules.Net(ledger,"Cash"));
                 await Assert.ThrowsAsync<FinanceError>(()=>Send(Command("Expense",spend.Version,10)));
                 await Assert.ThrowsAsync<FinanceError>(()=>Send(Command("Expense",ledger.Last().Id,31)));
@@ -1171,15 +1185,70 @@ public sealed class PropertyReservationScopeTests
                 Assert.StartsWith("Already recorded",await Send(refund));
                 Assert.Equal(0m,JournalRules.Net(await Journal(),"Deposit"));
                 await Send(Command("Count",(await Journal()).Last().Id,30));
+                await Send(Command("Reconcile",(await Journal()).Last().Id,29));
+                await Assert.ThrowsAsync<FinanceError>(async ()=>await Send(Command("Close",(await Journal()).Last().Id,0)));
+                Assert.DoesNotContain(await Journal(),x=>x.Kind=="Night");
+                await Send(Command("Reconcile",(await Journal()).Last().Id,30));
                 var close=Command("Close",(await Journal()).Last().Id,0);
                 close.RoomsAvailable=close.RoomsOccupied=close.RoomsSold=0;
                 close.BedsAvailable=close.BedsOccupied=close.BedsSold=0;
                 await Interrupt(close);
+                Assert.DoesNotContain(await Journal(),x=>x.Kind=="Night");
                 await Send(close);
                 Assert.StartsWith("Already recorded",await Send(close));
-                Assert.Single((await Journal()).Where(x=>x.Kind=="Close"));
-                Assert.Single((await Journal()).Where(x=>x.Kind=="RefundDeposit"));
+                var closed=Assert.Single((await Journal()),x=>x.Kind=="Close");
+                var metrics=System.Text.Json.JsonSerializer.Deserialize<CloseSummary>(closed.Statistics!)!;
+                Assert.Equal(50m,metrics.Rooms.Revenue);
+                Assert.Equal(1,metrics.Rooms.Sold);
+                Assert.Single((await Journal()),x=>x.Kind=="Night");
+                Assert.Single((await Journal()),x=>x.Kind=="RefundDeposit");
                 Assert.Equal(0m,JournalRules.Net(await Journal(),"Variance"));
+                var checkout=Guest("Concurrent invoice",DateTime.UtcNow.Date);
+                checkout.SelectedCurrency="LKR";
+                checkout.status=ReservationLifecycle.CheckedOut;
+                checkout.validity=1;
+                Stamp(checkout,recoveryHotel);
+                await database.SaveChangesAsync();
+                Stamp(new Bill { InvoiceNo=checkout.Id,ItemPrice=15,ItemQty=1,tranStatus=1 },recoveryHotel);
+                await database.SaveChangesAsync();
+                async Task<string?> FinalizeOnce()
+                {
+                    string? result=null;
+                    await RequestAsync(operatorId,"/Billing/Index",async (db,_,_)=>
+                    {
+                        result=await new ReservationLifecycle(db).ApplyAsync(checkout.Id,ReservationAction.Finalize);
+                    });
+                    return result;
+                }
+                Assert.NotNull(await FinalizeOnce());
+                Assert.DoesNotContain(await Journal(),x=>x.Kind=="Invoice" && x.StayId==checkout.Id);
+                Assert.Equal(ReservationLifecycle.CheckedOut,await database.Reservations.AsNoTracking()
+                    .Where(x=>x.Id==checkout.Id).Select(x=>x.status).SingleAsync());
+                var fxRate=Command("Rate",(await Journal()).Last().Id,0);
+                fxRate.Currency="LKR";
+                fxRate.Rate=0.00325m;
+                await Send(fxRate);
+                var outcomes=await Task.WhenAll(FinalizeOnce(),FinalizeOnce());
+                Assert.Single(outcomes,x=>x==null);
+                Assert.Single((await Journal()),x=>x.Kind=="Invoice" && x.StayId==checkout.Id);
+                async Task<MoneyRequest> Foreign(string kind,decimal amount)
+                {
+                    var action=Command(kind,(await Journal()).Last().Id,amount);
+                    action.Currency="LKR";
+                    if(kind is "Pay" or "Refund") action.StayId=checkout.Id;
+                    action.Tender="Card";
+                    return action;
+                }
+                await Send(await Foreign("Float",0));
+                await Send(await Foreign("Pay",15));
+                var partial=await Foreign("Refund",5);
+                partial.Original=(await Journal()).Single(x=>x.Kind=="Pay").Id;
+                await Send(partial);
+                Assert.StartsWith("Already recorded",await Send(partial));
+                var afterRefund=(await Journal()).Where(x=>x.StayId==checkout.Id).ToList();
+                Assert.Equal(5m,JournalRules.Net(afterRefund,"Guest"));
+                Assert.Equal(10m,JournalRules.Net(afterRefund,"Card"));
+                await Send(await Foreign("Count",0));
             }
 
             database.Add(new HotelMembership

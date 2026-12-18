@@ -21,6 +21,12 @@ if (useScopedReservations)
         throw new InvalidOperationException("Scoped reservations require an approved Development LocalDB target with setup disabled.");
 }
 
+// B06 is pending. The flag alone must never enable hotel accounting.
+if (builder.Configuration.GetValue<bool>("Finance:AllowOpening") &&
+    (!builder.Environment.IsDevelopment() || !useScopedReservations || blueSky ||
+     !connection.InitialCatalog.StartsWith("HotelPhase05Tenancy_", StringComparison.Ordinal)))
+    throw new InvalidOperationException("Finance opening is restricted to the isolated LocalDB rehearsal.");
+
 // Add services to the container.
 builder.Services.AddRazorPages(options =>
 {

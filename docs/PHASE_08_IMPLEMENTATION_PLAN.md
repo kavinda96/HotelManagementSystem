@@ -1,6 +1,6 @@
 # Phase 08 · Financial engine review
 
-The operator accepted Phase 07 for development progression. This branch starts from 5a3f24b. R08A and R08B remain under review. G08 is open. Do not enable for live hotel accounting. No historical import occurs.
+The operator accepted Phase 07 for development progression. This branch starts from 5a3f24b. R08A and R08B remain under review. G08 is open. Do not enable for live hotel accounting. No automatic historical import occurs.
 
 ## Rehearsal
 
@@ -23,12 +23,12 @@ The migration does not open books. Finance__AllowOpening defaults to false. Only
 
 ## Operator sequence
 
-1. Resolve the opening position with Finance. In a rehearsal property with no outstanding legacy debt, open books in the approved base currency. The first day is hotel-local today. Select the other currency for Rate and enter functional units per foreign unit with up to six decimal places. Repeat each business day before foreign transactions. Use zero Amount for controls.
+1. Resolve the opening position with Finance. Open the synthetic property in the rehearsal currency and enter any verified opening balances before trading. The first day is hotel-local today. Select the other currency for Rate and enter functional units per foreign unit with up to six decimal places. Repeat each business day before foreign transactions. Use zero Amount for controls.
 2. Start a float per cashier and currency. Record manual tender references only. Never enter card credentials. Post advances to a reservation before finalisation. Existing Billing owns the accepted charges and invoice. Finalisation and its journal entry commit together after activation. Never infer that an invoice has been paid.
 3. Open the reservation through Billing or Finance. Room holds accommodation debt. Guest holds food, beverage and additional charges. Transfer an amount to another window for split responsibility. Apply deposits once and enter each split tender separately. Review the result and journal before retrying a lost response.
 4. Managers may issue dated AR against a debtor reference. Collect by original journal number. Refund a payment using its original folio and tender. Returning an unapplied deposit is separate. Refunds reopen debt. Reverse eligible sources in dependency order with a reason. Corrections retain the original record and post in the open period.
 5. Clear the reservation for cash expenses and end-of-shift counts. Enter counted cash without an expected-value prompt. A different manager must approve each nonzero variance by source count. Reviewers with reporting rights can reconstruct expectations, so separate cashier and supervisor roles.
-6. Reconcile arrivals and departures before closing a completed day. Review outstanding liabilities, currency balances and debtor ageing. Record verified sellable, occupied and sold counts separately for rooms and independently sold beds and allocate net bed revenue in base currency. Counts are operator evidence. Record linked units only once. Run Close in base currency. Confirm only one date advances and prior day reports remain available.
+6. Reconcile arrivals and departures before closing a completed day. Review outstanding liabilities, currency balances and debtor ageing. Run Close in base currency and review the calculated room and bed counts against the inventory register. Confirm only one date advances and prior day reports remain available.
 
 ## Accounting and security
 
@@ -42,7 +42,7 @@ Opening float transfers safe funds to drawer. Count returns actual cash to safe 
 - Crash after posting a night and immediately before close commit. Reopen and retry. Reconcile one close, one posting per eligible stay and no duplicate invoice. Test two simultaneous finalisations, rollback on missing FX and grade denied desk permissions.
 - Run Windows, SQL Server and authenticated browser suites. Test manager, finance and cashier roles, foreign partial refunds and reversals, cancelled advances, zero denominators and reports spanning midnight. Capture post-migration controls.
 - Obtain B06 approval covering cutover balances, taxation and fiscal numbering, rounding, FX, AR terms and close cutoff. Existing invoice numbers and payment records have no new fiscal certification.
-- Resolve remaining scope before live use. Historical opening balances, fully automated inventory denominators, fiscal templates, agency revenue recognition, tax rules beyond accepted accommodation tax, configurable service charges, complimentary approval, postponed deposit transfers, meal entitlements and quote/proforma output need separate verification or implementation. POS clearance belongs to Phase 19. Validate late-stay corrections, currency changes on funded bookings, treasury reconciliation, multi-day FX and high-volume performance. The draft reads property history in memory and needs bounded projections for production.
+- Resolve remaining scope before live use. Approved cutover balances, signed denominator rules, fiscal templates, agency revenue recognition, tax rules beyond accepted accommodation tax, configurable service charges, complimentary approval, postponed deposit transfers, meal entitlements and quote/proforma output need separate verification or implementation. POS clearance belongs to Phase 19. Validate late-stay corrections, currency changes on funded bookings, treasury reconciliation, multi-day FX and high-volume performance. Measure SQL query plans and aggregate costs on representative property data before production.
 
 ## Windows verification on an isolated database
 
@@ -67,4 +67,34 @@ The prior Windows baseline passed 111 regression tests, 18 finance checks and th
 | CE-16 | Compare daily operating totals against account legs in base currency | Exclude deposits and tax from revenue. Deduct allowances and show paid-out expenses separately. Difference is not statutory profit |
 | AR | Reverse a partial collection and collect the restored amount | Original invoice limit restored exactly once |
 
-Record manager and cashier evidence without guest details. Confirm finance-only users cannot write, including replay after a role change. Normal postings and finalisation select the open period plus related stays, activation and retry records. Reporting and close still read property history. G08 stays open pending remaining evidence above and B06 approval. Keep live activation off.
+Record manager and cashier evidence without guest details. Confirm finance-only users cannot write, including replay after a role change. Normal postings and finalisation select the open period plus related stays, activation and retry records. Reports select the requested day, active period and selected reservation. AR and treasury sums run on SQL Server. Close selects the active period and the accepted snapshots for occupied stays. G08 stays open pending remaining evidence above and B06 approval. Keep live activation off.
+
+## R08A and R08B engineering verification
+
+Production accounting is disabled. The startup guard rejects Finance__AllowOpening=true outside the approved scoped Development LocalDB test configuration with a HotelPhase05Tenancy_ catalogue. HotelBlueSkyDev is excluded. Keep the switch off on every actual property. This change adds no migration. Continue to use the disposable browser harness for rehearsal.
+
+### Cutover rehearsal
+
+Use a reconciled, independently approved source trial balance. Choose Import opening trial balance once immediately after Open. Enter the sum of debits as Amount, select the functional currency and record the external reconciliation reference. Submit up to 250 unique reservation/account lines. Use a decimal point and no thousands separators. Example with an independent debit control of 150 and a synthetic finalized reservation 42:
+
+```text
+-,Safe,100
+42,Guest,50
+42,Deposit,-20
+-,Opening equity,-130
+```
+
+The importer checks ownership, currency, active status and invoice ceilings before committing the batch and balancing each reservation through Opening clearing. Verify zero net clearing, compare all opening accounts with the source and keep the batch reference. Split company debt into dated AR through InvoiceAR. Historical sales and taxes are not recognized again. Do not net foreign balances into this functional-currency exercise without approved conversion rules. Use a fresh disposable database to repeat the rehearsal.
+
+### Reconciliation and close
+
+* Reconcile each tender using cumulative ledger balances in the tender currency. Cash compares with the safe after drawer counts. Bank and Card compare with their individual clearing accounts. Observations never generate balancing entries. A mismatch or stale amount on the latest submitted reconciliation blocks close. Mandatory tender coverage is a policy decision.
+* Accepted tax and discount inputs, prior accruals and the incremental posted tax are retained with new room journals. Existing invoices keep their original numbers. These are accounting records without fiscal certification.
+* The close uses the hotel's business date and excludes the departure date, blocked inventory and retired units. A whole-room sale removes that room's beds. An unused dual-use room contributes to the bed pool only. Bundled rooms count by physical component. Occupancy includes complimentary usage. Sold counts include agency nights and positive direct rates below 100% discount. Adjustments without a corresponding sold night remain separate. These conventions need B06 review.
+* Verify room plus bed revenue plus both adjustments against the functional Accommodation credit. Inspect the frozen close record for previous days. Late audit uses the inventory configuration available at close. Review backdated maintenance changes independently.
+* The recovery fixture injects an exception after writing Close with an accrued night in the transaction. Check rollback, replay, a stale safe balance, missing FX, simultaneous finalization, a foreign card payment and partial refund. Use the scoped browser test for the opening import and safe reconciliation.
+* The calculation benchmark processes 365 sets of 500 rooms. Record SQL Server latency, memory and plans separately for report, finalization and close on a representative isolated copy. The calculation benchmark provides no SQL latency guarantee.
+
+The accountant owns B06. Tax jurisdiction, fiscal sequence, numbering certification, timing of agency revenue, FX source, rounding, ageing and cutoff remain unapproved. G08 requires Windows evidence on this revision, process-stop recovery evidence, a reconciled cutover and policy approval. No automatic promotion or merge.
+
+On a configured Windows development machine run `node tests/browser/verify-finance.mjs` at the repository root for the three verification steps in sequence. The runner forces LocalDB for the regression child, stops on skipped regression tests and prints the temporary TRX path. No package installation, policy changes or real hotel migrations are performed.

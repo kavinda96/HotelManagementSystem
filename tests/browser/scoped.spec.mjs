@@ -859,6 +859,10 @@ test('finance reconciles a drawer and rejects changed replay and property mismat
     return payload;
   }
   await submit('Open');
+  await page.getByText('Opening trial balance · rehearsal only',{exact:true}).click();
+  await page.locator('#Entry_OpeningLines').fill('-,Safe,100\n-,Opening equity,-100');
+  await submit('CarryForward','100');
+  await expect(page.locator('#Entry_OpeningLines')).toHaveCount(0);
   await submit('Float','100');
   const expense = await submit('Expense','20');
   for (const [override, message] of [
@@ -870,6 +874,10 @@ test('finance reconciles a drawer and rejects changed replay and property mismat
     expect(await response.text()).toContain(message);
   }
   await submit('Count','80');
+  await submit('Reconcile','80');
+  const check=page.locator('details').filter({has:page.locator('summary').filter({hasText:'· Reconcile ·'})});
+  await check.locator('summary').click();
+  await expect(check).toContainText(/Safe\s*· Expected 80[.,]00\s*· Observed 80[.,]00\s*· Difference 0[.,]00/);
   await expect(page.locator('summary').filter({hasText:'· Expense ·'})).toHaveCount(1);
   await expect(page.locator('summary').filter({hasText:'· Count ·'})).toHaveCount(1);
 });

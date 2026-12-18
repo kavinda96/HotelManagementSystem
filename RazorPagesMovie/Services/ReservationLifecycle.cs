@@ -34,6 +34,9 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
         try
         {
             await using var transaction = await context.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+            // Take the same property lock as the cashier before reading the stay.
+            var journal=new FinancialDesk(context);
+            if(action==ReservationAction.Finalize) await journal.PrepareInvoice(id);
             var reservation = await context.Reservations.SingleOrDefaultAsync(row => row.Id == id);
             if (reservation == null || !CanApply(reservation.validity, reservation.status, action))
                 return "The reservation no longer allows this action.";
@@ -46,7 +49,7 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
                 reservation.TotalFinalAmount = total;
                 reservation.TotalAmount = total - reservation.DiscountedPrice;
                 reservation.status = Finalized;
-                await new FinancialDesk(context).Invoice(reservation);
+                await journal.Invoice(reservation);
             }
             else
             {
