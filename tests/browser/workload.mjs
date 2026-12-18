@@ -68,6 +68,17 @@ async function contend(page, size, offset) {
   const pages = [page, await page.context().newPage()];
   try {
     await Promise.all(pages.map((p,i) => fillReservation(p,'Race '+size+' '+i,day(offset),day(offset+2),'001')));
+    for (const p of pages) {
+      const posted = await p.locator('#availableRooms').evaluate(el => {
+        const data = new FormData(el.closest('form'));
+        const ids = data.getAll('SelectedRoomIds');
+        return { count: Array.from(data.keys()).length, selected: ids.length,
+          priced: ['preview-USD-', 'preview-LKR-', 'version-'].every(prefix => data.has(prefix + ids[0])) };
+      });
+      expect(posted.count, 'One-room form must stay independent of inventory size').toBeLessThan(100);
+      expect(posted.selected).toBe(1);
+      expect(posted.priced).toBe(true);
+    }
     const start = performance.now();
     const results = await Promise.all(pages.map(async p => {
       const [response] = await Promise.all([

@@ -150,6 +150,22 @@
     }
     <script src="https://code.jquery.com/jquery-3.6.0.min.js"></script>
     <script>
+        // Both native submission and the hold action construct FormData. Trim only
+        // unselected quotes so large inventories stay below the form value limit.
+        document.getElementById('availableRooms').closest('form').addEventListener('formdata', event => {
+            const data = event.formData;
+            const selected = new Set(data.getAll('SelectedRoomIds'));
+            const offer = data.get('linkedOffer');
+            if (offer) {
+                selected.add(offer);
+                for (const id of (data.get('members-' + offer) || '').split(',')) selected.add(id.trim());
+            }
+            for (const key of Array.from(data.keys())) {
+                const quote = /^(?:version-|members-|(?:preview|stamp|offer)-(?:USD|LKR)-)(.+)$/.exec(key);
+                if (quote && !selected.has(quote[1])) data.delete(key);
+            }
+        });
+
         function toggleCardDetails(roomId) {
             var details = document.getElementById('roomDetails-' + roomId);
             if (details.classList.contains('collapse')) {
