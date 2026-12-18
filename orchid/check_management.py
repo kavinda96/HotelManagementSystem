@@ -82,7 +82,10 @@ def check_management(page, html, assets, width):
                 expect(page.locator("tbody tr")).to_be_visible()
             elif content != panel:
                 expect(page.locator("main input")).to_have_value("Draft")
-            if key in ("/PropertySettings", "/Inventory"):
+            if key == "/Inventory":
+                expect(page.locator(".stay-index")).to_have_count(0)
+                expect(page.locator(".ac-tabs")).to_be_visible()
+            if key == "/PropertySettings":
                 page.locator(".stay-index button").last.click()
                 expect(page.locator("main h2").last).to_be_focused()
             assert page.evaluate("document.body.scrollWidth <= innerWidth"), (width, key, dark)
