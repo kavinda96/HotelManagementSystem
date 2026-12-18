@@ -11,73 +11,11 @@
         <a asp-page="Create" class="btn btn-primary">Add Beverage</a>
     </header>
 <partial name="_SectionTabs" />
-    <div class="op-buttons mb-3" hidden data-search>
-        <input type="search" aria-label="Search beverages" class="form-control" placeholder="Search beverages" autocomplete="off" />
-        <span role="status"></span>
-    </div>
-    <div class="table-responsive">
-    <table class="table">
-<thead>
-        <tr>
-            <th>
-                @Html.DisplayNameFor(model => model.Beverage[0].BeverageName)
-            </th>
-                <th>
-                    @Html.DisplayNameFor(model => model.Beverage[0].BeverageCode)
-                </th>
-            <th>
-                @Html.DisplayNameFor(model => model.Beverage[0].BeverageDescription)
-            </th>
-            <th>
-                @Html.DisplayNameFor(model => model.Beverage[0].Price)
-            </th>
-                <th>
-                    @Html.DisplayNameFor(model => model.Beverage[0].PriceUSD)
-                </th>
-            <th>
-                @Html.DisplayNameFor(model => model.Beverage[0].IsAvailable)
-            </th>
-            <th>Actions</th>
-        </tr>
-    </thead>
-    <tbody>
-@foreach (var item in Model.Beverage) {
-        <tr>
-            <td>
-                @Html.DisplayFor(modelItem => item.BeverageName)
-            </td>
-                    <td>
-                        @Html.DisplayFor(modelItem => item.BeverageCode)
-                    </td>
-            <td>
-                @Html.DisplayFor(modelItem => item.BeverageDescription)
-            </td>
-            <td>
-                @Html.DisplayFor(modelItem => item.Price)
-            </td>
-                    <td>
-                        @Html.DisplayFor(modelItem => item.PriceUSD)
-                    </td>
-                    <td>
-                        @{
-                            string IsAvailableText = item.IsAvailable switch
-                            {
-                                0 => "No",
-                                1 => "Yes"
-                            };
-                        }
-                        @IsAvailableText
-                    </td>
-            <td>
-                <a asp-page="./Edit" asp-route-id="@item.Id">Edit</a> 
-                <a asp-page="./Details" asp-route-id="@item.Id">Details</a> 
-                <a asp-page="./Delete" asp-route-id="@item.Id">Delete</a>
-            </td>
-        </tr>
-}
-    </tbody>
-</table>
-</div>
-
+    @{
+        var rows = Model.Beverage.Select(item => new RazorPagesMovie.Pages.Shared.MenuItemRow(
+            item.Id, item.BeverageName, item.BeverageCode, "Beverage",
+            item.BeverageDescription, item.Price, item.PriceUSD, item.IsAvailable));
+    }
+    <partial name="_MenuItemGrid" model="rows" />
 </section>
 <script src="~/js/operations-list.js" asp-append-version="true" defer></script>

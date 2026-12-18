@@ -19,7 +19,7 @@ html = """
 <header><nav id="mainnavbar"><div class="container-fluid">
 <button class="navbar-toggler">Menu</button><a class="navbar-brand" href="/">Hotel Example</a>
 <div data-orchid-shell="1" data-route="/Calender/CalenderView"></div>
-<a id="myHolds" href="/holds">My holds</a><form method="post"><button>Logout</button></form>
+<form method="post"><button>Logout</button></form>
 </div></nav></header>
 <nav class="sidebar-left"><div data-orchid-rail></div>
 <div class="keeper-menu">
@@ -28,6 +28,8 @@ html = """
 <details open><summary>Workspace</summary>
 <a data-page="/Calender/CalenderView" aria-current="page" href="/Calender/CalenderView">Calendar</a>
 <a data-page="/Reserve/Index" data-filter="arrivals" href="/Reserve?arrivals=true">Arrivals</a>
+<a data-page="/Reserve/Holds" href="/Reserve/Holds">Holds</a>
+<a data-page="/Reserve/Tentative" href="/Reserve/Tentative">Tentative</a>
 <a data-page="/Reserve/Index" href="/Reserve">All Reservations</a>
 </details></div></nav>
 <div class="keeper-workspace"><main>Calendar</main></div>
@@ -115,7 +117,7 @@ with sync_playwright() as pw:
         expect(page.locator(".keeper-workspace main")).to_have_css("background-color", "rgb(36, 32, 54)")
         page.reload()
         expect(toggle).to_have_attribute("aria-pressed", "true")
-        expect(page.locator("#myHolds")).to_have_attribute("href", "/holds")
+        expect(page.locator("#mainnavbar #myHolds")).to_have_count(0)
         expect(page.locator("form")).to_have_attribute("method", "post")
         assert page.evaluate("document.body.scrollWidth <= innerWidth")
         if width >= 768:
@@ -169,7 +171,7 @@ with sync_playwright() as pw:
             visit(booking)
             expect(page.locator(".rs-views a")).to_have_text("Quick booking")
         visit("Index")
-        expect(page.locator(".rs-views a")).to_have_count(2)
+        expect(page.locator(".rs-views a")).to_have_text(["All stays", "Arrivals", "Holds", "Tentative"])
         page.locator(".kg-tools").evaluate("form => form.onsubmit = e => { e.preventDefault(); form.dataset.sent = form.elements.state.value }")
         page.locator(".rs-status button").last.click()
         expect(page.locator(".kg-tools")).to_have_attribute("data-sent", "0")
@@ -217,9 +219,14 @@ with sync_playwright() as pw:
         expect(page.locator(".care-unit").first).to_have_css("background-color", "rgb(255, 240, 219)")
         for name in ("Holds", "Tentative"):
             visit(name)
+            expect(page.locator(".rs-views [aria-current]")).to_have_text(name)
             expect(page.locator(".rs-deadlines")).to_contain_text("1 expiring")
             page.locator("article").evaluate("a => { a.dataset.urgency='expired'; a.dataset.state='Expired' }")
             expect(page.locator(".rs-deadlines")).to_contain_text("0 active")
+        visit("Holds")
+        page.locator("article").evaluate("""el => {el.dataset.left='0'; el.innerHTML='<span data-timer></span>'}""")
+        page.add_script_tag(path=assets.parent / "js/my-holds.js")
+        expect(page.locator("[data-timer]")).to_have_text("Expired")
         visit("Blocks")
         expect(page.locator(".keeper-pickup")).to_be_visible()
         for case in ("Guests", "Day", "/Finance", "/Billing/Index"):

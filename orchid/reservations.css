@@ -240,3 +240,18 @@
     border-color: var(--rs-muted);
   }
 }
+
+@media screen {
+  main.orchid-reservations:has(.rs-views) nav[aria-label="Hold type"] { display:none; }
+  main.orchid-reservations #myHolds:not([hidden]) {
+    display:inline-block; padding:10px 14px; margin-bottom:14px;
+    background:var(--selected); color:var(--action); border-radius:10px;
+  }
+  @container (width > 55rem) {
+    .orchid-reservations .menu-items .table { table-layout:fixed; width:100%; }
+    .orchid-reservations .menu-items .table :is(td,th) { overflow-wrap:anywhere; }
+    .orchid-reservations .menu-items .table :is(td,th):nth-child(2) { width:8%; }
+    .orchid-reservations .menu-items .table :is(td,th):nth-child(4) { width:19%; }
+    .orchid-reservations .menu-items .table :is(td,th):is(:nth-child(5),:nth-child(6)) { text-align:right; }
+  }
+}

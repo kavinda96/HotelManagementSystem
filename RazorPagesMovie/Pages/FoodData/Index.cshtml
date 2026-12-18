@@ -12,86 +12,11 @@
         <a asp-page="Create" class="btn btn-primary">Add Food</a>
     </header>
 <partial name="_SectionTabs" />
-    <div class="op-buttons mb-3" hidden data-search>
-        <input type="search" aria-label="Search foods" class="form-control" placeholder="Search foods" autocomplete="off" />
-        <span role="status"></span>
-    </div>
-    <div class="table-responsive">
-    <table class="table">
-<thead>
-            <tr>
-                <th>
-                    @Html.DisplayNameFor(model => model.Food[0].FoodName)
-                </th>
-                <th>
-                    @Html.DisplayNameFor(model => model.Food[0].FoodCode)
-                </th>
-                <th>
-                    @Html.DisplayNameFor(model => model.Food[0].FoodType)
-                </th>
-                <th>
-                    @Html.DisplayNameFor(model => model.Food[0].FoodDescription)
-                </th>
-                <th>
-                    @Html.DisplayNameFor(model => model.Food[0].Price)
-                </th>
-                <th>
-                    @Html.DisplayNameFor(model => model.Food[0].PriceUSD)
-                </th>
-                <th>
-                    Availability
-                </th>
-                <th>Actions</th>
-            </tr>
-        </thead>
-        <tbody>
-        @foreach (var item in Model.Food) {
-            <tr>
-                <td>
-                    @Html.DisplayFor(modelItem => item.FoodName)
-                </td>
-                <td>
-                    @Html.DisplayFor(modelItem => item.FoodCode)
-                </td>
-                <td>
-                        @{
-                            string FoodTypeText = item.FoodType switch
-                            {
-                               1 => "Food",
-                               2 => "Beverage"
-                            };
-                        }
-                        @FoodTypeText
-                </td>
-                <td>
-                    @Html.DisplayFor(modelItem => item.FoodDescription)
-                </td>
-                <td>
-                    @Html.DisplayFor(modelItem => item.Price)
-                </td>
-                    <td>
-                        @Html.DisplayFor(modelItem => item.PriceUSD)
-                    </td>
-                <td>
-                    @{
-                        string IsAvailableText = item.IsAvailable switch
-                        {
-                            0 => "No",
-                            1 => "Yes"
-                        };
-                    }
-                    @IsAvailableText
-                </td>
-                <td>
-                    <a asp-page="./Edit" asp-route-id="@item.Id">Edit</a> 
-                    <a asp-page="./Details" asp-route-id="@item.Id">Details</a> 
-                    <a asp-page="./Delete" asp-route-id="@item.Id">Delete</a>
-                </td>
-            </tr>
-        }
-        </tbody>
-    </table>
-</div>
-
+    @{
+        var rows = Model.Food.Select(item => new RazorPagesMovie.Pages.Shared.MenuItemRow(
+            item.Id, item.FoodName, item.FoodCode, item.FoodType switch { 1 => "Food", 2 => "Beverage", _ => "Unspecified" },
+            item.FoodDescription, item.Price, item.PriceUSD, item.IsAvailable));
+    }
+    <partial name="_MenuItemGrid" model="rows" />
 </section>
 <script src="~/js/operations-list.js" asp-append-version="true" defer></script>

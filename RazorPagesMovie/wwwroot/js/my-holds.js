@@ -1,12 +1,14 @@
 (()=>{
  const link=document.getElementById('myHolds');
- if(!link)return;
  const start=performance.now();
- const deadlines=link.dataset.durations.split(',').filter(Boolean).map(n=>Date.now()+Number(n));
+ const deadlines=(link?.dataset.durations || '').split(',').filter(Boolean).map(n=>Date.now()+Number(n));
  function refresh(){
-  link.querySelector('span').textContent='('+deadlines.filter(d=>d>Date.now()).length+')';
+  if(!link)return;
+  const count=deadlines.filter(d=>d>Date.now()).length;
+  link.hidden=count===0;
+  link.querySelector('span').textContent='('+count+')';
  }
- window.addEventListener('holds-changed',event=>{
+ if(link) window.addEventListener('holds-changed',event=>{
   const {expires,remove}=event.detail;
   const at=Date.parse(expires);
   if(!Number.isFinite(at))return;
@@ -18,7 +20,7 @@
  });
  window.addEventListener('pageshow',refresh);
  document.addEventListener('visibilitychange',refresh);
- setInterval(refresh,5000);
+ if(link)setInterval(refresh,5000);
  const cards=[...document.querySelectorAll('article[data-left]')];
  function tick(){
   for(const card of cards){

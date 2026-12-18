@@ -106,10 +106,6 @@
                 <ul class="navbar-nav flex-row ms-auto">
                     @if (signedIn)
                     {
-                        @if(new RazorPagesMovie.Services.HoldDesk(HoldContext).Enabled){
-                            var left=await new RazorPagesMovie.Services.HoldDesk(HoldContext).Remaining();
-                            <li class="nav-item"><a class="nav-link text-primary" asp-area="" asp-page="/Reserve/Holds" id="myHolds" data-durations="@string.Join(",",left)">My holds <span>(@left.Length)</span></a></li>
-                        }
                         <li class="nav-item">
                             <span class="nav-link text-dark d-none d-md-block">
                                 Hello, @User.Identity?.Name!
@@ -163,6 +159,12 @@
             @if (orchid)
             {
                 <div data-reservation-tools></div>
+            }
+            @if (signedIn && (orchidPage is "/Reserve/Create" or "/Reserve/Builder") && new RazorPagesMovie.Services.HoldDesk(HoldContext).Enabled)
+            {
+                var left = await new RazorPagesMovie.Services.HoldDesk(HoldContext).Remaining();
+                <a asp-area="" asp-page="/Reserve/Holds" id="myHolds" hidden="@(left.Length == 0)"
+                   data-durations="@string.Join(",", left)">Resume holds <span>(@left.Length)</span></a>
             }
             @RenderBody()
         </main>
