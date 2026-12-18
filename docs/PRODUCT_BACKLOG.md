@@ -20,6 +20,7 @@ Ordered by risk within each release. Proposed items require owner prioritisation
 | B10 | Define subscription grace, suspension limits and export guarantees | Commercial | R18 / G18 | C proposed |
 | B11 | Reconcile kitchen waste, supplier returns, preventive maintenance and asset history | Operations | R19 / G19 | C proposed |
 | B12 | Test demand forecasts, opt-in loyalty and explainable recommendations against manual baselines | Product | R20 / G20 | F parked |
+| B13 | [User & Access Management](USER_ACCESS_MANAGEMENT.md) lets hotel owners delegate staff access separately from platform operators. Record permission tests and redacted audit evidence. | Product owner | R06 → R09B G09 → R10A G10. R18A–B G18 after 17 | Scope agreed 18 Dec 2026 · P hotel / C platform · evidence pending |
 
 ## Phase 07D · commercial reservations
 

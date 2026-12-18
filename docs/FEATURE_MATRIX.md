@@ -42,6 +42,7 @@ Evidence at 14 December 2026. Merged means present in integration. It does not c
 | Accommodation | Numbered rooms, configurable types, room readiness, restricted sales for unverified inventory | Bed and exclusive bundle sales after conflict tests | R07 G07 |
 | Reservations | Direct, agency and company source, registration, party and block release | Negotiated allotments and advanced segmentation | R07 G07, R20 G20 |
 | Money | Manual tenders, taxes, cashier, AR and close | Automated settlement and disputes | R08 G08, R13 G13 |
+| [User & Access Management](USER_ACCESS_MANAGEMENT.md) | Orchid designs and existing account routes, hotel roles, staff lifecycle, scoped access and audit | Platform operators, subscriptions and temporary support grants | B13 / R09B G09, R10A G10, R18A–B G18 |
 | Front desk | Timeline, arrivals, moves and dirty/ready queue | Preventive maintenance and dispatch | R09 G09, R19 G19 |
 | Distribution | Manual controlled reconciliation when disconnected | Public sales, OTA and portal | R11–15 G11–15 |
 | Reporting | Daily occupancy, revenue and balance exceptions | Forecasts and governed recommendations | R08 G08, R20 G20 |
