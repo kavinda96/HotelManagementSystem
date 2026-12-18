@@ -10,8 +10,8 @@
 <div class="table-responsive menu-items">
     <table class="table">
         <thead><tr>
-            <th scope="col">Name</th><th scope="col">Code</th><th scope="col">Type</th>
-            <th scope="col">Description</th><th scope="col">Price in LKR</th><th scope="col">Price in USD</th>
+            <th scope="col">Menu item</th>
+            <th scope="col" class="menu-price">LKR</th><th scope="col" class="menu-price">USD</th>
             <th scope="col">Availability</th><th scope="col">Actions</th>
         </tr></thead>
         <tbody>
@@ -19,10 +19,15 @@
         {
             var status = item.Availability switch { 1 => "Yes", 0 => "No", _ => "Unspecified" };
             <tr>
-                <td>@item.Name</td><td>@item.Code</td><td>@item.Type</td><td>@item.Description</td>
-                <td>@Html.DisplayFor(_ => item.Price)</td><td>@Html.DisplayFor(_ => item.PriceUSD)</td>
-                <td><span class="op-state" data-available="@status">@status</span></td>
-                <td>
+                <td class="menu-name">
+                    <strong>@item.Name</strong>
+                    <small>@item.Type@if (item.Code.HasValue) { <span> · #@item.Code</span> }</small>
+                    @if (!string.IsNullOrWhiteSpace(item.Description)) { <div>@item.Description</div> }
+                </td>
+                <td class="menu-price">@Html.DisplayFor(_ => item.Price)</td>
+                <td class="menu-price">@Html.DisplayFor(_ => item.PriceUSD)</td>
+                <td class="menu-status"><span class="op-state" data-available="@status">@(status == "Yes" ? "Available" : status == "No" ? "Unavailable" : status)</span></td>
+                <td class="menu-actions">
                     <a asp-page="./Edit" asp-route-id="@item.Id">Edit</a>
                     <a asp-page="./Details" asp-route-id="@item.Id">Details</a>
                     <a asp-page="./Delete" asp-route-id="@item.Id">Delete</a>

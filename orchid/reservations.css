@@ -247,11 +247,64 @@
     display:inline-block; padding:10px 14px; margin-bottom:14px;
     background:var(--selected); color:var(--action); border-radius:10px;
   }
+  main[data-stay=directory] .op-directory .menu-items {
+    padding:0; border-radius:16px; background:var(--surface);
+  }
+  main[data-stay=directory] .menu-items table.table {
+    margin:0; width:100%; border-collapse:collapse; font-variant-numeric:tabular-nums;
+  }
+  main[data-stay=directory] .menu-items table.table :is(td,th) {
+    padding:14px 16px; vertical-align:middle; text-align:start;
+    border:0; border-bottom:1px solid var(--rs-line);
+  }
+  main[data-stay=directory] .menu-items table.table thead th {
+    background:var(--selected); color:var(--rs-text); font-size:.9rem;
+  }
+  main[data-stay=directory] .menu-name { overflow-wrap:anywhere; }
+  main[data-stay=directory] .menu-name strong { display:block; font-size:1.04rem; }
+  main[data-stay=directory] .menu-name :is(small,div) {
+    display:block; color:var(--rs-muted); font-weight:400; font-size:.88rem; margin-top:3px;
+  }
+  main[data-stay=directory] .menu-items table.table .menu-price {
+    text-align:end; white-space:nowrap; font-weight:600;
+  }
+  body.orchid-active main[data-stay=directory].orchid-reservations .ops .menu-items .op-state[data-available=Yes] {
+    background:var(--rs-mint); color:var(--rs-teal);
+  }
+  body.orchid-active main[data-stay=directory].orchid-reservations .ops .menu-items .op-state[data-available=No] {
+    background:var(--rs-warm); color:var(--rs-rust);
+  }
+  main[data-stay=directory] .op-directory .menu-items td.menu-actions a {
+    display:inline-flex; align-items:center; justify-content:center; min-height:44px;
+    padding:6px 9px; margin:0; border-radius:8px; text-decoration:none;
+  }
+  main[data-stay=directory] .menu-actions a:is(:hover,:focus-visible) { background:var(--selected); }
   @container (width > 55rem) {
-    .orchid-reservations .menu-items .table { table-layout:fixed; width:100%; }
-    .orchid-reservations .menu-items .table :is(td,th) { overflow-wrap:anywhere; }
-    .orchid-reservations .menu-items .table :is(td,th):nth-child(2) { width:8%; }
-    .orchid-reservations .menu-items .table :is(td,th):nth-child(4) { width:19%; }
-    .orchid-reservations .menu-items .table :is(td,th):is(:nth-child(5),:nth-child(6)) { text-align:right; }
+    main[data-stay=directory] .menu-items table.table :is(th,td):not(:first-child) {
+      width:1%; white-space:nowrap;
+    }
+    main[data-stay=directory] .menu-items table.table .menu-name { min-width:10rem; max-width:30rem; }
+    main[data-stay=directory] .menu-items table.table :is(th,td):last-child { text-align:end; }
+    main[data-stay=directory] .menu-items table.table tbody tr:hover td { background:var(--wash); }
+  }
+  @container (width <= 55rem) {
+    main[data-stay=directory] .op-directory.has-labels .menu-items {
+      background:transparent; border:0!important; overflow:visible; box-shadow:none;
+    }
+    main[data-stay=directory] .op-directory.has-labels .menu-items table.table { background:transparent; }
+    main[data-stay=directory] .op-directory.has-labels .menu-items table.table tbody tr:not([hidden]) {
+      display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:10px;
+      padding:16px; background:var(--surface); border:1px solid var(--rs-line);
+    }
+    main[data-stay=directory] .op-directory.has-labels .menu-items table.table td {
+      grid-column:1/-1; padding:0; border:0; background:transparent;
+    }
+    main[data-stay=directory] .op-directory.has-labels .menu-items table.table td.menu-price {
+      grid-column:auto; text-align:start; white-space:normal; overflow-wrap:anywhere;
+    }
+    main[data-stay=directory] .menu-items .table td:not(.menu-price)::before { display:none; }
+    main[data-stay=directory] .op-directory.has-labels .menu-items table.table td.menu-actions {
+      display:flex; flex-wrap:wrap; gap:4px; border-top:1px solid var(--rs-line);
+    }
   }
 }

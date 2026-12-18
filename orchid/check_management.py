@@ -20,6 +20,15 @@ directory = """<section class="ops op-directory"><div class="op-buttons" data-se
 <input type="search"><output role="status"></output></div><div class="table-responsive">
 <table class="table"><thead><tr><th>Name</th><th>Actions</th></tr></thead>
 <tbody><tr><td>Sample</td><td><a href="/Edit">Edit</a></td></tr></tbody></table></div></section>"""
+menu = directory.split('<div class="table-responsive">')[0] + """
+<div class="table-responsive menu-items"><table class="table"><thead><tr>
+<th>Menu item</th><th class="menu-price">LKR</th><th class="menu-price">USD</th><th>Availability</th><th>Actions</th>
+</tr></thead><tbody><tr><td class="menu-name"><strong>Passion fruit and fresh mint</strong>
+<small>Beverage · #1023</small><div>House-made cordial, fresh lime and sparkling water</div></td>
+<td class="menu-price">12,500.00</td><td class="menu-price">41.25</td>
+<td class="menu-status"><span class="op-state" data-available="Yes">Available</span></td>
+<td class="menu-actions"><a href="/Edit">Edit</a> <a href="/Details">Details</a> <a href="/Delete">Delete</a></td>
+</tr></tbody></table></div></section>"""
 panel = """<div class="ops"><nav class="ac-tabs"><a aria-current="page">Overview</a><a>Maintenance blocks</a></nav>
 <div class="card"><h2>Availability</h2><input class="form-control"></div><h2>Maintenance</h2></div>"""
 record = """<h1>Edit</h1><h4>Food</h4><div class="row"><div class="col-md-4">
@@ -34,7 +43,7 @@ def check_management(page, html, assets, width):
                  "Accommodation/Facilities", "Accommodation/Create", "Accommodation/Edit"):
         cases["/" + name] = panel
     for name in ("FoodData", "BeverageData", "ThirdParty"):
-        cases["/" + name + "/Index"] = directory
+        cases["/" + name + "/Index"] = directory if name == "ThirdParty" else menu
         for action in ("Create", "Edit", "Delete", "Details"):
             cases["/" + name + "/" + action] = record.replace("Edit", action)
 
@@ -56,9 +65,9 @@ def check_management(page, html, assets, width):
             page.add_script_tag(path=web / "js/availability.js")
             expect(page.locator("#avCount")).to_contain_text("1 linked offer")
             surface = page.locator("article[data-linked]")
-        elif content == directory:
+        elif content in (directory, menu):
             page.add_script_tag(path=web / "js/operations-list.js")
-            surface = page.locator(".table-responsive")
+            surface = page.locator("tbody tr") if content == menu and width <= 820 else page.locator(".table-responsive")
         elif content == panel:
             surface = page.locator(".card")
         else:
@@ -75,7 +84,12 @@ def check_management(page, html, assets, width):
                 page.locator("#avReset").click()
                 expect(page.locator("article[data-room]")).to_be_visible()
                 page.locator("#avCompact").click()
-            elif content == directory:
+            elif content in (directory, menu):
+                if content == menu:
+                    expect(page.locator(".menu-actions a")).to_have_text(["Edit", "Details", "Delete"])
+                    assert page.locator(".menu-items").evaluate("el => el.scrollWidth <= el.clientWidth + 1"), (width, dark)
+                    page.locator("[data-search] input").fill("1023")
+                    expect(page.locator("tbody tr")).to_be_visible()
                 page.locator("[data-search] input").fill("absent")
                 expect(page.locator("tbody tr")).to_be_hidden()
                 page.locator("[data-search] input").fill("")
