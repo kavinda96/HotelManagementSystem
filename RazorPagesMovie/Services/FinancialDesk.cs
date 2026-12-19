@@ -282,7 +282,7 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
                         history.Any(x=>x.Kind=="Invoice") &&
                         !history.Any(x=>x.Kind=="ServiceCharge" && !history.Any(y=>y.Kind=="Reverse" && y.Original==x.Id)),
                         "Use the Guest folio of an invoiced stay without an active service charge.");
-                    var basis=-Net(history,"Food and beverage")-Net(history,"Other charges");
+                    var basis=-Net(history,"Food and beverage")-Net(history,"Food")-Net(history,"Beverages")-Net(history,"Other charges");
                     var fee=ServiceFee(basis,amount);
                     entries=Balance(rate,("Guest",fee),("Service charge",-fee));
                 }
@@ -325,9 +325,9 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
         return $"{cmd.Kind} recorded for {Day:yyyy-MM-dd}.";
     }
 
-    private static Posting[] Revenue(decimal rate,decimal gross,decimal tax,decimal extras,decimal meals=0)
+    private static Posting[] Revenue(decimal rate,decimal gross,decimal tax,decimal extras,decimal meals=0,decimal drinks=0)
         => Balance(rate,("Room",gross),("Guest",extras),("Accommodation",tax-gross),
-            ("Tax",-tax),("Food and beverage",-meals),("Other charges",meals-extras));
+            ("Tax",-tax),("Food",-meals),("Beverages",-drinks),("Other charges",meals+drinks-extras));
 
     private async Task Accrue()
     {
@@ -402,14 +402,17 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
         var rate=Rate(stay.SelectedCurrency!);
         var amount=gross-Net(accrued,"Room");
         var extras=stay.TotalFinalAmount-gross;
-        var meals=await db.BillingTransactions.Where(x=>x.InvoiceNo==stay.Id && x.tranStatus==1 &&
-            (x.Category=="1" || x.Category=="2")).SumAsync(x=>x.ItemPrice*x.ItemQty)??0;
+        var dining=await db.BillingTransactions.Where(x=>x.InvoiceNo==stay.Id && x.tranStatus==1 &&
+            (x.Category=="1" || x.Category=="2")).GroupBy(x=>x.Category)
+            .Select(g=>new {Category=g.Key,Total=g.Sum(x=>x.ItemPrice*x.ItemQty)??0}).ToListAsync();
+        var meals=dining.Where(x=>x.Category=="1").Sum(x=>x.Total);
+        var drinks=dining.Where(x=>x.Category=="2").Sum(x=>x.Total);
         Require(extras>=0,"Review accrued nights and invoice adjustments.");
         Require(Net(Rows.Where(x=>x.StayId==stay.Id),"Room")+amount>=0,
             "Reverse room settlements exceeding the revised invoice before finalising.");
         var history=Rows.Where(x=>x.StayId==stay.Id && x.Currency==stay.SelectedCurrency).ToList();
         Require(!history.Any(x=>x.Kind=="Invoice"),"This invoice has already been posted.");
-        var invoice=ClearFx(Revenue(rate,amount,tax+Net(accrued,"Tax"),extras,meals),history);
+        var invoice=ClearFx(Revenue(rate,amount,tax+Net(accrued,"Tax"),extras,meals,drinks),history);
         await Write(new(){RequestId=Guid.NewGuid(),Kind="Invoice",Currency=stay.SelectedCurrency!,StayId=stay.Id,
             Memo=$"Reservation #{stay.Id}"},rate,invoice,
             new TaxBasis(nights.Sum(x=>x.Gross),stay.DiscountRate,nights.Sum(x=>x.IncludedTax),

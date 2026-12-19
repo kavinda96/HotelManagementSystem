@@ -874,6 +874,10 @@ test('manager merges matching profiles and resets optional contact consent',asyn
 test('finance reconciles a drawer and rejects changed replay and property mismatch', async ({page}) => {
   await login(page);
   await page.goto('/Finance');
+  await page.goto('/Reports');
+  await expect(page.getByRole('heading',{name:'Management overview'})).toBeVisible();
+  await expect(page.locator('.rp-bars > div')).toHaveCount(7);
+  await page.goto('/Finance');
   const form = page.locator('form:has(#Entry_Kind)');
   async function submit(kind, amount='0') {
     await page.locator('#Entry_Kind').selectOption(kind);
@@ -932,6 +936,11 @@ test('finance reconciles a drawer and rejects changed replay and property mismat
   await expect(page.locator('summary').filter({hasText:'· Count ·'})).toHaveCount(1);
   await page.goto('/Reserve/Create');
   await expect(page.getByLabel('Amount received',{exact:true})).toHaveValue('');
+  await page.goto('/Transactions');
+  await page.locator('.rp-grid a').filter({hasText:'Expenses'}).click();
+  await expect(page.locator('.rp tbody tr')).toHaveCount(1);
+  await expect(page.locator('.rp tbody')).toContainText(/LKR -20[.,]00/);
+  await page.goto('/Reserve/Create');
   await expect(page.locator('select[name=Method]')).toHaveValue('Cash');
 });
 

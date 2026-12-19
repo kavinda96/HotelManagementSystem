@@ -41,6 +41,8 @@ public sealed class FinanceModel(RazorPagesMovieContext db, IConfiguration confi
     public async Task<IActionResult> OnPostAsync(int? billingStay=null)
     {
         if(!db.RequiresPropertyScope || !StaffPolicy.Allows(db.Access,"/Finance")) return Forbid();
+        if(!billingStay.HasValue && (Entry.Kind is "Pay" or "Deposit" or "Collect" or "Refund" ||
+            Entry.Kind=="RefundDeposit" && Entry.Original.HasValue)) return BadRequest("Use Billing for this receipt.");
         if(billingStay.HasValue && (!Cashier || billingStay<=0 ||
             (Entry.Kind=="Float" ? Entry.StayId!=null || Entry.Amount!=0 :
             Entry.StayId!=billingStay || Entry.Kind is not ("Deposit" or "Pay" or "Refund" or "RefundDeposit" or "Collect"))))

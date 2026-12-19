@@ -1205,12 +1205,15 @@ public sealed class PropertyReservationScopeTests
                 Assert.Single((await Journal()),x=>x.Kind=="RefundDeposit");
                 Assert.Equal(0m,JournalRules.Net(await Journal(),"Variance"));
                 var checkout=Guest("Concurrent invoice",DateTime.UtcNow.Date);
+                checkout.RealCheckOutDate=DateTime.UtcNow.Date;
                 checkout.SelectedCurrency="LKR";
                 checkout.status=ReservationLifecycle.CheckedOut;
                 checkout.validity=1;
                 Stamp(checkout,recoveryHotel);
                 await database.SaveChangesAsync();
-                Stamp(new Bill { InvoiceNo=checkout.Id,ItemPrice=15,ItemQty=1,tranStatus=1 },recoveryHotel);
+                Stamp(new Bill { InvoiceNo=checkout.Id,Category="1",ItemPrice=10,ItemQty=1,tranStatus=1 },recoveryHotel);
+                Stamp(new Bill { InvoiceNo=checkout.Id,Category="2",ItemPrice=5,ItemQty=1,tranStatus=1 },recoveryHotel);
+                Stamp(new Bill { InvoiceNo=checkout.Id,Category="1",ItemPrice=99,ItemQty=1,tranStatus=0 },recoveryHotel);
                 await database.SaveChangesAsync();
                 async Task<string?> FinalizeOnce()
                 {
@@ -1272,6 +1275,25 @@ public sealed class PropertyReservationScopeTests
                     Assert.Equal(10m,card.Change);
                 });
 
+                await RequestAsync(operatorId,"/Reports",async (db,http,_)=>
+                {
+                    var hms=new RazorPagesMovie.Pages.ReportsModel(db){PageContext=new PageContext{HttpContext=http}};
+                    Assert.IsType<PageResult>(await hms.OnGetAsync(null,null,default));
+                    var total=Assert.Single(hms.Totals);
+                    Assert.Equal(15m,total.Total);
+                    Assert.Equal(10m,total.Food);
+                    Assert.Equal(5m,total.Drinks);
+                    Assert.Equal(0m,total.Room);
+                });
+                await RequestAsync(operatorId,"/Transactions",async (db,http,_)=>
+                {
+                    var view=new RazorPagesMovie.Pages.TransactionsModel(db){PageContext=new PageContext{HttpContext=http}};
+                    Assert.IsType<PageResult>(await view.OnGetAsync(null,null,"Beverages"));
+                    Assert.Equal(5m,Assert.Single(view.Lines).Value);
+                    Assert.Equal(10m,Assert.Single(view.Totals,t=>t.Category=="Food").Value);
+                    Assert.Equal(-5m,Assert.Single(view.Totals,t=>t.Category=="Refunds").Value);
+                });
+
                 // An independent hotel can pause while the first ledger stays active.
                 var managerId=await database.Users.Where(u=>u.UserName=="hold-manager").Select(u=>u.Id).SingleAsync();
                 var standalone=Guest("Standalone billing",DateTime.UtcNow.Date);
@@ -1297,6 +1319,12 @@ public sealed class PropertyReservationScopeTests
                     pause.HotelId=first.Id;
                     await book.Execute(pause);
                     Assert.StartsWith("Already recorded",await book.Execute(pause));
+                });
+                await RequestAsync(managerId,"/Transactions",async (db,http,_)=>
+                {
+                    var view=new RazorPagesMovie.Pages.TransactionsModel(db){PageContext=new PageContext{HttpContext=http}};
+                    await view.OnGetAsync(null,null,null);
+                    Assert.Empty(view.Lines);
                 });
                 await RequestAsync(managerId,"/Billing/Index",async (db,_,_)=>
                 {

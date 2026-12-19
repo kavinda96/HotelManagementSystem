@@ -13,6 +13,9 @@
 <div><span>Business date · @book.Day.ToString("dd MMM yyyy")</span><h1>Finance</h1></div>
 @if(book.Base!=""){<strong>Functional currency · @book.Base</strong>}
 </header>
+@if(Model.Reports && book.Base!=""){
+<p><a asp-page="/Transactions" asp-route-from="@Model.ReportDate.ToString("yyyy-MM-dd")" asp-route-to="@Model.ReportDate.ToString("yyyy-MM-dd")">Transactions by type →</a></p>
+}
 @if(Model.Notice!=null){<p class="alert alert-info" role="status">@Model.Notice</p>}
 @if(book.Base==""){
 <p class="alert alert-warning">Books are inactive. A manager must first reconcile existing accounts and approve the functional currency. Opening starts today and does not import historical invoices.
@@ -59,10 +62,13 @@
 </details>
 }
 @if(!book.IsPaused && Model.Cashier && (book.Base!="" || Model.CanOpen)){
-<form method="post" class="op-panel" onsubmit="return confirm('Record this financial action? Review the amount, currency and reservation first.')">
+<form method="post" class="op-panel" data-cash-controls onsubmit="return confirm('Record this financial action? Review the amount, currency and reservation first.')">
 <input asp-for="Entry.TenantId" type="hidden"/><input asp-for="Entry.HotelId" type="hidden"/>
 <input asp-for="Entry.Version" type="hidden"/><input asp-for="Entry.RequestId" type="hidden"/>
-<h2>Record a transaction</h2>
+<h2>@(book.Base==""?"Set up accounting":"Shift & cash controls")</h2>
+@if(book.Base!=""){
+<p>Use Billing for guest advances, payments, collections and refunds. <a asp-page="/Reserve/Index">Find a reservation →</a></p>
+}
 <div class="row g-3">
 <label class="col-md-6">Action<select class="form-select" asp-for="Entry.Kind" required>
 <option value="">Choose an action</option>
@@ -74,9 +80,9 @@ else{
 <option value="Expense">Cash paid out</option>
 </optgroup>
 <optgroup label="Settlement">
-<option value="Deposit">Receive advance</option><option value="Apply">Apply deposit</option>
-<option value="Pay">Receive payment</option><option value="Transfer">Transfer folio balance</option>
-<option value="Collect">Collect receivable</option>
+<option value="Apply">Apply deposit</option>
+<option value="Transfer">Transfer folio balance</option>
+
 </optgroup>
 @if(Model.Manager){
 <optgroup label="Manager">
@@ -86,7 +92,7 @@ else{
 <option value="ServiceCharge">Service charge · enter percentage in Amount</option>
 <option value="Reconcile">Reconcile treasury balance</option>
 <option value="Rate">Set foreign rate for this day</option>
-<option value="Refund">Refund payment</option><option value="RefundDeposit">Return deposit</option>
+<option value="RefundDeposit">Return transferred or imported credit</option>
 <option value="InvoiceAR">Move to receivables</option><option value="Reverse">Reverse posting</option>
 <option value="ApproveVariance">Approve variance</option><option value="Close">Run night audit and close day</option>
 </optgroup>
@@ -129,7 +135,7 @@ else{
 }
 <label class="col-12">Reason or external reference<input asp-for="Entry.Memo" class="form-control" maxlength="200" required/></label>
 </div>
-<p class="mt-3">Never enter card details. Use one entry per tender. Clear the reservation for shifts, expenses and day controls. Refunds, reversals, collections and variance approvals require the source journal number.</p>
+<p class="mt-3">Never enter card details. Use the original journal number for corrections.</p>
 <button class="btn btn-primary">Record transaction</button>
 </form>
 }
@@ -137,7 +143,7 @@ else{
 <section class="op-panel">
 @{
     var lines=daily.SelectMany(x=>x.Read()).ToList();
-    var income=-lines.Where(x=>x.Account is "Accommodation" or "Food and beverage" or "Other charges" or "Service charge" or "Complimentary").Sum(x=>x.Functional);
+    var income=-lines.Where(x=>x.Account is "Accommodation" or "Food and beverage" or "Food" or "Beverages" or "Other charges" or "Service charge" or "Complimentary").Sum(x=>x.Functional);
     var expenses=lines.Where(x=>x.Account=="Expense").Sum(x=>x.Functional);
 }
 <h2>Money by method · @Model.ReportDate.ToString("dd MMM yyyy")</h2>
@@ -183,7 +189,7 @@ var days=(Model.ReportDate-DateTime.ParseExact(parts[1],"yyyy-MM-dd",System.Glob
 <h2>Journal</h2>
 <p>Open an entry to review its reference and signed amounts. Positive values are debits and negative values are credits.</p>
 @foreach(var row in rows.Where(x=>Model.Stay.HasValue?x.StayId==Model.Stay:Model.Reports && x.BusinessDate==Model.ReportDate).OrderByDescending(x=>x.Id)){
-<details class="mb-2">
+<details id="entry-@row.Id" class="mb-2">
 <summary>#@row.Id · @row.Kind · @row.Currency · @row.BusinessDate.ToString("dd MMM yyyy") · Reservation @row.StayId</summary>
 <p>@row.Memo · Source @row.Original · Rate @row.Rate</p>
 @if(Model.Reports && row.Statistics!=null &&
@@ -214,3 +220,5 @@ var statement=System.Text.Json.JsonSerializer.Deserialize<Reconciliation>(row.St
 </details>
 }
 </section>
+
+<script src="~/js/cash-controls.js" asp-append-version="true" defer></script>
