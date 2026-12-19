@@ -1054,8 +1054,15 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await guest.locator('#login-submit').click();
     await expect(guest).toHaveURL(/\/Reserve\/Care/);
     expect((await guest.request.get('/Reserve/Care')).status()).toBe(200);
-    for(const path of ['/Staff','/Finance','/Reserve','/Reports','/PropertySettings','/Billing','/UserManagement'])
+    for(const path of ['/Staff','/Finance','/Reserve','/Reports','/PropertySettings','/Billing'])
       expect((await guest.request.get(path,{maxRedirects:0})).status(),path).toBe(403);
+    // The legacy admin role policy runs before hotel middleware for non-admins.
+    const denied=await guest.request.get('/UserManagement',{maxRedirects:0});
+    expect(denied.status()).toBe(302);
+    const location=new URL(denied.headers().location,baseURL);
+    expect(location.origin).toBe(new URL(baseURL).origin);
+    expect(location.pathname).toBe('/Identity/Account/AccessDenied');
+    expect(location.searchParams.get('ReturnUrl')).toBe('/UserManagement');
     await employee.locator('summary').first().click();
     await employee.locator('[name=reason]').fill('End shift');
     await employee.getByRole('button',{name:'Suspend'}).click();
