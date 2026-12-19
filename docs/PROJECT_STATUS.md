@@ -1,8 +1,8 @@
 # KEEPER implementation status · 14 December 2026
 
-## Phase 07C correction under review
+## 07D.1 · under review
 
-PRs #7 and #8 merged into the integration branch at 826ed9b. PR #9 contains the 07C architecture correction under review. Earlier per-room pricing and Rooms module descriptions are historical. Do not treat the previous 88-test result as verification of this revision. No owner database cutover, production rollout or 07D work is implied.
+PRs #7–9 merged. Integration c9e41cd includes central type pricing. [Windows run for the 07C head](https://github.com/kavinda96/HotelManagementSystem/actions/runs/49249951076) recorded 81 .NET and 13 browser passes. The owner reported matching development controls and pricing acceptance. The [commercial foundation](PHASE_07D_IMPLEMENTATION_PLAN.md) needs separate Windows evidence and owner acceptance. No 07D owner upgrade or production deployment is implied. Earlier entries are historical.
 
 [Decision](adr/0009-type-pricing.md) · [Pricing and upgrade runbook](PHASE_07C_RATE_PLANS.md)
 

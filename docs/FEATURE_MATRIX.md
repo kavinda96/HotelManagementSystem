@@ -1,6 +1,10 @@
 # Feature matrix · V2
 
-## Phase 07C correction under review
+## [07D delivery gates](PHASE_07D_IMPLEMENTATION_PLAN.md)
+
+D1 under review covers scoped booking identities, independently identified commercial lines, historical component assignments, nightly totals and anonymous slots. D2 occupancy, D3 quotations, D4 pooling, D5 atomic conversion, D6 desk experience and D7 verification remain delivery gates.
+
+## Phase 07C · integrated
 
 07C review scope covers type calendars, bulk publication, explicit plan eligibility, type-only previews, same-type moves and consolidated inventory pages. Bed prices are per type. Bundles sum constituent type nights. Pooled reservations, automated policy enforcement and payment collection remain separate capabilities.
 

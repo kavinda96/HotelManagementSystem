@@ -120,7 +120,6 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
             }
 
             await new StayBook(context).RecordCurrent(reservation, action.ToString());
-            await context.SaveChangesAsync();
             await transaction.CommitAsync();
             return null;
         }
@@ -161,7 +160,6 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
             foreach (var room in assignments)
                 room.CheckOutDate = newCheckout;
             await new StayBook(context).RecordCurrent(reservation, "Change departure");
-            await context.SaveChangesAsync();
             await transaction.CommitAsync();
             return null;
         }

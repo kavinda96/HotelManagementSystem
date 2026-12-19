@@ -319,7 +319,21 @@ public sealed class PropertyOwnershipRehearsalTests
                 while (await result.NextResultAsync()) { while (await result.ReadAsync()) { } }
             }
             Assert.Contains("independent restore", await LocalDbAudit.CatalogueRehearsal(connection.InitialCatalog));
+            await migrator.MigrateAsync("20261214081500_TypePricing");
+            var preview = await File.ReadAllTextAsync(Path.Combine(AppContext.BaseDirectory,
+                "../../../../../scripts/database/07d1-preview.sql"));
+            await db.Database.ExecuteSqlRawAsync(preview);
+            Assert.Contains("independent restore", await LocalDbAudit.CatalogueRehearsal(connection.InitialCatalog));
             Assert.Single(await db.Database.GetPendingMigrationsAsync());
+            await db.Database.MigrateAsync();
+            await db.Database.ExecuteSqlRawAsync(preview);
+            Assert.Equal(0,await db.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS [Value] FROM dbo.ReservationGuestNights").SingleAsync());
+            Assert.Equal(0,await db.Database.SqlQueryRaw<int>("""
+                SELECT COUNT(*) AS [Value] FROM dbo.Reservations r
+                WHERE r.TenantId IS NOT NULL AND r.HotelId IS NOT NULL AND NOT EXISTS (
+                    SELECT 1 FROM dbo.CommercialBookings c WHERE c.ReservationId=r.Id
+                    AND c.TenantId=r.TenantId AND c.HotelId=r.HotelId AND c.Origin='Legacy')
+                """).SingleAsync());
         }
         finally { await db.Database.EnsureDeletedAsync(); }
     }

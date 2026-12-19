@@ -1,5 +1,9 @@
 # Security architecture
 
+## [07D delivery gates](PHASE_07D_IMPLEMENTATION_PLAN.md)
+
+CommercialHistory is internal to authorised desk and lifecycle transactions. Resolve scope and actor from the context and join on both tenant and hotel. SQL projection writes use parameters and scoped foreign keys. Never expose raw history queries across properties. Approval grants in ADR 0012 are future work.
+
 See [Phase 6 controls and acceptance checks](PHASE_06_SECURITY.md) for the current implementation. The assessment below describes the original baseline and target architecture.
 
 At Phase 03 the application was single-property. `Program.cs` registers Identity and cookie auth; administration requires `Admin`, beverage maintenance and ordinary front-desk paths require authentication, and billing uses server prices and note attribution. The broad authenticated operations surface, six-character password baseline, scaffolded account pages with inconsistent Identity types, and lack of scoped auditing remain production risks. Historical SMTP and exchange-rate credentials require owner review and rotation where genuine. The authoritative live configuration path is user secrets for development and managed secret storage in hosted environments.

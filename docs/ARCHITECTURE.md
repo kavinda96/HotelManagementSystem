@@ -1,6 +1,10 @@
 # Target architecture
 
-## Phase 07C correction under review
+## [07D delivery gates](PHASE_07D_IMPLEMENTATION_PLAN.md)
+
+Keep the booking customer on Reservations. SaveRecord couples a scoped desk revision and the commercial version in one transaction. Current physical workflows remain the inventory authority. See decisions 0010–0013 for the approved transition.
+
+## Phase 07C · integrated
 
 Accommodation owns physical inventory and mapping. Rates and pricing owns immutable calendar and plan versions. TypePricing resolves commercial nights without an allocation. StayBook adds room identity, locks accepted nights and records financial history. UnitTransfer moves eligible pre-arrival allocations transactionally.
 

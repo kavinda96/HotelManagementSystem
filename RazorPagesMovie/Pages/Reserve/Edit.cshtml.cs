@@ -145,7 +145,9 @@ namespace RazorPagesMovie.Pages.Reserve
                 if (Reservations.SelectedCurrency is not ("USD" or "LKR"))
                     return BadRequest("Choose USD or LKR.");
                 var book = new StayBook(_context);
-                var quote = await book.Quote(existing.Id, roomIds, checkIn, checkOut, Reservations.SelectedCurrency!);
+                var replacements = new Dictionary<int,int>();
+                var quote = await book.Quote(existing.Id, roomIds, checkIn, checkOut, Reservations.SelectedCurrency!,
+                    replacements: replacements);
                 if (!StayPricing.Matches(Request.Form, Reservations.SelectedCurrency, StayBook.Totals(quote)))
                 {
                     ModelState.AddModelError(string.Empty, "Rates changed. Check availability again and review the updated quote.");
@@ -186,8 +188,7 @@ namespace RazorPagesMovie.Pages.Reserve
                     });
                 }
 
-                book.Record(existing, "Edit", quote);
-                await _context.SaveChangesAsync();
+                await book.SaveRecord(existing, "Edit", quote, replacements);
                 await transaction.CommitAsync();
                 return RedirectToPage("./Index");
             }

@@ -1,6 +1,10 @@
 # Database design
 
-## Phase 07C correction under review
+## [07D delivery gates](PHASE_07D_IMPLEMENTATION_PLAN.md)
+
+The SQL-only ReservationFoundation migration adds CommercialBookings and CommercialVersions, ReservationLines and ReservationLineVersions, ReservationLineAssignments, ReservationLineNights, ReservationPartySlots and ReservationGuestNights. Composite scope and booking keys tie each version to its original revision. Unique slot per service date prevents double allocation. Unknown historical evidence stays unknown. EF model snapshot is unchanged. Use migrations for setup.
+
+## Phase 07C · integrated
 
 TypeRates and UnitRecords are append-only with property, code, version, actor, UTC and JSON payload. Code holds a stable type key for tariffs or the server-resolved Room.Id text for unit records. Application checks resolve scoped operational references before publication. The unique scoped version index rejects competing revisions. Existing Room.Price, Room.PriceUSD, InventoryProducts.USD/LKR and Seasons are retained read-only for reconciliation. RoomReservationcs.roomPrice is historical contract data. Revisions hold authoritative nightly amounts. See the upgrade runbook before applying the additive migration.
 

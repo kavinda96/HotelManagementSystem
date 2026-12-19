@@ -1,6 +1,10 @@
 # KEEPER UI and UX strategy · R09
 
-## Phase 07C correction under review
+## [07D delivery gates](PHASE_07D_IMPLEMENTATION_PLAN.md)
+
+D1 has no new desk controls. D6 must offer quick single-room, editable recommendations, manual type and authorised exact selection through one reservation builder. Show unallocated party, line-level diagnostics, approval impact and totals without losing input. Preserve Phase 09 for the complete frontend replacement.
+
+## Phase 07C · integrated
 
 Accommodation is the single inventory entry on both navigation surfaces. Expose type, physical unit, amenities, linked inventory and maintenance workflows there. Show read-only rates with direct links to Rates and pricing. Managers publish prices and inspect previews. Keep Razor Pages until the scheduled Phase 09 transformation.
 

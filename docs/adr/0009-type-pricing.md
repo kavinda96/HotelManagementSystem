@@ -1,6 +1,6 @@
 # ADR 0009 · Accommodation ownership and type pricing
 
-Proposed for acceptance in PR #9 · R07 · extends ADR 0006
+Integrated in PR #9 · R07 · extends ADR 0006
 
 ## Context
 

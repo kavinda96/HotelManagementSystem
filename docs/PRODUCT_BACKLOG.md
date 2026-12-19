@@ -1,5 +1,9 @@
 # Product backlog · V2
 
+## [07D delivery gates](PHASE_07D_IMPLEMENTATION_PLAN.md)
+
+Mandatory before pooled sales — reconcile ambiguous legacy assignments, unify capacity validation, replace fixed hotel offsets, protect all inventory writers and prove expiry/confirmation races. Benchmark ranking at D7. Keep advanced channel and optimisation work separate.
+
 Ordered by risk within each release. Proposed items require owner prioritisation. For each new idea record user outcome, scope, priority, dependency, requirement, gate, evidence and decision date here and in the [matrix](FEATURE_MATRIX.md). Promote by approved milestone. Record rejected alternatives in an ADR when boundaries change.
 
 | ID | Decision or user outcome | Owner | Dependency and gate | State |
