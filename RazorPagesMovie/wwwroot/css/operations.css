@@ -193,3 +193,4 @@
     .desk-path li { font-size:.8rem; padding:.5rem; }
 }
 .desk-hold.elapsed { color:#803f09; background:#fff1da; }
+[data-cash-controls] label[hidden]{display:none!important}

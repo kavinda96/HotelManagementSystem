@@ -1,0 +1,97 @@
+@media screen {
+  /* Keep the existing availability form, linked-offer data and result controls. */
+  main[data-stay=availability] .av {
+    --ink:var(--rs-text); --line:var(--rs-line); --accent:var(--action);
+    max-width:none; padding-top:0; min-width:0;
+  }
+  main[data-stay=availability] .av :is(.av-panel,article,input,select,button,.av-action) {
+    background:var(--surface); color:var(--rs-text); border-color:var(--rs-line);
+  }
+  main[data-stay=availability] .av :is(.av-panel,article) {
+    box-shadow:none; border-radius:16px; min-width:0;
+  }
+  main[data-stay=availability] .av :is(button,.av-action) {
+    color:var(--action); min-height:44px; display:inline-flex; justify-content:center; align-items:center;
+  }
+  main[data-stay=availability] .av :is(button.av-action,button[aria-pressed=true],.av-action:hover) {
+    background:var(--rs-button); color:white; border-color:var(--rs-button);
+  }
+  main[data-stay=availability] .av :is(p,article span,label) { color:var(--rs-muted); }
+  main[data-stay=availability] .av .av-price span:first-child { color:var(--rs-text); }
+  main[data-stay=availability] .av :is(.av-note,#avStatus:not(:empty)) {
+    background:var(--selected); color:var(--action);
+  }
+  main[data-stay=availability] .av article[data-linked] {
+    border-inline-start:4px solid var(--action); background:var(--surface);
+  }
+  main[data-stay=availability] .av article[data-linked] small { color:var(--action); }
+  main[data-stay=availability] .av .av-grid article[hidden] { display:none!important; }
+  main[data-stay=availability] .av .av-fields { grid-template-columns:repeat(auto-fit,minmax(min(100%,13rem),1fr)); }
+  main[data-stay=availability] .av :is(.av-row,.av-fields,.av-short) > * { min-width:0; max-width:100%; }
+  main[data-stay=availability] .av select { appearance:auto; }
+  main[data-stay] :is(.ac-tabs,.op-tabs) {
+    display:flex; flex-wrap:wrap; gap:5px; padding:6px; margin:0 0 20px;
+    background:var(--surface); border:1px solid var(--rs-line); border-radius:14px;
+  }
+  main[data-stay] :is(.ac-tabs,.op-tabs) a {
+    display:inline-flex; align-items:center; justify-content:center; min-height:44px;
+    padding:8px 14px; border:0; margin:0; border-radius:9px; text-decoration:none;
+    background:transparent; color:var(--rs-text); font-size:.92rem;
+  }
+  body.orchid-active main[data-stay] :is(.ac-tabs,.op-tabs) a:is(:hover,[aria-current]) {
+    background:var(--selected); color:var(--action); box-shadow:none;
+  }
+  main[data-stay=rooms] .ac-summary { gap:12px; }
+  main[data-stay=rooms] :is(.ac-summary > div,.ac-empty,.input-group-text) {
+    background:var(--surface); border-color:var(--rs-line); color:var(--rs-text);
+  }
+  main[data-stay=rooms] .ac-summary dt { color:var(--rs-muted); }
+  main[data-stay=rooms] .ac-summary dd { color:var(--action); }
+  main:is([data-stay=rooms],[data-stay=pricing],[data-stay=directory],[data-stay=settings],[data-stay=record]) {
+    --mg-gap:clamp(14px,1.5vw,24px);
+    font-variant-numeric:tabular-nums;
+  }
+  main[data-stay] .ops :is(.input-group-text,.op-setting,.border,.border-bottom,hr) { border-color:var(--rs-line)!important; }
+  main[data-stay] .ops .input-group-text { background:var(--surface); color:var(--rs-muted); }
+  main[data-stay] .ops .input-group { gap:6px; }
+  main[data-stay] .ops .input-group > :is(.btn,input,select,.input-group-text) { border-radius:9px!important; margin-left:0; }
+  main[data-stay] .ops .input-group > :is(input,select) { min-width:min(100%,10rem); }
+  main[data-stay=settings] .op-setting:focus-within button { background:var(--rs-button); border-color:var(--rs-button); color:white; }
+  main[data-stay=settings] .op-setting { grid-template-columns:minmax(9rem,1fr) minmax(0,2fr) auto; }
+  main[data-stay] :is(.ops .op-state,.ops .op-hint) { background:var(--selected); color:var(--action); }
+  main[data-stay] .ops .op-state[data-available=Yes] { background:var(--rs-mint); color:var(--rs-teal); }
+  main[data-stay] :is(.ops .table,.ops .table-responsive) { margin-bottom:1rem; }
+  main[data-stay] .ops .table-responsive { padding:8px; }
+  main[data-stay=pricing] .table:not(.table-responsive .table) { display:block; overflow:auto; max-width:100%; }
+  main[data-stay] .ops .table :is(td,th) { vertical-align:middle; padding:12px; }
+  main[data-stay] .op-directory td:last-child a { display:inline-block; padding:8px 4px; color:var(--action); }
+  main[data-stay] .op-directory td:last-child a[href*="Delete"] { color:var(--rs-danger); }
+  main[data-stay] .op-directory [role=status] { color:var(--rs-muted); }
+  main[data-stay=record] .mg-back { display:inline-block; padding:10px 0; text-decoration:none; }
+  main[data-stay=record] > :is(.row,div:has(> dl),form),
+  main[data-stay=rooms] > :is(.row,form), main[data-stay=rooms] .ops > form:has([value=release]) {
+    background:var(--surface); padding:var(--mg-gap); border:1px solid var(--rs-line);
+    border-radius:16px; margin:12px 0; max-width:58rem;
+  }
+  main[data-stay=record] > .row > [class*=col-]:has(form) { width:100%; padding:0; }
+  main[data-stay=record] :is(.form-group,.mb-3) { margin-bottom:16px; }
+  main[data-stay=record] .control-label { display:block; margin-bottom:5px; font-weight:600; }
+  main[data-stay=record] :is(dt,.control-label) { color:var(--rs-muted); }
+  main[data-stay=record] :is(dd,dt) { padding-block:7px; margin:0; }
+  main[data-stay=record] .btn-danger { background:#ad2748; border-color:#ad2748; color:white; }
+  main[data-stay=record] .form-control:disabled { background:var(--wash); }
+  main[data-stay] .ops :is(.btn-outline-danger,.btn-danger):hover { background:#a52844; color:white; }
+  main[data-stay] .ops .btn-outline-danger:not(:hover) { border-color:var(--rs-danger); }
+  main[data-stay] .ops [hidden] { display:none!important; }
+  @media (max-width:760px) {
+    main[data-stay] :is(.ac-tabs,.op-tabs) { flex-wrap:nowrap; overflow-x:auto; scroll-padding:6px; }
+    main[data-stay] :is(.ac-tabs,.op-tabs) a { white-space:nowrap; flex:none; }
+    main[data-stay=settings] .op-setting { grid-template-columns:minmax(0,1fr) auto; }
+    main[data-stay=settings] .op-setting label { grid-column:1/-1; }
+    main[data-stay] .ops .op-buttons { gap:10px; flex-wrap:wrap; }
+    main[data-stay] .ops .op-buttons > * { max-width:100%; }
+    main[data-stay=directory] .op-directory.has-labels .table td { background:transparent; padding:6px; }
+    main[data-stay=directory] .op-directory.has-labels .table tr:not([hidden]) { background:var(--surface); }
+    main[data-stay=directory] .op-directory td:last-child a { min-height:44px; }
+  }
+}

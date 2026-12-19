@@ -1,0 +1,53 @@
+@page
+@model TransactionsModel
+@{
+    ViewData["Title"]="Transactions by type";
+    string Link(string? type,int number=1)=>Url.Page("/Transactions",new {
+        from=Model.From.ToString("yyyy-MM-dd"),to=Model.To.ToString("yyyy-MM-dd"),category=type,number})!;
+}
+<link rel="stylesheet" href="~/css/management.css" asp-append-version="true"/>
+<section class="rp">
+    <header><a asp-page="/Finance">← Finance</a><h1>Transactions by type</h1></header>
+    <article>
+        <h2>Journal activity · business date</h2>
+        <partial name="_ReportPeriod" model="Model"/>
+        <p>Choose a type to inspect its entries. Sales, tax and money received describe different parts of a stay. Keep these totals separate.</p>
+        @if(Model.Totals.Count==0){<p>No posted activity for these dates. Unposted and paused periods are excluded.</p>}
+        @foreach(var currency in Model.Totals.GroupBy(x=>x.Currency)){
+            <h3>@currency.Key</h3>
+            @foreach(var group in currency.GroupBy(x=>x.Category switch {
+                "Payments" or "Refunds" or "Advances received" or "Expenses" or "Payment corrections"=>"Money in & out",
+                "Tax" or "Advance applied"=>"Tax & credit",
+                _=>"Sales & allowances"}).OrderByDescending(g=>g.Key=="Sales & allowances")){
+                <h4>@group.Key</h4>
+                <div class="rp-grid">
+                @foreach(var t in group){
+                    <a href="@Link(t.Category)" aria-current="@(Model.TypeFilter==t.Category?"true":"false")">
+                        <span>@t.Category</span><strong>@t.Value.ToString("N2")</strong><small>@t.Count lines</small>
+                    </a>
+                }
+                </div>
+            }
+        }
+        @if(Model.Totals.Any(t=>t.Category=="Legacy dining")){<p>Legacy dining combines older food and beverage postings.</p>}
+    </article>
+    <article>
+        <h2>@(Model.TypeFilter??"All types") · @Model.Count lines</h2>
+        <a href="@Link(null)">All types</a>
+        <div class="rp-scroll" tabindex="0" role="region" aria-label="Journal activity">
+        <table>
+            <thead><tr><th>Business date</th><th>Journal</th><th>Type</th><th>Action</th><th>Reservation</th><th>Amount</th></tr></thead>
+            <tbody>
+            @foreach(var line in Model.Lines){
+                <tr><td>@line.BusinessDate.ToString("dd MMM yyyy")</td>
+                <td><a asp-page="/Finance" asp-route-date="@line.BusinessDate.ToString("yyyy-MM-dd")" asp-route-stay="@line.StayId" asp-fragment="@($"entry-{line.Id}")">#@line.Id</a></td>
+                <td>@line.Category</td><td>@line.Kind</td><td>@(line.StayId?.ToString()??"—")</td><td>@line.Currency @line.Value.ToString("N2")</td></tr>
+            }
+            </tbody>
+        </table>
+        </div>
+        @if(Model.Number>1){<a href="@Link(Model.TypeFilter,Model.Number-1)">← Previous</a>}
+        @if(Model.Number*TransactionsModel.Size<Model.Count){<a href="@Link(Model.TypeFilter,Model.Number+1)">Next →</a>}
+        <p>Shifts, transfers, opening balances and administrative corrections are available in the full Finance journal.</p>
+    </article>
+</section>

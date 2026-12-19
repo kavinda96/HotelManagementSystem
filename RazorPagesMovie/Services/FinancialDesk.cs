@@ -1,0 +1,426 @@
+using System.Data;
+using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
+using RazorPagesMovie.Data;
+using RazorPagesMovie.Models;
+using static RazorPagesMovie.Services.JournalRules;
+
+namespace RazorPagesMovie.Services;
+
+public sealed partial class FinancialDesk(RazorPagesMovieContext db)
+{
+    public List<JournalRow> Rows { get; private set; }=[];
+    public DateTime Day { get; private set; }
+    public string Base => Rows.FirstOrDefault()?.Currency ?? "";
+    public bool CanImportOpening => Base!="" && !IsPaused &&
+        Rows.All(x=>x.Kind is "Open" or "Pause" or "Resume");
+    public bool IsPaused => Paused(Rows);
+
+    // Serialize changes of mode with finalization. Ordinary cashier operations
+    // never request this lock. Keep it until the billing transaction commits.
+    private async Task LockMode(bool changing)
+    {
+        var resource=$"AccountingMode/{db.ActiveTenantId}/{db.ActiveHotelId}";
+        var mode=changing ? "Exclusive" : "Shared";
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            DECLARE @result int;
+            EXEC @result=sys.sp_getapplock @Resource={resource}, @LockMode={mode},
+                @LockOwner='Transaction', @LockTimeout=5000;
+            IF @result<0 THROW 51001,'Accounting mode is changing. Retry.',1;
+            """);
+    }
+
+    internal async Task<bool> CanTakePayments() =>
+        StaffPolicy.Billing(db.Access,"OnGetAsync") && await IsEnabledAsync();
+
+    internal bool ShiftOpen(string currency) =>
+        Rows.LastOrDefault(x=>x.Actor==db.Actor && x.Currency==currency && x.Kind is "Float" or "Count")?.Kind=="Float";
+
+    private async Task<bool> IsEnabledAsync()
+    {
+        if(!db.RequiresPropertyScope || db.ActiveHotelId==null || db.ActiveTenantId==null) return false;
+        // The mode lock protects the decision during checkout. Do not retain
+        // journal range locks while waiting for the cashier lock.
+        var state=await db.Database.SqlQuery<string>($"""
+            SELECT TOP (1) Kind AS [Value] FROM dbo.FinancialJournal WITH (READCOMMITTEDLOCK)
+            WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId}
+                AND Kind IN ('Open','Pause','Resume') ORDER BY Id DESC
+            """).ToListAsync();
+        return state.SingleOrDefault() is "Open" or "Resume";
+    }
+
+    public sealed record StayReference(int? PartnerId);
+
+    public long Version => Rows.LastOrDefault()?.Id ?? 0;
+    private decimal Exchange => Rows.LastOrDefault(x=>x.Kind=="Rate" && x.BusinessDate==Day)?.Rate ?? 0;
+    private decimal Rate(string currency) => currency==Base ? 1 : Exchange;
+
+    public async Task Read(bool exclusive=false,MoneyRequest? command=null,int? invoiceStay=null,DateTime? report=null)
+    {
+        if(!StaffPolicy.Allows(db.Access,"/Finance") || !db.RequiresPropertyScope || db.ActiveHotelId==null || db.ActiveTenantId==null ||
+            string.IsNullOrWhiteSpace(db.Actor)) throw new UnauthorizedAccessException();
+        if(exclusive)
+        {
+            var key=$"Finance/{db.ActiveTenantId}/{db.ActiveHotelId}";
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                DECLARE @result int;
+                EXEC @result=sys.sp_getapplock @Resource={key}, @LockMode='Exclusive',
+                    @LockOwner='Transaction', @LockTimeout=5000;
+                IF @result<0 THROW 51001,'Finance is busy. Refresh before retry.',1;
+                """);
+        }
+        var limited=exclusive || report.HasValue || invoiceStay.HasValue;
+        var stay=invoiceStay??command?.StayId;
+        var token=command?.RequestId??Guid.Empty;
+        var target=command?.ReplacementStayId;
+        Rows=await db.Database.SqlQuery<JournalRow>($"""
+            SELECT Id,RequestId,Fingerprint,BusinessDate,RecordedUtc,Actor,Kind,StayId,Original,Currency,Rate,Memo,[Statistics],Entries
+            FROM dbo.FinancialJournal WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId}
+            AND ({limited}=0 OR Kind IN ('Open','Pause','Resume') OR RequestId={token} OR StayId={stay} OR StayId={target}
+                OR BusinessDate={report}
+                OR (Kind='Reverse' AND Original IN (SELECT Id FROM dbo.FinancialJournal
+                    WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId} AND BusinessDate={report}))
+                OR Id>=(SELECT ISNULL(MAX(Id),0) FROM dbo.FinancialJournal
+                    WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId} AND Kind='Close'))
+            ORDER BY Id
+            """).ToListAsync();
+        var boundary=Rows.LastOrDefault(x=>x.Kind is "Open" or "Resume" or "Close");
+        Day=boundary==null ? ReservationBookingGuard.HotelToday(db)
+            : boundary.BusinessDate.AddDays(boundary.Kind=="Close" ? 1 : 0);
+    }
+
+    private async Task Write(MoneyRequest cmd,decimal rate,Posting[] entries, object? stats=null)
+    {
+        Require(rate>0 && rate<=1000000 && decimal.Round(rate,6)==rate,"Record a valid daily conversion rate first.");
+        Require(entries.Sum(x=>x.Amount)==0 && entries.Sum(x=>x.Functional)==0,"Journal does not balance.");
+        var json=JsonSerializer.Serialize(entries);
+        var fx=new Microsoft.Data.SqlClient.SqlParameter("@fx",SqlDbType.Decimal){Precision=18,Scale=6,Value=rate};
+        string? statistics=stats==null?null:JsonSerializer.Serialize(stats);
+        var memo=cmd.Memo?.Trim()??"";
+        if(cmd.Kind=="ServiceCharge") memo=$"{cmd.Amount:0.##}% · {memo}";
+        if(cmd.Kind=="MoveDeposit") memo=$"To #{cmd.ReplacementStayId} · {memo}";
+        Require(memo.Length<=200,"Shorten the memo.");
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT INTO dbo.FinancialJournal
+                (TenantId,HotelId,RequestId,Fingerprint,BusinessDate,Actor,Kind,StayId,Original,Currency,Rate,Memo,[Statistics],Entries)
+            VALUES ({db.ActiveTenantId},{db.ActiveHotelId},{cmd.RequestId},{cmd.Hash(db.Actor)},{Day},{db.Actor},
+                {cmd.Kind},{cmd.StayId},{cmd.Original},{cmd.Currency},{fx},{memo},{statistics},{json})
+            """);
+    }
+
+    public async Task<string> Execute(MoneyRequest cmd, bool allowOpening=false)
+    {
+        Require(StaffPolicy.Allows(db.Access,"/Finance"),"Finance access required.");
+        Require(cmd.Kind is not ("Open" or "Resume") || allowOpening,
+            "Opening accounting is disabled in this environment.");
+        await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        var result=await Record(cmd);
+        await tx.CommitAsync();
+        return result;
+    }
+
+    // A booking with a confirmed receipt and its journal must commit together.
+    internal async Task BookingAdvance(Reservations stay, MoneyRequest receipt)
+    {
+        Require(db.Database.CurrentTransaction!=null && stay.Id>0 && receipt.Kind=="Deposit" &&
+            receipt.Amount>0 && receipt.Currency==stay.SelectedCurrency,"Check the booking advance.");
+        receipt.StayId=stay.Id;
+        await LockMode(false);
+        await Record(receipt,true);
+    }
+
+    private async Task<string> Record(MoneyRequest cmd,bool newBooking=false)
+    {
+        if(cmd.Kind is "Open" or "Pause" or "Resume")
+        {
+            Require(db.CanManageProperty && db.RequiresPropertyScope && db.ActiveTenantId!=null &&
+                db.ActiveHotelId!=null,"Manager and property required.");
+            await LockMode(true);
+        }
+        await Read(true,cmd);
+        Require(!string.IsNullOrWhiteSpace(cmd.Memo),"Enter a reason or reference.");
+        Require(cmd.HotelId==db.ActiveHotelId && cmd.TenantId==db.ActiveTenantId,"Property changed. Reload finance.");
+        Require(cmd.RequestId!=Guid.Empty,"Reload this form.");
+        Authorize(cmd.Kind,db.CanManageProperty,db.Access.HasFlag(StaffAccess.Cashier));
+        Require(cmd.Kind=="MoveDeposit" || cmd.ReplacementStayId==null,"Clear the replacement reservation.");
+        var prior=Rows.SingleOrDefault(x=>x.RequestId==cmd.RequestId);
+        if(prior!=null)
+        {
+            Require(prior.Fingerprint==cmd.Hash(db.Actor),"Request reused with different details.");
+            return $"Already recorded as #{prior.Id}.";
+        }
+        if(newBooking) cmd.Version=Version;
+        Require(cmd.Version==Version,"Another posting arrived. Refresh and review balances.");
+        CheckMode(Rows,cmd.Kind);
+        Require(cmd.Currency is "USD" or "LKR","Select a currency.");
+        Require(cmd.Kind!="Open" || cmd.Version==0,"Already activated.");
+        Require((Base=="")==(cmd.Kind=="Open"),"A manager must open the books exactly once.");
+        Require(cmd.Kind is "CarryForward" or "Reconcile" or "Opening" or "MoveDeposit" or "Complimentary" or "ServiceCharge" or "Float" or "Count" or "Expense" or "Deposit" or "Apply" or "Pay" or "Transfer" or "Collect" or "Refund" or "RefundDeposit" or "InvoiceAR" || cmd.Amount==0,
+            "Leave the amount at zero for this action.");
+        var today=ReservationBookingGuard.HotelToday(db);
+        var rate=Rate(cmd.Currency);
+        var amount=cmd.Amount;
+        Require(amount>=0 && amount<=999999999 && Round(amount)==amount,"Check amount and currency precision.");
+        var currencyRows=Rows.Where(x=>x.Currency==cmd.Currency).ToList();
+        var shift=currencyRows.LastOrDefault(x=>x.Actor==db.Actor && x.Kind is "Float" or "Count");
+        bool open=shift?.Kind=="Float";
+        Posting[] entries=[];
+        object? stats=null;
+        if(cmd.Kind is "Open" or "Rate" or "Close" or "Float" or "Count" or "Expense" or "ApproveVariance")
+            Require(cmd.StayId==null,"Clear the reservation number for this operation.");
+        if(cmd.Kind is not ("ApproveVariance" or "Refund" or "RefundDeposit" or "Reverse" or "Collect"))
+            Require(cmd.Original==null,"Clear the source entry.");
+        Posting[]? incoming=null;
+        Require(cmd.Kind=="CarryForward" || string.IsNullOrWhiteSpace(cmd.OpeningLines),"Clear opening balances.");
+        switch(cmd.Kind)
+        {
+            case "Pause":
+            case "Resume":
+                Require(cmd.StayId==null && cmd.Currency==Base && Day<=today,
+                    "Use the functional currency and check the business date.");
+                if(cmd.Kind=="Pause")
+                {
+                    // Include balances from earlier closed days.
+                    await Read();
+                    CheckPause(Rows,Day);
+                }
+                else Day=today;
+                break;
+            case "Open":
+                rate=1;
+                break;
+            case "CarryForward":
+                Require(cmd.Currency==Base && cmd.StayId==null && CanImportOpening,
+                    "Import once before any other transaction, in functional currency.");
+                var lines=ParseOpening(cmd.OpeningLines,amount);
+                await ImportOpening(cmd,lines);
+                stats=lines;
+                break;
+            case "Reconcile":
+                Require(cmd.StayId==null && cmd.Tender is "Bank" or "Card" or "Cash",
+                    "Select the tender to reconcile and clear reservation.");
+                var treasury=await Treasury(cmd.Currency,cmd.Tender);
+                stats=new Reconciliation(cmd.Tender,treasury,amount);
+                break;
+            case "Opening":
+                Require(cmd.Currency==Base && cmd.StayId==null && amount>0 &&
+                    CanImportOpening,"Enter opening safe cash once immediately after activation.");
+                entries=Balance(rate,("Safe",amount),("Opening equity",-amount));
+                break;
+            case "Rate":
+                Require(cmd.Currency!=Base && Exchange==0,"Set one foreign rate per business date.");
+                rate=cmd.Rate;
+                break;
+            case "Float":
+                Require(!open,"You already have a shift in this currency.");
+                entries=Balance(rate,("Cash",amount),("Safe",-amount));
+                break;
+            case "Count":
+                Require(open,"Open a shift first.");
+                var expected=Net(currencyRows.Where(x=>x.Actor==db.Actor && x.Id>=shift!.Id),"Cash");
+                entries=Balance(rate,("Safe",amount),("Cash",-expected),("Variance",expected-amount));
+                break;
+            case "ApproveVariance":
+                var count=currencyRows.SingleOrDefault(x=>x.Kind=="Count" && x.Id==cmd.Original);
+                Require(count!=null && count.Actor!=db.Actor && Net([count],"Variance")!=0 &&
+                    !Rows.Any(x=>x.Original==count.Id),"Choose an outstanding count by another cashier.");
+                break;
+            case "Expense":
+                Require(open && amount>0 && !string.IsNullOrWhiteSpace(cmd.Memo),"Open a shift and enter expense details.");
+                entries=Balance(rate,("Expense",amount),("Cash",-amount));
+                break;
+            case "Close":
+                Require(cmd.Currency==Base && Day<today,"Close a completed hotel day in base currency.");
+                var daily=Rows.Where(x=>x.BusinessDate==Day).ToList();
+                Require(!daily.Where(x=>x.Kind is "Float" or "Count").GroupBy(x=>(x.Actor,x.Currency))
+                    .Any(g=>g.Last().Kind=="Float"),"Close every shift.");
+                Require(!daily.Any(x=>x.Kind=="Count" && Net([x],"Variance")!=0 &&
+                    !daily.Any(a=>a.Kind=="ApproveVariance" && a.Original==x.Id)),"Resolve cashier variances.");
+                Require(!await db.Reservations.AnyAsync(r=>r.validity==1 &&
+                    ((r.status==0 && r.CheckInDate<Day.AddDays(1)) ||
+                     (r.status==1 && r.ExpectedCheckOutDate<Day.AddDays(1)) || r.status==2)),
+                    "Resolve arrivals, departures and unfinalized folios.");
+                Require(daily.GroupBy(x=>x.Currency).All(g=>g.SelectMany(x=>x.Read()).Sum(x=>x.Amount)==0)
+                    && daily.SelectMany(x=>x.Read()).Sum(x=>x.Functional)==0,"Trial balance failed.");
+                await Accrue();
+                await Read(false,cmd,report:Day);
+                decimal revenue=-Rows.Where(x=>x.BusinessDate==Day).SelectMany(x=>x.Read())
+                    .Where(x=>x.Account=="Accommodation").Sum(x=>x.Functional);
+                Require(daily.All(x=>x.Kind!="Reconcile" || x.Statistics!=null),"Missing reconciliation detail.");
+                await VerifyTreasury(daily);
+                stats=await CalculateInventory(revenue);
+                break;
+            default:
+                var stay=await db.Reservations.SingleOrDefaultAsync(r=>r.Id==cmd.StayId);
+                if(stay==null || (stay.SelectedCurrency!=cmd.Currency && cmd.Kind!="RefundDeposit")) throw new FinanceError("Verify reservation and currency.");
+                if(cmd.Kind is "Pay" or "Deposit" or "Refund" or "RefundDeposit" or "Collect" or "InvoiceAR" or "Transfer" or "Apply")
+                    stats=new StayReference(stay.IsThirdPartyBooking ? stay.ThirdPartyHandlerId : null);
+                var history=currencyRows.Where(x=>x.StayId==cmd.StayId).ToList();
+                Require(cmd.Kind is "MoveDeposit" or "RefundDeposit" or "Reverse" || stay.validity==1,"Inactive reservation.");
+                if(cmd.Kind=="Deposit") Require(stay.status<3,"Use a payment for a finalized stay.");
+                if(cmd.Kind=="InvoiceAR") Require(cmd.Due.HasValue && cmd.Due.Value.Date>=Day,"Check the due date.");
+                if(cmd.Kind=="MoveDeposit")
+                {
+                    Require(stay.validity==2 && stay.status==ReservationLifecycle.Booked &&
+                        cmd.ReplacementStayId.HasValue && cmd.ReplacementStayId!=stay.Id &&
+                        await db.Reservations.AnyAsync(x=>x.Id==cmd.ReplacementStayId && x.validity==1 &&
+                            x.status==ReservationLifecycle.Booked && x.SelectedCurrency==cmd.Currency),
+                        "Use a cancelled booking and an active replacement in the same currency.");
+                    var matches=await db.Database.SqlQuery<int>($"""
+                        SELECT COUNT(*) AS [Value] FROM dbo.GuestRegistration a
+                        JOIN dbo.GuestRegistration b ON a.TenantId=b.TenantId AND a.HotelId=b.HotelId AND a.GuestId=b.GuestId
+                        WHERE a.TenantId={db.ActiveTenantId} AND a.HotelId={db.ActiveHotelId}
+                        AND a.ReservationId={stay.Id} AND b.ReservationId={cmd.ReplacementStayId}
+                        AND a.Slot=1 AND b.Slot=1
+                        """).SingleAsync();
+                    Require(matches==1,"Both reservations must have the same registered lead guest.");
+                    (entries,incoming)=MoveCredit(-Net(history,"Deposit"),amount,rate);
+                }
+                else if(cmd.Kind=="ServiceCharge")
+                {
+                    Require(stay.status==ReservationLifecycle.Finalized && cmd.Window=="Guest" &&
+                        history.Any(x=>x.Kind=="Invoice") &&
+                        !history.Any(x=>x.Kind=="ServiceCharge" && !history.Any(y=>y.Kind=="Reverse" && y.Original==x.Id)),
+                        "Use the Guest folio of an invoiced stay without an active service charge.");
+                    var basis=-Net(history,"Food and beverage")-Net(history,"Food")-Net(history,"Beverages")-Net(history,"Other charges");
+                    var fee=ServiceFee(basis,amount);
+                    entries=Balance(rate,("Guest",fee),("Service charge",-fee));
+                }
+                else if(cmd.Kind=="Reverse")
+                {
+                    var row=history.SingleOrDefault(x=>x.Id==cmd.Original);
+                    if(row==null || row.Kind is not ("Complimentary" or "ServiceCharge" or "Pay" or "Deposit" or "Transfer" or "Apply" or "InvoiceAR" or "Collect")
+                        || history.Any(x=>x.Original==row.Id &&
+                            !(x.Kind=="Collect" && history.Any(y=>y.Kind=="Reverse" && y.Original==x.Id)))) throw new FinanceError("Choose an eligible unreversed source.");
+                    entries=row.Read().Select(x=>new Posting(x.Account,-x.Amount,-x.Functional)).ToArray();
+                    rate=row.Rate;
+                    foreach(var line in entries)
+                    {
+                        var after=Net(history,line.Account)+line.Amount;
+                        if(line.Account=="Deposit") Require(after<=0,"Credit has been used.");
+                        if(line.Account is "Guest" or "Room" or "Company" || line.Account.StartsWith("AR|"))
+                            Require(after>=0,"Reverse dependent entries first.");
+                    }
+                }
+                else entries=Allocate(cmd,Rows,rate);
+                if(entries.Any(x=>x.Account is "Cash" or "Card" or "Bank"))
+                    Require(open,"Open your cashier shift in this currency.");
+                break;
+        }
+        if(entries.Any(x=>x.Account=="Cash" && x.Amount<0) && cmd.Kind!="Count")
+            Require(open && Net(currencyRows.Where(x=>x.Actor==db.Actor && x.Id>=shift!.Id),"Cash")+
+                entries.Sum(x=>x.Account=="Cash"?x.Amount:0)>=0,"Insufficient drawer cash.");
+        if(cmd.StayId.HasValue && cmd.Kind!="Reverse" && rate>0)
+            entries=JournalRules.ClearFx(entries,currencyRows.Where(x=>x.StayId==cmd.StayId));
+        await Write(cmd,rate,entries,stats);
+        if(incoming!=null)
+        {
+            var source=await db.Database.SqlQuery<long>($"""
+                SELECT Id AS [Value] FROM dbo.FinancialJournal WHERE TenantId={db.ActiveTenantId}
+                AND HotelId={db.ActiveHotelId} AND RequestId={cmd.RequestId}
+                """).SingleAsync();
+            await Write(new(){Kind="ReceiveDeposit",RequestId=Guid.NewGuid(),StayId=cmd.ReplacementStayId,
+                Currency=cmd.Currency,Original=source,Memo=$"From reservation #{cmd.StayId}"},rate,incoming);
+        }
+        return $"{cmd.Kind} recorded for {Day:yyyy-MM-dd}.";
+    }
+
+    private static Posting[] Revenue(decimal rate,decimal gross,decimal tax,decimal extras,decimal meals=0,decimal drinks=0)
+        => Balance(rate,("Room",gross),("Guest",extras),("Accommodation",tax-gross),
+            ("Tax",-tax),("Food",-meals),("Beverages",-drinks),("Other charges",meals+drinks-extras));
+
+    private async Task Accrue()
+    {
+        var stays=await db.Reservations.AsNoTracking().Where(x=>x.validity==1 && x.status==1 &&
+            x.CheckInDate<Day.AddDays(1) && !x.IsThirdPartyBooking).ToListAsync();
+        var ids=stays.Select(x=>x.Id).ToList();
+        if(ids.Count==0) return;
+        var assignments=(await db.RoomReservationcs.AsNoTracking().Where(x=>ids.Contains(x.ResevationId) && x.Status==1)
+            .ToListAsync()).ToLookup(x=>x.ResevationId);
+        var latest=db.Revisions.Where(x=>ids.Contains(x.ReservationId))
+            .GroupBy(x=>x.ReservationId).Select(g=>g.Max(x=>x.Id));
+        var snapshots=await db.Revisions.AsNoTracking().Where(x=>latest.Contains(x.Id))
+            .ToDictionaryAsync(x=>x.ReservationId,x=>x.Snapshot);
+        foreach(var stay in stays)
+        {
+            var rooms=assignments[stay.Id].Where(x=>x.CheckInDate<Day.AddDays(1) && x.CheckOutDate>Day).ToList();
+            Require(rooms.Count>0,"Review missing room nights.");
+            List<Night> nights;
+            if(snapshots.TryGetValue(stay.Id,out var data))
+            {
+                var accepted=JsonSerializer.Deserialize<StaySnapshot>(data)!;
+                Require(accepted.Currency==stay.SelectedCurrency,"Resolve changed currency before close.");
+                nights=accepted.Nights.Where(n=>n.Date.Date==Day).ToList();
+                Require(nights.Select(x=>x.RoomId).Order().SequenceEqual(rooms.Select(r=>r.RoomId).Order()),
+                    "Reconcile accepted nights and assignments before close.");
+            }
+            else
+            {
+                Require(rooms.All(r=>r.roomPrice>0),"Missing legacy rate. Review before close.");
+                nights=rooms.Select(r=>new Night(r.RoomId,Day,r.roomPrice,0,0,null,null,null)).ToList();
+            }
+            Require(!Rows.Any(x=>x.Kind=="Night" && x.StayId==stay.Id && x.BusinessDate==Day),
+                "Night already posted. Reconcile before closing.");
+            var factor=1-stay.DiscountRate/100;
+            var rate=Rate(stay.SelectedCurrency!);
+            await Write(new(){RequestId=Guid.NewGuid(),Kind="Night",Currency=stay.SelectedCurrency!,StayId=stay.Id},
+                rate,Revenue(rate,Round(nights.Sum(x=>x.Gross)*factor),Round(nights.Sum(x=>x.IncludedTax)*factor),0),
+                new TaxBasis(nights.Sum(x=>x.Gross),stay.DiscountRate,nights.Sum(x=>x.IncludedTax),
+                    Round(nights.Sum(x=>x.IncludedTax)*factor),0,false));
+        }
+    }
+
+    private int? PreparedStay;
+    internal async Task PrepareInvoice(int id)
+    {
+        if(!db.RequiresPropertyScope) return;
+        Require(db.Database.CurrentTransaction!=null,"Finalisation requires a transaction.");
+        await LockMode(false);
+        PreparedStay=id;
+        if(!await IsEnabledAsync()) return;
+        await Read(true,invoiceStay:id);
+        Require(Base!="" && !IsPaused,"Accounting mode changed. Retry finalisation.");
+    }
+
+    // Called inside the existing serializable finalisation transaction.
+    internal async Task Invoice(Reservations stay)
+    {
+        if(!db.RequiresPropertyScope) return;
+        Require(db.Database.CurrentTransaction!=null,"Finalisation requires a transaction.");
+        Require(PreparedStay==stay.Id,"Lock this reservation before finalisation.");
+        if(Base=="") return;
+        Require(stay.SelectedCurrency is "USD" or "LKR","Check invoice currency.");
+        var rooms=await db.RoomReservationcs.Where(x=>x.ResevationId==stay.Id && x.Status==1).ToListAsync();
+        var nights=await new StayBook(db).ForStay(stay,rooms);
+        var gross=stay.IsThirdPartyBooking?0:nights.Sum(x=>x.Gross)+stay.DiscountedPrice;
+        var tax=stay.IsThirdPartyBooking?0:Round(nights.Sum(x=>x.IncludedTax)*(1-stay.DiscountRate/100));
+        Require(!Rows.Any(x=>x.StayId==stay.Id && x.Currency!=stay.SelectedCurrency &&
+            Net(Rows.Where(y=>y.StayId==stay.Id && y.Currency==x.Currency),"Deposit")!=0),
+            "Resolve deposits in the original currency before finalising.");
+        var accrued=Rows.Where(x=>x.StayId==stay.Id && x.Kind=="Night").ToList();
+        Require(accrued.All(x=>x.Currency==stay.SelectedCurrency),"Review changed currency before finalisation.");
+        var rate=Rate(stay.SelectedCurrency!);
+        var amount=gross-Net(accrued,"Room");
+        var extras=stay.TotalFinalAmount-gross;
+        var dining=await db.BillingTransactions.Where(x=>x.InvoiceNo==stay.Id && x.tranStatus==1 &&
+            (x.Category=="1" || x.Category=="2")).GroupBy(x=>x.Category)
+            .Select(g=>new {Category=g.Key,Total=g.Sum(x=>x.ItemPrice*x.ItemQty)??0}).ToListAsync();
+        var meals=dining.Where(x=>x.Category=="1").Sum(x=>x.Total);
+        var drinks=dining.Where(x=>x.Category=="2").Sum(x=>x.Total);
+        Require(extras>=0,"Review accrued nights and invoice adjustments.");
+        Require(Net(Rows.Where(x=>x.StayId==stay.Id),"Room")+amount>=0,
+            "Reverse room settlements exceeding the revised invoice before finalising.");
+        var history=Rows.Where(x=>x.StayId==stay.Id && x.Currency==stay.SelectedCurrency).ToList();
+        Require(!history.Any(x=>x.Kind=="Invoice"),"This invoice has already been posted.");
+        var invoice=ClearFx(Revenue(rate,amount,tax+Net(accrued,"Tax"),extras,meals,drinks),history);
+        await Write(new(){RequestId=Guid.NewGuid(),Kind="Invoice",Currency=stay.SelectedCurrency!,StayId=stay.Id,
+            Memo=$"Reservation #{stay.Id}"},rate,invoice,
+            new TaxBasis(nights.Sum(x=>x.Gross),stay.DiscountRate,nights.Sum(x=>x.IncludedTax),
+                tax+Net(accrued,"Tax"),-Net(accrued,"Tax"),stay.IsThirdPartyBooking));
+        history.Add(new JournalRow { Entries=JsonSerializer.Serialize(invoice) });
+        var applied=ApplyAdvance(history,rate);
+        if(applied.Length>0)
+            await Write(new(){RequestId=Guid.NewGuid(),Kind="Apply",Currency=stay.SelectedCurrency!,
+                StayId=stay.Id,Memo=$"Automatic advance allocation · invoice #{stay.Id}"},rate,applied);
+    }
+}

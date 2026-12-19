@@ -15,6 +15,28 @@
     }.Where(x => (!x.Scoped || Scope.RequiresPropertyScope) && Can(x.Path)).ToArray();
 }
 <link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true" />
+@if (Model.Plan is { } plan)
+{
+    var desk = new {
+        queues = Model.Queues.Select(q => new {
+            label = q.Label, count = q.Count,
+            url = Url.Page("/Reserve/Index", new Dictionary<string,string> { [q.Filter] = "true" }),
+            stays = q.Stays.Select(s => new {
+                guest = s.Guest, rooms = s.Rooms,
+                url = Can("/Billing/Index") ? Url.Page("/Billing/Index", new { id = s.Id }) :
+                    Url.Page("/Reserve/Details", new { id = s.Id })
+            })
+        }),
+        conditions = Model.Conditions.Take(16),
+        total = Model.Conditions.Count,
+        care = Can("/Reserve/Care") ? Url.Page("/Reserve/Care") : null,
+        date = plan.Today.ToString("ddd, dd MMM yyyy")
+    };
+    <div class="orchid-overview" hidden>
+        <div class="orchid-week"><partial name="_RoomPlan" model="plan" /></div>
+        <aside data-desk="@System.Text.Json.JsonSerializer.Serialize(desk, System.Text.Json.JsonSerializerOptions.Web)" aria-label="Today's operations"></aside>
+    </div>
+}
 <div class="hotel-home">
     <header class="home-welcome">
         <svg aria-hidden="true" viewBox="0 0 420 210" preserveAspectRatio="xMaxYMax meet">

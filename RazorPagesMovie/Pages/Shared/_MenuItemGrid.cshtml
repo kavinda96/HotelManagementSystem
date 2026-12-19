@@ -1,0 +1,39 @@
+@model IEnumerable<RazorPagesMovie.Pages.Shared.MenuItemRow>
+@{
+    var search = ViewContext.RouteData.Values["page"]?.ToString() == "/FoodData/Index"
+        ? "Search foods" : "Search beverages";
+}
+<div class="op-buttons mb-3" hidden data-search>
+    <input type="search" aria-label="@search" class="form-control" placeholder="@search" autocomplete="off" />
+    <span role="status"></span>
+</div>
+<div class="table-responsive menu-items">
+    <table class="table">
+        <thead><tr>
+            <th scope="col">Menu item</th>
+            <th scope="col" class="menu-price">LKR</th><th scope="col" class="menu-price">USD</th>
+            <th scope="col">Availability</th><th scope="col">Actions</th>
+        </tr></thead>
+        <tbody>
+        @foreach (var item in Model)
+        {
+            var status = item.Availability switch { 1 => "Yes", 0 => "No", _ => "Unspecified" };
+            <tr>
+                <td class="menu-name">
+                    <strong>@item.Name</strong>
+                    <small>@item.Type@if (item.Code.HasValue) { <span> · #@item.Code</span> }</small>
+                    @if (!string.IsNullOrWhiteSpace(item.Description)) { <div>@item.Description</div> }
+                </td>
+                <td class="menu-price">@Html.DisplayFor(_ => item.Price)</td>
+                <td class="menu-price">@Html.DisplayFor(_ => item.PriceUSD)</td>
+                <td class="menu-status"><span class="op-state" data-available="@status">@(status == "Yes" ? "Available" : status == "No" ? "Unavailable" : status)</span></td>
+                <td class="menu-actions">
+                    <a asp-page="./Edit" asp-route-id="@item.Id">Edit</a>
+                    <a asp-page="./Details" asp-route-id="@item.Id">Details</a>
+                    <a asp-page="./Delete" asp-route-id="@item.Id">Delete</a>
+                </td>
+            </tr>
+        }
+        </tbody>
+    </table>
+</div>

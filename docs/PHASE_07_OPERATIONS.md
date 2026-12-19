@@ -41,4 +41,10 @@ Enter group release times in hotel local time. Choose another minute if daylight
 
 - Inspect a shared room, then mark one bed dirty. The room must no longer pass whole-room check-in or transfer. An unaffected bed keeps its own status. A whole-room inspection submitted from a stale tab must fail even when another bed has since been serviced. Refresh before proceeding.
 - In the builder hold two rooms and resume after refresh. Check expiry and return to selection, then repeat with confirmation during expiry. Verify exactly one outcome against inventory and reservation history. The client timer is advisory.
-- Reconcile assignments, accepted nights, hold releases, deposits excluded from this phase and posted charge controls across the rehearsal. Attach redacted evidence to the review. Keep G07 open pending Windows LocalDB, authenticated Playwright, recovery and workload evidence and operator sign-off.
+- Reconcile assignments, accepted nights, hold releases, deposits excluded from this phase and posted charge controls across the rehearsal. Attach redacted evidence to the review. See the development sign-off below for evidence and remaining production checks.
+
+## Phase 07 development sign-off
+
+The operator approved progression to Phase 08 after reporting a Windows test run of 110 passed with zero skipped, authenticated browser checks and a successful catalogue recovery rehearsal. The separate disposable workload on 5a3f24b passed the 20, 100 and 500 room stages after the quick booking form fix. Earlier test runs preceded that final fix. No production rollout or merge is implied.
+
+At 500 rooms, median / p95 milliseconds over 20 measured samples were 253 / 314 for availability, 1027 / 1110 for calendar and 255 / 584 for recommendations. The competing request pair took 3745 ms with one accepted assignment. The aggregate instance lock wait delta was 6862 ms. This includes other LocalDB activity. Investigate contention and repeat with populated inventories and multiple operators before a production capacity decision. Preserve the private recovery evidence outside source control.

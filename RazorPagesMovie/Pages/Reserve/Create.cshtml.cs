@@ -103,9 +103,17 @@ namespace RazorPagesMovie.Pages.Reserve
         public async Task<IActionResult> OnPostReleaseAsync(Guid token) =>
             await new RoomHolds(_context).Release(token) ? new OkResult() : NotFound();
 
+        [BindProperty] public decimal? Received { get; set; }
+        [BindProperty] public string? Method { get; set; }
+        [BindProperty] public Guid ReceiptId { get; set; }
+        [BindProperty] public Guid? ReceiptHotel { get; set; }
+        [BindProperty] public Guid? ReceiptTenant { get; set; }
+
         public async Task<IActionResult> OnPostAsync()
         {
             ThirdPartyHandlers = await _context.ThirdPartyHandlers.ToListAsync();
+            if (Received < 0 || ModelState[nameof(Received)]?.Errors.Count > 0)
+                ModelState.AddModelError("", "Check the advance amount.");
             var validDates = ReservationBookingGuard.TryReadDates(Request.Form["checkInDate"].ToString(),
                 Request.Form["checkOutDate"].ToString(), out var checkIn, out var checkOut);
             var validRooms = Selection(out var roomIds, out var offer);
@@ -232,10 +240,18 @@ namespace RazorPagesMovie.Pages.Reserve
                     UserId = user.SecondaryUserId.ToString()
                 };
                 await SaleWriter.Save(_context,reservation,roomIds.ToList(),holds.ToList(),product,quote);
+                if (Received > 0)
+                {
+                    await new FinancialDesk(_context).BookingAdvance(reservation, new MoneyRequest {
+                        Kind="Deposit", Currency=reservation.SelectedCurrency!, Amount=Received.Value,
+                        Tender=Method??"", RequestId=ReceiptId, HotelId=ReceiptHotel, TenantId=ReceiptTenant,
+                        Memo=$"Quick booking · reservation #{reservation.Id}"
+                    });
+                }
                 await transaction.CommitAsync();
                 return RedirectToPage("./Index");
             }
-            catch (PricingUnavailable error)
+            catch (Exception error) when (error is PricingUnavailable or FinanceError)
             {
                 ModelState.AddModelError("", error.Message);
                 return Page();

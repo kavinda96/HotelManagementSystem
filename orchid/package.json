@@ -1,0 +1,16 @@
+{
+  "name": "orchid09a",
+  "private": true,
+  "scripts": {
+    "check": "tsc --noEmit",
+    "build": "npm run check && esbuild navigation.tsx --bundle --minify --format=esm --target=es2020 --outdir=../RazorPagesMovie/wwwroot/orchid"
+  },
+  "dependencies": {
+    "@types/react": "19.3.4",
+    "@types/react-dom": "19.3.0",
+    "esbuild": "0.25.12",
+    "react": "19.3.1",
+    "react-dom": "19.3.1",
+    "typescript": "5.9.3"
+  }
+}

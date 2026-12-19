@@ -1,0 +1,44 @@
+@page
+@model ReportsModel
+@{
+    ViewData["Title"]="Management overview";
+    var peak=Math.Max(1,Model.Outlook.Max(d=>d.Rooms));
+}
+<link rel="stylesheet" href="~/css/management.css" asp-append-version="true"/>
+<section class="rp">
+    <header><small>Hotel operations · @Model.Today.ToString("ddd, dd MMM yyyy")</small>
+        <h1>Management overview</h1></header>
+    <div class="rp-grid">
+        <article><span>Arrivals still due today</span><strong>@Model.Arrivals</strong></article>
+        <article><span>Departures still due today</span><strong>@Model.Departures</strong></article>
+        <article><span>Guests in house</span><strong>@Model.Guests</strong></article>
+        <article><span>Tonight · checked in</span><strong>@Model.Occupied / @Model.Capacity rooms</strong></article>
+    </div>
+    <article>
+        <h2>Rooms booked · next seven nights</h2>
+        <div class="rp-bars">
+        @foreach(var day in Model.Outlook){
+            <div><b>@day.Rooms</b><i aria-hidden="true" style="height:@(day.Rooms*86/peak)px"></i>
+            <span>@day.Date.ToString("ddd")<br/>@day.Date.ToString("dd")</span></div>
+        }
+        </div>
+        <p>Booked and checked-in stays by night. A shared room counts once. The checked-in count above uses sellable rooms only.</p>
+    </article>
+    <article>
+        <h2>Finalized sales · checkout date</h2>
+        <partial name="_ReportPeriod" model="Model"/>
+        <p>Hotel invoices after discounts, including any tax in the price. Payments and advances are tracked separately in Finance.</p>
+        @if(Model.Totals.Count==0){<p>No finalized checkouts in this period.</p>}
+        @foreach(var row in Model.Totals){
+            var gap=row.Total-row.Room-row.Food-row.Drinks-row.Extras;
+            <div class="rp-total"><b>@row.Currency @row.Total.ToString("N2")</b><span>@row.Count invoices</span></div>
+            <div class="rp-grid">
+                @foreach(var pair in new[]{("Rooms",row.Room),("Food",row.Food),("Beverages",row.Drinks),("Other charges",row.Extras)}){
+                    <div><span>@pair.Item1</span><strong>@pair.Item2.ToString("N2")</strong></div>
+                }
+            </div>
+            @if(gap!=0){<p role="alert">Review invoice lines · unexplained difference @row.Currency @gap.ToString("N2")</p>}
+        }
+        <a asp-page="/Finalized/Index">Review finalized reservations →</a>
+    </article>
+</section>

@@ -1,14 +1,65 @@
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
+using Microsoft.EntityFrameworkCore;
 using RazorPagesMovie.Data;
+using RazorPagesMovie.Services;
 
 namespace RazorPagesMovie.Pages.Homepage;
 
 [Authorize]
-public class IndexModel(RazorPagesMovieContext context) : PageModel
+public class IndexModel(RazorPagesMovieContext context, IConfiguration settings) : PageModel
 {
     public string HotelTimeZoneId => context.HotelTimeZoneId;
+    public RoomPlan? Plan { get; private set; }
+    public record Stay(int Id, string? Guest, string? Rooms);
+    public record Queue(string Label, string Filter, int Count, List<Stay> Stays);
+    public record Condition(string? Number, string State);
+    public List<Queue> Queues { get; } = [];
+    public List<Condition> Conditions { get; } = [];
 
-    // StaffAuthorization explicitly allows this named GET handler for the dashboard.
-    public Task OnGetAsync() => Task.CompletedTask;
+    public async Task<IActionResult> OnGetAsync(DateTime? startDate = null, DateTime? endDate = null)
+    {
+        // Financial dashboard access alone does not grant desk data.
+        if (!OrchidRoutes.Enabled(settings, context, "/Homepage/Index") ||
+            !OrchidRoutes.Enabled(settings, context, "/Calender/CalenderView"))
+            return Page();
+
+        if (!ModelState.IsValid) return BadRequest("Select valid calendar dates.");
+        Plan = new RoomPlan(context);
+        var error = await Plan.LoadAsync(startDate, endDate, 7);
+        if (error != null) return BadRequest(error);
+
+        if (StaffPolicy.Allows(context.Access, "/Reserve/Index"))
+        {
+            var today = Plan.Today;
+            var valid = context.Reservations.AsNoTracking().Where(r => r.validity == 1);
+            var inside = valid.Where(r => r.status == ReservationLifecycle.CheckedIn);
+            await AddQueue("Arrivals", "arrivals", valid.Where(r =>
+                r.status == ReservationLifecycle.Booked && r.CheckInDate.Date == today));
+            await AddQueue("Departures", "departures", inside.Where(r => r.ExpectedCheckOutDate.Date == today));
+            await AddQueue("In house", "inHouse", inside);
+        }
+        if (StaffPolicy.Allows(context.Access, "/Reserve/Care"))
+        {
+            var care = (await new Housekeeping(context).Current(true)).ToLookup(x => x.RoomId);
+            var occupied = (await ReservationBookingGuard.OccupiedRooms(context)
+                .Select(x => x.RoomId).Distinct().ToListAsync()).ToHashSet();
+            foreach (var room in Plan.Rooms.Where(x => x.IsAvailable == 1))
+            {
+                var state = occupied.Contains(room.Id) ? "Occupied" :
+                    Housekeeping.RoomStatus(care[room.Id], room.Id).State;
+                Conditions.Add(new(room.RoomNo, state));
+            }
+        }
+        return Page();
+    }
+
+    private async Task AddQueue(string label, string filter, IQueryable<Models.Reservations> query)
+    {
+        var count = await query.CountAsync();
+        var stays = await query.OrderBy(r => r.Id).Take(5)
+            .Select(r => new Stay(r.Id, r.CustomerName, r.SelectedRoomsNos)).ToListAsync();
+        Queues.Add(new(label, filter, count, stays));
+    }
 }

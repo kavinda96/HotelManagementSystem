@@ -1,0 +1,13 @@
+@model RazorPagesMovie.Pages.ReportPeriod
+@{
+    var date=Model.Today;
+    string Iso(DateTime d)=>d.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
+}
+<form method="get" class="rp-period">
+    <a href="?from=@Iso(date)&amp;to=@Iso(date)">Today</a>
+    <a href="?from=@Iso(date.AddDays(-6))&amp;to=@Iso(date)">Last 7 days</a>
+    <a href="?from=@Iso(date.AddDays(1-date.Day))&amp;to=@Iso(date)">Month to date</a>
+    <label>From <input type="date" name="from" value="@Iso(Model.From)" required /></label>
+    <label>Through <input type="date" name="to" value="@Iso(Model.To)" required /></label>
+    <button type="submit">Update</button>
+</form>

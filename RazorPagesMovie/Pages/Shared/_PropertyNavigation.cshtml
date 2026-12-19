@@ -14,7 +14,8 @@
         ("Reservations","/Reserve/Index","All Reservations",null,false),
         ("Reservations","/Reserve/Index","Upcoming reservations","showUpcoming",false),
         ("Reservations","/Reserve/Index","Partner bookings","showTPB",false),
-        ("Reservations","/Reserve/Holds","Holds & Tentative",null,true),
+        ("Reservations","/Reserve/Holds","Holds",null,true),
+        ("Reservations","/Reserve/Tentative","Tentative",null,true),
         ("Reservations","/Reserve/Blocks","Group blocks",null,true),
         ("Reservations","/Finalized/Index","Finalized reservations",null,false),
         ("Guests","/Reserve/Guests","Guest directory",null,true),
@@ -26,6 +27,9 @@
         ("Sales & partners","/Reserve/Agreements","Trade agreements",null,true),
         ("Food & beverage","/FoodData/Index","Foods",null,false),
         ("Food & beverage","/BeverageData/Index","Beverages",null,false),
+        ("Finance","/Finance","Cashier and accounts",null,true),
+        ("Finance","/Transactions","Transactions by type",null,true),
+        ("Reports","/Reports","Management overview",null,true),
         ("Reports","/Reserve/Day","Daily reconciliation",null,true),
         ("Accommodation","/Catalogue","Overview",null,true),
         ("Accommodation","/Accommodation/Types","Accommodation types",null,true),
@@ -42,7 +46,8 @@
         "/Reserve/Builder" or "/Reserve/Mixed" or "/Reserve/Create" or "/Reserve/Edit" or "/Reserve/Details" or "/Reserve/Amend" or "/Reserve/Delete" or "/Billing/Index"=>"/Reserve/Index",
         "/Accommodation/Edit" or "/Accommodation/Create"=>"/Accommodation/Units",
         _ when current.StartsWith("/ThirdParty/")=>"/ThirdParty/Index",
-        "/Reserve/Tentative"=>"/Reserve/Holds",
+        _ when current.StartsWith("/FoodData/")=>"/FoodData/Index",
+        _ when current.StartsWith("/BeverageData/")=>"/BeverageData/Index",
         _=>current
     };
 }
@@ -75,7 +80,7 @@ else
             var route=new Dictionary<string,string>();
             if(item.Filter!=null) route[item.Filter]="true";
             <a asp-page="@item.Page" asp-area="" asp-all-route-data="@route"
-               aria-current="@(selected?"page":null)" data-label="@item.Name">@item.Name</a>
+               aria-current="@(selected?"page":null)" data-label="@item.Name" data-page="@item.Page" data-filter="@item.Filter">@item.Name</a>
         }
     </details>
 }

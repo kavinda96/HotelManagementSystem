@@ -64,6 +64,14 @@ else
             }
         </header>
 
+        @if (TempData["SettlementNotice"] is string notice)
+        {
+            <p role="status" class="alert alert-info">@notice</p>
+        }
+        @if (await new FinancialDesk(Db).CanTakePayments())
+        {
+            <partial name="_Settlement" model="stay" />
+        }
         <nav class="fo-nav" aria-label="Reservation sections">
             <a href="#overview">Overview</a><a href="#folio">Folio</a><a href="#guest">Guest details</a>
             <a href="#notes">Notes</a><a href="#history">History</a><a href="#invoice">Invoice</a>
@@ -213,6 +221,10 @@ else
             </div>
             <aside>
                 <h2>Financial summary</h2>
+                @if(Db.RequiresPropertyScope && StaffPolicy.Allows(Db.Access,"/Finance"))
+                {
+                    <a class="fo-link" asp-page="/Finance" asp-route-stay="@stay.Id">Optional accounting · payments and balances →</a>
+                }
                 <small>Invoice @invoice · @currency</small>
                 @if (Model.BookingValue.HasValue) {
                     <div class="fo-value">Booking value <strong>@currency @Model.BookingValue.Value.ToString("N2")</strong></div>

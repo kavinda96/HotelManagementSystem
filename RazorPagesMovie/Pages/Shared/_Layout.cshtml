@@ -1,8 +1,16 @@
+@inject Microsoft.Extensions.Configuration.IConfiguration OrchidConfiguration
 @inject RazorPagesMovie.Data.RazorPagesMovieContext HoldContext
 @inject Microsoft.Extensions.Options.IOptions<Microsoft.AspNetCore.Builder.SessionOptions> StaffSession
 @inject IHotelInfoService HotelInfoService
 @{
     var signedIn = User.Identity?.IsAuthenticated == true;
+    var orchidPage = ViewContext.RouteData.Values["page"]?.ToString();
+    var orchid = signedIn && string.IsNullOrEmpty(ViewContext.RouteData.Values["area"]?.ToString())
+        && RazorPagesMovie.Data.OrchidRoutes.Enabled(OrchidConfiguration, HoldContext, orchidPage);
+    // Visual preference only. Account administration retains its independent policy and menu.
+    var accountTheme = signedIn && string.Equals(OrchidConfiguration["Orchid:Shell"], "true", StringComparison.OrdinalIgnoreCase)
+        && !string.Equals(OrchidConfiguration["Orchid:Classic:" + orchidPage], "true", StringComparison.OrdinalIgnoreCase)
+        && (orchidPage == "/UserManagement/Index" || (orchidPage == "/Account/Register" && ViewContext.RouteData.Values["area"]?.ToString() == "Identity"));
     var hotelName = signedIn ? await HotelInfoService.GetHotelNameAsync() : "KEEPER";
 }
 
@@ -11,6 +19,38 @@
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    @if (orchid)
+    {
+        <style media="screen">
+            html[data-orchid-boot] { background: #f6f5fa; color: #6736b0; }
+            html[data-orchid-boot="dark"] { background: #171424; color: #d2b2ff; }
+            html[data-orchid-boot] body { visibility: hidden; background: transparent !important; }
+            html[data-orchid-boot]::before {
+                content: "KEEPER";
+                position: fixed;
+                inset: 0;
+                display: grid;
+                place-items: center;
+                font: 700 1rem system-ui, sans-serif;
+                letter-spacing: .2em;
+                background: inherit;
+                z-index: 2147483647;
+            }
+        </style>
+        <script>
+            (() => {
+                const root = document.documentElement;
+                let saved = null;
+                try { saved = localStorage.getItem("keeper.shell.dark"); } catch {}
+                const dark = saved === null ? matchMedia("(prefers-color-scheme: dark)").matches : saved === "true";
+                const clear = () => { delete root.dataset.orchidBoot; };
+                // The module mounts synchronously before DOMContentLoaded. Fail open if blocked.
+                window.addEventListener("DOMContentLoaded", clear, { once: true });
+                setTimeout(clear, 4000);
+                root.dataset.orchidBoot = dark ? "dark" : "light";
+            })();
+        </script>
+    }
     <title>@ViewData["Title"] - KEEPER</title>
 
     <!-- Bootstrap CSS -->
@@ -25,6 +65,10 @@
     
     <link rel="icon" type="image/png" href="~/favicon.png">
     <link rel="stylesheet" href="~/css/layout.css" asp-append-version="true" />
+    @if (orchid)
+    {
+        <script type="module" src="~/orchid/navigation.js" asp-append-version="true"></script>
+    }
     <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>
     <link rel="stylesheet" href="https://code.jquery.com/ui/1.12.1/themes/base/jquery-ui.css">
     <script src="https://code.jquery.com/ui/1.12.1/jquery-ui.js"></script>
@@ -32,8 +76,21 @@
     <style>
         
     </style>
+    @if (orchid)
+    {
+        <link rel="stylesheet" href="~/orchid/navigation.css" asp-append-version="true" />
+    }
+    @if (accountTheme)
+    {
+        <link rel="stylesheet" href="~/css/account-theme.css" asp-append-version="true" />
+        <script src="~/js/account-theme.js" asp-append-version="true"></script>
+    }
 </head>
 <body>
+    @if (orchid)
+    {
+        <a class="orchid-skip" href="#keeper-main">Skip to content</a>
+    }
     <!-- Top Navigation -->
     <header>
         <nav class="navbar navbar-expand-md navbar-light bg-white border-bottom fixed-top" id="mainnavbar">
@@ -48,14 +105,14 @@
 
                 <a class="navbar-brand" asp-area="@(signedIn ? "" : "Identity")" asp-page="@(signedIn ? "/Homepage/Index" : "/Account/Login")">@hotelName</a>
 
+                @if (orchid)
+                {
+                    <div data-orchid-shell="1" data-route="@orchidPage"></div>
+                }
                 <!-- Authentication Links -->
                 <ul class="navbar-nav flex-row ms-auto">
                     @if (signedIn)
                     {
-                        @if(new RazorPagesMovie.Services.HoldDesk(HoldContext).Enabled){
-                            var left=await new RazorPagesMovie.Services.HoldDesk(HoldContext).Remaining();
-                            <li class="nav-item"><a class="nav-link text-primary" asp-area="" asp-page="/Reserve/Holds" id="myHolds" data-durations="@string.Join(",",left)">My holds <span>(@left.Length)</span></a></li>
-                        }
                         <li class="nav-item">
                             <span class="nav-link text-dark d-none d-md-block">
                                 Hello, @User.Identity?.Name!
@@ -88,17 +145,34 @@
             </div>
             <nav class="offcanvas-body sidebar-left" aria-label="Mobile navigation">
                 <partial name="_PropertyNavigation" />
+
             </nav>
         </div>
         <nav class="sidebar-left bg-light d-none d-md-block" aria-label="Main navigation">
+            @if (orchid) { <div data-orchid-rail></div> }
             <partial name="_PropertyNavigation" />
+
         </nav>
     }
 
 
     <div class="content @(signedIn?"keeper-workspace":"")">
-        <main role="main" class="pb-3">
+        <main id="keeper-main" tabindex="-1" role="main" class="pb-3">
+            @if (accountTheme)
+            {
+                <button hidden type="button" data-account-theme-toggle aria-pressed="false">Dark theme</button>
+            }
             @if(signedIn){<nav class="keeper-trail" aria-label="Breadcrumb" hidden></nav>}
+            @if (orchid)
+            {
+                <div data-reservation-tools></div>
+            }
+            @if (signedIn && (orchidPage is "/Reserve/Create" or "/Reserve/Builder") && new RazorPagesMovie.Services.HoldDesk(HoldContext).Enabled)
+            {
+                var left = await new RazorPagesMovie.Services.HoldDesk(HoldContext).Remaining();
+                <a asp-area="" asp-page="/Reserve/Holds" id="myHolds" hidden="@(left.Length == 0)"
+                   data-durations="@string.Join(",", left)">Resume holds <span>(@left.Length)</span></a>
+            }
             @RenderBody()
         </main>
     </div>

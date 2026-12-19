@@ -1,0 +1,137 @@
+@model RazorPagesMovie.Services.RoomPlan
+@inject RazorPagesMovie.Data.RazorPagesMovieContext Db
+@{
+    var overview = ViewContext.RouteData.Values["page"]?.ToString() == "/Homepage/Index";
+    string Iso(DateTime date) => date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+    var count = Model.DateRange.Count;
+    var groups = Model.Rooms.GroupBy(Model.Category).OrderBy(g => g.Key).ToList();
+    var bookings = Model.ReservationLookup.ToLookup(x => x.RoomId);
+    var destinations=new Dictionary<Guid,Guid>();
+    foreach(var card in await new RazorPagesMovie.Services.HoldDesk(Db).Cards(true)){
+        foreach(var token in System.Text.Json.JsonSerializer.Deserialize<Guid[]>(card.Entry.Tokens)!)
+            destinations[token]=card.Entry.Id;
+    }
+    var holds = Model.Holds.ToLookup(x => x.RoomId);
+    var blocks = Model.Blocks.ToLookup(x => x.RoomId);
+    bool Can(string route) => RazorPagesMovie.Data.StaffPolicy.Allows(Db.Access,route);
+    // Two tracks per day. The midpoint is a visual handover marker only.
+    int Boundary(DateTime date, bool overnight) =>
+        1 + Math.Clamp(2 * (date.Date - Model.StartDate).Days + (overnight ? 1 : 0), 0, 2 * count);
+    string Span(DateTime start, DateTime end, bool overnight = true) =>
+        $"{Boundary(start, overnight)} / {Boundary(end, overnight)}";
+}
+<link rel="stylesheet" href="~/css/keeper-grid.css" asp-append-version="true"/>
+<link rel="stylesheet" href="~/css/calender.css" asp-append-version="true"/>
+<section id="planner" data-zone="@Db.HotelTimeZoneId" data-today="@Iso(Model.Today)" style="--days:@count" data-plan-view="@(overview ? "overview" : "calendar")">
+<header>
+    <div><small>Workspace · @Db.HotelTimeZoneId</small><h1>@(overview ? "Room plan" : "Reservation calendar")</h1></div>
+    @if (overview)
+    {
+        <a class="orchid-open" asp-page="/Calender/CalenderView" asp-route-startDate="@Iso(Model.StartDate)" asp-route-endDate="@Iso(Model.EndDate)">Open calendar →</a>
+    }
+    <span data-plan-tools></span>
+    <button type="button" id="expand">Full screen</button>
+</header>
+<form method="get" id="dates">
+    <div class="cal-row">
+        <button type="button" data-step="-1" aria-label="Previous period">←</button>
+        <button type="button" data-step="0">Today</button>
+        <button type="button" data-step="1" aria-label="Next period">→</button>
+        <strong>@Model.StartDate.ToString("d MMM yyyy") – @Model.EndDate.ToString("d MMM yyyy")</strong>
+    </div>
+    <div class="cal-row">
+        <button type="button" data-span="7">7 days</button>
+        <button type="button" data-span="14">14 days</button>
+        <button type="button" data-span="month">Month</button>
+        <details><summary>Custom dates</summary><div class="cal-row">
+            <label>Start date<input type="date" name="startDate" value="@Iso(Model.StartDate)" required/></label>
+            <label>End date<input type="date" name="endDate" value="@Iso(Model.EndDate)" required/></label>
+            <button>Apply</button>
+        </div></details>
+    </div>
+</form>
+<div class="cal-row">
+    <input type="search" id="findRoom" aria-label="Room or guest" placeholder="Room or guest"/>
+    <select id="category" aria-label="Accommodation type"><option value="">All accommodation types</option>
+        @foreach(var group in groups){<option>@group.Key</option>}
+    </select>
+    <div class="cal-key"><span class="booked">Confirmed</span><span class="arriving orchid-only">Arriving today</span><span class="inside">In-house</span><span class="away">Checked out</span><span class="held">Held</span><span class="tentative">Tentative</span><span class="party">Group</span><span class="down">Maintenance</span></div>
+</div>
+<p>Bars run from arrival afternoon to checkout morning. Choose an empty night to check availability for one adult in USD. Adjust details before booking.</p>
+<div class="cal-scroll" tabindex="0" role="region" aria-label="Room reservations by date">
+<table>
+<thead><tr><th scope="col">Room</th>
+@foreach(var day in Model.DateRange){
+    <th scope="col" class="@(day==Model.Today?"now":"")"><small>@(day==Model.Today?"Today":day.ToString("ddd"))</small>@day.ToString("dd MMM")</th>
+}
+</tr></thead>
+@foreach(var group in groups){
+<tbody data-type="@group.Key">
+<tr><th colspan="@(count+1)" scope="rowgroup"><span>@group.Key</span></th></tr>
+@foreach(var room in group){
+    var stays = bookings[room.Id].Where(r=>r.CheckOutDate.Date>r.CheckInDate.Date && r.CheckOutDate.Date>=Model.StartDate).ToList();
+    var blocked = blocks[room.Id];
+    var held = holds[room.Id].Where(h=>h.End.Date>=Model.StartDate).ToList();
+    <tr data-unit="@room.RoomNo">
+    <td>@room.RoomNo</td>
+    <td class="reserved" colspan="@count">
+    <div class="lanes">
+    <div class="nights">
+    @for(var i=0;i<count;i++){
+        var day=Model.DateRange[i];
+        var busy=stays.Any(r=>r.CheckInDate.Date<=day && day<r.CheckOutDate.Date) ||
+            blocked.Any(b=>b.Start<=day && day<b.End) || held.Any(h=>h.Start<=day && day<h.End);
+        <div class="night @(stays.Any(r=>r.CheckOutDate.Date==day) || held.Any(h=>h.End.Date==day) ? "turnover" : "") @(day==Model.Today?"now":"")" style="grid-column:@(i+1);grid-row:1">
+        @if(!busy && day>=Model.Today && room.IsAvailable==1 && Can("/Reserve/Create")){
+            <a asp-page="/Reserve/Create" asp-route-fromAvailability="1" asp-route-room="@room.Id" asp-route-arrival="@Iso(day)" asp-route-departure="@Iso(day.AddDays(1))" asp-route-adults="1" asp-route-currency="USD" aria-label="Check room @room.RoomNo on @Iso(day)">+</a>
+        }
+        </div>
+    }
+    </div>
+    @foreach(var stay in stays){
+        var tone=stay.State switch {0=>"booked",1=>"inside",_=>"away"};
+        var status=stay.State switch {0=>"Confirmed",1=>"In-house",3=>"Finalized",_=>"Checked out"};
+        var product=Model.Products.GetValueOrDefault(stay.ReservationId);
+        var nights=(stay.CheckOutDate.Date-stay.CheckInDate.Date).Days;
+        var duration=nights==1 ? "1 night" : $"{nights} nights";
+        var label=$"{stay.Guest} · {duration} · {status} · {stay.CheckInDate:d MMM} – {stay.CheckOutDate:d MMM} · #{stay.ReservationId}";
+        <a class="stay @tone @(stay.State==0 && stay.CheckInDate.Date==Model.Today ? "arriving" : "")" style="grid-column:@Span(stay.CheckInDate,stay.CheckOutDate)" href="/Billing?id=@stay.ReservationId"
+           data-duration="@duration" data-state="@stay.State" data-guest="@stay.Guest" data-ref="@stay.ReservationId" data-status="@status" data-product="@product"
+           data-source="@(stay.IsThirdPartyBooking?"Partner":"Direct")" data-arrive="@stay.CheckInDate.ToString("d MMM yyyy")" data-leave="@stay.CheckOutDate.ToString("d MMM yyyy")"
+           data-room="@room.RoomNo@(stay.Provisional?" (provisional)":"")" title="@label" aria-label="@label">
+            <b>@stay.Guest</b><small>@duration · @(stay.Provisional?"Provisional · ":"")@(product ?? status)</small>
+        </a>
+    }
+    @foreach(var h in held){
+        var party=Model.Groups.GetValueOrDefault(h.Token);
+        @if(Model.Tentative.Contains(h.Token)){
+            <span class="stay tentative" style="grid-column:@Span(h.Start,h.End)" title="Expires @RazorPagesMovie.Services.HotelClock.Display(h.ExpiresUtc,Db.HotelTimeZoneId)">Tentative</span>
+        }else if(destinations.TryGetValue(h.Token,out var holdId)){
+            <a asp-page="/Reserve/Holds" asp-fragment="hold-@holdId" class="stay held" style="grid-column:@Span(h.Start,h.End)">Held<small>@Model.HeldProducts.GetValueOrDefault(h.Token)</small></a>
+        }else{
+        <span class="stay @(party==null?"held":"party")" style="grid-column:@Span(h.Start,h.End)">@(party==null?"Held":"Group")<small>@(party ?? Model.HeldProducts.GetValueOrDefault(h.Token))</small></span>
+        }
+    }
+    @foreach(var b in blocked){
+        <span class="stay down" style="grid-column:@Span(b.Start,b.End,false)">Blocked<small>Maintenance</small></span>
+    }
+    @if(room.IsAvailable!=1){<span class="stay away" style="grid-column:1/-1">Inactive</span>}
+    </div></td></tr>
+}
+</tbody>
+}
+</table></div>
+<p id="noRooms" hidden role="status">No rooms match your filters.</p>
+<div class="kg">
+<dialog aria-label="Reservation details">
+<div class="kg-bar"><strong>Reservation details</strong><button type="button" autofocus>Close ×</button></div>
+<div data-detail>
+<section class="kg-lead"><span class="kg-badge" data-key="status"></span> Reservation #<span data-key="ref"></span><h2 data-key="guest"></h2><span data-key="duration"></span></section>
+<section class="kg-stay"><div>Check-in<strong data-key="arrive"></strong></div><div>Checkout<strong data-key="leave"></strong></div></section>
+<h3>Rooms and beds</h3><div class="kg-rooms"></div>
+<h3>Source</h3><p data-key="source"></p>
+<div class="kg-actions">
+@if(Can("/Billing/Index")){<a class="btn btn-primary" id="openStay">Open billing</a>}
+</div></div></dialog></div>
+</section>
+<script src="~/js/calendar.js" asp-append-version="true" defer></script>

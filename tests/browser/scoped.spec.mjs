@@ -1,3 +1,4 @@
+import { checkOrchid, checkRoomPlan } from './orchid.mjs';
 import { authenticate } from './authenticator.mjs';
 import { expect, test } from '@playwright/test';
 import { fillReservation } from './booking.mjs';
@@ -26,6 +27,20 @@ async function signIn(page) {
   await authenticate(page);
 }
 
+async function desktopDestination(page, section, name) {
+  const desktop = page.getByRole('navigation', { name: 'Main navigation' });
+  if (process.env.Orchid__Shell === 'true') {
+    await desktop.getByRole('button', { name: 'All pages', exact: true }).click();
+    const drawer = page.getByRole('dialog', { name: 'All pages' });
+    return drawer.locator('section').filter({
+      has: page.getByRole('heading', { name: section, exact: true })
+    }).getByRole('link', { name, exact: true });
+  }
+  const group = desktop.locator(`details[data-section="${section}"]`);
+  if (await group.getAttribute('open') === null) await group.locator('summary').click();
+  return group.getByRole('link', { name, exact: true });
+}
+
 test('hotel clock, branding and admin links follow the active property', async ({ browser }) => {
   const page = await browser.newPage({ timezoneId: 'America/Los_Angeles' });
   // Tuesday in Colombo, still Monday afternoon on the browser clock.
@@ -37,19 +52,30 @@ test('hotel clock, branding and admin links follow the active property', async (
   await expect(page.locator('#greetingMessage')).toHaveText('Good Morning');
 
   const desktop = page.getByRole('navigation', { name: 'Main navigation' });
-  await expect(desktop.getByRole('link', { name: 'Rooms', exact: true })).toHaveCount(0);
-  await desktop.locator('[data-section="Accommodation"] summary').click();
-  await desktop.getByRole('link', {name:'Overview'}).click();
+  const rooms = desktop.getByRole('link', { name: 'Rooms', exact: true });
+  if (process.env.Orchid__Shell === 'true') {
+    const granted = desktop.locator('.keeper-menu a[data-page="/Reserve/Care"]');
+    await expect(granted).toHaveCount(1);
+    await expect(rooms).toHaveCount(1);
+    await expect(rooms).toHaveAttribute('href', await granted.evaluate(a => a.href));
+  } else {
+    await expect(rooms).toHaveCount(0);
+  }
+  await (await desktopDestination(page, 'Accommodation', 'Overview')).click();
   await expect(page.locator('body')).toContainText('VISIBLE-101');
   await expect(page.locator('body')).not.toContainText('HIDDEN-202');
-  await desktop.locator('[data-section="Food & beverage"] summary').click();
-  await desktop.getByRole('link', { name: 'Beverages' }).click();
+  await (await desktopDestination(page, 'Food & beverage', 'Beverages')).click();
   await expect(page.getByRole('heading', { name: 'Beverages' })).toBeVisible();
-  await desktop.locator('[data-section="Settings"] summary').click();
-  await expect(desktop.getByRole('link', { name: 'Property settings' })).toBeVisible();
+  await expect(await desktopDestination(page, 'Settings', 'Property settings')).toBeVisible();
+  if (process.env.Orchid__Shell === 'true') await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole('button', { name: 'Toggle navigation' }).click();
-  const mobile = page.getByRole('navigation', { name: 'Mobile navigation' });
+  const orchid = process.env.Orchid__Shell === 'true';
+  await page.getByRole('button', {
+    name: orchid ? 'Find a page' : 'Toggle navigation', exact: true
+  }).click();
+  const mobile = orchid
+    ? page.getByRole('dialog', { name: 'All pages' })
+    : page.getByRole('navigation', { name: 'Mobile navigation' });
   await expect(mobile.getByRole('link', { name: 'Beverages' })).toBeVisible();
   await expect(mobile.getByRole('link', {name:'Rooms', exact:true})).toHaveCount(0);
   await mobile.getByRole('link', { name: 'Property settings' }).click();
@@ -66,8 +92,11 @@ test('hotel clock, branding and admin links follow the active property', async (
 
 test('scoped booking reaches billing and the operational pages load', async ({ page }) => {
   await login(page);
+  if (process.env.Orchid__Shell === 'true') await checkRoomPlan(page);
   for (const route of ['/Availability', '/Calender/CalenderView', '/Finalized', '/ThirdParty', '/FoodData']) {
     expect((await page.goto(route)).status(), route).toBe(200);
+    if (route === '/Calender/CalenderView' && process.env.Orchid__CalendarNavigation === 'true')
+      await checkOrchid(page);
     await expect(page.locator('body')).not.toContainText('HIDDEN-202');
   }
   const hotelDate = days => new Date(Date.now() + (330 + days * 1440) * 60000).toISOString().slice(0, 10);
@@ -104,6 +133,7 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await row.getByRole('link', { name: 'Billing' }).click();
   await expect(page.locator('main')).toContainText('Scoped Guest');
   await expect(page.locator('main')).toContainText('VISIBLE-101');
+  await expect(page.getByRole('region',{name:'Payments',exact:true})).toHaveCount(0);
   const billingUrl = page.url();
   await page.clock.install();
   await page.goto('/Reserve');
@@ -582,7 +612,16 @@ test('compare four adults, customise, hold and confirm two rooms',async({page})=
   await group.getByRole('link',{name:'Move',exact:true}).click();
   await expect(page.locator('main')).toContainText('Room 007 · Confirmed and locked');
   page.once('dialog',dialog=>dialog.accept());
-  await page.getByRole('button',{name:'Confirm assignment · 008'}).click();
+  const [assignment] = await Promise.all([
+    page.waitForResponse(response => {
+      const request = response.request();
+      return request.isNavigationRequest() && request.method() === 'POST' &&
+        request.frame() === page.mainFrame();
+    }, { timeout: 30_000 }),
+    page.getByRole('button', { name: 'Confirm assignment · 008' }).click({ noWaitAfter: true })
+  ]);
+  expect(assignment.status(), 'Room assignment should redirect to reservations').toBe(302);
+  await expect(page.locator('#reservationGrid')).toBeVisible({ timeout: 30_000 });
   await expect(group).toContainText('008');
   await expect(group.locator('.kg-numbers abbr')).toHaveCount(0);
 });
@@ -677,8 +716,7 @@ test('recheck a suggested linked group and exclude sold components',async({page}
 test('manager reviews scheduled room nights by property date', async({page})=>{
   await login(page);
   await page.goto('/Reserve');
-  await page.locator('nav[aria-label="Main navigation"] [data-section="Reports"] summary').click();
-  await page.getByRole('link',{name:'Daily reconciliation'}).click();
+  await (await desktopDestination(page, 'Reports', 'Daily reconciliation')).click();
   await page.locator('#BusinessDate').fill(new Date(Date.now()+24*86400000).toISOString().slice(0,10));
   await page.getByRole('button',{name:'Review day'}).click();
   await expect(page.locator('main')).toContainText('Assigned room nights');
@@ -705,8 +743,7 @@ test('cancel one Standard room while preserving the remaining price',async({page
 test('property guest directory confirms potential duplicates before saving',async({page})=>{
   await login(page);
   await page.goto('/Reserve');
-  await page.locator('nav[aria-label="Main navigation"] [data-section="Guests"] summary').click();
-  await page.getByRole('link',{name:'Guest directory'}).click();
+  await (await desktopDestination(page, 'Guests', 'Guest directory')).click();
   await page.locator('[name="fullName"]').fill('Visitor Example');
   await page.getByRole('button',{name:'Save profile'}).click();
   await expect(page.getByRole('heading',{name:'Register Visitor Example'})).toBeVisible();
@@ -833,3 +870,139 @@ test('manager merges matching profiles and resets optional contact consent',asyn
   await expect(page.getByRole('link',{name:'Synthetic Visitor',exact:true})).toBeVisible();
   await expect(page.getByRole('link',{name:'Synthetic Visitor Two'})).toHaveCount(0);
 });
+
+test('finance reconciles a drawer and rejects changed replay and property mismatch', async ({page}) => {
+  await login(page);
+  await page.goto('/Finance');
+  await page.goto('/Reports');
+  await expect(page.getByRole('heading',{name:'Management overview'})).toBeVisible();
+  await expect(page.locator('.rp-bars > div')).toHaveCount(7);
+  await page.goto('/Finance');
+  const form = page.locator('form:has(#Entry_Kind)');
+  async function submit(kind, amount='0') {
+    await page.locator('#Entry_Kind').selectOption(kind);
+    await page.locator('#Entry_Currency').selectOption('LKR');
+    if (kind !== 'Open') await page.locator('#Entry_Amount').fill(amount);
+    await page.locator('#Entry_Memo').fill('Synthetic '+kind);
+    const payload = await form.evaluate(el => Object.fromEntries(new FormData(el)));
+    page.once('dialog', d => d.accept());
+    await form.getByRole('button',{name:'Record transaction'}).click();
+    await expect(page.getByRole('status').filter({hasText:kind+' recorded'})).toBeVisible();
+    return payload;
+  }
+  await submit('Open');
+  async function changeMode(kind) {
+    const control = page.locator('details').filter({has:page.locator('input[name="Entry.Kind"][value="'+kind+'"]')});
+    await control.locator('summary').click();
+    await control.locator('input[name="Entry.Memo"]').fill('Synthetic reconciliation');
+    const request = await control.locator('form').evaluate(el => Object.fromEntries(new FormData(el)));
+    page.once('dialog', d => d.accept());
+    await control.getByRole('button',{name:kind+' accounting'}).click();
+    await expect(page.getByRole('status').filter({hasText:kind+' recorded'})).toBeVisible();
+    return request;
+  }
+  const pause = await changeMode('Pause');
+  await expect(page.getByText(/Accounting paused/)).toBeVisible();
+  await expect(form).toHaveCount(0);
+  const replay = await page.request.post('/Finance',{form:pause});
+  expect(await replay.text()).toContain('Already recorded');
+  const version = await page.locator('input[name="Entry.Version"]').inputValue();
+  const forged = await page.request.post('/Finance',{form:{...pause,
+    'Entry.Version':version,'Entry.RequestId':'11111111-1111-4111-8111-111111111111','Entry.Kind':'Float'}});
+  expect(await forged.text()).toContain('Accounting is paused');
+  await changeMode('Resume');
+  await page.getByText('Opening trial balance · rehearsal only',{exact:true}).click();
+  await page.locator('#Entry_OpeningLines').fill('-,Safe,100\n-,Opening equity,-100');
+  await submit('CarryForward','100');
+  await expect(page.locator('#Entry_OpeningLines')).toHaveCount(0);
+  await submit('Float','100');
+  const expense = await submit('Expense','20');
+  for (const [override, message] of [
+    [{}, 'Already recorded'],
+    [{'Entry.Amount':'21'}, 'Request reused with different details'],
+    [{'Entry.HotelId':'00000000-0000-0000-0000-000000000001'}, 'Property changed']
+  ]) {
+    const response=await page.request.post('/Finance',{form:{...expense,...override}});
+    expect(await response.text()).toContain(message);
+  }
+  await submit('Count','80');
+  await submit('Reconcile','80');
+  const balance=page.getByRole('row').filter({hasText:'LKR · Cash'});
+  await expect(balance.getByRole('cell').last()).toHaveText(/80[.,]00/);
+  const check=page.locator('details').filter({has:page.locator('summary').filter({hasText:'· Reconcile ·'})});
+  await check.locator('summary').click();
+  await expect(check).toContainText(/Safe\s*· Expected 80[.,]00\s*· Observed 80[.,]00\s*· Difference 0[.,]00/);
+  await expect(page.locator('summary').filter({hasText:'· Expense ·'})).toHaveCount(1);
+  await expect(page.locator('summary').filter({hasText:'· Count ·'})).toHaveCount(1);
+  await page.goto('/Reserve/Create');
+  await expect(page.getByLabel('Amount received',{exact:true})).toHaveValue('');
+  await page.goto('/Transactions');
+  await page.locator('.rp-grid a').filter({hasText:'Expenses'}).click();
+  await expect(page.locator('.rp tbody tr')).toHaveCount(1);
+  await expect(page.locator('.rp tbody')).toContainText(/LKR -20[.,]00/);
+  await page.goto('/Reserve/Create');
+  await expect(page.locator('select[name=Method]')).toHaveValue('Cash');
+});
+
+// Only collect synthetic staff screens on the disposable scoped LocalDB host.
+if (process.env.KEEPER_VISUAL_REVIEW === '1') {
+  test('capture granted Orchid pages in both themes', async ({ page }, info) => {
+    test.setTimeout(15 * 60_000);
+    const origin = new URL(process.env.HOTEL_BROWSER_URL);
+    expect(origin.hostname).toBe('127.0.0.1');
+    expect(process.env.Orchid__Shell).toBe('true');
+    expect(process.env.ConnectionStrings__RazorPagesMovieContext?.includes('Database=HotelPhase05Tenancy_')).toBe(true);
+    await login(page);
+    const links = page.locator('body > nav.sidebar-left .keeper-menu a[href]');
+    const destinations = [...new Set(await links.evaluateAll(items => items.map(a => a.href)))];
+    expect(destinations.length).toBeGreaterThan(0);
+    for (const [index, href] of destinations.entries()) {
+      const url = new URL(href);
+      expect(url.origin).toBe(origin.origin);
+      await test.step(url.pathname + ' #' + index, async () => {
+        for (const width of [1440, 820, 390]) {
+          await page.setViewportSize({ width, height: 900 });
+          const response = await page.goto(href);
+          expect(response?.status()).toBe(200);
+          const theme = page.getByRole('button', { name: 'Dark navigation theme', exact: true });
+          await expect(theme).toBeVisible();
+          for (const mode of ['light', 'dark']) {
+            if (await theme.getAttribute('aria-pressed') !== String(mode === 'dark')) await theme.click();
+            await expect(page.locator('body')).toHaveAttribute('data-orchid', mode);
+            await page.evaluate(() => document.fonts.ready.then(() => window.scrollTo(0, 0)));
+            const name = index + '-' + url.pathname.replace(/[^a-z0-9]+/gi, '-') + '-' + width + '-' + mode;
+            await page.screenshot({ path: info.outputPath(name + '.png'), fullPage: true, animations: 'disabled' });
+            expect.soft(await page.evaluate(() => document.documentElement.scrollWidth), name).toBeLessThanOrEqual(width);
+            // Report only structural identifiers, never field values or guest text.
+            const issues = await page.locator('main').evaluate(main => {
+              const failures = [];
+              for (const row of main.querySelectorAll('.rs-views,.ac-tabs,.op-tabs,.fo-nav')) {
+                const current = row.querySelector('a[aria-current="page"]');
+                if (!current?.offsetWidth || current.offsetWidth > row.clientWidth) continue;
+                const item = current.getBoundingClientRect();
+                const box = row.getBoundingClientRect();
+                if (item.left < box.left - 1 || item.right > box.right + 1)
+                  failures.push(row.classList[0] + ' selected link clipped');
+              }
+              if (document.body.dataset.orchid === 'dark') {
+                const panels = ['.op-panel', '.op-card', '.av-panel', '.care-unit', '.kg-scroll',
+                  '.table-responsive', '.ac-empty', '#availableRooms fieldset', '#lines fieldset'];
+                for (const selector of panels) {
+                  const white = [...main.querySelectorAll(selector)].some(panel => {
+                    if (panel.offsetWidth < 100 || panel.offsetHeight < 40) return false;
+                    const style = getComputedStyle(panel);
+                    if (style.visibility !== 'visible' || !style.backgroundColor.startsWith('rgb(')) return false;
+                    return style.backgroundColor.match(/\d+/g).every(channel => Number(channel) >= 230);
+                  });
+                  if (white) failures.push(selector + ' light panel in dark theme');
+                }
+              }
+              return failures;
+            });
+            expect.soft(issues, name).toEqual([]);
+          }
+        }
+      });
+    }
+  });
+}

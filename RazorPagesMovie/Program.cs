@@ -21,6 +21,15 @@ if (useScopedReservations)
         throw new InvalidOperationException("Scoped reservations require an approved Development LocalDB target with setup disabled.");
 }
 
+// Blue Sky requires its own explicit opt-in and the scoped LocalDB guard above.
+if (builder.Configuration.GetValue<bool>("Finance:BlueSkyLocal") && !blueSky)
+    throw new InvalidOperationException("Blue Sky accounting requires HotelBlueSkyDev.");
+// Generic opening remains restricted to the disposable rehearsal.
+if (builder.Configuration.GetValue<bool>("Finance:AllowOpening") &&
+    (!builder.Environment.IsDevelopment() || !useScopedReservations || blueSky ||
+     !connection.InitialCatalog.StartsWith("HotelPhase05Tenancy_", StringComparison.Ordinal)))
+    throw new InvalidOperationException("Finance opening is restricted to the isolated LocalDB rehearsal.");
+
 // Add services to the container.
 builder.Services.AddRazorPages(options =>
 {

@@ -79,6 +79,11 @@ public sealed class PropertyReservationScopeTests
                     "20261215090000_ReservationFoundation", MigrationsSqlGenerationOptions.NoTransactions);
                 foreach (var batch in System.Text.RegularExpressions.Regex.Split(foundation, @"(?m)^GO\s*$"))
                     if (batch.Contains("CREATE TABLE dbo.CommercialBookings")) await database.Database.ExecuteSqlRawAsync(batch);
+                var finance = migrator.GenerateScript("20261217090000_ShortHolds",
+                    "20261218090000_FinancialJournal", MigrationsSqlGenerationOptions.NoTransactions);
+                foreach (var batch in System.Text.RegularExpressions.Regex.Split(finance, @"(?m)^GO\s*$"))
+                    if (batch.Contains("CREATE TABLE dbo.FinancialJournal") || batch.Contains("CREATE TRIGGER dbo.FinanceImmutable"))
+                        await database.Database.ExecuteSqlRawAsync(batch);
             }
             else
                 await database.Database.MigrateAsync();
@@ -1082,6 +1087,267 @@ public sealed class PropertyReservationScopeTests
                 Assert.Equal("101", (await database.Room.AsNoTracking().SingleAsync(r => r.Id == otherRoom.Id)).RoomNo);
                 Assert.Equal(2, await database.ExchangeRate.CountAsync());
                 Assert.Equal(2, await database.ExchangeRate.CountAsync(r => EF.Property<Guid?>(r, "HotelId") == first.Id));
+            }
+
+            if(!legacySchema)
+            {
+                var recoveryHotel=new Hotel { TenantId=tenant.Id,Code="audit",Name="Audit",TimeZoneId="UTC" };
+                var auditor=new ApplicationUser {TwoFactorEnabled=true,UserName="audit-manager",SecondaryUserId=902};
+                database.AddRange(recoveryHotel,auditor);
+                await database.SaveChangesAsync();
+                var operatorId=auditor.Id;
+                database.Add(new HotelMembership {UserId=operatorId,TenantId=tenant.Id,HotelId=recoveryHotel.Id,IsActive=true});
+                database.UserClaims.Add(new IdentityUserClaim<string>{UserId=operatorId,ClaimType="hotel:manage",ClaimValue=recoveryHotel.Id.ToString("D")});
+                var recoveryStay=Guest("Recovery fixture",DateTime.UtcNow.Date.AddDays(3));
+                recoveryStay.validity=1;
+                recoveryStay.status=ReservationLifecycle.Booked;
+                Stamp(recoveryStay,recoveryHotel);
+                var auditRoom=new Room { RoomNo="A01",RoomType="Test",PriceUSD=50,BedsCount=1,IsAvailable=1 };
+                Stamp(auditRoom,recoveryHotel);
+                var occupied=Guest("Audit night",DateTime.UtcNow.Date.AddDays(-1));
+                occupied.status=ReservationLifecycle.CheckedIn;
+                occupied.validity=1;
+                Stamp(occupied,recoveryHotel);
+                await database.SaveChangesAsync();
+                Stamp(new RoomReservationcs {RoomId=auditRoom.Id,ResevationId=occupied.Id,Status=1,
+                    CheckInDate=occupied.CheckInDate,CheckOutDate=occupied.ExpectedCheckOutDate,roomPrice=50},recoveryHotel);
+                await database.SaveChangesAsync();
+                MoneyRequest Command(string action,long version,decimal value) => new()
+                {
+                    RequestId=Guid.NewGuid(),TenantId=tenant.Id,HotelId=recoveryHotel.Id,Kind=action,
+                    Currency="USD",Amount=value,Version=version,Memo="Synthetic recovery exercise"
+                };
+                async Task<string> Send(MoneyRequest command)
+                {
+                    string result="";
+                    await RequestAsync(operatorId,"/Finance",async (db,_,_)=>
+                        { result=await new FinancialDesk(db).Execute(command); });
+                    return result;
+                }
+                async Task<List<JournalRow>> Journal()
+                {
+                    List<JournalRow> result=[];
+                    await RequestAsync(operatorId,"/Finance",async (db,_,_)=>
+                    {
+                        var desk=new FinancialDesk(db);
+                        await desk.Read();
+                        result=desk.Rows;
+                    });
+                    return result;
+                }
+                await database.Database.ExecuteSqlInterpolatedAsync($"""
+                    INSERT dbo.FinancialJournal(TenantId,HotelId,RequestId,Fingerprint,BusinessDate,Actor,Kind,Currency,Rate,Memo,Entries)
+                    VALUES({tenant.Id},{recoveryHotel.Id},NEWID(),REPLICATE('0',64),DATEADD(day,-1,CONVERT(date,SYSUTCDATETIME())),
+                        {operatorId},'Open','USD',1,'Synthetic prior day','[]')
+                    """);
+                var opening=Command("CarryForward",(await Journal()).Last().Id,100);
+                opening.OpeningLines="-,Safe,100\n-,Opening equity,-100";
+                await Send(opening);
+                Assert.StartsWith("Already recorded",await Send(opening));
+                Assert.Equal(100m,JournalRules.Net(await Journal(),"Safe"));
+                await Send(Command("Float",(await Journal()).Last().Id,100));
+                var spend=Command("Expense",(await Journal()).Last().Id,70);
+                async Task Interrupt(MoneyRequest attempt)
+                {
+                    // Abort after INSERT in the disposable fixture. Retrying must not debit twice.
+                    await database.Database.ExecuteSqlRawAsync("""
+                        CREATE TRIGGER dbo.FailSyntheticPosting ON dbo.FinancialJournal AFTER INSERT AS
+                        BEGIN
+                            IF EXISTS(SELECT 1 FROM inserted WHERE Kind IN ('Expense','RefundDeposit','Close'))
+                            BEGIN
+                                THROW 51042, 'Injected posting failure', 1;
+                            END
+                        END
+                        """);
+                    try
+                    {
+                        var error=await Assert.ThrowsAsync<SqlException>(()=>Send(attempt));
+                        Assert.Contains("Injected posting failure",error.Message);
+                        Assert.Equal(attempt.Version,(await Journal()).Last().Id);
+                    }
+                    finally { await database.Database.ExecuteSqlRawAsync("DROP TRIGGER dbo.FailSyntheticPosting"); }
+                }
+                await Interrupt(spend);
+                var replies=await Task.WhenAll(Send(spend),Send(spend));
+                Assert.Single(replies,x=>x.StartsWith("Already recorded"));
+                var ledger=await Journal();
+                Assert.Single(ledger,x=>x.Kind=="Expense");
+                Assert.Equal(30m,JournalRules.Net(ledger,"Cash"));
+                await Assert.ThrowsAsync<FinanceError>(()=>Send(Command("Expense",spend.Version,10)));
+                await Assert.ThrowsAsync<FinanceError>(()=>Send(Command("Expense",ledger.Last().Id,31)));
+                var advance=Command("Deposit",ledger.Last().Id,15);
+                advance.StayId=recoveryStay.Id;
+                await Send(advance);
+                var refund=Command("RefundDeposit",(await Journal()).Last().Id,15);
+                refund.StayId=recoveryStay.Id;
+                refund.Original=(await Journal()).Last().Id;
+                await Interrupt(refund);
+                await Send(refund);
+                Assert.StartsWith("Already recorded",await Send(refund));
+                Assert.Equal(0m,JournalRules.Net(await Journal(),"Deposit"));
+                await Send(Command("Count",(await Journal()).Last().Id,30));
+                await Send(Command("Reconcile",(await Journal()).Last().Id,29));
+                await Assert.ThrowsAsync<FinanceError>(async ()=>await Send(Command("Close",(await Journal()).Last().Id,0)));
+                Assert.DoesNotContain(await Journal(),x=>x.Kind=="Night");
+                await Send(Command("Reconcile",(await Journal()).Last().Id,30));
+                var close=Command("Close",(await Journal()).Last().Id,0);
+                close.RoomsAvailable=close.RoomsOccupied=close.RoomsSold=0;
+                close.BedsAvailable=close.BedsOccupied=close.BedsSold=0;
+                await Interrupt(close);
+                Assert.DoesNotContain(await Journal(),x=>x.Kind=="Night");
+                await Send(close);
+                Assert.StartsWith("Already recorded",await Send(close));
+                var closed=Assert.Single((await Journal()),x=>x.Kind=="Close");
+                var metrics=System.Text.Json.JsonSerializer.Deserialize<CloseSummary>(closed.Statistics!)!;
+                Assert.Equal(50m,metrics.Rooms.Revenue);
+                Assert.Equal(1,metrics.Rooms.Sold);
+                Assert.Single((await Journal()),x=>x.Kind=="Night");
+                Assert.Single((await Journal()),x=>x.Kind=="RefundDeposit");
+                Assert.Equal(0m,JournalRules.Net(await Journal(),"Variance"));
+                var checkout=Guest("Concurrent invoice",DateTime.UtcNow.Date);
+                checkout.RealCheckOutDate=DateTime.UtcNow.Date;
+                checkout.SelectedCurrency="LKR";
+                checkout.status=ReservationLifecycle.CheckedOut;
+                checkout.validity=1;
+                Stamp(checkout,recoveryHotel);
+                await database.SaveChangesAsync();
+                Stamp(new Bill { InvoiceNo=checkout.Id,Category="1",ItemPrice=10,ItemQty=1,tranStatus=1 },recoveryHotel);
+                Stamp(new Bill { InvoiceNo=checkout.Id,Category="2",ItemPrice=5,ItemQty=1,tranStatus=1 },recoveryHotel);
+                Stamp(new Bill { InvoiceNo=checkout.Id,Category="1",ItemPrice=99,ItemQty=1,tranStatus=0 },recoveryHotel);
+                await database.SaveChangesAsync();
+                async Task<string?> FinalizeOnce()
+                {
+                    string? result=null;
+                    await RequestAsync(operatorId,"/Billing/Index",async (db,_,_)=>
+                    {
+                        result=await new ReservationLifecycle(db).ApplyAsync(checkout.Id,ReservationAction.Finalize);
+                    });
+                    return result;
+                }
+                Assert.NotNull(await FinalizeOnce());
+                Assert.DoesNotContain(await Journal(),x=>x.Kind=="Invoice" && x.StayId==checkout.Id);
+                Assert.Equal(ReservationLifecycle.CheckedOut,await database.Reservations.AsNoTracking()
+                    .Where(x=>x.Id==checkout.Id).Select(x=>x.status).SingleAsync());
+                var fxRate=Command("Rate",(await Journal()).Last().Id,0);
+                fxRate.Currency="LKR";
+                fxRate.Rate=0.00325m;
+                await Send(fxRate);
+                var foreignShift=Command("Float",(await Journal()).Last().Id,0);
+                foreignShift.Currency="LKR";
+                await Send(foreignShift);
+                var deposit=Command("Deposit",(await Journal()).Last().Id,4);
+                deposit.Currency="LKR";
+                deposit.Tender="Card";
+                deposit.StayId=checkout.Id;
+                await Send(deposit);
+                Assert.StartsWith("Already recorded",await Send(deposit));
+                var outcomes=await Task.WhenAll(FinalizeOnce(),FinalizeOnce());
+                Assert.Single(outcomes,x=>x==null);
+                Assert.Single((await Journal()),x=>x.Kind=="Invoice" && x.StayId==checkout.Id);
+                async Task<MoneyRequest> Foreign(string kind,decimal amount)
+                {
+                    var action=Command(kind,(await Journal()).Last().Id,amount);
+                    action.Currency="LKR";
+                    if(kind is "Pay" or "Refund") action.StayId=checkout.Id;
+                    action.Tender="Card";
+                    return action;
+                }
+                var settled=(await Journal()).Where(x=>x.StayId==checkout.Id).ToList();
+                Assert.Single(settled,x=>x.Kind=="Apply");
+                Assert.Equal(0m,JournalRules.Net(settled,"Deposit"));
+                Assert.Equal(11m,JournalRules.Net(settled,"Guest"));
+                await Send(await Foreign("Pay",11));
+                var partial=await Foreign("Refund",5);
+                partial.Original=(await Journal()).Single(x=>x.Kind=="Pay").Id;
+                await Send(partial);
+                Assert.StartsWith("Already recorded",await Send(partial));
+                var afterRefund=(await Journal()).Where(x=>x.StayId==checkout.Id).ToList();
+                Assert.Equal(5m,JournalRules.Net(afterRefund,"Guest"));
+                Assert.Equal(10m,JournalRules.Net(afterRefund,"Card"));
+                await Send(await Foreign("Count",0));
+                await RequestAsync(operatorId,"/Finance",async (db,_,_)=>
+                {
+                    var report=new FinancialDesk(db);
+                    await report.Read();
+                    var movements=await report.Balances(report.Day);
+                    var card=Assert.Single(movements,x=>x.Currency=="LKR" && x.Method=="Card");
+                    Assert.Equal(0m,card.Opening);
+                    Assert.Equal(10m,card.Change);
+                });
+
+                await RequestAsync(operatorId,"/Reports",async (db,http,_)=>
+                {
+                    var hms=new RazorPagesMovie.Pages.ReportsModel(db){PageContext=new PageContext{HttpContext=http}};
+                    Assert.IsType<PageResult>(await hms.OnGetAsync(null,null,default));
+                    var total=Assert.Single(hms.Totals);
+                    Assert.Equal(15m,total.Total);
+                    Assert.Equal(10m,total.Food);
+                    Assert.Equal(5m,total.Drinks);
+                    Assert.Equal(0m,total.Room);
+                });
+                await RequestAsync(operatorId,"/Transactions",async (db,http,_)=>
+                {
+                    var view=new RazorPagesMovie.Pages.TransactionsModel(db){PageContext=new PageContext{HttpContext=http}};
+                    Assert.IsType<PageResult>(await view.OnGetAsync(null,null,"Beverages"));
+                    Assert.Equal(5m,Assert.Single(view.Lines).Value);
+                    Assert.Equal(10m,Assert.Single(view.Totals,t=>t.Category=="Food").Value);
+                    Assert.Equal(-5m,Assert.Single(view.Totals,t=>t.Category=="Refunds").Value);
+                });
+
+                // An independent hotel can pause while the first ledger stays active.
+                var managerId=await database.Users.Where(u=>u.UserName=="hold-manager").Select(u=>u.Id).SingleAsync();
+                var standalone=Guest("Standalone billing",DateTime.UtcNow.Date);
+                standalone.SelectedCurrency="LKR";
+                standalone.status=ReservationLifecycle.CheckedOut;
+                standalone.validity=1;
+                Stamp(standalone,first);
+                await database.SaveChangesAsync();
+                Stamp(new Bill {InvoiceNo=standalone.Id,ItemPrice=25,ItemQty=1,tranStatus=1},first);
+                await database.SaveChangesAsync();
+                await RequestAsync(managerId,"/Finance",async (db,_,_)=>
+                {
+                    var book=new FinancialDesk(db);
+                    await book.Read();
+                    Assert.Empty(book.Rows);
+                    var start=Command("Open",0,0);
+                    start.HotelId=first.Id;
+                    await Assert.ThrowsAsync<FinanceError>(()=>book.Execute(start));
+                    await book.Execute(start,allowOpening:true);
+                    await book.Read();
+                    var pause=Command("Pause",book.Version,0);
+                    await Assert.ThrowsAsync<FinanceError>(()=>book.Execute(pause));
+                    pause.HotelId=first.Id;
+                    await book.Execute(pause);
+                    Assert.StartsWith("Already recorded",await book.Execute(pause));
+                });
+                await RequestAsync(managerId,"/Transactions",async (db,http,_)=>
+                {
+                    var view=new RazorPagesMovie.Pages.TransactionsModel(db){PageContext=new PageContext{HttpContext=http}};
+                    await view.OnGetAsync(null,null,null);
+                    Assert.Empty(view.Lines);
+                });
+                await RequestAsync(managerId,"/Billing/Index",async (db,_,_)=>
+                {
+                    Assert.Null(await new ReservationLifecycle(db).ApplyAsync(standalone.Id,ReservationAction.Finalize));
+                    var saved=await db.Reservations.AsNoTracking().SingleAsync(r=>r.Id==standalone.Id);
+                    Assert.Equal(ReservationLifecycle.Finalized,saved.status);
+                    Assert.Equal(25m,saved.TotalFinalAmount);
+                });
+                await RequestAsync(managerId,"/Finance",async (db,_,_)=>
+                {
+                    var book=new FinancialDesk(db);
+                    await book.Read();
+                    Assert.True(book.IsPaused);
+                    Assert.Empty(await book.Balances(book.Day));
+                    var resume=Command("Resume",book.Version,0);
+                    resume.HotelId=first.Id;
+                    await Assert.ThrowsAsync<FinanceError>(()=>book.Execute(resume));
+                    await book.Execute(resume,allowOpening:true);
+                    await book.Read();
+                    Assert.False(book.IsPaused);
+                    Assert.DoesNotContain(book.Rows,x=>x.Kind=="Invoice");
+                });
+                Assert.DoesNotContain(await Journal(),x=>x.Kind is "Pause" or "Resume");
             }
 
             database.Add(new HotelMembership

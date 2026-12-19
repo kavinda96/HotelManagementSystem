@@ -21,6 +21,22 @@ public sealed class PropertyOwnershipRehearsalTests
     }
 
     [Fact]
+    public void JournalMigrationQuotesReservedColumnAndPreservesPostedEntries()
+    {
+        var options = new DbContextOptionsBuilder<RazorPagesMovieContext>()
+            .UseSqlServer(@"Server=(localdb)\MSSQLLocalDB;Database=FinanceScriptOnly;Integrated Security=True").Options;
+        using var db = new RazorPagesMovieContext(options);
+        var migrator = db.GetService<IMigrator>();
+        const string from = "20261217090000_ShortHolds";
+        const string to = "20261218090000_FinancialJournal";
+        var script = migrator.GenerateScript(from, to);
+        Assert.Contains("[Statistics] nvarchar(max)", script);
+        Assert.Contains("CHECK([Statistics] IS NULL OR ISJSON([Statistics])=1)", script);
+        Assert.Contains("CREATE TRIGGER dbo.FinanceImmutable", script);
+        Assert.Contains("IF EXISTS(SELECT 1 FROM dbo.FinancialJournal) THROW", migrator.GenerateScript(to, from));
+    }
+
+    [Fact]
     public void PropertyLinkScriptValidatesExistingRowsAfterOwnership()
     {
         var options = new DbContextOptionsBuilder<RazorPagesMovieContext>()
@@ -328,18 +344,20 @@ public sealed class PropertyOwnershipRehearsalTests
             Assert.Contains("independent restore", await LocalDbAudit.CatalogueRehearsal(connection.InitialCatalog));
             await migrator.MigrateAsync("20261215120000_CommercialDesk");
             Assert.Contains("independent restore", await LocalDbAudit.CatalogueRehearsal(connection.InitialCatalog));
-            Assert.Equal(new[]{"20261216090000_PropertyOperations","20261216120000_BedCare","20261216160000_TentativeStays","20261217090000_ShortHolds"},
+            Assert.Equal(new[]{"20261216090000_PropertyOperations","20261216120000_BedCare","20261216160000_TentativeStays","20261217090000_ShortHolds","20261218090000_FinancialJournal"},
                 (await db.Database.GetPendingMigrationsAsync()).ToArray());
             await migrator.MigrateAsync("20261216090000_PropertyOperations");
-            Assert.Equal(new[]{"20261216120000_BedCare","20261216160000_TentativeStays","20261217090000_ShortHolds"},
+            Assert.Equal(new[]{"20261216120000_BedCare","20261216160000_TentativeStays","20261217090000_ShortHolds","20261218090000_FinancialJournal"},
                 (await db.Database.GetPendingMigrationsAsync()).ToArray());
             await migrator.MigrateAsync("20261216120000_BedCare");
             Assert.Contains("independent restore",await LocalDbAudit.CatalogueRehearsal(connection.InitialCatalog));
-            Assert.Equal(new[]{"20261216160000_TentativeStays","20261217090000_ShortHolds"},
+            Assert.Equal(new[]{"20261216160000_TentativeStays","20261217090000_ShortHolds","20261218090000_FinancialJournal"},
                 (await db.Database.GetPendingMigrationsAsync()).ToArray());
             await migrator.MigrateAsync("20261216160000_TentativeStays");
             Assert.Contains("independent restore",await LocalDbAudit.CatalogueRehearsal(connection.InitialCatalog));
-            Assert.Equal("20261217090000_ShortHolds",Assert.Single(await db.Database.GetPendingMigrationsAsync()));
+            Assert.Equal(new[]{"20261217090000_ShortHolds","20261218090000_FinancialJournal"},await db.Database.GetPendingMigrationsAsync());
+            await db.GetService<IMigrator>().MigrateAsync("20261217090000_ShortHolds");
+            Assert.Equal("20261218090000_FinancialJournal",Assert.Single(await db.Database.GetPendingMigrationsAsync()));
             await db.Database.MigrateAsync();
             await db.Database.ExecuteSqlRawAsync(preview);
             Assert.Equal(0,await db.Database.SqlQueryRaw<int>("SELECT COUNT(*) AS [Value] FROM dbo.ReservationGuestNights").SingleAsync());
