@@ -4,6 +4,22 @@
 <p>Keep the same accommodation type, booked dates and accepted nightly prices.</p>
 @foreach (var unit in Model.Sources)
 {
+    @if (Model.Locks.TryGetValue(unit.RoomId,out var locked))
+    {
+        if (locked)
+        {
+            <p>Room @unit.Number · Confirmed and locked</p>
+            continue;
+        }
+        <form method="post" asp-page="/Reserve/Edit" asp-page-handler="Move" class="mb-2"
+              onsubmit="return confirm('Lock this room for the stay? It cannot be moved afterwards.')">
+            <input name="id" type="hidden" value="@Model.Booking"/>
+            <input name="revision" type="hidden" value="@Model.Revision"/>
+            <input name="source" type="hidden" value="@unit.RoomId"/>
+            <input name="target" type="hidden" value="@unit.RoomId"/>
+            <button class="btn btn-outline-primary" name="confirm" value="true">Confirm assignment · @unit.Number</button>
+        </form>
+    }
     <form method="post" asp-page="/Reserve/Edit" asp-page-handler="Move" class="card p-3 mb-2">
         <input name="id" type="hidden" value="@Model.Booking"/>
         <input name="revision" type="hidden" value="@Model.Revision"/>

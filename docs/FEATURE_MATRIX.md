@@ -45,3 +45,9 @@ Evidence at 14 December 2026. Merged means present in integration. It does not c
 | Front desk | Timeline, arrivals, moves and dirty/ready queue | Preventive maintenance and dispatch | R09 G09, R19 G19 |
 | Distribution | Manual controlled reconciliation when disconnected | Public sales, OTA and portal | R11–15 G11–15 |
 | Reporting | Daily occupancy, revenue and balance exceptions | Forecasts and governed recommendations | R08 G08, R20 G20 |
+
+## Phase 07D · commercial reservations
+
+Staff can compare, manually allocate, protect and convert mapped rooms. Individual beds and exclusive groups retain the linked sale workflow. Mixed linked baskets and independent line operations remain open.
+
+[Review gates and operator instructions](PHASE_07D_IMPLEMENTATION_PLAN.md)

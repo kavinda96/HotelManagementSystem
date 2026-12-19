@@ -21,7 +21,8 @@
         <h1 class="h3">Accommodation</h1>
         @if (Model.Writable)
         {
-            <div><a class="btn btn-outline-primary" asp-page="/Accommodation/Types" asp-fragment="room-types">Manage room types</a>
+            <div><a class="btn btn-outline-primary" asp-page="/Accommodation/Occupancy">Occupancy policies</a>
+            <a class="btn btn-outline-primary" asp-page="/Accommodation/Types" asp-fragment="room-types">Manage room types</a>
             <a class="btn btn-primary" asp-page="/Accommodation/Create">Add rooms</a></div>
         }
     </div>

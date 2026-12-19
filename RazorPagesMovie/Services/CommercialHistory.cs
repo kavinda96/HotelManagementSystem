@@ -9,7 +9,7 @@ namespace RazorPagesMovie.Services;
 // never becomes the commercial identity. Night detail remains in the source revision.
 public sealed record LineCharge(DateTime ServiceDate, decimal Gross, decimal IncludedTax, decimal Supplement);
 public sealed record AcceptedLine(Guid LineId, string? TypeKey, Guid? ProductId, Guid? PlanId,
-    int? PlanVersion, DateTime Arrival, DateTime Departure, int[] Rooms, LineCharge[] Nights);
+    int? PlanVersion, DateTime Arrival, DateTime Departure, int[] Rooms, LineCharge[] Nights,int[]? Slots=null);
 public sealed record PartySlot(int Slot, string Kind, int? AgeYears);
 public sealed record CommercialRecord(AcceptedLine[] Lines, PartySlot[] Party)
 {
@@ -24,7 +24,10 @@ public sealed record CommercialRecord(AcceptedLine[] Lines, PartySlot[] Party)
             var rooms = group.Select(n => n.RoomId).Distinct().Order().ToArray();
             var keys = rooms.Where(previous.ContainsKey).Select(room => previous[room]).Distinct().ToArray();
             if (keys.Length > 1) throw new PricingUnavailable("Review the previous accommodation lines.");
-            var id = keys.Length == 0 ? Guid.NewGuid() : keys.Single();
+            var allocation=group.First().Allocation;
+            var id = allocation?.LineId ?? (keys.Length == 0 ? Guid.NewGuid() : keys.Single());
+            if (group.Any(n=>n.Allocation?.LineId!=allocation?.LineId) || allocation!=null && keys.Any(k=>k!=id))
+                throw new PricingUnavailable("Check the accepted accommodation identity.");
             var plan = group.First().Plan;
             var amounts = group.GroupBy(n => n.Date.Date).OrderBy(g => g.Key).Select(day =>
             {
@@ -37,10 +40,17 @@ public sealed record CommercialRecord(AcceptedLine[] Lines, PartySlot[] Party)
                 group.Any(n => n.Plan?.Id != plan?.Id || n.Plan?.Version != plan?.Version))
                 throw new PricingUnavailable("Review missing nights or inconsistent plan versions.");
             lines.Add(new(id,product.HasValue ? null : group.First().TypeKey,product,plan?.Id,plan?.Version,
-                stay.Arrival.Date,stay.Departure.Date,rooms,amounts));
+                stay.Arrival.Date,stay.Departure.Date,rooms,amounts,allocation?.Guests.Select(p=>p.Slot).ToArray()));
         }
         if (lines.Select(l => l.LineId).Distinct().Count() != lines.Count)
             throw new PricingUnavailable("Conflicting commercial line assignments.");
+        if (lines.Any(l=>l.Slots!=null))
+        {
+            if (lines.Any(l=>l.Slots==null)) throw new PricingUnavailable("Incomplete guest allocation.");
+            var assigned=stay.Nights.GroupBy(n=>n.RoomId).SelectMany(g=>g.First().Allocation!.Guests).OrderBy(p=>p.Slot).ToArray();
+            OccupancyRules.ValidateParty(assigned,stay.Guests);
+            return new(lines.ToArray(),assigned);
+        }
         var terms = stay.Nights[0].Plan;
         if (terms != null && (lines.Count != 1 || terms.Adults + terms.Ages.Length != stay.Guests))
             throw new PricingUnavailable("Review guest allocation against the accepted plan.");
@@ -98,7 +108,9 @@ internal sealed class CommercialHistory(RazorPagesMovieContext db)
         var snapshot = JsonSerializer.Deserialize<StaySnapshot>(revision.Snapshot)!;
         var record = CommercialRecord.FromDesk(snapshot,pid,previous);
         var payload = JsonSerializer.Serialize(record);
-        var evidence = record.Lines.Length == 1 ? "SingleLine" : "Unknown";
+        if (snapshot.Nights.First().Allocation is {} allocation && (snapshot.Validity!=1 || snapshot.Status>=2))
+            await db.Database.ExecuteSqlInterpolatedAsync($"DELETE dbo.DeskClaims WHERE TenantId={tenant} AND HotelId={hotel} AND QuoteId={allocation.QuoteId}");
+        var evidence = record.Lines[0].Slots!=null ? "Allocated" : record.Lines.Length == 1 ? "SingleLine" : "Unknown";
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             DECLARE @tenant uniqueidentifier={tenant}, @hotel uniqueidentifier={hotel},
                 @booking int={booking}, @revision bigint={version}, @data nvarchar(max)={payload};
@@ -138,6 +150,11 @@ internal sealed class CommercialHistory(RazorPagesMovieContext db)
                 FROM dbo.ReservationLineNights n JOIN dbo.ReservationPartySlots p ON p.TenantId=n.TenantId
                     AND p.HotelId=n.HotelId AND p.ReservationId=n.ReservationId AND p.RevisionId=n.RevisionId
                 WHERE n.TenantId=@tenant AND n.HotelId=@hotel AND n.ReservationId=@booking AND n.RevisionId=@revision;
+            ELSE
+                INSERT dbo.ReservationGuestNights(TenantId,HotelId,ReservationId,RevisionId,LineId,ServiceDate,Slot)
+                SELECT @tenant,@hotel,@booking,@revision,j.LineId,n.ServiceDate,s.[value]
+                FROM OPENJSON(@data,'$.Lines') WITH(LineId uniqueidentifier,Slots nvarchar(max) AS JSON,Nights nvarchar(max) AS JSON) j
+                CROSS APPLY OPENJSON(j.Slots) s CROSS APPLY OPENJSON(j.Nights) WITH(ServiceDate date) n;
             """);
     }
 }

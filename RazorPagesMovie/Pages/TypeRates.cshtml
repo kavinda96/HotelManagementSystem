@@ -8,7 +8,7 @@
 }
 <div class="container py-4 mb-5">
 <h1 class="h3">Type rates and calendar</h1>
-<a asp-page="/RatePlans">Plans and restrictions</a> · <a asp-page="/Catalogue">Accommodation</a>
+<a asp-page="/Occasions">Seasonal occasions</a> · <a asp-page="/Reserve/Builder">Preview a party across rooms</a> · <a asp-page="/RatePlans">Plans and restrictions</a> · <a asp-page="/Catalogue">Accommodation</a>
 @if (Model.Notice != null) { <p class="alert alert-success">@Model.Notice</p> }
 <div asp-validation-summary="All" class="text-danger"></div>
 <form method="post" asp-page-handler="Preview" class="card p-3 my-3">
@@ -61,6 +61,11 @@
             @foreach (var d in Enum.GetValues<DayOfWeek>()) { <label class="me-2"><input name="days" value="@d" type="checkbox" checked="@c.WeekendDays.Contains(d)"/> @d</label> }
             </fieldset></div>
             <h3 class="h6 mt-3">Calendar overrides</h3>
+            @foreach(var occasion in c.Occasions)
+            {
+                var amount=occasion.Apply(c.Base);
+                <p><a asp-page="/Occasions">@occasion.Name</a> · @occasion.Start.ToString("yyyy-MM-dd") – @occasion.End.ToString("yyyy-MM-dd") · USD @amount.USD / LKR @amount.LKR</p>
+            }
             @foreach (var w in c.Windows.OrderBy(x => x.Start))
             {
                 <div>@w.Start.ToString("yyyy-MM-dd") – @w.End.ToString("yyyy-MM-dd") · USD @w.Amount.USD / LKR @w.Amount.LKR · @w.Tax%

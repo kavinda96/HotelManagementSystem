@@ -17,8 +17,8 @@ public static partial class LocalDbAudit
                 .UseSqlServer(target).Options);
             var applied = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
             var known = db.Database.GetMigrations().ToArray();
-            if (applied.Length is not (3 or 4 or 5 or 6 or 7 or 8) || !known.Take(applied.Length).SequenceEqual(applied) ||
-                known.Last() != "20261215090000_ReservationFoundation")
+            if (applied.Length is not (3 or 4 or 5 or 6 or 7 or 8 or 9) || !known.Take(applied.Length).SequenceEqual(applied) ||
+                known.Last() != "20261215120000_CommercialDesk")
                 throw new InvalidOperationException("Unexpected migration history.");
             var before = await Capture(target);
             await db.Database.MigrateAsync();
@@ -37,10 +37,29 @@ public static partial class LocalDbAudit
         using var hash = IncrementalHash.CreateHash(HashAlgorithmName.SHA256);
         foreach (var table in new[] { "Room", "RoomReservationcs", "Reservations", "SysPara",
                      "BillingTransactions", "Holds", "Seasons", "Revisions", "AccommodationTypes",
-                     "PhysicalBeds", "CatalogueChanges", "AccommodationUnits", "InventoryProducts", "ProductUnits", "LinkedClaims", "InventoryBlocks", "RatePlans", "TypeRates", "UnitRecords" })
+                     "PhysicalBeds", "CatalogueChanges", "AccommodationUnits", "InventoryProducts", "ProductUnits", "LinkedClaims", "InventoryBlocks", "RatePlans", "TypeRates", "UnitRecords",
+                     "CommercialVersions", "ReservationLines", "ReservationLineVersions", "ReservationLineAssignments",
+                     "ReservationLineNights", "ReservationPartySlots", "ReservationGuestNights", "DeskPolicies",
+                     "DeskQuotes", "DeskDecisions", "DeskClaims" })
         {
             hash.AppendData(JsonSerializer.SerializeToUtf8Bytes(table));
-            await using var command = Command(copy, $"IF OBJECT_ID('dbo.{table}') IS NOT NULL SELECT * FROM dbo.[{table}] ORDER BY Id;");
+            // D1 adds legacy booking headers. Hash only pre-existing, unchanged contracts.
+            var order=table switch
+            {
+                "CommercialVersions"=>"TenantId,HotelId,ReservationId,RevisionId",
+                "ReservationLines"=>"TenantId,HotelId,ReservationId,LineId",
+                "ReservationLineVersions"=>"TenantId,HotelId,ReservationId,RevisionId,LineId",
+                "ReservationLineAssignments"=>"TenantId,HotelId,ReservationId,RevisionId,LineId,RoomId",
+                "ReservationLineNights"=>"TenantId,HotelId,ReservationId,RevisionId,LineId,ServiceDate",
+                "ReservationPartySlots"=>"TenantId,HotelId,ReservationId,RevisionId,Slot",
+                "ReservationGuestNights"=>"TenantId,HotelId,ReservationId,RevisionId,Slot,ServiceDate",
+                "DeskPolicies"=>"TenantId,HotelId,TypeId,Version",
+                "DeskDecisions"=>"TenantId,HotelId,QuoteId,LineId,RuleCode,Decision",
+                "DeskQuotes"=>"TenantId,HotelId,Id",
+                "DeskClaims"=>"TenantId,HotelId,RoomId,ServiceDate",
+                _=>"Id"
+            };
+            await using var command = Command(copy, $"IF OBJECT_ID('dbo.{table}') IS NOT NULL SELECT * FROM dbo.[{table}] ORDER BY {order};");
             await using var reader = await command.ExecuteReaderAsync();
             while (await reader.ReadAsync())
             {

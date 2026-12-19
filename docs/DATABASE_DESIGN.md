@@ -65,3 +65,9 @@ Lock relevant property/resource/date ranges in stable order under a serializable
 Use decimal amounts, explicit ISO currency, high precision intermediate rates and approved minor-unit rounding per tax jurisdiction. Assign residual minor units deterministically. Example for a currency with two decimals, gross 110 including 10% tax yields revenue 100 and tax 10. Debit guest receivable 110 and credit the two components. A deposit first credits a liability. Applying it debits that liability and credits the receivable. Never recognise revenue twice. Balance transaction and functional books with explicit FX differences. Freeze closed periods and reverse with dated compensating entries.
 
 Order close by business date. Resolve arrivals and departures, post eligible nights once, reconcile cash, deposits, transfers and aged debt, require supervisor disposition of variances, commit close and open the next date once. Rebuild reports from postings and snapshots. Test interruption after each step.
+
+## Phase 07D · commercial reservations
+
+CommercialDesk adds DeskPolicies, DeskQuotes, DeskDecisions and DeskClaims. Composite tenant and hotel keys scope each row. Allocated evidence identifies explicit nightly guest slots. Prior Unknown and SingleLine values retain their meanings.
+
+[Review gates and operator instructions](PHASE_07D_IMPLEMENTATION_PLAN.md)

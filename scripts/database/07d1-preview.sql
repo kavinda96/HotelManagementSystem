@@ -50,3 +50,21 @@ IF OBJECT_ID('dbo.CommercialBookings') IS NOT NULL
                     WHERE n.TenantId=l.TenantId AND n.HotelId=l.HotelId AND n.ReservationId=l.ReservationId
                       AND n.RevisionId=l.RevisionId AND n.LineId=l.LineId) c
       ORDER BY b.TenantId,b.HotelId,b.ReservationId,v.RevisionId,l.LineId');
+
+IF OBJECT_ID('dbo.DeskQuotes') IS NOT NULL
+    EXEC(N'SELECT TenantId, HotelId, State, COUNT_BIG(*) AS Quotes,
+              SUM(CASE WHEN ReservationId IS NOT NULL THEN 1 ELSE 0 END) AS Conversions
+           FROM dbo.DeskQuotes GROUP BY TenantId,HotelId,State;
+           SELECT TenantId,HotelId,COUNT_BIG(*) AS Policies FROM dbo.DeskPolicies GROUP BY TenantId,HotelId;
+           SELECT TenantId,HotelId,Decision,COUNT_BIG(*) AS Decisions FROM dbo.DeskDecisions GROUP BY TenantId,HotelId,Decision;
+           SELECT TenantId,HotelId,COUNT_BIG(*) AS ClaimNights FROM dbo.DeskClaims GROUP BY TenantId,HotelId;
+           SELECT v.TenantId,v.HotelId,v.ReservationId,v.RevisionId,n.ServiceDate,v.PartySize,
+               COUNT(g.Slot) AS Allocated
+           FROM dbo.CommercialVersions v JOIN (
+               SELECT DISTINCT TenantId,HotelId,ReservationId,RevisionId,ServiceDate FROM dbo.ReservationLineNights
+           ) n ON n.TenantId=v.TenantId AND n.HotelId=v.HotelId AND n.ReservationId=v.ReservationId AND n.RevisionId=v.RevisionId
+           LEFT JOIN dbo.ReservationGuestNights g ON g.TenantId=n.TenantId AND g.HotelId=n.HotelId AND
+             g.ReservationId=n.ReservationId AND g.RevisionId=n.RevisionId AND g.ServiceDate=n.ServiceDate
+           WHERE v.AllocationEvidence=''Allocated''
+           GROUP BY v.TenantId,v.HotelId,v.ReservationId,v.RevisionId,n.ServiceDate,v.PartySize
+           HAVING COUNT(g.Slot)<>v.PartySize;');

@@ -53,6 +53,16 @@ namespace RazorPagesMovie.Pages.Billing
 
 
 
+        public record HistoryRow(StayRevision Entry, StaySnapshot Stay);
+        public List<HistoryRow> HistoryRows { get; } = [];
+        public Dictionary<int,string?> LegacyNumbers { get; private set; } = new();
+
+        public string RoomNumber(StaySnapshot stay, int roomId)
+        {
+            var number = (stay.RoomNumbers ?? LegacyNumbers).GetValueOrDefault(roomId);
+            return string.IsNullOrWhiteSpace(number) ? "Unavailable" : number;
+        }
+
         public List<StayRevision> History { get; set; } = [];
         public int ExtraNights { get; private set; }
         public decimal ExtraRoomCharge { get; private set; }
@@ -76,6 +86,13 @@ namespace RazorPagesMovie.Pages.Billing
 
                 History = await _context.Revisions.AsNoTracking().Where(r => r.ReservationId == id)
                     .OrderByDescending(r => r.Id).ToListAsync();
+                foreach (var entry in History)
+                    HistoryRows.Add(new(entry, System.Text.Json.JsonSerializer.Deserialize<StaySnapshot>(entry.Snapshot)!));
+                var oldRooms = HistoryRows.Where(x => x.Stay.RoomNumbers == null)
+                    .SelectMany(x => x.Stay.Nights).Select(n => n.RoomId).Distinct().ToArray();
+                if (oldRooms.Length > 0)
+                    LegacyNumbers = await _context.Room.AsNoTracking().Where(r => oldRooms.Contains(r.Id))
+                        .ToDictionaryAsync(r => r.Id, r => (string?)r.RoomNo);
                 if (Manager && Reservation.status == ReservationLifecycle.Booked && Reservation.validity == 1)
                 {
                     var today = ReservationBookingGuard.HotelToday();

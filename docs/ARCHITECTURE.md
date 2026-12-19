@@ -72,3 +72,9 @@ Synchronous invariants may span cooperating modules in one SQL transaction. A bo
 Version under /management/v1. A property selector is a hint checked against membership and current grants on every request. Bind unsafe writes to antiforgery and current scope. Example POST /management/v1/reservations carries quote ID, requested units, guest refs, If-Match on amendment and Idempotency-Key. Return committed ID, revision, typed money and correlation ID. For a repeated identical key return the saved result. Changed payload yields 409. Expired version yields 412. Use Problem Details with stable codes, field errors and no guest details. Return 401 for expiry, 403 for denied operations and scoped 404 for unrelated resources. Paginate deterministically by sort key and ID. Publish OpenAPI and test old clients before retiring contracts.
 
 Decisions for review include [inventory](adr/0006-linked-inventory.md), [financial integrity](adr/0007-postings-and-delivery.md) and [staff UI](adr/0008-management-ui.md).
+
+## Phase 07D · commercial reservations
+
+DeskSearch builds a priced set of continuous mapped rooms. DeskBooking protects and converts it. Both quick and multi-room sales use SaleWriter, StayBook and CommercialHistory. The existing inventory guard still arbitrates overlapping beds, villas, holds and maintenance.
+
+[Review gates and operator instructions](PHASE_07D_IMPLEMENTATION_PLAN.md)

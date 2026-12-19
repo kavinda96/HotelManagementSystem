@@ -27,10 +27,10 @@ public static class StaffPolicy
         {
             "/Homepage/Index" or "/Finalized/Index" => StaffAccess.Finance,
             "/Reserve/Index" or "/Reserve/Details" => StaffAccess.Desk | StaffAccess.Cashier,
-            "/Reserve/Create" or "/Reserve/Edit" or "/Reserve/Delete" or
+            "/Reserve/Builder" or "/Reserve/Create" or "/Reserve/Edit" or "/Reserve/Delete" or
                 "/Catalogue" or "/Availability/Index" or "/Calender/CalenderView" => StaffAccess.Desk,
             "/Billing/Index" => StaffAccess.Cashier,
-            "/Accommodation/Legacy" or "/Accommodation/Types" or "/Accommodation/Edit" or "/Accommodation/Create" or "/Accommodation/Units" or "/Accommodation/Facilities" or "/TypeRates" or "/RatePlans" or "/Inventory" or "/PropertySettings" => StaffAccess.Manager,
+            "/Accommodation/Occupancy" or "/Accommodation/Legacy" or "/Accommodation/Types" or "/Accommodation/Edit" or "/Accommodation/Create" or "/Accommodation/Units" or "/Accommodation/Facilities" or "/Occasions" or "/TypeRates" or "/RatePlans" or "/Inventory" or "/PropertySettings" => StaffAccess.Manager,
             _ when page?.Split('/') is ["", "FoodData" or "BeverageData" or "ThirdParty",
                 "Index" or "Create" or "Edit" or "Details" or "Delete"] => StaffAccess.Manager,
             _ => StaffAccess.None
@@ -69,7 +69,7 @@ public sealed class StaffAuthorization : IPageFilter
             "/Billing/Index" => StaffPolicy.Billing(db.Access, method),
             "/Reserve/Edit" when method is "OnGetMoveAsync" or "OnPostMoveAsync" => db.RequiresPropertyScope && StaffPolicy.Allows(db.Access,page),
             "/Reserve/Create" when method is "OnPostHoldAsync" or "OnPostReleaseAsync" => true,
-            "/Accommodation/Types" or "/Accommodation/Edit" or "/Accommodation/Create" or "/Accommodation/Units" or "/Accommodation/Facilities" or "/TypeRates"
+            "/Accommodation/Types" or "/Accommodation/Edit" or "/Accommodation/Create" or "/Accommodation/Units" or "/Accommodation/Facilities" or "/Occasions" or "/TypeRates"
                 => db.RequiresPropertyScope && db.CanManageProperty && (method == null && HttpMethods.IsGet(context.HttpContext.Request.Method) || method is "OnGet" or "OnGetAsync" or "OnPostAsync" or "OnPostRoomTypeAsync" or "OnPostPreviewAsync"),
             "/Reserve/Create" or "/Reserve/Edit" => method is "OnGetAsync" or "OnPostAsync" or "OnGetAvailableRoomsAsync",
             "/Reserve/Delete" or "/PropertySettings" => method is "OnGetAsync" or "OnPostAsync",

@@ -58,3 +58,17 @@ Before resuming writes compare both reports, including assignments, stays, histo
 ## Retention
 
 Room.Price, Room.PriceUSD, InventoryProducts.USD/LKR and Seasons remain for comparison and rollback. New room price columns receive inert zero defaults. Historical RoomReservationcs.roomPrice is an assignment contract field, never a future pricing input. Keep all original revisions and assignment rows. Retire legacy fields only through a separately reviewed migration after all properties approve reconciliation, external consumers are inventoried and immutable archives and restore testing satisfy financial retention requirements.
+
+## Phase 07D · commercial reservations
+
+Builder quotations reuse TypePricing.Resolve and PlanQuote.Apply separately for each line. Equipment charges are added once per line per night and included tax is recomputed on that gross. Policies never discount an approved exception.
+
+[Review gates and operator instructions](PHASE_07D_IMPLEMENTATION_PLAN.md)
+
+## Seasonal occasions
+
+Open Rates and pricing → Seasonal occasions with a property manager account. Enter a name, first night and exclusive end date. Select all currently priced non-retired types or an explicit subset. Missing types are listed separately. Publish a base price first and include new types in a later publication. The scope is captured at publication.
+
+Choose a signed percentage or signed fixed nightly changes in USD and LKR. A blank fixed amount leaves that currency alone. The adjustment is applied to each type's current base and rounded to currency cents, midpoint away from zero. A later base revision recalculates relative occasions for new offers. Included tax comes from the type. Independent bed rates remain unchanged. Single dates beat longer seasons. Two overlapping multi-night seasons or two entries for the same single date are rejected across both type overrides and occasions. No surcharge stacking. Plan pricing runs afterwards, including absolute plan replacement where configured.
+
+Preview the per-type prices and exception counts. If a target version or input changes, preview again. Publication and retirement append immutable type versions in one property-scoped transaction. Retire the occasion and publish the replacement to change the dates. No schema update is needed. To roll back application code, first retire all occasions on the compatible build. Older calendar readers do not recognise the new JSON field.

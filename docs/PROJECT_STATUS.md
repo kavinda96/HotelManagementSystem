@@ -1,4 +1,8 @@
-# KEEPER implementation status · 14 December 2026
+# KEEPER implementation status · 15 December 2026
+
+## 07D.2–07D.7 · implementation review
+
+Review the builder branch against the D1 foundation. The [operator guide](PHASE_07D_IMPLEMENTATION_PLAN.md) lists manual checks, evidence gaps and recovery. A green branch run does not imply owner sign-off, a database upgrade or release readiness.
 
 ## 07D.1 · under review
 

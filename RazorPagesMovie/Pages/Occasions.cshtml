@@ -1,0 +1,48 @@
+@page
+@model RazorPagesMovie.Pages.OccasionsModel
+@{ViewData["Title"]="Seasonal occasions";}
+<div class="container py-4 mb-5">
+<a asp-page="/RatePlans">Rates and pricing</a> · <a asp-page="/TypeRates">Type calendars</a>
+<h1 class="h3 mt-3">Seasonal occasions</h1>
+<p>Adjust each type’s own base price for a holiday, event or low season. Existing reservations keep their agreed rates.</p>
+@if(Model.Notice!=null){<p role="status" class="alert alert-success">@Model.Notice</p>}
+@if(Model.Missing.Count>0){<p class="alert alert-warning">Excluded until base rates are published — @string.Join(", ",Model.Missing)</p>}
+<div asp-validation-summary="All" class="text-danger" role="alert"></div>
+<form method="post" class="card p-3">
+<div class="row g-3">
+<label class="col-md-6">Occasion name<input class="form-control" asp-for="Title" required maxlength="80"/></label>
+<label class="col-md-3">First night<input class="form-control" type="date" asp-for="Start" required/></label>
+<label class="col-md-3">End date (excluded)<input class="form-control" type="date" asp-for="End" required/></label>
+<div>Enter a percentage or fixed nightly changes. Use negative values for discounts. A blank currency stays unchanged for fixed adjustments.</div>
+<label class="col-md-4">Change %<input class="form-control" type="number" step="0.01" asp-for="Percent"/></label>
+<label class="col-md-4">Fixed change USD<input class="form-control" type="number" step="0.01" asp-for="USD"/></label>
+<label class="col-md-4">Fixed change LKR<input class="form-control" type="number" step="0.01" asp-for="LKR"/></label>
+<fieldset><legend class="h6">Accommodation types</legend>
+<label class="d-block mb-2"><input asp-for="All"/> All currently priced types (@Model.Types.Count)</label>
+@foreach(var t in Model.Types){
+<label class="me-3"><input type="checkbox" name="Selected" value="@t.Key" checked="@Model.Selected.Contains(t.Key)"/> @t.Name</label>
+}
+</fieldset></div>
+<p class="mt-3">Single-night overrides take priority over longer seasons. Overlapping seasons are blocked. Rate plans apply after type pricing.</p>
+<div><button class="btn btn-outline-primary">Preview prices</button></div>
+@if(Model.Stamp!=null){
+<div class="table-responsive mt-3"><table class="table">
+<caption>Nightly prices before plan adjustments. Exceptions keep their single-night rates.</caption>
+<thead><tr><th>Type</th><th>Base USD / LKR</th><th>Occasion USD / LKR</th><th>Exceptions</th></tr></thead>
+<tbody>@foreach(var row in Model.Preview){
+<tr><td>@row.Name</td><td>@row.Base.USD.ToString("F2") / @row.Base.LKR.ToString("F2")</td><td>@row.Adjusted.USD.ToString("F2") / @row.Adjusted.LKR.ToString("F2")</td><td>@row.Exceptions</td></tr>
+}</tbody></table></div>
+<button class="btn btn-primary" name="stamp" value="@Model.Stamp">Publish occasion</button>
+}
+</form>
+<h2 class="h4 mt-4">Published occasions</h2>
+@foreach(var group in Model.Types.SelectMany(t=>t.Calendar.Occasions.Select(o=>new {Rule=o,t.Name})).GroupBy(x=>x.Rule).OrderBy(x=>x.Key.Start)){
+    var o=group.Key;
+    <div class="card p-3 mb-2">
+    <strong>@o.Name · @o.Start.ToString("yyyy-MM-dd") – @o.End.ToString("yyyy-MM-dd") (excluded)</strong>
+    <p>@(o.Percent!=0?$"{o.Percent}%":$"USD {o.USD} / LKR {o.LKR}") · @string.Join(", ",group.Select(t=>t.Name))</p>
+    <form method="post" onsubmit="return confirm('Retire this occasion for all listed types?')">
+    <button class="btn btn-outline-danger" name="retire" value="@o.Id">Retire occasion</button></form>
+    </div>
+}
+</div>

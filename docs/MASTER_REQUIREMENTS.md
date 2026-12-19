@@ -55,3 +55,9 @@ Proposed obligations. Each R number owns the matching roadmap phase, feature mat
 | R19A | 1. Route modifiers and allergens to the right kitchen station. 2. Bump, recall and void with audit. 3. Post a split check to an authorised room once. 4. Reconcile recipes, yield, substitutions, unit conversions and waste. |
 | R19B | 1. Match purchase order, partial receipt and invoice. 2. Trace lot expiry, transfers and count adjustments. 3. Assign housekeeping by zone, inspect and reopen. 4. Track asset service, parts, downtime and preventive work orders. |
 | R20A–B | 1. Reproduce pickup, pace and segment reports at an as-of date. 2. Consent-gate CRM campaigns and reconcile points expiry. 3. Reserve event spaces, catering and room blocks together. 4. Backtest forecasts against seasonal baselines and require human approval for AI suggestions. 5. Verify translation, fiscal and legal packs per new market. |
+
+## Phase 07D · commercial reservations
+
+R07D requires complete nightly allocation in the builder. Each line can have a separate published plan. Manager approval may change only an enabled commercial constraint and cannot change money, identity or physical limits.
+
+[Review gates and operator instructions](PHASE_07D_IMPLEMENTATION_PLAN.md)

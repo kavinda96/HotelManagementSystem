@@ -71,7 +71,8 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
                         if (early && !context.CanManageProperty)
                             return "A manager must approve early check-in.";
                         var roomIds = assignments.Select(room => room.RoomId).ToList();
-                        var today = ReservationBookingGuard.HotelToday();
+                        await new DeskPolicy(context).CheckArrival(reservation,roomIds);
+                        var today = ReservationBookingGuard.HotelToday(context);
                         var arrival = reservation.CheckInDate.Date;
                         var departure = reservation.ExpectedCheckOutDate.Date;
                         if (assignments.Any(a => a.CheckInDate.Date != arrival || a.CheckOutDate.Date != departure))
@@ -144,7 +145,7 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
             var assignments = await context.RoomReservationcs
                 .Where(room => room.ResevationId == id && room.Status == 1).ToListAsync();
             if (newCheckout <= reservation.CheckInDate.Date ||
-                (reservation.status == CheckedIn && newCheckout < ReservationBookingGuard.HotelToday()) ||
+                (reservation.status == CheckedIn && newCheckout < ReservationBookingGuard.HotelToday(context)) ||
                 assignments.Count == 0 || assignments.Any(room => room.CheckInDate.Date >= newCheckout))
                 return "Select a valid checkout date after check-in.";
 
@@ -183,7 +184,7 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
         var charge = (await new StayBook(context).ForStay(reservation, assignments)).Sum(n => n.Gross);
         var nights = (reservation.ExpectedCheckOutDate.Date - reservation.CheckInDate.Date).Days;
         reservation.status = CheckedOut;
-        reservation.RealCheckOutDate = ReservationBookingGuard.HotelToday();
+        reservation.RealCheckOutDate = ReservationBookingGuard.HotelToday(context);
         reservation.DiscountedPrice = 0;
 
         if (reservation.IsThirdPartyBooking)

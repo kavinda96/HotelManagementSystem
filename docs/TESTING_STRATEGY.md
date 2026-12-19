@@ -64,3 +64,9 @@ Map every case to [gates](ACCEPTANCE_CRITERIA.md) and save redacted results agai
 | Capacity | Proposed pilot test of 20 concurrent staff and 50 searches per second for 30 minutes, hot property plus control | Target p95 reads under 500 ms and booking under 2 s excluding provider waits. Record locks, lag, errors and neighbouring impact. Rebase to approved forecasts. |
 
 Use synthetic data, isolated disposable databases and approved provider sandboxes only. Require human review for accessibility, operational recovery, tax examples and high-risk changes.
+
+## Phase 07D · commercial reservations
+
+DeskSearchTests covers allocation, bounds and synthetic search time. PropertyReservationScopeTests exercises SQL contention, replay, approvals and per-night writes. scoped.spec.mjs exercises the multi-room journey on a disposable installation. Record CI evidence by commit.
+
+[Review gates and operator instructions](PHASE_07D_IMPLEMENTATION_PLAN.md)

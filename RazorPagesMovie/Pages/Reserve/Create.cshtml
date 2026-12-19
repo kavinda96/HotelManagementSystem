@@ -4,6 +4,10 @@
 @{
     ViewData["Title"] = "Create Reservation";
 }
+@inject RazorPagesMovie.Data.RazorPagesMovieContext DeskDb
+@if (DeskDb.RequiresPropertyScope) {
+    <a class="btn btn-primary mb-3" asp-page="/Reserve/Builder">Build a multi-room stay or compare options</a>
+}
 <div class="card mb-2" id="headbox">
     <div class="card-body d-flex justify-content-center align-items-center mb-2">
         <h2 class="m-0">Create New Reservation</h2>
@@ -206,7 +210,16 @@
             }
         }
 
-        function checkAvailability() {
+        window.addEventListener('load', function(){
+            const params=new URLSearchParams(location.search);
+            if(!params.has('linked') || !['USD','LKR'].includes(params.get('currency')))return;
+            document.getElementById('checkInDate').value=params.get('arrival');
+            document.getElementById('checkOutDate').value=params.get('departure');
+            document.getElementById('Reservations_GuestCount').value=params.get('adults');
+            document.getElementById('Reservations_SelectedCurrency').value=params.get('currency');
+            checkAvailability(params.get('linked'));
+        });
+        function checkAvailability(linked) {
             var checkInDate = document.getElementById('checkInDate').value;
             var checkOutDate = document.getElementById('checkOutDate').value;
 
@@ -223,6 +236,12 @@
                     },
                     success: function (result) {
                         $('#availableRooms').html(result);
+                        if(linked){
+                            const offer=Array.from(document.querySelectorAll('[name=linkedOffer]')).find(r=>r.value===linked);
+                            if(offer)offer.click();
+                            else $('#availableRooms').prepend($('<p class="alert alert-warning">').text('The requested offer is no longer available. Review the alternatives.'));
+                            document.getElementById('availableRooms').scrollIntoView();
+                        }
                     },
                     error: function () {
                         alert("Error fetching available rooms.");

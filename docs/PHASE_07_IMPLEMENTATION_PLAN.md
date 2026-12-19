@@ -25,3 +25,9 @@ Exit with a reviewed data dictionary, mapping report, tested compatibility switc
 | 07H | A–G | Reconciliation, operational reports, contract and regression suite | Explain arrivals, departures, room nights and gaps by business date. Replay interruptions and reconcile sold units and snapshots with Phase 8 inputs. |
 
 Verify linked-resource conflicts with synthetic inventory before pilot. Keep advanced bed and buyout sales disabled until their own gates pass. During A, investigate provider eligibility and data contracts without connecting accounts. Capture pricing and policy decisions in the [backlog](PRODUCT_BACKLOG.md).
+
+## Phase 07D · commercial reservations
+
+07D follows type pricing. Consolidated review covers policy, search, provisional assignment, protected conversion, staff UX and rehearsal. Independent operational amendments remain in 07E and 07G.
+
+[Review gates and operator instructions](PHASE_07D_IMPLEMENTATION_PLAN.md)

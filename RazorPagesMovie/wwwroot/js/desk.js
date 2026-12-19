@@ -1,0 +1,212 @@
+(()=>{
+'use strict';
+const $=id=>document.getElementById(id), config=JSON.parse($('deskData').textContent);
+const input=i=>$('d'+i), value=i=>input(i).value;
+let ticket, busy=false, version=0;
+const msg=t=>$('message').textContent=t;
+function node(parent,tag,text='',style=''){
+ const el=document.createElement(tag); el.className=style; el.textContent=text; parent.append(el); return el;
+}
+function button(parent,title,click){
+ const b=node(parent,'button',title,'btn btn-outline-primary me-2 my-1'); b.onclick=click; return b;
+}
+function options(el,items,first){
+ el.replaceChildren();
+ if(first) el.add(new Option(first,''));
+ items.forEach(i=>el.add(new Option(i.name||i,i.id||i)));
+}
+options($('preferred'),config.units,'Any');
+options($('source'),config.sources,'Direct');
+$('source').onchange=()=>{$('reference').disabled=!$('source').value;$('reference').value='';};
+options(input(5),['USD','LKR']);
+options(input(7),config.types,'Any type');
+options(input(8),config.plans,'Standard');
+options(input(9),[{id:'Price',name:'Lowest total'},{id:'Property',name:'Property priority'},{id:'Nearby',name:'Nearby · same floor if known'},{id:'Fewest',name:'Fewest rooms'},{id:'Same',name:'Least type variation'},{id:'Mixed',name:'Mix types'},{id:'Family',name:'Keep children together'},{id:'Fit',name:'Least unused capacity'},{id:'Preference',name:'Bed layout match'}]);
+async function post(op,data,done){
+ if(busy)return;
+ const start=version;
+ busy=true; msg('Checking…');
+ try{
+  const body=new URLSearchParams({operation:op,payload:JSON.stringify(data),__RequestVerificationToken:$('desk').querySelector('[name=__RequestVerificationToken]').value});
+  const response=await fetch(location.pathname,{method:'POST',body});
+  if(response.redirected)throw Error('Sign in again before continuing.');
+  if(!response.headers.get('content-type')?.includes('json'))throw Error('Check your session and retry the same action.');
+  const result=await response.json();
+  if(!response.ok)throw Error(result.error||'Review your entries.');
+  if(start!==version && ['quote','recommend','distribute','linked'].includes(op))return;
+  msg(''); done(result);
+ }catch(e){msg(e.message);}finally{busy=false;}
+}
+function ages(){return value(3).trim()?value(3).split(',').map(a=>/^\d+$/.test(a.trim())?Number(a):-1):[];}
+function party(){
+ const count=i=>Math.max(0,Math.min(100,Math.trunc(+value(i)||0)));
+ return [...Array(count(2)).fill('Adult'),...ages().map(a=>'Child '+a),...Array(count(4)).fill('Infant')].map((v,i)=>(i+1)+' · '+v);
+}
+function remaining(){
+ const slots=Array.from($('lines').children,b=>b.read().slots).flat();
+ const unique=new Set(slots);
+ $('remaining').textContent=(party().length-unique.size)+' unallocated · '+(slots.length-unique.size)+' repeated';
+}
+function reset(){
+ queueMicrotask(remaining);
+ version++;ticket=null;$('linkedResults').replaceChildren();$('review').replaceChildren();$('choices').replaceChildren();msg('');
+ $('party').textContent=party().join('  /  ');
+}
+function add(line={}){
+ queueMicrotask(remaining);
+ const box=node($('lines'),'fieldset','','border rounded p-3 mb-2');
+ const grid=node(box,'div','','row g-2');
+ function field(label,tag='select'){
+  const e=node(node(grid,'label',label,'col-md-3'),tag,'',tag==='select'?'form-select':'form-control');
+  if(tag==='input'){e.type='number';e.min=0;e.value=0;}
+  return e;
+ }
+ const type=field('Accommodation'),room=field('Assignment'),plan=field('Plan'),beds=field('Extra beds','input'),cots=field('Cots','input');
+ options(type,config.types);
+ if(line.type||value(7))type.value=line.type||value(7);
+ function refresh(){
+  options(room,config.units.filter(u=>u.type===type.value),'By type');
+  options(plan,config.plans.filter(p=>p.types.includes(type.value)),'Standard');
+ }
+ const capacity=node(box,'p','','mt-2 mb-0');
+ function describe(){
+  const t=config.types.find(x=>x.id===type.value);
+  capacity.textContent=t?'Type limits · '+t.adults+' adults · '+t.children+' children · total and equipment checked on review':'No eligible type';
+ }
+ type.onchange=()=>{refresh();describe();};refresh();describe();
+ if(line.room)room.value=line.room;
+ plan.value=('plan' in line?line.plan:value(8))||'';
+ beds.value=line.beds||0;cots.value=line.cots||0;
+ const guests=node(box,'div','','my-2');
+ box.draw=()=>{
+  guests.replaceChildren(); party().forEach((label,i)=>{
+   const e=node(node(guests,'label',label+' ','me-3'),'input');e.type='checkbox';e.value=i+1;
+  });
+ };
+ box.draw();
+ const slots=()=>[...guests.querySelectorAll(':checked')].map(e=>+e.value);
+ guests.querySelectorAll('input').forEach(e=>e.checked=line.slots?.includes(+e.value)||false);
+ box.read=()=>({type:type.value,room:+room.value||null,plan:plan.value||null,beds:+beds.value,cots:+cots.value,slots:slots()});
+ button(box,'Duplicate type',()=>{const l=box.read();reset();add({...l,room:null,slots:[]});});
+ button(box,'Remove room',()=>{box.remove();reset();});
+}
+$('editor').oninput=e=>{
+ reset();
+ if(['d2','d3','d4'].includes(e.target.id))Array.from($('lines').children).forEach(b=>b.draw());
+};
+$('add').onclick=()=>{reset();add();};
+function request(manual){
+ return {source:+$('source').value||null,reference:$('reference').value.trim(),preferredRoom:+$('preferred').value||null,arrival:value(0),departure:value(1),adults:+value(2),ages:ages(),infants:+value(4),currency:value(5),
+ quantity:manual?0:+value(6),preferred:value(7)||null,plan:value(8)||null,rank:value(9),access:value(10).trim(),preference:value(11).trim(),
+ comparePlans:!manual&&$("allPlans").checked,meal:manual?"":$("meal").value.trim(),commercialOnly:$('commercial').checked,lines:manual?Array.from($('lines').children,b=>b.read()):[]};
+}
+function render(parent,q){
+ const el=node(parent,'article','','border rounded p-3 my-2 text-break');
+ const money=n=>q.request.currency+' '+n.toFixed(2);
+ node(el,'h3',q.lines.length+' room(s) · '+money(q.total),'h5');
+ if(q.request.preferredRoom&&!q.lines.some(l=>l.physical===q.request.preferredRoom))node(el,'p','Preferred room unavailable in this combination.');
+ if(q.request.rank==='Nearby')node(el,'p',q.lines.some(l=>!l.zone)?'Some locations unknown.':new Set(q.lines.map(l=>l.zone)).size===1?'Same floor suggested.':'More than one floor or wing. Proximity is not guaranteed.');
+ q.lines.forEach(l=>{
+  const n=l.nights[0],p=n.plan;
+  node(el,'strong',l.name+' · '+(l.input.room?'Exact '+l.number:'Provisional')+' · '+money(l.total));
+  node(el,'p',l.input.slots.map(i=>party()[i-1]).join(', ')+' · '+l.input.beds+' extra beds · '+l.input.cots+' cots · '+(p?p.name+' v'+p.version+' · '+p.meals+' · '+p.deposit+' · '+p.cancellation:'Standard'));
+  const d=node(el,'details','','mb-2');node(d,'summary','Nightly breakdown · policy v'+l.version);
+  l.nights.forEach(x=>node(d,'div',x.date.slice(0,10)+' · '+money(x.gross)+' including tax '+money(x.includedTax)+' · adjustment '+money(x.supplement)+' · tariff v'+x.tariffVersion));
+  l.warnings.forEach(w=>node(el,'p',w,'text-warning'));
+ });
+ return el;
+}
+$('findLinked').onclick=()=>{
+ const query=request(false),results=$('linkedResults');
+ results.replaceChildren();
+ post('linked',{request:query},offers=>{
+  if(!offers.length)node(results,'p','No matching linked offers for this stay.');
+  for(const offer of offers){
+   const line=node(results,'p','','mt-3');
+   node(line,'strong',offer.name+' · '+offer.description+' · '+query.currency+' '+offer.total.toFixed(2));
+   const link=node(line,'a','Review in quick booking','btn btn-outline-primary ms-2');
+   link.href='/Reserve/Create?'+new URLSearchParams({linked:offer.id,arrival:query.arrival,departure:query.departure,
+     adults:query.adults,currency:query.currency});
+  }
+ });
+};
+$('distribute').onclick=()=>{
+ reset();post('distribute',{request:request(true)},r=>{
+  if(!r.choices.length){msg(r.incomplete?'Partial search. Allocate manually.':'No standard distribution fits these rooms. Try changing plans, cots or rooms.');return;}
+  $('lines').replaceChildren();r.choices[0].lines.forEach(l=>add(l.input));
+  msg('Suggested distribution applied. Review guests before quoting.');
+ });
+};
+function compare(cursor=null,previous=null){
+ if(!cursor)reset();
+ post('recommend',{request:request(false),cursor},r=>{
+ previous?.remove();
+ node($('choices'),'p',(r.incomplete?'Partial search. ':'')+(r.choices.length?'Choose a combination to customise.':'No standard fit found. Try another type, plan or manual allocation.'),'mt-2');
+ r.choices.forEach(q=>button(render($('choices'),q),'Use combination',()=>{
+  reset();$('lines').replaceChildren();q.lines.forEach(l=>add(l.input));$('lines').scrollIntoView();
+ }));
+ if(r.next){
+  const more=button($('choices'),'Show more options',()=>compare(r.next,more));
+ }
+ });
+}
+$('recommend').onclick=()=>compare();
+function decide(parent,id,line,rule,actions){
+ const reason=node(parent,'input','','form-control');reason.placeholder='Reason required';reason.maxLength=400;reason.setAttribute('aria-label','Reason');
+ actions.forEach(decision=>button(parent,decision,()=>post('decide',{id,line,rule,decision,reason:reason.value},()=>{msg('Decision recorded. Refresh requests to review.');reason.disabled=true;})));
+}
+$('audit').onclick=()=>post('history',{},rows=>{
+ const el=$('history');el.replaceChildren();node(el,'p','Recent decisions · '+rows.length);
+ for(const d of rows){
+  const same=x=>x.quoteId===d.quoteId&&x.lineId===d.lineId&&x.ruleCode===d.ruleCode;
+  node(el,'strong',d.typeName+' · '+d.arrival.slice(0,10)+' to '+d.departure.slice(0,10)+' · '+d.currency+' '+d.lineTotal+' · '+d.stage);
+  node(el,'div','Policy v'+d.policyVersion+' · physical limit '+d.ceiling+' · '+d.beds+' extra beds · '+d.cots+' cots · '+(d.separateApprover?'Independent manager required':'Manager required')+' · expires '+d.expiresUtc+' UTC');
+  node(el,'p',d.recordedUtc+' UTC · '+d.actor+' · '+d.decisionName+' · '+d.ruleCode+' · '+d.originalRule+' → '+d.requestedValue+' · '+d.reason+' · quote '+d.quoteId+' · line '+d.lineId);
+  if(config.manager&&d.stage==='Quoted'&&d.decisionName==='Requested'&&!rows.some(x=>same(x)&&x.decisionName!=='Requested'))
+    decide(el,d.quoteId,d.lineId,d.ruleCode,['Approved','Rejected']);
+ }
+});
+$('quote').onclick=()=>{
+ reset();post('quote',{request:request(true)},r=>{
+ ticket=r.id;
+ const el=render($('review'),r.quote);
+ node(el,'p','Quote '+ticket+' · expires '+new Date(r.expiresUtc).toLocaleTimeString());
+ if(r.quote.request.commercialOnly){node(el,'p','Price only. Clear price only and review again to check availability.');return;}
+ node(el,'p','Availability can change until held.');
+ for(const l of r.quote.lines)for(const x of l.exceptions){
+  node(el,'p',l.name+' · '+(l.separateApprover?'Different manager required':'Manager required')+' · physical limit '+l.ceiling+' · '+x.rule+' · '+x.original+' → '+x.requested,'text-danger');
+  decide(el,ticket,l.lineId,x.rule,['Requested']);
+ }
+ button(el,'Hold all rooms',()=>{
+  if(busy)return;
+  $('editor').disabled=true;
+  post('hold',{id:ticket},h=>{
+   el.querySelectorAll('button').forEach(b=>b.disabled=true);
+   $('checkout').hidden=false;
+   node(el,'strong','Held until '+new Date(h.expiresUtc).toLocaleTimeString());
+   const heldId=ticket;
+   setTimeout(()=>{
+    if(heldId!==ticket||$('checkout').hidden)return;
+    button(el,'Return to room selection',()=>{
+     if(busy)return;
+     $('checkout').hidden=true;$('editor').disabled=false;reset();
+     msg('Check reservations before starting again if confirmation was interrupted.');
+    });
+   },Math.max(0,new Date(h.expiresUtc)-Date.now()));
+  }).finally(()=>{if($('checkout').hidden)$('editor').disabled=false;});
+ });
+ el.scrollIntoView();
+ });
+};
+$('release').onclick=()=>post('release',{id:ticket},()=>{$('checkout').hidden=true;$('editor').disabled=false;reset();msg('Hold released.');});
+$('confirm').onclick=()=>{
+ const contact={};
+ for(const k of ['Name','Document','Country','Address','Mobile','Email'])contact[k]=$('lead'+k).value.trim()||null;
+ post('confirm',{id:ticket,contact},r=>{
+  $('checkout').hidden=true;msg('Confirmed reservation #'+r.reservationId);
+  node($('message'),'a',' View reservations').href='/Reserve';
+  $('message').scrollIntoView();
+ });
+};
+reset();
+})();

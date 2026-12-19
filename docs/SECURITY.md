@@ -28,3 +28,9 @@ Integration includes StaffAccess, privileged MFA, scoped membership resolution a
 Classify guest contact, identity documents, financial evidence and operational telemetry separately. The privacy owner records purpose, legal basis, location, retention, access roles and deletion exceptions before collection. Verify requests for access, export and correction. Remove or pseudonymise eligible identifiers while preserving statutory records and legal holds. Reapply deletion instructions after restores. Assess cross-border processors and incident reporting deadlines per jurisdiction. No certification is implied.
 
 Use separate workload identities, rotated secrets and audited time-limited support access. Forward protected audit records with commit outcomes and correlation IDs. Alert on failed delivery, unexpected privilege grants and cross-scope attempts. Exercise revocation, containment, evidence preservation, notification decision and post-incident recovery. Do not store PAN, CVV or unrestricted provider payloads anywhere.
+
+## Phase 07D · commercial reservations
+
+Desk and manager access follow the property membership middleware. Configuration and approval require the manager grant. Enabled commercial exceptions bind to the saved quote, line, policy and failed rule. Approval is checked again on conversion. Never distribute reconciliation files, quote documents or customer data as public test evidence.
+
+[Review gates and operator instructions](PHASE_07D_IMPLEMENTATION_PLAN.md)

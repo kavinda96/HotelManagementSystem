@@ -124,6 +124,16 @@ public sealed class PropertyReservationScopeTests
             }, other);
             await database.SaveChangesAsync();
 
+            await using (var cancelledScope=provider.CreateAsyncScope())
+            {
+                var cancelled=Http(member.Id,"/Reserve/Index",firstRoom.Id);
+                cancelled.RequestAborted=new CancellationToken(true);
+                bool ran=false;
+                await new PropertyReservationScopeMiddleware(_=>{ran=true;return Task.CompletedTask;})
+                    .InvokeAsync(cancelled,cancelledScope.ServiceProvider.GetRequiredService<RazorPagesMovieContext>());
+                Assert.False(ran);
+            }
+
             async Task RequestAsync(string userId, string path,
                 Func<RazorPagesMovieContext, DefaultHttpContext, UserManager<ApplicationUser>, Task> run)
             {
@@ -698,9 +708,110 @@ public sealed class PropertyReservationScopeTests
                     Assert.Equal(2627,duplicate.Number);
                     Assert.Equal(50m,(await new StayBook(db).ForStay(stay,[moved])).Single().Gross);
                 });
+                var tickets=new List<Guid>();
+                await RequestAsync(member.Id,"/Reserve/Builder",async (db,_,_)=>{
+                    var type=await db.AccommodationTypes.SingleAsync(t=>t.LegacyKey=="Wing");
+                    var desk=new DeskBooking(db);
+                    var search=new DeskRequest(dates.AddDays(42),dates.AddDays(44),4,[],0,"USD",[],2,type.Id);
+                    await Assert.ThrowsAsync<PricingUnavailable>(()=>DeskSearch.Load(db,search with {Source=int.MaxValue}));
+                    var suggested=Assert.Single((await DeskSearch.Load(db,search)).Recommend().Choices);
+                    Assert.Equal(360m,suggested.Total);
+                    var manual=search with {Lines=[new(type.Id,dorm.Id,null,[1,2]),new(type.Id,null,null,[3,4])]};
+                    var firstQuote=await desk.Quote(manual);
+                    var secondQuote=await desk.Quote(manual);
+                    tickets.Add(firstQuote.Id);
+                    tickets.Add(secondQuote.Id);
+                    var indicative=await desk.Quote(manual with {CommercialOnly=true});
+                    await Assert.ThrowsAsync<PricingUnavailable>(()=>desk.Execute(indicative.Id,"hold"));
+                });
+                var wins=new System.Collections.Concurrent.ConcurrentBag<Guid>();
+                await Task.WhenAll(tickets.Select(key=>RequestAsync(member.Id,"/Reserve/Builder",async (db,_,_)=>{
+                    try {
+                        var result=await new DeskBooking(db).Execute(key,"hold");
+                        Assert.Equal("Held",result.State);
+                        wins.Add(key);
+                    } catch(PricingUnavailable) { }
+                })));
+                var winner=Assert.Single(wins);
+                await RequestAsync(member.Id,"/Reserve/Builder",async (db,_,_)=>{
+                    var desk=new DeskBooking(db);
+                    var lead=new Contact("Desk Group","ID123","1 Road","Sri Lanka","1234567890",null);
+                    var result=await desk.Execute(winner,"confirm",lead);
+                    Assert.Equal("Confirmed",result.State);
+                    Assert.Equal(result,await desk.Execute(winner,"confirm",lead));
+                    await Assert.ThrowsAsync<PricingUnavailable>(()=>desk.Execute(winner,"confirm",lead with {Name="Changed"}));
+                    Assert.Equal(2,await db.RoomReservationcs.CountAsync(x=>x.ResevationId==result.ReservationId));
+                    Assert.Equal(8,await db.Database.SqlQuery<int>($"""
+                        SELECT COUNT(*) AS [Value] FROM dbo.ReservationGuestNights
+                        WHERE TenantId={first.TenantId} AND HotelId={first.Id} AND ReservationId={result.ReservationId}
+                        """).SingleAsync());
+                });
+                await RequestAsync(member.Id,"/Reserve/Edit",async(db,_,_)=>{
+                    var group=await db.Reservations.SingleAsync(x=>x.CustomerName=="Desk Group");
+                    var revision=await db.Revisions.Where(x=>x.ReservationId==group.Id).MaxAsync(x=>x.Id);
+                    var service=new UnitTransfer(db);
+                    Assert.NotNull(await service.Move(group.Id,dorm.Id,dorm.Id,revision,true));
+                    Assert.Null(await service.Move(group.Id,single.Id,single.Id,revision,true));
+                    Assert.NotNull(await service.Move(group.Id,single.Id,single.Id,revision,true));
+                    var latest=await db.Revisions.Where(x=>x.ReservationId==group.Id).OrderByDescending(x=>x.Id).FirstAsync();
+                    var accepted=System.Text.Json.JsonSerializer.Deserialize<StaySnapshot>(latest.Snapshot)!;
+                    Assert.All(accepted.Nights,n=>Assert.True(n.Allocation!.Exact));
+                    Assert.Equal(360m,accepted.Nights.Sum(n=>n.Gross));
+                    var type=await db.AccommodationTypes.SingleAsync(t=>t.LegacyKey=="Wing");
+                    var busy=new DeskRequest(dates.AddDays(42),dates.AddDays(44),2,[],0,"USD",[],1,type.Id);
+                    Assert.Empty((await DeskSearch.Load(db,busy)).Recommend().Choices);
+                    Assert.Null(await new ReservationLifecycle(db).ApplyAsync(group.Id,ReservationAction.Cancel));
+                    Assert.NotEmpty((await DeskSearch.Load(db,busy)).Recommend().Choices);
+                });
+                Guid pending=Guid.Empty,line=Guid.Empty;
+                await RequestAsync(member.Id,"/Reserve/Builder",async (db,_,_)=>{
+                    var type=await db.AccommodationTypes.SingleAsync(t=>t.LegacyKey=="Wing");
+                    var policy=new OccupancyRules {Normal=2,Physical=3,ExtraBeds=1,Extra=new(){USD=10,LKR=100},
+                        OccupancyApproval=true,Evidence="Synthetic permit"};
+                    await new DeskPolicy(db).Publish(type.Id,policy);
+                    await Assert.ThrowsAsync<PricingUnavailable>(()=>new DeskPolicy(db).Publish(type.Id,policy));
+                    var desk=new DeskBooking(db);
+                    var request=new DeskRequest(dates.AddDays(50),dates.AddDays(52),3,[],0,"USD",
+                        [new(type.Id,null,null,[1,2,3],1)]);
+                    var quote=await desk.Quote(request);
+                    Assert.Equal(200m,quote.Quote.Total);
+                    pending=quote.Id;
+                    line=quote.Quote.Lines.Single().LineId;
+                    await Assert.ThrowsAsync<PricingUnavailable>(()=>desk.Execute(pending,"hold"));
+                    await Assert.ThrowsAsync<PricingUnavailable>(()=>desk.Decide(pending,line,"Occupancy","Requested"," "));
+                    await desk.Decide(pending,line,"Occupancy","Requested","One approved extra bed");
+                    await desk.Decide(pending,line,"Occupancy","Approved","Verified permit");
+                    Assert.Equal(2,(await desk.Audit(pending)).Length);
+                    Assert.Equal("Held",(await desk.Execute(pending,"hold")).State);
+                    Assert.Equal("Released",(await desk.Execute(pending,"release")).State);
+                    var stale=await desk.Quote(request);
+                    await new DeskPolicy(db).Publish(type.Id,policy with {Version=1,SeparateApprover=true});
+                    await Assert.ThrowsAsync<PricingUnavailable>(()=>desk.Execute(stale.Id,"hold"));
+                    var separate=await desk.Quote(request);
+                    pending=separate.Id;
+                    line=separate.Quote.Lines.Single().LineId;
+                    await desk.Decide(pending,line,"Occupancy","Requested","Review this permit independently");
+                    await Assert.ThrowsAsync<PricingUnavailable>(()=>desk.Decide(pending,line,"Occupancy","Approved","Self"));
+                    var plain=request with {Adults=2,Lines=[new(type.Id,null,null,[1,2])]};
+                    var held=await desk.Quote(plain);
+                    await desk.Execute(held.Id,"hold");
+                    await db.Database.ExecuteSqlInterpolatedAsync($"""
+                        UPDATE dbo.DeskQuotes SET ExpiresUtc=DATEADD(minute,-1,SYSUTCDATETIME())
+                        WHERE Id={held.Id} AND HotelId={first.Id} AND TenantId={first.TenantId}
+                        """);
+                    await db.Holds.Where(x=>x.Start==plain.Arrival && x.ReleasedUtc==null)
+                        .ExecuteUpdateAsync(set=>set.SetProperty(x=>x.ExpiresUtc,DateTime.UtcNow.AddMinutes(-1)));
+                    await Assert.ThrowsAsync<PricingUnavailable>(()=>desk.Execute(held.Id,"confirm",new("Test","Doc","1","LK","12345678",null)));
+                    var next=await desk.Quote(plain);
+                    await desk.Execute(next.Id,"hold");
+                    await desk.Execute(next.Id,"release");
+                });
                 database.UserClaims.Remove(grant);
                 await database.SaveChangesAsync();
                 await AssertDeniedAsync(member.Id, "/PropertySettings");
+                await RequestAsync(member.Id,"/Reserve/Builder",async(db,_,_)=>{
+                    await Assert.ThrowsAsync<PricingUnavailable>(()=>new DeskBooking(db).Decide(pending,line,"Occupancy","Approved","Denied"));
+                });
                 Assert.Equal("Other property name", (await database.SysPara.AsNoTracking()
                     .SingleAsync(row => row.Id == otherSetting.Id)).Value);
 
