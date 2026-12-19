@@ -69,8 +69,13 @@ test('hotel clock, branding and admin links follow the active property', async (
   await expect(await desktopDestination(page, 'Settings', 'Property settings')).toBeVisible();
   if (process.env.Orchid__Shell === 'true') await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 390, height: 844 });
-  await page.getByRole('button', { name: 'Toggle navigation' }).click();
-  const mobile = page.getByRole('navigation', { name: 'Mobile navigation' });
+  const orchid = process.env.Orchid__Shell === 'true';
+  await page.getByRole('button', {
+    name: orchid ? 'Find a page' : 'Toggle navigation', exact: true
+  }).click();
+  const mobile = orchid
+    ? page.getByRole('dialog', { name: 'All pages' })
+    : page.getByRole('navigation', { name: 'Mobile navigation' });
   await expect(mobile.getByRole('link', { name: 'Beverages' })).toBeVisible();
   await expect(mobile.getByRole('link', {name:'Rooms', exact:true})).toHaveCount(0);
   await mobile.getByRole('link', { name: 'Property settings' }).click();
