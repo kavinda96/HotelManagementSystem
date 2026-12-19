@@ -26,7 +26,7 @@
 @if(Model.Stay.HasValue){
 <section class="op-panel">
 <h2>Reservation #@Model.Stay · current balances</h2>
-<p>Charges appear after night audit or invoice finalisation. Deposits remain separate until applied.</p>
+<p>Charges appear after night audit or invoice finalisation. Finalization applies available advances to room charges and guest extras. Excess remains credit.</p>
 @foreach(var group in rows.Where(x=>x.StayId==Model.Stay).GroupBy(x=>x.Currency)){
 <strong>@group.Key</strong>
 <dl class="row">
@@ -140,6 +140,17 @@ else{
     var income=-lines.Where(x=>x.Account is "Accommodation" or "Food and beverage" or "Other charges" or "Service charge" or "Complimentary").Sum(x=>x.Functional);
     var expenses=lines.Where(x=>x.Account=="Expense").Sum(x=>x.Functional);
 }
+<h2>Money by method · @Model.ReportDate.ToString("dd MMM yyyy")</h2>
+<p>Cash includes drawers and safe. Opening is the previous balance. The current day is provisional until closed.</p>
+<div class="table-responsive">
+<table class="table">
+<thead><tr><th>Method</th><th>Opening</th><th>Net movement</th><th>End balance</th></tr></thead>
+<tbody>
+@foreach(var item in await book.Balances(Model.ReportDate)){
+<tr><th>@item.Currency · @item.Method</th><td>@item.Opening.ToString("N2")</td>
+<td>@item.Change.ToString("N2")</td><td>@((item.Opening+item.Change).ToString("N2"))</td></tr>
+}
+</tbody></table></div>
 <h2>Daily operations · @book.Base</h2>
 <p>Revenue after allowances <strong>@income.ToString("N2")</strong> · Cash expenses <strong>@expenses.ToString("N2")</strong> · Difference <strong>@((income-expenses).ToString("N2"))</strong></p>
 <h2>Daily trial balance · @Model.ReportDate.ToString("dd MMM yyyy")</h2>
@@ -175,6 +186,11 @@ var days=(Model.ReportDate-DateTime.ParseExact(parts[1],"yyyy-MM-dd",System.Glob
 <details class="mb-2">
 <summary>#@row.Id · @row.Kind · @row.Currency · @row.BusinessDate.ToString("dd MMM yyyy") · Reservation @row.StayId</summary>
 <p>@row.Memo · Source @row.Original · Rate @row.Rate</p>
+@if(Model.Reports && row.Statistics!=null &&
+    (row.Kind is "Pay" or "Deposit" or "Refund" or "RefundDeposit" or "Collect" or "InvoiceAR" or "Transfer" or "Apply") &&
+    System.Text.Json.JsonSerializer.Deserialize<FinancialDesk.StayReference>(row.Statistics)?.PartnerId is int partner){
+    <p>Booking partner #@partner</p>
+}
 @if(Model.Reports && (row.Kind is "Night" or "Invoice") && row.Statistics!=null){
 var basis=System.Text.Json.JsonSerializer.Deserialize<TaxBasis>(row.Statistics)!;
 <p>Accommodation · Gross @basis.GrossBeforeDiscount.ToString("N2") · Discount @basis.DiscountPercent% · Included tax before discount @basis.IncludedBeforeDiscount.ToString("N2") · Previously posted @basis.PreviouslyPostedTax.ToString("N2") · Tax posted now @basis.RecognizedTax.ToString("N2") · @(basis.Agency?"Agency":"Direct")</p>

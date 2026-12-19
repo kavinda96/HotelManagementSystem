@@ -38,9 +38,15 @@ public sealed class FinanceModel(RazorPagesMovieContext db, IConfiguration confi
         Entry=new(){TenantId=db.ActiveTenantId,HotelId=db.ActiveHotelId,Version=Book.Version,RequestId=Guid.NewGuid(),StayId=stay,Currency=Book.Base};
         return Page();
     }
-    public async Task<IActionResult> OnPostAsync()
+    public async Task<IActionResult> OnPostAsync(int? billingStay=null)
     {
         if(!db.RequiresPropertyScope || !StaffPolicy.Allows(db.Access,"/Finance")) return Forbid();
+        if(billingStay.HasValue && (!Cashier || billingStay<=0 ||
+            (Entry.Kind=="Float" ? Entry.StayId!=null || Entry.Amount!=0 :
+            Entry.StayId!=billingStay || Entry.Kind is not ("Deposit" or "Pay" or "Refund" or "RefundDeposit" or "Collect"))))
+            return Forbid();
+        if(billingStay.HasValue && Entry.Kind is "Deposit" or "Pay" or "Collect")
+            Entry.Memo=$"Billing #{billingStay} · {Entry.Memo?.Trim()}".TrimEnd(' ','·');
         if(Entry.Kind is "Open" or "Resume")
         {
             CanOpen=await AllowOpeningAsync();
@@ -52,6 +58,12 @@ public sealed class FinanceModel(RazorPagesMovieContext db, IConfiguration confi
         catch(PricingUnavailable e){Notice=e.Message;}
         catch(Exception e) when(ReservationBookingGuard.IsConcurrencyConflict(e))
         { Notice="Concurrent update. Review the journal before retrying."; }
+        if(billingStay.HasValue)
+        {
+            TempData["SettlementNotice"]=Notice;
+            Notice=null;
+            return RedirectToPage("/Billing/Index",new {id=billingStay});
+        }
         return RedirectToPage(new {stay=Entry.StayId});
     }
 }

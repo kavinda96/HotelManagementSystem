@@ -30,6 +30,12 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
             """);
     }
 
+    internal async Task<bool> CanTakePayments() =>
+        StaffPolicy.Billing(db.Access,"OnGetAsync") && await IsEnabledAsync();
+
+    internal bool ShiftOpen(string currency) =>
+        Rows.LastOrDefault(x=>x.Actor==db.Actor && x.Currency==currency && x.Kind is "Float" or "Count")?.Kind=="Float";
+
     private async Task<bool> IsEnabledAsync()
     {
         if(!db.RequiresPropertyScope || db.ActiveHotelId==null || db.ActiveTenantId==null) return false;
@@ -42,6 +48,8 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
             """).ToListAsync();
         return state.SingleOrDefault() is "Open" or "Resume";
     }
+
+    public sealed record StayReference(int? PartnerId);
 
     public long Version => Rows.LastOrDefault()?.Id ?? 0;
     private decimal Exchange => Rows.LastOrDefault(x=>x.Kind=="Rate" && x.BusinessDate==Day)?.Rate ?? 0;
@@ -106,6 +114,23 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
         Require(cmd.Kind is not ("Open" or "Resume") || allowOpening,
             "Opening accounting is disabled in this environment.");
         await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        var result=await Record(cmd);
+        await tx.CommitAsync();
+        return result;
+    }
+
+    // A booking with a confirmed receipt and its journal must commit together.
+    internal async Task BookingAdvance(Reservations stay, MoneyRequest receipt)
+    {
+        Require(db.Database.CurrentTransaction!=null && stay.Id>0 && receipt.Kind=="Deposit" &&
+            receipt.Amount>0 && receipt.Currency==stay.SelectedCurrency,"Check the booking advance.");
+        receipt.StayId=stay.Id;
+        await LockMode(false);
+        await Record(receipt,true);
+    }
+
+    private async Task<string> Record(MoneyRequest cmd,bool newBooking=false)
+    {
         if(cmd.Kind is "Open" or "Pause" or "Resume")
         {
             Require(db.CanManageProperty && db.RequiresPropertyScope && db.ActiveTenantId!=null &&
@@ -124,6 +149,7 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
             Require(prior.Fingerprint==cmd.Hash(db.Actor),"Request reused with different details.");
             return $"Already recorded as #{prior.Id}.";
         }
+        if(newBooking) cmd.Version=Version;
         Require(cmd.Version==Version,"Another posting arrived. Refresh and review balances.");
         CheckMode(Rows,cmd.Kind);
         Require(cmd.Currency is "USD" or "LKR","Select a currency.");
@@ -142,7 +168,7 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
         object? stats=null;
         if(cmd.Kind is "Open" or "Rate" or "Close" or "Float" or "Count" or "Expense" or "ApproveVariance")
             Require(cmd.StayId==null,"Clear the reservation number for this operation.");
-        if(cmd.Kind is not ("ApproveVariance" or "Refund" or "Reverse" or "Collect"))
+        if(cmd.Kind is not ("ApproveVariance" or "Refund" or "RefundDeposit" or "Reverse" or "Collect"))
             Require(cmd.Original==null,"Clear the source entry.");
         Posting[]? incoming=null;
         Require(cmd.Kind=="CarryForward" || string.IsNullOrWhiteSpace(cmd.OpeningLines),"Clear opening balances.");
@@ -227,6 +253,8 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
             default:
                 var stay=await db.Reservations.SingleOrDefaultAsync(r=>r.Id==cmd.StayId);
                 if(stay==null || (stay.SelectedCurrency!=cmd.Currency && cmd.Kind!="RefundDeposit")) throw new FinanceError("Verify reservation and currency.");
+                if(cmd.Kind is "Pay" or "Deposit" or "Refund" or "RefundDeposit" or "Collect" or "InvoiceAR" or "Transfer" or "Apply")
+                    stats=new StayReference(stay.IsThirdPartyBooking ? stay.ThirdPartyHandlerId : null);
                 var history=currencyRows.Where(x=>x.StayId==cmd.StayId).ToList();
                 Require(cmd.Kind is "MoveDeposit" or "RefundDeposit" or "Reverse" || stay.validity==1,"Inactive reservation.");
                 if(cmd.Kind=="Deposit") Require(stay.status<3,"Use a payment for a finalized stay.");
@@ -294,7 +322,6 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
             await Write(new(){Kind="ReceiveDeposit",RequestId=Guid.NewGuid(),StayId=cmd.ReplacementStayId,
                 Currency=cmd.Currency,Original=source,Memo=$"From reservation #{cmd.StayId}"},rate,incoming);
         }
-        await tx.CommitAsync();
         return $"{cmd.Kind} recorded for {Day:yyyy-MM-dd}.";
     }
 
@@ -380,10 +407,17 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
         Require(extras>=0,"Review accrued nights and invoice adjustments.");
         Require(Net(Rows.Where(x=>x.StayId==stay.Id),"Room")+amount>=0,
             "Reverse room settlements exceeding the revised invoice before finalising.");
+        var history=Rows.Where(x=>x.StayId==stay.Id && x.Currency==stay.SelectedCurrency).ToList();
+        Require(!history.Any(x=>x.Kind=="Invoice"),"This invoice has already been posted.");
+        var invoice=ClearFx(Revenue(rate,amount,tax+Net(accrued,"Tax"),extras,meals),history);
         await Write(new(){RequestId=Guid.NewGuid(),Kind="Invoice",Currency=stay.SelectedCurrency!,StayId=stay.Id,
-            Memo=$"Reservation #{stay.Id}"},rate,ClearFx(Revenue(rate,amount,tax+Net(accrued,"Tax"),extras,meals),
-                Rows.Where(x=>x.StayId==stay.Id && x.Currency==stay.SelectedCurrency)),
+            Memo=$"Reservation #{stay.Id}"},rate,invoice,
             new TaxBasis(nights.Sum(x=>x.Gross),stay.DiscountRate,nights.Sum(x=>x.IncludedTax),
                 tax+Net(accrued,"Tax"),-Net(accrued,"Tax"),stay.IsThirdPartyBooking));
+        history.Add(new JournalRow { Entries=JsonSerializer.Serialize(invoice) });
+        var applied=ApplyAdvance(history,rate);
+        if(applied.Length>0)
+            await Write(new(){RequestId=Guid.NewGuid(),Kind="Apply",Currency=stay.SelectedCurrency!,
+                StayId=stay.Id,Memo=$"Automatic advance allocation · invoice #{stay.Id}"},rate,applied);
     }
 }

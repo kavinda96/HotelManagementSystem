@@ -128,3 +128,24 @@ Reject(()=>CheckPause(modes,current),"close activity before pause");
 modes.Add(new(){Kind="Deposit",StayId=1,Entries=JsonSerializer.Serialize(new[]{new Posting("Deposit",-50,-50)})});
 modes.Add(new(){Kind="Apply",StayId=2,Entries=JsonSerializer.Serialize(new[]{new Posting("Deposit",50,50)})});
 Reject(()=>CheckPause(modes,current.AddDays(1)),"balances cannot offset across reservations");
+
+var automation=new List<JournalRow>();
+void AddReceipt(Posting[] postings,string kind="Apply") =>
+    automation.Add(new JournalRow {Id=automation.Count+1,StayId=76,Currency="USD",Kind=kind,Entries=JsonSerializer.Serialize(postings)});
+Check(ApplyAdvance(automation,300).Length==0,"unpaid reservation has no allocation");
+AddReceipt(Balance(300,("Card",120),("Deposit",-120)),"Deposit");
+Check(ApplyAdvance(automation,300).Length==0,"cash before invoice remains a liability");
+AddReceipt(Balance(310,("Room",80),("Guest",20),("Company",15),("Accommodation",-115)),"Invoice");
+AddReceipt(ApplyAdvance(automation,310));
+Check(Net(automation,"Room")==0 && Net(automation,"Guest")==0 && Net(automation,"Company")==15 &&
+    Net(automation,"Deposit")==-20 && Net(automation,"Card")==120,"auto allocation keeps excess and protects company folio");
+Check(ApplyAdvance(automation,310).Length==0,"no double use after allocation");
+var refundAdvance=new MoneyRequest {Kind="RefundDeposit",Original=1,StayId=76,Currency="USD",Tender="Cash",Amount=20};
+Reject(()=>Allocate(refundAdvance,automation,310),"advance refund matches tender");
+refundAdvance.Tender="Card";
+refundAdvance.Amount=21;
+Reject(()=>Allocate(refundAdvance,automation,310),"advance refund cannot reuse applied credit");
+refundAdvance.Amount=20;
+AddReceipt(ClearFx(Allocate(refundAdvance,automation,310),automation),"RefundDeposit");
+Check(Net(automation,"Deposit")==0 && automation.SelectMany(x=>x.Read()).Where(x=>x.Account=="Deposit")
+    .Sum(x=>x.Functional)==0 && automation.All(x=>x.Read().Sum(y=>y.Functional)==0),"foreign credit fully cleared and balanced");

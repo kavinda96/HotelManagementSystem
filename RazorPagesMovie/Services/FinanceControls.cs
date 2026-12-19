@@ -50,6 +50,26 @@ public sealed partial class FinancialDesk
         }
     }
 
+    public sealed record Movement(string Currency,string Method,decimal Opening,decimal Change);
+
+    public async Task<List<Movement>> Balances(DateTime day)
+    {
+        Require(db.RequiresPropertyScope && db.ActiveTenantId.HasValue && db.ActiveHotelId.HasValue &&
+            (db.CanManageProperty || db.Access.HasFlag(Data.StaffAccess.Finance)), "Reporting access required.");
+        // Include drawer and safe together so floats and counts are internal transfers.
+        return await db.Database.SqlQuery<Movement>($"""
+            SELECT j.Currency, CASE WHEN l.Account='Safe' THEN 'Cash' ELSE l.Account END AS Method,
+                SUM(CASE WHEN j.BusinessDate<{day.Date} THEN l.Amount ELSE 0 END) AS Opening,
+                SUM(CASE WHEN j.BusinessDate={day.Date} THEN l.Amount ELSE 0 END) AS [Change]
+            FROM dbo.FinancialJournal j
+            CROSS APPLY OPENJSON(j.Entries) WITH(Account nvarchar(100) '$.Account',Amount decimal(28,2) '$.Amount') l
+            WHERE j.TenantId={db.ActiveTenantId} AND j.HotelId={db.ActiveHotelId}
+                AND j.BusinessDate<={day.Date} AND j.Id<={Version} AND l.Account IN ('Safe','Cash','Card','Bank')
+            GROUP BY j.Currency, CASE WHEN l.Account='Safe' THEN 'Cash' ELSE l.Account END
+            ORDER BY j.Currency, Method
+            """).ToListAsync();
+    }
+
     private Task<decimal> Treasury(string currency,string tender)
     {
         var account=tender=="Cash"?"Safe":tender;

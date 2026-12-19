@@ -133,6 +133,7 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await row.getByRole('link', { name: 'Billing' }).click();
   await expect(page.locator('main')).toContainText('Scoped Guest');
   await expect(page.locator('main')).toContainText('VISIBLE-101');
+  await expect(page.getByRole('region',{name:'Payments',exact:true})).toHaveCount(0);
   const billingUrl = page.url();
   await page.clock.install();
   await page.goto('/Reserve');
@@ -922,11 +923,16 @@ test('finance reconciles a drawer and rejects changed replay and property mismat
   }
   await submit('Count','80');
   await submit('Reconcile','80');
+  const balance=page.getByRole('row').filter({hasText:'LKR · Cash'});
+  await expect(balance.getByRole('cell').last()).toHaveText(/80[.,]00/);
   const check=page.locator('details').filter({has:page.locator('summary').filter({hasText:'· Reconcile ·'})});
   await check.locator('summary').click();
   await expect(check).toContainText(/Safe\s*· Expected 80[.,]00\s*· Observed 80[.,]00\s*· Difference 0[.,]00/);
   await expect(page.locator('summary').filter({hasText:'· Expense ·'})).toHaveCount(1);
   await expect(page.locator('summary').filter({hasText:'· Count ·'})).toHaveCount(1);
+  await page.goto('/Reserve/Create');
+  await expect(page.getByLabel('Amount received',{exact:true})).toHaveValue('');
+  await expect(page.locator('select[name=Method]')).toHaveValue('Cash');
 });
 
 // Only collect synthetic staff screens on the disposable scoped LocalDB host.

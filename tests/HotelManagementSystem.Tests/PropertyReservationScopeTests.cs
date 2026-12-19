@@ -1180,6 +1180,7 @@ public sealed class PropertyReservationScopeTests
                 await Send(advance);
                 var refund=Command("RefundDeposit",(await Journal()).Last().Id,15);
                 refund.StayId=recoveryStay.Id;
+                refund.Original=(await Journal()).Last().Id;
                 await Interrupt(refund);
                 await Send(refund);
                 Assert.StartsWith("Already recorded",await Send(refund));
@@ -1228,6 +1229,15 @@ public sealed class PropertyReservationScopeTests
                 fxRate.Currency="LKR";
                 fxRate.Rate=0.00325m;
                 await Send(fxRate);
+                var foreignShift=Command("Float",(await Journal()).Last().Id,0);
+                foreignShift.Currency="LKR";
+                await Send(foreignShift);
+                var deposit=Command("Deposit",(await Journal()).Last().Id,4);
+                deposit.Currency="LKR";
+                deposit.Tender="Card";
+                deposit.StayId=checkout.Id;
+                await Send(deposit);
+                Assert.StartsWith("Already recorded",await Send(deposit));
                 var outcomes=await Task.WhenAll(FinalizeOnce(),FinalizeOnce());
                 Assert.Single(outcomes,x=>x==null);
                 Assert.Single((await Journal()),x=>x.Kind=="Invoice" && x.StayId==checkout.Id);
@@ -1239,8 +1249,11 @@ public sealed class PropertyReservationScopeTests
                     action.Tender="Card";
                     return action;
                 }
-                await Send(await Foreign("Float",0));
-                await Send(await Foreign("Pay",15));
+                var settled=(await Journal()).Where(x=>x.StayId==checkout.Id).ToList();
+                Assert.Single(settled,x=>x.Kind=="Apply");
+                Assert.Equal(0m,JournalRules.Net(settled,"Deposit"));
+                Assert.Equal(11m,JournalRules.Net(settled,"Guest"));
+                await Send(await Foreign("Pay",11));
                 var partial=await Foreign("Refund",5);
                 partial.Original=(await Journal()).Single(x=>x.Kind=="Pay").Id;
                 await Send(partial);
@@ -1249,6 +1262,15 @@ public sealed class PropertyReservationScopeTests
                 Assert.Equal(5m,JournalRules.Net(afterRefund,"Guest"));
                 Assert.Equal(10m,JournalRules.Net(afterRefund,"Card"));
                 await Send(await Foreign("Count",0));
+                await RequestAsync(operatorId,"/Finance",async (db,_,_)=>
+                {
+                    var report=new FinancialDesk(db);
+                    await report.Read();
+                    var movements=await report.Balances(report.Day);
+                    var card=Assert.Single(movements,x=>x.Currency=="LKR" && x.Method=="Card");
+                    Assert.Equal(0m,card.Opening);
+                    Assert.Equal(10m,card.Change);
+                });
 
                 // An independent hotel can pause while the first ledger stays active.
                 var managerId=await database.Users.Where(u=>u.UserName=="hold-manager").Select(u=>u.Id).SingleAsync();
@@ -1288,6 +1310,7 @@ public sealed class PropertyReservationScopeTests
                     var book=new FinancialDesk(db);
                     await book.Read();
                     Assert.True(book.IsPaused);
+                    Assert.Empty(await book.Balances(book.Day));
                     var resume=Command("Resume",book.Version,0);
                     resume.HotelId=first.Id;
                     await Assert.ThrowsAsync<FinanceError>(()=>book.Execute(resume));

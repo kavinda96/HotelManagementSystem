@@ -223,6 +223,17 @@ public static class JournalRules
         return result.ToArray();
     }
 
+    // Only settle the guest's own invoice. Company credit needs explicit routing.
+    public static Posting[] ApplyAdvance(IEnumerable<JournalRow> stay, decimal rate)
+    {
+        var rows=stay.ToArray();
+        var credit=-Net(rows,"Deposit");
+        Require(credit>=0,"Review negative advance balance.");
+        var room=Math.Min(credit,Math.Max(0,Net(rows,"Room")));
+        var guest=Math.Min(credit-room,Math.Max(0,Net(rows,"Guest")));
+        return ClearFx(Balance(rate,("Deposit",room+guest),("Room",-room),("Guest",-guest)),rows);
+    }
+
     public static Posting[] Allocate(MoneyRequest request, IEnumerable<JournalRow> history, decimal rate)
     {
         var rows=history.Where(x=>x.StayId==request.StayId && x.Currency==request.Currency).ToList();
@@ -239,6 +250,17 @@ public static class JournalRules
             case "Deposit": return Balance(rate,(request.Tender,amount),("Deposit",-amount));
             case "RefundDeposit":
                 Require(amount<=deposit,"Refund exceeds unapplied credit.");
+                if(request.Original is long source)
+                {
+                    var receipt=rows.SingleOrDefault(x=>x.Id==source && x.Kind=="Deposit");
+                    Require(receipt!=null && !rows.Any(x=>x.Kind=="Reverse" && x.Original==source)
+                        && amount<=Net(rows.Where(x=>x.Id==source || x.Original==source),request.Tender),
+                        "Check the advance receipt, original tender and remaining amount.");
+                }
+                else Require(!rows.Any(x=>x.Kind=="Deposit") ||
+                    amount<=-Net(rows.Where(x=>x.Kind is "OpeningLine" or "ReceiveDeposit" ||
+                        (x.Kind=="RefundDeposit" && x.Original==null)),"Deposit"),
+                    "Choose the original advance receipt.");
                 return Balance(rate,("Deposit",amount),(request.Tender,-amount));
             case "Complimentary":
                 Require(amount<=balance,"Allowance exceeds outstanding charges.");
