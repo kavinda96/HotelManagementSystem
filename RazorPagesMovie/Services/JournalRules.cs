@@ -86,9 +86,31 @@ public sealed class FinanceError(string message) : Exception(message);
 
 public static class JournalRules
 {
+    public static bool Paused(IEnumerable<JournalRow> rows) =>
+        rows.LastOrDefault(x=>x.Kind is "Open" or "Pause" or "Resume")?.Kind=="Pause";
+
+    public static void CheckMode(IEnumerable<JournalRow> rows, string kind)
+    {
+        Require(Paused(rows)==(kind=="Resume"),
+            "Accounting is paused or the mode has changed. Reload Finance.");
+    }
+
+    public static void CheckPause(List<JournalRow> history, DateTime day)
+    {
+        Require(!history.Any(x=>x.BusinessDate==day && x.Kind is not ("Open" or "Resume" or "Pause")),
+            "Close the current business day before pausing accounting.");
+        var balances=history.SelectMany(row=>row.Read().Select(line=>
+            new { row.StayId, row.Currency, line.Account, line.Amount, line.Functional }));
+        Require(!balances.Where(x=>x.Account is "Room" or "Guest" or "Company" or "Deposit"
+                || x.Account.StartsWith("AR|",StringComparison.Ordinal))
+            .GroupBy(x=>(x.StayId,x.Currency,x.Account))
+            .Any(g=>g.Sum(x=>x.Amount)!=0 || g.Sum(x=>x.Functional)!=0),
+            "Settle outstanding folios, deposits and receivables before pausing.");
+    }
+
     public static void Authorize(string kind,bool manager,bool cashier)
     {
-        if(kind is "Open" or "Rate" or "Close" or "ApproveVariance" or "Refund" or "RefundDeposit"
+        if(kind is "Open" or "Pause" or "Resume" or "Rate" or "Close" or "ApproveVariance" or "Refund" or "RefundDeposit"
             or "Reverse" or "InvoiceAR" or "MoveDeposit" or "Complimentary" or "ServiceCharge" or "Opening" or "CarryForward" or "Reconcile")
             Require(manager,"Manager authorisation is required.");
         else Require(manager || cashier,"Cashier access required.");

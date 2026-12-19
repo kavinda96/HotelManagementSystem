@@ -886,6 +886,26 @@ test('finance reconciles a drawer and rejects changed replay and property mismat
     return payload;
   }
   await submit('Open');
+  async function changeMode(kind) {
+    const control = page.locator('details').filter({has:page.locator('input[name="Entry.Kind"][value="'+kind+'"]')});
+    await control.locator('summary').click();
+    await control.locator('input[name="Entry.Memo"]').fill('Synthetic reconciliation');
+    const request = await control.locator('form').evaluate(el => Object.fromEntries(new FormData(el)));
+    page.once('dialog', d => d.accept());
+    await control.getByRole('button',{name:kind+' accounting'}).click();
+    await expect(page.getByRole('status').filter({hasText:kind+' recorded'})).toBeVisible();
+    return request;
+  }
+  const pause = await changeMode('Pause');
+  await expect(page.getByText(/Accounting paused/)).toBeVisible();
+  await expect(form).toHaveCount(0);
+  const replay = await page.request.post('/Finance',{form:pause});
+  expect(await replay.text()).toContain('Already recorded');
+  const version = await page.locator('input[name="Entry.Version"]').inputValue();
+  const forged = await page.request.post('/Finance',{form:{...pause,
+    'Entry.Version':version,'Entry.RequestId':'11111111-1111-4111-8111-111111111111','Entry.Kind':'Float'}});
+  expect(await forged.text()).toContain('Accounting is paused');
+  await changeMode('Resume');
   await page.getByText('Opening trial balance · rehearsal only',{exact:true}).click();
   await page.locator('#Entry_OpeningLines').fill('-,Safe,100\n-,Opening equity,-100');
   await submit('CarryForward','100');

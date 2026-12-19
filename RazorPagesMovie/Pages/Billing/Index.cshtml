@@ -215,7 +215,7 @@ else
                 <h2>Financial summary</h2>
                 @if(Db.RequiresPropertyScope && StaffPolicy.Allows(Db.Access,"/Finance"))
                 {
-                    <a class="fo-link" asp-page="/Finance" asp-route-stay="@stay.Id">Payments, deposits and balances →</a>
+                    <a class="fo-link" asp-page="/Finance" asp-route-stay="@stay.Id">Optional accounting · payments and balances →</a>
                 }
                 <small>Invoice @invoice · @currency</small>
                 @if (Model.BookingValue.HasValue) {

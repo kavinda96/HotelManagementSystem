@@ -109,3 +109,22 @@ var watch=System.Diagnostics.Stopwatch.StartNew();
 for(var day=0;day<365;day++)
     if(Inventory(Enumerable.Range(1,500),[],scale,50000,0).Rooms.RevPar!=100) throw new Exception("inventory scale");
 Console.WriteLine($"PASS 365 x 500 synthetic room nights in {watch.ElapsedMilliseconds}ms (calculation only)");
+
+var current=new DateTime(2026,12,19);
+var modes=new List<JournalRow>{new(){Kind="Open",BusinessDate=current}};
+Reject(()=>Authorize("Pause",false,true),"cashier cannot pause");
+Reject(()=>Authorize("Resume",false,true),"cashier cannot resume");
+Reject(()=>CheckMode(modes,"Resume"),"already active");
+CheckPause(modes,current);
+modes.Add(new(){Kind="Pause",BusinessDate=current});
+Check(Paused(modes),"paused hotel");
+Reject(()=>CheckMode(modes,"Pay"),"no payments while paused");
+Reject(()=>CheckMode(modes,"Pause"),"no duplicate pause");
+CheckMode(modes,"Resume");
+modes.Add(new(){Kind="Resume",BusinessDate=current});
+Check(!Paused(modes),"resumed hotel");
+modes.Add(new(){Kind="Float",BusinessDate=current});
+Reject(()=>CheckPause(modes,current),"close activity before pause");
+modes.Add(new(){Kind="Deposit",StayId=1,Entries=JsonSerializer.Serialize(new[]{new Posting("Deposit",-50,-50)})});
+modes.Add(new(){Kind="Apply",StayId=2,Entries=JsonSerializer.Serialize(new[]{new Posting("Deposit",50,50)})});
+Reject(()=>CheckPause(modes,current.AddDays(1)),"balances cannot offset across reservations");

@@ -12,6 +12,37 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
     public List<JournalRow> Rows { get; private set; }=[];
     public DateTime Day { get; private set; }
     public string Base => Rows.FirstOrDefault()?.Currency ?? "";
+    public bool CanImportOpening => Base!="" && !IsPaused &&
+        Rows.All(x=>x.Kind is "Open" or "Pause" or "Resume");
+    public bool IsPaused => Paused(Rows);
+
+    // Serialize changes of mode with finalization. Ordinary cashier operations
+    // never request this lock. Keep it until the billing transaction commits.
+    private async Task LockMode(bool changing)
+    {
+        var resource=$"AccountingMode/{db.ActiveTenantId}/{db.ActiveHotelId}";
+        var mode=changing ? "Exclusive" : "Shared";
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            DECLARE @result int;
+            EXEC @result=sys.sp_getapplock @Resource={resource}, @LockMode={mode},
+                @LockOwner='Transaction', @LockTimeout=5000;
+            IF @result<0 THROW 51001,'Accounting mode is changing. Retry.',1;
+            """);
+    }
+
+    private async Task<bool> IsEnabledAsync()
+    {
+        if(!db.RequiresPropertyScope || db.ActiveHotelId==null || db.ActiveTenantId==null) return false;
+        // The mode lock protects the decision during checkout. Do not retain
+        // journal range locks while waiting for the cashier lock.
+        var state=await db.Database.SqlQuery<string>($"""
+            SELECT TOP (1) Kind AS [Value] FROM dbo.FinancialJournal WITH (READCOMMITTEDLOCK)
+            WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId}
+                AND Kind IN ('Open','Pause','Resume') ORDER BY Id DESC
+            """).ToListAsync();
+        return state.SingleOrDefault() is "Open" or "Resume";
+    }
+
     public long Version => Rows.LastOrDefault()?.Id ?? 0;
     private decimal Exchange => Rows.LastOrDefault(x=>x.Kind=="Rate" && x.BusinessDate==Day)?.Rate ?? 0;
     private decimal Rate(string currency) => currency==Base ? 1 : Exchange;
@@ -37,7 +68,7 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
         Rows=await db.Database.SqlQuery<JournalRow>($"""
             SELECT Id,RequestId,Fingerprint,BusinessDate,RecordedUtc,Actor,Kind,StayId,Original,Currency,Rate,Memo,[Statistics],Entries
             FROM dbo.FinancialJournal WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId}
-            AND ({limited}=0 OR Kind='Open' OR RequestId={token} OR StayId={stay} OR StayId={target}
+            AND ({limited}=0 OR Kind IN ('Open','Pause','Resume') OR RequestId={token} OR StayId={stay} OR StayId={target}
                 OR BusinessDate={report}
                 OR (Kind='Reverse' AND Original IN (SELECT Id FROM dbo.FinancialJournal
                     WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId} AND BusinessDate={report}))
@@ -45,8 +76,9 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
                     WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId} AND Kind='Close'))
             ORDER BY Id
             """).ToListAsync();
-        Day=Rows.LastOrDefault(x=>x.Kind=="Close")?.BusinessDate.AddDays(1)
-            ?? Rows.FirstOrDefault()?.BusinessDate ?? ReservationBookingGuard.HotelToday(db);
+        var boundary=Rows.LastOrDefault(x=>x.Kind is "Open" or "Resume" or "Close");
+        Day=boundary==null ? ReservationBookingGuard.HotelToday(db)
+            : boundary.BusinessDate.AddDays(boundary.Kind=="Close" ? 1 : 0);
     }
 
     private async Task Write(MoneyRequest cmd,decimal rate,Posting[] entries, object? stats=null)
@@ -68,10 +100,18 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
             """);
     }
 
-    public async Task<string> Execute(MoneyRequest cmd)
+    public async Task<string> Execute(MoneyRequest cmd, bool allowOpening=false)
     {
         Require(StaffPolicy.Allows(db.Access,"/Finance"),"Finance access required.");
+        Require(cmd.Kind is not ("Open" or "Resume") || allowOpening,
+            "Opening accounting is disabled in this environment.");
         await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+        if(cmd.Kind is "Open" or "Pause" or "Resume")
+        {
+            Require(db.CanManageProperty && db.RequiresPropertyScope && db.ActiveTenantId!=null &&
+                db.ActiveHotelId!=null,"Manager and property required.");
+            await LockMode(true);
+        }
         await Read(true,cmd);
         Require(!string.IsNullOrWhiteSpace(cmd.Memo),"Enter a reason or reference.");
         Require(cmd.HotelId==db.ActiveHotelId && cmd.TenantId==db.ActiveTenantId,"Property changed. Reload finance.");
@@ -85,6 +125,7 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
             return $"Already recorded as #{prior.Id}.";
         }
         Require(cmd.Version==Version,"Another posting arrived. Refresh and review balances.");
+        CheckMode(Rows,cmd.Kind);
         Require(cmd.Currency is "USD" or "LKR","Select a currency.");
         Require(cmd.Kind!="Open" || cmd.Version==0,"Already activated.");
         Require((Base=="")==(cmd.Kind=="Open"),"A manager must open the books exactly once.");
@@ -107,11 +148,23 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
         Require(cmd.Kind=="CarryForward" || string.IsNullOrWhiteSpace(cmd.OpeningLines),"Clear opening balances.");
         switch(cmd.Kind)
         {
+            case "Pause":
+            case "Resume":
+                Require(cmd.StayId==null && cmd.Currency==Base && Day<=today,
+                    "Use the functional currency and check the business date.");
+                if(cmd.Kind=="Pause")
+                {
+                    // Include balances from earlier closed days.
+                    await Read();
+                    CheckPause(Rows,Day);
+                }
+                else Day=today;
+                break;
             case "Open":
                 rate=1;
                 break;
             case "CarryForward":
-                Require(cmd.Currency==Base && cmd.StayId==null && Rows.All(x=>x.Kind=="Open"),
+                Require(cmd.Currency==Base && cmd.StayId==null && CanImportOpening,
                     "Import once before any other transaction, in functional currency.");
                 var lines=ParseOpening(cmd.OpeningLines,amount);
                 await ImportOpening(cmd,lines);
@@ -125,7 +178,7 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
                 break;
             case "Opening":
                 Require(cmd.Currency==Base && cmd.StayId==null && amount>0 &&
-                    Rows.All(x=>x.Kind=="Open"),"Enter opening safe cash once immediately after activation.");
+                    CanImportOpening,"Enter opening safe cash once immediately after activation.");
                 entries=Balance(rate,("Safe",amount),("Opening equity",-amount));
                 break;
             case "Rate":
@@ -295,8 +348,11 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
     {
         if(!db.RequiresPropertyScope) return;
         Require(db.Database.CurrentTransaction!=null,"Finalisation requires a transaction.");
-        await Read(true,invoiceStay:id);
+        await LockMode(false);
         PreparedStay=id;
+        if(!await IsEnabledAsync()) return;
+        await Read(true,invoiceStay:id);
+        Require(Base!="" && !IsPaused,"Accounting mode changed. Retry finalisation.");
     }
 
     // Called inside the existing serializable finalisation transaction.

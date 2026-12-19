@@ -1249,6 +1249,54 @@ public sealed class PropertyReservationScopeTests
                 Assert.Equal(5m,JournalRules.Net(afterRefund,"Guest"));
                 Assert.Equal(10m,JournalRules.Net(afterRefund,"Card"));
                 await Send(await Foreign("Count",0));
+
+                // An independent hotel can pause while the first ledger stays active.
+                var managerId=await database.Users.Where(u=>u.UserName=="hold-manager").Select(u=>u.Id).SingleAsync();
+                var standalone=Guest("Standalone billing",DateTime.UtcNow.Date);
+                standalone.SelectedCurrency="LKR";
+                standalone.status=ReservationLifecycle.CheckedOut;
+                standalone.validity=1;
+                Stamp(standalone,first);
+                await database.SaveChangesAsync();
+                Stamp(new Bill {InvoiceNo=standalone.Id,ItemPrice=25,ItemQty=1,tranStatus=1},first);
+                await database.SaveChangesAsync();
+                await RequestAsync(managerId,"/Finance",async (db,_,_)=>
+                {
+                    var book=new FinancialDesk(db);
+                    await book.Read();
+                    Assert.Empty(book.Rows);
+                    var start=Command("Open",0,0);
+                    start.HotelId=first.Id;
+                    await Assert.ThrowsAsync<FinanceError>(()=>book.Execute(start));
+                    await book.Execute(start,allowOpening:true);
+                    await book.Read();
+                    var pause=Command("Pause",book.Version,0);
+                    await Assert.ThrowsAsync<FinanceError>(()=>book.Execute(pause));
+                    pause.HotelId=first.Id;
+                    await book.Execute(pause);
+                    Assert.StartsWith("Already recorded",await book.Execute(pause));
+                });
+                await RequestAsync(managerId,"/Billing/Index",async (db,_,_)=>
+                {
+                    Assert.Null(await new ReservationLifecycle(db).ApplyAsync(standalone.Id,ReservationAction.Finalize));
+                    var saved=await db.Reservations.AsNoTracking().SingleAsync(r=>r.Id==standalone.Id);
+                    Assert.Equal(ReservationLifecycle.Finalized,saved.status);
+                    Assert.Equal(25m,saved.TotalFinalAmount);
+                });
+                await RequestAsync(managerId,"/Finance",async (db,_,_)=>
+                {
+                    var book=new FinancialDesk(db);
+                    await book.Read();
+                    Assert.True(book.IsPaused);
+                    var resume=Command("Resume",book.Version,0);
+                    resume.HotelId=first.Id;
+                    await Assert.ThrowsAsync<FinanceError>(()=>book.Execute(resume));
+                    await book.Execute(resume,allowOpening:true);
+                    await book.Read();
+                    Assert.False(book.IsPaused);
+                    Assert.DoesNotContain(book.Rows,x=>x.Kind=="Invoice");
+                });
+                Assert.DoesNotContain(await Journal(),x=>x.Kind is "Pause" or "Resume");
             }
 
             database.Add(new HotelMembership

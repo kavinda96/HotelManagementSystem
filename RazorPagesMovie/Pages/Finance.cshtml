@@ -39,7 +39,26 @@
 </section>
 }
 }
-@if(Model.Cashier && (book.Base!="" || Model.CanOpen)){
+@if(book.IsPaused){
+<p class="alert alert-info">Accounting paused. Billing, finalizing and printing continue. The journal is read-only. Invoices finalized while paused will stay outside the journal.</p>
+}
+@if(Model.Manager && book.Base!="" && (!book.IsPaused || Model.CanOpen)){
+<details class="op-panel">
+<summary>@(book.IsPaused ? "Resume accounting" : "Pause accounting") for this hotel</summary>
+<p>Close any day with activity and settle open balances before pausing. Before resuming, reconcile movements outside the journal. Resume starts today without importing past invoices.</p>
+<form method="post" onsubmit="return confirm('Change accounting for this hotel? Billing continues independently while paused.')">
+<input type="hidden" name="Entry.TenantId" value="@Model.Entry.TenantId"/>
+<input type="hidden" name="Entry.HotelId" value="@Model.Entry.HotelId"/>
+<input type="hidden" name="Entry.RequestId" value="@Guid.NewGuid()"/>
+<input type="hidden" name="Entry.Version" value="@book.Version"/>
+<input type="hidden" name="Entry.Currency" value="@book.Base"/>
+<input type="hidden" name="Entry.Kind" value="@(book.IsPaused ? "Resume" : "Pause")"/>
+<label>Reconciliation reference<input class="form-control" name="Entry.Memo" maxlength="200" required/></label>
+<button class="btn btn-outline-primary">@(book.IsPaused ? "Resume accounting" : "Pause accounting")</button>
+</form>
+</details>
+}
+@if(!book.IsPaused && Model.Cashier && (book.Base!="" || Model.CanOpen)){
 <form method="post" class="op-panel" onsubmit="return confirm('Record this financial action? Review the amount, currency and reservation first.')">
 <input asp-for="Entry.TenantId" type="hidden"/><input asp-for="Entry.HotelId" type="hidden"/>
 <input asp-for="Entry.Version" type="hidden"/><input asp-for="Entry.RequestId" type="hidden"/>
@@ -61,7 +80,7 @@ else{
 </optgroup>
 @if(Model.Manager){
 <optgroup label="Manager">
-@if(rows.Count==1){<option value="Opening">Opening safe cash</option><option value="CarryForward">Import opening trial balance</option>}
+@if(book.CanImportOpening){<option value="Opening">Opening safe cash</option><option value="CarryForward">Import opening trial balance</option>}
 <option value="MoveDeposit">Transfer retained deposit</option>
 <option value="Complimentary">Approve complimentary allowance</option>
 <option value="ServiceCharge">Service charge · enter percentage in Amount</option>
@@ -100,7 +119,7 @@ else{
 <p>Close calculates available, occupied and sold units for @book.Day.ToString("dd MMM yyyy"). Dual-use rooms count in the bed pool unless sold as a whole. Adjustments without a sold night appear separately.</p>
 <p>To reconcile, choose Cash for safe cash, Card for card clearing or Bank for the bank ledger. Enter the observed cumulative balance in Amount and the statement reference in Reason. Resolve any difference before close.</p>
 </details>
-@if(rows.Count==1){
+@if(book.CanImportOpening){
 <details class="col-12">
 <summary>Opening trial balance · rehearsal only</summary>
 <p>Enter the independent debit control in Amount. Use one line per reservation and account, with negative credits. Use a dash for Safe, Bank, Card or Opening equity. Guest, Room and Company require a finalized reservation. Deposit requires a negative amount. Review every line before submitting.</p>

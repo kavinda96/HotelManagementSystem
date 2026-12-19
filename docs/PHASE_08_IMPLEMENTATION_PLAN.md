@@ -19,7 +19,15 @@ Check the migration list and use the actual preceding ID if different. Verify da
 dotnet ef database update 20261218090000_FinancialJournal --project RazorPagesMovie
 ```
 
-The migration does not open books. Finance__AllowOpening defaults to false. Only the disposable scoped browser runner enables opening automatically for its synthetic property. Keep this setting off for actual hotels while G08 is open. Disabling it after opening prevents new activations and leaves existing accounting active. A manager must do that once per property through Finance. An empty table can be downgraded. Once populated, preserve all journal records. Stop writers, restore the rehearsed backup into isolation and reconcile subsequent commands before cutover. Never revert to legacy writers against a live activated journal.
+The migration does not open books. Finance__AllowOpening defaults to false. Only the disposable scoped browser runner enables opening automatically for its synthetic property. Keep this setting off for actual hotels while G08 is open. Disabling it prevents opening and resuming. It leaves active hotels running. A manager opens the books once per property through Finance. An empty table can be downgraded. Once populated, preserve all journal records. Stop writers, restore the rehearsed backup into isolation and reconcile subsequent commands before cutover. Never revert to legacy writers against a live activated journal.
+
+## Optional accounting per hotel
+
+- **Off by default.** Continue adding charges, finalizing invoices and printing in Billing. No accounting setup or daily FX rate is needed. Finance payments, deposits, reports and close belong to the add-on. The Finance link remains available to authorized staff.
+- **Open.** Only in the approved disposable rehearsal, a manager verifies the hotel, business date, currency and opening balances. Opening starts the journal for this hotel. Existing opened hotels stay active. Active invoice posting remains atomic. A missing rate or an inconsistent balance can block finalization until corrected.
+- **Pause.** Close days with activity and clear every folio, deposit and receivable first. Check treasury against external statements. In Finance expand Pause accounting, enter the reconciliation reference and confirm. Keep journal history read-only. Verify a fresh checkout works and produces no journal invoice.
+- **Resume.** Compare external payments, cash and invoices against the last close. Resolve differences before continuing. Resume only when the carried balances are still correct. The reference documents manager review, it does not verify statements. Resume starts on the current hotel date, preserves the currency and excludes invoices finalized during the gap. Reports spanning a pause are incomplete. Do not import an opening balance a second time.
+- **Concurrency and rollback.** Open, Pause and Resume are immutable zero-value journal entries. A hotel-specific shared lock keeps the mode stable through finalization. Inactive checkout still reads the mode from SQL and requires the journal schema. Test simultaneous checkout and mode changes on disposable SQL Server. Never roll back to code unaware of Pause while paused entries exist. Keep production opening disabled.
 
 ## Operator sequence
 
