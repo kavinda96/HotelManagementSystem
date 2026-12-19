@@ -22,8 +22,8 @@ For each increment demonstrate its [roadmap](ROADMAP.md) action against a synthe
 | G06 | Reject stale and password-only privileged sessions, verify redacted audit and recovery-code single use. |
 | G07 | Pass all 07A–H cases including mixed inventory races and preservation of sold terms. |
 | G08 | Replay close and refund after a crash with identical journals, zero unexplained variance and no duplicate invoice. |
-| G09 | Reconcile totals and permissions against Razor fixtures, pass keyboard and touch journeys and prove route rollback. |
-| G10 | Onboard two properties without code, switch during a stale edit and reject it, replay import without duplicates. |
+| G09 | Reconcile totals and permissions against Razor fixtures, pass keyboard and touch journeys and prove route rollback. Review Orchid user management journeys in both themes, including denied access. Run the corresponding [B13 cases](USER_ACCESS_MANAGEMENT.md). |
+| G10 | Onboard two properties without code, switch during a stale edit and reject it, replay import without duplicates. Verify staff invitations, role and exception limits, approval thresholds, session revocation and property isolation. Run the corresponding [B13 cases](USER_ACCESS_MANAGEMENT.md). |
 | G11 | Prove least-privilege SQL denies staff data, forged scope fails and retry confirms once. |
 | G12 | Two hostnames isolate branding and caches, stale quote prompts consent, unpublished content stays private. |
 | G13 | Replay signed sandbox events out of order, reject wrong merchant, balance settlement and quarantine late success. |
@@ -31,7 +31,7 @@ For each increment demonstrate its [roadmap](ROADMAP.md) action against a synthe
 | G15 | Reject expired and wrong-stay links, honour opt-out, prove staff review before key release. |
 | G16 | Meet approved SLOs under load, reconcile restored bookings and money, close critical findings. |
 | G17 | Owner signs reconciled opening balances, first business-day close, restore drill and support rota. |
-| G18 | Replay lifecycle events once, deny expired features server-side and complete lawful export without tenant leakage. |
+| G18 | Replay lifecycle events once, deny expired features server-side and complete lawful export without tenant leakage. Prove tenant provisioning grants no hotel access and temporary support expires. Run the corresponding [B13 cases](USER_ACCESS_MANAGEMENT.md). |
 | G19 | Retry offline ticket once, reconcile portions to stock and folio, block unsafe accommodation until inspection. |
 | G20 | Reproduce metrics, reverse points and release event blocks, deny unauthorised AI actions and obtain local compliance review. |
 

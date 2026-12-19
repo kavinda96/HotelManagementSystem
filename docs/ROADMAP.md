@@ -16,8 +16,8 @@ The 20 phase numbers are stable. Letters are delivery increments inside a phase.
 | 06 | Security, authorisation, MFA and audit | P | 05 | A. Enforce membership, least privilege and privileged MFA. B. Correlate operations, recovery and revocation. |
 | 07 | Commercial accommodation, reservations, pricing, inventory, guest profiles and basic housekeeping | P | 05,06 | [07A–H](PHASE_07_IMPLEMENTATION_PLAN.md) |
 | 08 | Financial engine, folios, cashier management, currencies, taxes, receivables, night audit and financial reporting | P | 07 | A. Post split folios, deposits, tender, reversals and receivables. B. Close shifts and business dates with reconciled reports. |
-| 09 | Complete premium SaaS UI transformation | P | 07,08 | A. Ship React shell, design system and management contracts. B. Replace each staff route with accessible operational screens. |
-| 10 | Hotel onboarding, configuration, property switching, staff and import | P | 06,09 | A. Configure inventory, policies, users and scoped switching. B. Preview, validate and reconcile staged imports. |
+| 09 | Complete premium SaaS UI transformation | P | 07,08 | A. Ship React shell, design system and management contracts. B. Replace each staff route with accessible operational screens. Design Orchid screens for [User & Access Management](USER_ACCESS_MANAGEMENT.md) and migrate existing account routes. |
+| 10 | Hotel onboarding, configuration, property switching, staff and import | P | 06,09 | A. Configure inventory, policies, users and scoped switching. B. Preview, validate and reconcile staged imports. Include hotel-level [User & Access Management](USER_ACCESS_MANAGEMENT.md) in 10A. |
 | 11 | Secure public booking API | C | 07,08,10 | A. Publish constrained search, quote and hold contracts. B. Confirm and retrieve via scoped capabilities. |
 | 12 | Dynamic customer websites and direct booking | C | 11 | A. Publish accessible localised templates with verified domains. B. Complete quote, checkout and confirmation. |
 | 13 | Payment gateway integration | C | 08,11,12 | A. Certify hosted collection and merchant routing. B. Reconcile deposits, late events, refunds and disputes. |
@@ -25,9 +25,17 @@ The 20 phase numbers are stable. Letters are delivery increments inside a phase.
 | 15 | Guest communication, portal and digital check-in | C | 07,10,11 | A. Manage consent, templates and delivery receipts. B. Offer expiring stay access and registration review. |
 | 16 | Production security, privacy, accessibility, performance and disaster recovery | P | 06–10 and enabled 11–15 | A. Threat review, privacy review, accessibility and load verification. B. Exercise incident response, restoration and failover. |
 | 17 | Azure deployment and Hotel Blue Sky pilot | P | 16 | A. Rehearse staging deployment, cutover and rollback. B. Train staff and supervise pilot close. |
-| 18 | Commercial SaaS administration and subscriptions | C | 17 | A. Provision plans, entitlements, trials and metering. B. Manage dunning, suspension, export and offboarding. |
+| 18 | Commercial SaaS administration and subscriptions | C | 17 | A. Provision plans, entitlements, trials and metering. B. Manage dunning, suspension, export and offboarding. Separate [platform administration and support access](USER_ACCESS_MANAGEMENT.md) from hotel staff permissions. |
 | 19 | Restaurant POS, kitchen displays, procurement, inventory and advanced operations | C | 08,09,10,18 | A. Route tickets, recipes, stock and room postings. B. Reconcile purchasing, waste, assets, housekeeping and maintenance. |
-| 20 | Revenue management, analytics, CRM, loyalty, AI, events and international expansion | F | 18 and relevant 19 data | A. Deliver governed BI, CRM, loyalty and event allocation. B. Evaluate forecasts, supervised AI and additional jurisdiction packs. |
+| 20 | Revenue management, analytics, CRM, loyalty, AI, events and international expansion | F | 18 and relevant 19 data | A. Deliver CRM, loyalty and event allocation. B. Evaluate forecasts, supervised AI and additional jurisdiction packs. C. Complete management reporting and governed BI after all other modules. |
+
+## Delivery order · reporting last
+
+Proceed with Phase 10A property setup, staff permissions and safe property switching, then 10B import preview and reconciliation. Follow the existing dependencies through Phase 20B, including Phase 19 POS. Preserve the current reports and defer additional management dashboards, comparisons, exports and scheduled delivery to 20C.
+
+Each module must retain the source data needed for later reporting, including property, event time, status history, currency and reversal references where applicable. Keep operational checks, accounting controls and existing automated tests in their owning phases.
+
+For 20C, verify that management reports work with accounting disabled. Keep accounting statements separate. Reconcile room transfers against POS tickets once per sale, separate currencies and test period boundaries, property isolation and both themes with synthetic data.
 
 ## Change control
 
