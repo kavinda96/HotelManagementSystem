@@ -183,3 +183,15 @@
   .orchid-active #mainnavbar .navbar-brand { flex-basis: 100%; padding-block: 0; }
   .orchid-active #mainnavbar .navbar-nav { gap: 0; }
 }
+
+@media screen {
+  html:has(body.orchid-active dialog.orchid-drawer[open]) { overflow: hidden; }
+  .orchid-active .orchid-drawer { overflow-y: auto; overflow-wrap: anywhere; }
+  .orchid-active .orchid-drawer .orchid-heading { position: sticky; top: -20px; background: var(--surface); padding-block: 8px; z-index: 1; }
+  .orchid-active .orchid-drawer { scroll-padding-block: 72px 12px; }
+  .orchid-active .orchid-drawer a[aria-current] { color: var(--action); box-shadow: inset 3px 0 var(--action); }
+  .orchid-active .orchid-drawer :is(button,input,a):focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
+  .orchid-active .orchid-rail :is(a,button):focus-visible { outline-offset: -3px; }
+  .orchid-active #keeper-main :is(.rs-views,.op-tabs,.ac-tabs,.fo-nav) a { min-height: 44px; }
+  .orchid-active footer.footer.text-muted { color: var(--ink) !important; }
+}

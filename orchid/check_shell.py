@@ -29,6 +29,8 @@ html = """
 <details open><summary>Workspace</summary>
 <a data-page="/Calender/CalenderView" aria-current="page" href="/Calender/CalenderView">Calendar</a>
 <a data-page="/Reserve/Index" data-filter="arrivals" href="/Reserve?arrivals=true">Arrivals</a>
+<a data-page="/Reserve/Index" data-filter="departures" href="/Reserve?departures=true">Departures</a>
+<a data-page="/Reserve/Index" data-filter="inHouse" href="/Reserve?inHouse=true">In house</a>
 <a data-page="/Reserve/Holds" href="/Reserve/Holds">Holds</a>
 <a data-page="/Reserve/Tentative" href="/Reserve/Tentative">Tentative</a>
 <a data-page="/Reserve/Index" href="/Reserve">All Reservations</a>
@@ -154,6 +156,7 @@ with sync_playwright() as pw:
         search = page.get_by_role("searchbox")
         expect(search).to_be_focused()
         assert search.evaluate("e => getComputedStyle(e, '::placeholder').color") == "rgb(199, 191, 220)"
+        expect(page.locator("html")).to_have_css("overflow-y", "hidden")
         search.fill("arr")
         expect(page.locator("dialog a")).to_have_attribute("href", "https://example.test/Reserve?arrivals=true")
         search.fill("finance")
@@ -222,7 +225,7 @@ with sync_playwright() as pw:
             visit(booking)
             expect(page.locator(".rs-views a")).to_have_text("Quick booking")
         visit("Index")
-        expect(page.locator(".rs-views a")).to_have_text(["All stays", "Arrivals", "Holds", "Tentative"])
+        expect(page.locator(".rs-views a")).to_have_text(["All stays", "Arrivals", "Departures", "In house", "Holds", "Tentative"])
         page.locator(".kg-tools").evaluate("form => form.onsubmit = e => { e.preventDefault(); form.dataset.sent = form.elements.state.value }")
         page.locator(".rs-status button").last.click()
         expect(page.locator(".kg-tools")).to_have_attribute("data-sent", "0")
@@ -270,7 +273,9 @@ with sync_playwright() as pw:
         expect(page.locator(".care-unit").first).to_have_css("background-color", "rgb(255, 240, 219)")
         for name in ("Holds", "Tentative"):
             visit(name)
-            expect(page.locator(".rs-views [aria-current]")).to_have_text(name)
+            current = page.locator(".rs-views [aria-current]")
+            expect(current).to_have_text(name)
+            expect(current).to_be_in_viewport(ratio=0.99)
             expect(page.locator(".rs-deadlines")).to_contain_text("1 expiring")
             page.locator("article").evaluate("a => { a.dataset.urgency='expired'; a.dataset.state='Expired' }")
             expect(page.locator(".rs-deadlines")).to_contain_text("0 active")

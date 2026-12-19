@@ -174,9 +174,30 @@ export function Reservations({ model }: { model: Workspace }) {
     if (!active || !main) return;
     main.classList.add("orchid-reservations");
     if (workspace) main.dataset.stay = workspace;
+    // Keep the selected destination visible without moving the document or focus.
+    const tabs = main.querySelectorAll<HTMLElement>(".rs-views,.ac-tabs,.op-tabs,.fo-nav");
+    const reveal = () => tabs.forEach(row => {
+      if (!row.clientWidth || row.scrollWidth <= row.clientWidth) return;
+      const selected = row.querySelector<HTMLElement>('a[aria-current="page"]');
+      if (!selected) return;
+      const box = row.getBoundingClientRect();
+      const item = selected.getBoundingClientRect();
+      if (item.left < box.left || item.right > box.right) {
+        row.scrollLeft += (item.left + item.right - box.left - box.right) / 2;
+      }
+    });
+    const changes = new MutationObserver(reveal);
+    const sizes = new ResizeObserver(reveal);
+    tabs.forEach(row => {
+      sizes.observe(row);
+      changes.observe(row, { subtree: true, attributes: true, attributeFilter: ["aria-current"] });
+    });
+    reveal();
     const bars = main.querySelectorAll<HTMLProgressElement>(".keeper-pickup");
     bars.forEach(element => element.hidden = false);
     return () => {
+      changes.disconnect();
+      sizes.disconnect();
       delete main.dataset.stay;
       main.classList.remove("orchid-reservations");
       bars.forEach(element => element.hidden = true);

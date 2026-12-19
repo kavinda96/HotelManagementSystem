@@ -938,6 +938,33 @@ if (process.env.KEEPER_VISUAL_REVIEW === '1') {
             const name = index + '-' + url.pathname.replace(/[^a-z0-9]+/gi, '-') + '-' + width + '-' + mode;
             await page.screenshot({ path: info.outputPath(name + '.png'), fullPage: true, animations: 'disabled' });
             expect.soft(await page.evaluate(() => document.documentElement.scrollWidth), name).toBeLessThanOrEqual(width);
+            // Report only structural identifiers, never field values or guest text.
+            const issues = await page.locator('main').evaluate(main => {
+              const failures = [];
+              for (const row of main.querySelectorAll('.rs-views,.ac-tabs,.op-tabs,.fo-nav')) {
+                const current = row.querySelector('a[aria-current="page"]');
+                if (!current?.offsetWidth || current.offsetWidth > row.clientWidth) continue;
+                const item = current.getBoundingClientRect();
+                const box = row.getBoundingClientRect();
+                if (item.left < box.left - 1 || item.right > box.right + 1)
+                  failures.push(row.classList[0] + ' selected link clipped');
+              }
+              if (document.body.dataset.orchid === 'dark') {
+                const panels = ['.op-panel', '.op-card', '.av-panel', '.care-unit', '.kg-scroll',
+                  '.table-responsive', '.ac-empty', '#availableRooms fieldset', '#lines fieldset'];
+                for (const selector of panels) {
+                  const white = [...main.querySelectorAll(selector)].some(panel => {
+                    if (panel.offsetWidth < 100 || panel.offsetHeight < 40) return false;
+                    const style = getComputedStyle(panel);
+                    if (style.visibility !== 'visible' || !style.backgroundColor.startsWith('rgb(')) return false;
+                    return style.backgroundColor.match(/\d+/g).every(channel => Number(channel) >= 230);
+                  });
+                  if (white) failures.push(selector + ' light panel in dark theme');
+                }
+              }
+              return failures;
+            });
+            expect.soft(issues, name).toEqual([]);
           }
         }
       });

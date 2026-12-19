@@ -26,3 +26,21 @@
   html[data-account-theme] .table :is(th,td):last-child { width:38%; }
   html[data-account-theme=dark] :is(.navbar-toggler-icon,.btn-close) { filter:invert(1); }
 }
+
+@media screen {
+  html[data-account-theme] .keeper-menu a[aria-current] {
+    background: #6736b0 !important;
+    color: #fff !important;
+    font-weight: 700;
+  }
+  html[data-account-theme] .keeper-menu :is(summary,a):hover { text-decoration: underline; }
+  html[data-account-theme] :is(a,button,input,select,summary):focus-visible {
+    outline: 3px solid var(--acct-link);
+    outline-offset: 2px;
+  }
+  html[data-account-theme] .table .btn,
+  html[data-account-theme] #registerForm .form-control { min-height: 44px; }
+  html[data-account-theme] #registerForm .form-control::placeholder { color: #655c78; opacity: 1; }
+  html[data-account-theme=dark] #registerForm .form-control::placeholder { color: #c7bfdc; }
+  html[data-account-theme=dark] .table .btn-outline-danger:not(:hover) { border-color: var(--acct-danger); }
+}

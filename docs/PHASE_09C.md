@@ -38,3 +38,13 @@ Set ORCHID_FIXTURE_SHOTS to a temporary folder when running check_shell.py to sa
 On Windows, build Orchid and run the complete scoped journey with KEEPER_VISUAL_REVIEW=1, Orchid__Shell=true and Orchid__CalendarNavigation=true. The optional final check uses the signed-in synthetic manager on the disposable LocalDB server. It walks unique URLs from the granted property and booking menus, including filtered links. It checks document width at 1440, 820 and 390 pixels and saves full-page light and dark PNGs under tests/browser/test-results. Review these locally before the next Playwright run clears the folder. Do not commit screenshots.
 
 This checks menu destinations. Record-specific pages such as populated folios and edit dialogs, other roles, print, screen readers and physical touch still need individual review. The screenshot check does not approve the design or enable production accounting.
+
+## Final repository review
+
+The selected reservation view could be outside its horizontally scrolling row even when the document fitted the viewport. At 320 CSS pixels the expanded test menu placed Tentative at x=421. The selection now moves into view inside the row. Check Holds, Tentative, accommodation, partner and billing tabs after loading, resizing and changing the active section. Ordinary manual scrolling must remain possible.
+
+The drawer locks background scrolling while open. Its close control remains available during long searches. Check Escape, focus restoration and classic fallback. Check current staff navigation and account form focus in both themes.
+
+The scoped visual run now reports clipped selected links and near-white backgrounds on selected dark-mode panels by route, width and selector. This complements the document-width check. It cannot judge every colour combination, transient state or screenshot. No guest text is included in the new diagnostic strings.
+
+The earlier Windows run passed 23 checks before these changes. The original Windows screenshots were unavailable for inspection here. Reverify on the disposable Windows host before owner sign-off. Keep accounting restrictions and PR #13 unchanged.

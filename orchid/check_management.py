@@ -120,9 +120,9 @@ def check_management(page, html, assets, width):
             assert page.evaluate("document.body.scrollWidth <= innerWidth"), (width, key, dark)
 
     for account in ("staff", "register"):
-        body = '<table class="table"><tr><td>Staff</td><td>Action</td></tr></table>' if account == "staff" else '<form id="registerForm"><input class="form-control"></form>'
+        body = '<table class="table"><tr><td>Staff</td><td><button class="btn btn-outline-danger">Delete</button></td></tr></table>' if account == "staff" else '<form id="registerForm"><input class="form-control"></form>'
         page.route("**/account-" + account, lambda r: r.fulfill(content_type="text/html",
-                   body='<main><button hidden data-account-theme-toggle>Dark theme</button>' + body + '</main>'))
+                   body='<nav class="keeper-menu"><a aria-current="page" href="#">Staff</a></nav><main><button hidden data-account-theme-toggle>Dark theme</button>' + body + '</main>'))
         page.goto("https://example.test/account-" + account)
         page.add_style_tag(path=web / "css/account-theme.css")
         page.add_script_tag(path=web / "js/account-theme.js")
@@ -131,4 +131,6 @@ def check_management(page, html, assets, width):
             page.locator("[data-account-theme-toggle]").click()
             dark = page.locator("html").get_attribute("data-account-theme") == "dark"
             expect(page.locator("main")).to_have_css("background-color", "rgb(36, 32, 54)" if dark else "rgb(255, 255, 255)")
+            expect(page.locator(".keeper-menu a")).to_have_css("background-color", "rgb(103, 54, 176)")
+            expect(page.locator(".table button, #registerForm input")).to_have_css("min-height", "44px")
             capture(page, account, width, dark)
