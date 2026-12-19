@@ -1,0 +1,68 @@
+@page
+@model RazorPagesMovie.Pages.Reserve.AgreementsModel
+@{ ViewData["Title"]="Trade agreements"; }
+<a asp-page="Index">All reservations</a>
+<link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
+<div class="ops">
+<h1>Trade agreements</h1>
+<partial name="_SectionTabs" />
+@if(Model.Notice!=null){<p role="status" class="alert alert-info">@Model.Notice</p>}
+<p>Link a company or agent to a published rate plan. Use Rates and pricing to set negotiated amounts. Mark confidential plans partner-exclusive before publishing them. Republishing a plan requires a fresh agreement for new sales.</p>
+@if(Model.Terms.Count>0){
+<section class="card p-3 mb-4" id="preview">
+<h2 class="h4">Compare room rates</h2>
+<form method="get" class="row g-2 align-items-end">
+<label class="col-lg-4">Agreement<select class="form-select" asp-for="Preview" required>
+<option value="">Choose an agreement</option>
+@foreach(var a in Model.Terms){<option value="@a.Id">@Model.Sources.GetValueOrDefault(a.HandlerId) · @a.Code</option>}
+</select></label>
+<label class="col-sm-4">Arrival<input class="form-control" asp-for="Arrival" type="date"/></label>
+<label class="col-sm-4">Departure<input class="form-control" asp-for="Departure" type="date"/></label>
+<label class="col-sm-3">Currency<select asp-for="Currency" class="form-select"><option>USD</option><option>LKR</option></select></label>
+<label class="col-sm-3">Guests including children<input class="form-control" asp-for="Guests" min="1" max="10"/></label>
+<label class="col-sm-3">Child ages<input class="form-control" asp-for="Ages" placeholder="e.g. 4, 8"/></label>
+<div class="col-sm-3"><button class="btn btn-primary">Preview rates</button></div></form>
+<div asp-validation-summary="All" role="alert" class="text-danger"></div>
+@if(Model.Selected is {} contract){
+<p class="mt-3">@contract.Code · @contract.Starts.ToString("d") – @contract.Ends.ToString("d") · @contract.Commission% commission ·
+<a asp-page="/RatePlans" asp-route-revise="@contract.PlanId">Manage plan</a></p>
+<p>Full stay in @Model.Currency per unit. Standard includes seasonal and date overrides. Commission is rounded on the full gross. Preview does not hold inventory.</p>
+<div class="table-responsive"><table class="table">
+<thead><tr><th>Accommodation</th><th>Standard</th><th>Agreed</th><th>Commission</th><th>Hotel net</th></tr></thead>
+<tbody>
+@foreach(var row in Model.Samples){
+    if(row.Problem!=null){<tr><th>@row.Name</th><td colspan="4">@row.Problem</td></tr>continue;}
+    var total=row.Nights.Sum(x=>x.Gross);
+    var fee=contract.Fee(total);
+    <tr><th scope="row">@row.Name</th><td>@row.Nights.Sum(x=>x.Gross-x.Supplement).ToString("N2")</td><td>@total.ToString("N2")</td><td>@fee.ToString("N2")</td><td>@((total-fee).ToString("N2"))</td></tr>
+    <tr><td colspan="5"><details><summary>Nightly breakdown · @row.Name</summary>
+    @foreach(var n in row.Nights){
+        <p>@n.Date.ToString("d") · Standard @((n.Gross-n.Supplement).ToString("N2")) · Plan and guest adjustment @n.Supplement.ToString("N2") · Agreed @n.Gross.ToString("N2") · Included tax @n.IncludedTax.ToString("N2")</p>
+    }</details></td></tr>
+}
+</tbody></table></div>
+}
+</section>}
+<h2 class="h4">Publish agreement</h2>
+<form method="post" asp-page-handler="Publish" class="row g-3 mb-4">
+<label class="col-sm-4">Company or agent<select class="form-select" name="partner" required>
+@foreach(var x in Model.Sources){<option value="@x.Key">@x.Value</option>}</select></label>
+<label class="col-sm-4">Plan<select class="form-select" name="plan" required>
+@foreach(var x in Model.Plans){<option value="@x.Key">@x.Value</option>}</select></label>
+<label class="col-sm-4">Agreement code<input class="form-control" name="code" required maxlength="40"/></label>
+<label class="col-sm-4">First night<input class="form-control" name="starts" type="date" required/></label>
+<label class="col-sm-4">Last departure<input class="form-control" name="ends" type="date" required/></label>
+<label class="col-sm-4">Commission % of gross<input class="form-control" name="commission" type="number" min="0" max="100" step=".01" required/></label>
+<div><button class="btn btn-primary">Publish agreement</button></div></form>
+@foreach(var a in Model.Terms){
+<form method="post" asp-page-handler="Retire" class="border p-2">
+@a.Code · @Model.Sources.GetValueOrDefault(a.HandlerId) · @(Model.Plans.GetValueOrDefault(a.PlanId)??"Plan unavailable") · @a.Starts.ToString("d") – @a.Ends.ToString("d") · @a.Commission%
+<a asp-page="Agreements" asp-route-preview="@a.Id" asp-fragment="preview">View rates</a>
+<button class="btn btn-outline-danger" name="id" value="@a.Id">Retire</button></form>}
+<h2 class="h4 mt-4">Latest 100 accepted quotes</h2>
+<p>Original commission basis before later adjustments. These amounts are not posted to the ledger.</p>
+@foreach(var b in Model.Bookings){
+var terms=b.Quote.Terms!;
+<p>#@b.Stay · @(b.Active?"Valid":"Inactive") · @terms.Code · @b.Quote.Request.Currency @b.Quote.Total.ToString("N2") × @terms.Commission% = @terms.Fee(b.Quote.Total).ToString("N2")</p>}
+
+</div>

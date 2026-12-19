@@ -68,10 +68,13 @@ namespace RazorPagesMovie.Data
             if (ScopeRequired || ChangeTracker.Entries().Any())
                 throw new InvalidOperationException("Rate jobs require a fresh context.");
             RequirePropertyScope();
-            if (!await Set<Hotel>().AnyAsync(h => h.Id == hotelId && h.TenantId == tenantId, token))
+            var zone = await Set<Hotel>().Where(h => h.Id == hotelId && h.TenantId == tenantId)
+                .Select(h => h.TimeZoneId).SingleOrDefaultAsync(token);
+            if (zone == null)
                 throw new InvalidOperationException("Unknown rate job target.");
             ActiveTenantId = tenantId;
             ActiveHotelId = hotelId;
+            HotelTimeZoneId = RazorPagesMovie.Services.HotelClock.Zone(zone).Id;
             RateJob = true;
         }
 
@@ -119,6 +122,9 @@ namespace RazorPagesMovie.Data
 
         private void ApplyPropertyScope()
         {
+            foreach (var hotel in ChangeTracker.Entries<Hotel>())
+                if (hotel.State == EntityState.Added || hotel.Property(h => h.TimeZoneId).IsModified)
+                    RazorPagesMovie.Services.HotelClock.Zone(hotel.Entity.TimeZoneId);
             if (ChangeTracker.Entries().Any(e => e.Entity is TypeRate or UnitRecord &&
                 e.State is EntityState.Modified or EntityState.Deleted))
                 throw new InvalidOperationException("Operational and price versions are append-only.");

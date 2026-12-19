@@ -24,7 +24,7 @@ async function login(page, email, password) {
   }
   await authenticate(page);
   await expect(page).toHaveURL(/\/Homepage\/?$/i);
-  await expect(page.getByRole('heading', { name: /Hotel Management Dashboard/ })).toBeVisible();
+  await expect(page.locator('h1#greetingMessage')).toBeVisible();
 }
 
 const loginAdmin = page => login(page, adminEmail, process.env.HOTEL_BROWSER_ADMIN_PASSWORD);
@@ -57,7 +57,7 @@ async function availability(page, start, end, visible) {
   if (visible) {
     await expect(rooms).toContainText(roomNumber);
   } else {
-    await expect(rooms).toContainText('No rooms available');
+    await expect(page.locator('#avStatus')).toContainText('No rooms available');
     await expect(rooms).not.toContainText(roomNumber);
   }
 }
@@ -66,7 +66,18 @@ async function calendar(page, start, end, billingHref, expectedNights) {
   await page.goto(`/Calender/CalenderView?startDate=${start}&endDate=${end}`);
   const row = page.getByRole('row').filter({ has: page.getByRole('cell', { name: roomNumber, exact: true }) });
   await expect(row).toHaveCount(1);
-  await expect(row.locator(`td.reserved a[href="${billingHref}"]`)).toHaveCount(expectedNights);
+  const bar=row.locator(`td.reserved a[href="${billingHref}"]`);
+  await expect(bar).toHaveCount(expectedNights ? 1 : 0);
+  if(expectedNights){
+    await expect(bar).toHaveCSS('grid-column-start','2');
+    await expect(bar).toHaveCSS('grid-column-end',String(2*expectedNights+2));
+    await expect(bar).toContainText(expectedNights+' nights');
+    await bar.click();
+    const panel=page.getByRole('dialog',{name:'Reservation details'});
+    await expect(panel.locator('.kg-rooms')).toContainText(roomNumber);
+    await panel.getByRole('button',{name:/Close/}).click();
+    await expect(panel).toBeHidden();
+  }
 }
 
 test('administrator signs in and opens User Management', async ({ page }) => {
@@ -105,10 +116,16 @@ test('booking rejects a stale room selection, then cancellation releases the roo
     await availability(page, start, end, false);
     await availability(page, end, hotelDate(10), true);
     await calendar(page, start, end, billingHref, 2);
+    await page.goto(`/Calender/CalenderView?startDate=${end}&endDate=${end}`);
+    const departure=page.locator(`a.stay[href="${billingHref}"]`).first();
+    await expect(departure).toHaveCSS('grid-column-start','1');
+    await expect(departure).toHaveCSS('grid-column-end','2');
+    await expect(departure.locator('xpath=ancestor::div[contains(@class,"lanes")]').locator('.night a')).toBeVisible();
   });
 
   await test.step('cancel and verify the booking disappears and availability returns', async () => {
     await page.goto('/Reserve');
+    await bookingRow(page, first).locator('summary').click();
     await bookingRow(page, first).locator('a.delete-button').click();
     await page.getByRole('button', { name: 'Delete', exact: true }).click();
     await page.getByRole('button', { name: 'Yes, proceed!' }).click();
@@ -127,10 +144,22 @@ test('check-in, checkout, checkout replay and invoice finalization', async ({ pa
   const row = await submitReservation(page, name);
   await row.getByRole('link', { name: 'Billing' }).click();
 
+  let action, token, sid;
   await test.step('check in and check out', async () => {
-    await page.locator('#checkinBtn').click();
+    const checkIn = page.locator('#checkinBtn');
+    await checkIn.click();
+    await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+    await expect(page.getByRole('button', { name: 'Yes, proceed!', exact: true })).toBeHidden();
+    await page.reload();
+    await expect(checkIn).toBeEnabled();
+    await expect(page.locator('#invoiceTable tr').filter({ hasText: 'Check In : Date:' })).toHaveCount(0);
+    await checkIn.click();
     await page.getByRole('button', { name: 'Yes, proceed!', exact: true }).click();
     await expect(page.locator('#invoiceTable')).toContainText('Check In : Date:');
+    const form = page.locator('#checkOutForm');
+    action = await form.getAttribute('action');
+    token = await form.locator('[name="__RequestVerificationToken"]').inputValue();
+    sid = await form.locator('[name="sid"]').inputValue();
     await page.locator('#checkOutBtn').click();
     await page.getByRole('button', { name: 'Yes, proceed!', exact: true }).click();
     await expect(page.locator('#invoiceTable')).toContainText('Checkout:Charges for 1 days stay');
@@ -138,10 +167,6 @@ test('check-in, checkout, checkout replay and invoice finalization', async ({ pa
 
   const charges = page.locator('#invoiceTable tbody tr').filter({ hasText: 'Checkout:Charges for' });
   await test.step('replay checkout through the authenticated browser session', async () => {
-    const form = page.locator('#checkOutForm');
-    const action = await form.getAttribute('action');
-    const token = await form.locator('[name="__RequestVerificationToken"]').inputValue();
-    const sid = await form.locator('[name="sid"]').inputValue();
     const response = await page.request.post(action, { form: { sid, __RequestVerificationToken: token } });
     expect(response.ok()).toBeTruthy();
     await page.reload();
@@ -158,11 +183,11 @@ test('check-in, checkout, checkout replay and invoice finalization', async ({ pa
     await page.getByRole('button', { name: 'OK', exact: true }).click();
     await expect(page.getByText('Finalized Invoice', { exact: true }).first()).toBeVisible();
     const total = page.locator('#invoiceTable tr').filter({ hasText: 'Grand Total' });
-    await expect(total).toContainText(/\b50(?:[.,]00)?\b/);
+    await expect(total.locator("td").first()).toHaveText(/^50[.,]00$/);
     await expect(charges).toHaveCount(1);
     await page.goto('/Finalized');
     const finalized = bookingRow(page, name);
-    await expect(finalized.getByRole('cell', { name: /^50(?:[.,]00)?$/ })).toBeVisible();
+    await expect(finalized.locator('[data-field=Amount]').filter({hasText:/USD 50[.,]00(?![0-9])/})).toBeVisible();
   });
 });
 

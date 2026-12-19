@@ -34,9 +34,29 @@ namespace RazorPagesMovie.Pages.Reserve
 
         public IList<Room> Rooms { get; set; } = new List<Room>();
 
-        public async Task<IActionResult> OnGetAsync()
+        public string? ResumeJson {get;private set;}
+        public async Task<IActionResult> OnGetAsync(Guid? resume=null)
         {
             ThirdPartyHandlers = await _context.ThirdPartyHandlers.ToListAsync();
+            if(resume.HasValue)
+            {
+                var desk=new HoldDesk(_context);
+                var snapshot=await desk.Selection(resume.Value);
+                var card=(await desk.Cards()).SingleOrDefault(x=>x.Entry.Id==resume);
+                if(snapshot==null || card==null) return NotFound();
+                Response.Headers.CacheControl="no-store";
+                Reservations.CheckInDate = card.Start;
+                Reservations.ExpectedCheckOutDate = card.End;
+                ResumeJson=System.Text.Json.JsonSerializer.Serialize(new { snapshot,card.Rooms,
+                    Token=card.Entry.LinkId,Expires=DateTime.SpecifyKind(card.Entry.ExpiresUtc,DateTimeKind.Utc),
+                    Arrival=card.Start.ToString("yyyy-MM-dd"),Departure=card.End.ToString("yyyy-MM-dd") });
+            }
+            else
+            {
+                var today = ReservationBookingGuard.HotelToday(_context);
+                Reservations.CheckInDate = today;
+                Reservations.ExpectedCheckOutDate = today.AddDays(1);
+            }
             return Page();
         }
 
@@ -58,8 +78,26 @@ namespace RazorPagesMovie.Pages.Reserve
             if (!ReservationBookingGuard.TryReadDates(checkInDate, checkOutDate, out var start, out var end) ||
                 !Selection(out var ids, out var offer))
                 return BadRequest();
-            var token = await new RoomHolds(_context).Acquire(ids, start, end, offer);
-            return token == null ? StatusCode(409) : new JsonResult(new { token });
+            var keys=new HashSet<string>{"Reservations.GuestCount","Reservations.SelectedCurrency","planId","ages"};
+            foreach(var id in ids)
+            {
+                keys.Add($"version-{id}");
+                foreach(var currency in new[]{"USD","LKR"})
+                {
+                    keys.Add($"preview-{currency}-{id}");
+                    keys.Add($"stamp-{currency}-{id}");
+                }
+            }
+            if(offer.HasValue)
+            {
+                keys.Add($"version-{offer}");
+                keys.Add($"offer-USD-{offer}");
+                keys.Add($"offer-LKR-{offer}");
+            }
+            var fields=Request.Form.Where(x=>keys.Contains(x.Key)).ToDictionary(x=>x.Key,x=>x.Value.ToString());
+            if(fields.Values.Any(x=>x.Length>1024)) return BadRequest();
+            var token = await new RoomHolds(_context).Acquire(ids, start, end, offer,new QuickSelection(ids.ToArray(),offer,fields));
+            return token == null ? StatusCode(409) : new JsonResult(new { token, expires=DateTime.SpecifyKind(await _context.Holds.Where(x=>x.Token==token).Select(x=>x.ExpiresUtc).FirstAsync(),DateTimeKind.Utc) });
         }
 
         public async Task<IActionResult> OnPostReleaseAsync(Guid token) =>

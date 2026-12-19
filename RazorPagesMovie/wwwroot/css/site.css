@@ -236,3 +236,31 @@ body {
     }
 }
 
+
+/* Keep the workspace readable and interactive while waiting for the server. */
+#loadingOverlay {
+    position: fixed;
+    inset: 0 0 auto;
+    height: 3px;
+    overflow: hidden;
+    pointer-events: none;
+    background: #d9eef2;
+    z-index: 1100;
+}
+#loadingOverlay[hidden] { display: none; }
+#loadingOverlay::after {
+    content: "";
+    display: block;
+    width: 42%;
+    height: 100%;
+    border-radius: 3px;
+    background: linear-gradient(90deg, #137c93, #0c5371, #1bb5aa);
+    animation: keeper-progress 1.25s ease-in-out infinite;
+}
+@keyframes keeper-progress {
+    from { transform: translateX(-100%); }
+    to { transform: translateX(240%); }
+}
+@media (prefers-reduced-motion: reduce) {
+    #loadingOverlay::after { animation: none; width: 100%; }
+}

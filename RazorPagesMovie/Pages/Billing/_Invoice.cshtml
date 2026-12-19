@@ -1,0 +1,68 @@
+@model RazorPagesMovie.Pages.Billing.IndexModel
+@inject IHotelInfoService HotelInfoService
+@{
+    var stay = Model.Reservation;
+    var final = stay.status == RazorPagesMovie.Services.ReservationLifecycle.Finalized;
+    var hotel = await HotelInfoService.GetHotelNameAsync();
+    var phone = await HotelInfoService.GetHotelContactAsync();
+    var address1 = await HotelInfoService.GetHotelAddressline1Async();
+    var address2 = await HotelInfoService.GetHotelAddressline2Async();
+    var email = await HotelInfoService.GetHotelEmailAsync();
+}
+<article class="fo-paper">
+    <header data-invoice-head>
+        <div>
+            <h2>@hotel</h2>
+            <p>@address1 @address2</p>
+            <p>@phone</p>
+            <p>@email</p>
+        </div>
+        <div class="inv-ref">
+            <h3>@(final ? "Invoice" : "Draft invoice")</h3>
+            <strong>#@stay.CheckInDate.ToString("yyyyMMdd")-@stay.Id</strong>
+            @if (!final) {
+                <p class="inv-draft">Draft · posted charges only</p>
+            }
+        </div>
+    </header>
+    <div class="inv-stay">
+        <div>
+            <span>Billed to</span>
+            <strong>@stay.CustomerName</strong>
+            <p>@stay.GuestCount @(stay.GuestCount == 1 ? "guest" : "guests")</p>
+            @if (stay.IsThirdPartyBooking) {
+                <p>@ViewData["ThirdPartyHandlerName"] · @stay.BookingReference</p>
+            }
+        </div>
+        <div>
+            <span>Stay dates</span>
+            <strong>@stay.CheckInDate.ToString("d MMM yyyy") – @stay.ExpectedCheckOutDate.ToString("d MMM yyyy")</strong>
+            <p>Rooms · @stay.SelectedRoomsNos</p>
+        </div>
+    </div>
+    <div class="fo-scroll">
+        <table data-invoice-lines aria-label="Itemized charges">
+            <thead><tr><th scope="col">Description</th><th scope="col">Qty</th><th scope="col">Rate</th><th scope="col">Amount (@stay.SelectedCurrency)</th></tr></thead>
+            <tbody>
+                @foreach (var line in Model.PostedLines.Where(t=>t.ItemPrice.HasValue && t.ItemQty.HasValue)) {
+                    <tr>
+                        <td>@line.BillingItem @line.Description</td>
+                        <td>@line.ItemQty</td>
+                        <td>@line.ItemPrice?.ToString("N2")</td>
+                        <td>@((line.ItemPrice * line.ItemQty)?.ToString("N2"))</td>
+                    </tr>
+                }
+            </tbody>
+            <tfoot><tr><th scope="row" colspan="3">Total · @stay.SelectedCurrency</th><td>@Model.FolioTotal.ToString("N2")</td></tr></tfoot>
+        </table>
+    </div>
+    <div data-invoice-terms>
+        <h3>Terms and conditions</h3>
+        <p>All payments are non-refundable.</p>
+        <p>Check-in time is at 2:00 PM and check-out time is at 11:00 AM.</p>
+        <p>Guests are responsible for any damages to the property.</p>
+        <p>Please present your ID upon check-in.</p>
+        <p>Management reserves the right to refuse service.</p>
+    </div>
+    <p class="inv-thanks">Thank you for staying with us.</p>
+</article>

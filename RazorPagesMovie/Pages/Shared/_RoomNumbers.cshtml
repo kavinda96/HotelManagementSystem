@@ -1,0 +1,8 @@
+@model string
+<span class="kg-numbers">
+@foreach(var entry in Model.Split(',',StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)){
+    const string suffix=" (provisional)";
+    var provisional=entry.EndsWith(suffix,StringComparison.OrdinalIgnoreCase);
+    <span>@(provisional?entry[..^suffix.Length]:entry)@if(provisional){<abbr title="Provisional room assignment" aria-label="Provisional room assignment">PRV</abbr>}</span>
+}
+</span>

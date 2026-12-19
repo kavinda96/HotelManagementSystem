@@ -36,25 +36,66 @@ namespace RazorPagesMovie.Pages.Reserve
 
         public async Task<IActionResult> OnGetMoveAsync(int id)
         {
-            var stay = await _context.Reservations.SingleOrDefaultAsync(s => s.Id == id && s.validity == 1 && s.status == ReservationLifecycle.Booked);
+            var stay = await _context.Reservations.SingleOrDefaultAsync(s => s.Id == id && s.validity == 1 && (s.status == ReservationLifecycle.Booked || s.status==ReservationLifecycle.CheckedIn && _context.CanManageProperty));
             if (stay == null || !_context.RequiresPropertyScope || await new LinkedInventory(_context).ProductFor(id) != null)
                 return NotFound();
             var revision = await _context.Revisions.Where(v => v.ReservationId == id).MaxAsync(v => (long?)v.Id);
             if (revision == null) return BadRequest("Review the historical booking contract first.");
             var assigned = await _context.RoomReservationcs.Where(a => a.ResevationId == id && a.Status == 1).Select(a => a.RoomId).ToListAsync();
             var units = await _context.AccommodationUnits.Where(u => !u.Retired).ToListAsync();
-            var available = await _reservationService.GetAvailableRooms(stay.CheckInDate,stay.ExpectedCheckOutDate);
+            var transfer=stay.status==ReservationLifecycle.CheckedIn;
+            if(transfer)
+            {
+                if(stay.ExpectedCheckOutDate<=ReservationBookingGuard.HotelToday(_context))
+                    return BadRequest("Review the overdue departure before transferring this guest.");
+                ViewData["TransferTypes"]=await _context.AccommodationTypes.Where(t=>!t.Retired).ToDictionaryAsync(t=>t.Id,t=>t.Code);
+            }
+            var available = await _reservationService.GetAvailableRooms(transfer?ReservationBookingGuard.HotelToday(_context):stay.CheckInDate,stay.ExpectedCheckOutDate);
+            if(transfer)
+            {
+                var inspections=await new Housekeeping(_context).Current(true);
+                var occupied=await ReservationBookingGuard.OccupiedRooms(_context).Select(a=>a.RoomId).ToListAsync();
+                units.RemoveAll(u=>!assigned.Contains(u.RoomId) && (occupied.Contains(u.RoomId) ||
+                    Housekeeping.RoomStatus(inspections,u.RoomId).State!="Inspected"));
+            }
             var json=await _context.Revisions.Where(v=>v.ReservationId==id && v.Id==revision.Value).Select(v=>v.Snapshot).SingleAsync();
-            var locks=System.Text.Json.JsonSerializer.Deserialize<StaySnapshot>(json)!.Nights
+            var accepted=System.Text.Json.JsonSerializer.Deserialize<StaySnapshot>(json)!;
+            var locks=accepted.Nights
                 .Where(n=>n.Allocation!=null).DistinctBy(n=>n.RoomId).ToDictionary(n=>n.RoomId,n=>n.Allocation!.Exact);
             return Partial("_Move", new MoveOptions(id,revision.Value,units.Where(u => assigned.Contains(u.RoomId)).ToList(),
-                units.Where(u => available.Any(r => r.Id == u.RoomId)).ToList(),locks));
+                units.Where(u => available.Any(r => r.Id == u.RoomId)).ToList(),locks,
+                _context.CanManageProperty && !stay.IsThirdPartyBooking && stay.DiscountRate==0 && assigned.Count>1 &&
+                accepted.Nights.All(n=>n.Plan==null && n.Allocation!=null) ? accepted : null,transfer));
         }
-        public record MoveOptions(int Booking, long Revision, List<AccommodationUnit> Sources, List<AccommodationUnit> Targets,Dictionary<int,bool> Locks);
+        public record MoveOptions(int Booking, long Revision, List<AccommodationUnit> Sources, List<AccommodationUnit> Targets,Dictionary<int,bool> Locks, StaySnapshot? Removable,bool Transfer=false);
 
-        public async Task<IActionResult> OnPostMoveAsync(int id,int source,int target,long revision,bool confirm=false)
+        public async Task<IActionResult> OnPostReleaseLineAsync(int id,int source,long revision,decimal gross,bool confirmed,bool separate=false)
         {
-            var error = await new UnitTransfer(_context).Move(id, source, target, revision,confirm);
+            if(!_context.RequiresPropertyScope || !_context.CanManageProperty) return Forbid();
+            if(!confirmed || id<=0 || source<=0 || revision<=0 || gross<=0) return BadRequest();
+            var service=new UnitTransfer(_context);
+            var error=await service.ReleaseLine(id,source,revision,gross,separate);
+            if(error==null && service.SeparatedReservation is int child)
+            {
+                var version=await _context.Revisions.Where(x=>x.ReservationId==child).MaxAsync(x=>x.Id);
+                return RedirectToPage("./Amend",new {id=child,revision=version});
+            }
+            if(error!=null) return StatusCode(409,error);
+            return RedirectToPage("./Index");
+        }
+
+        public async Task<IActionResult> OnPostOptimizeAsync(int id,int source,long revision)
+        {
+            if(!_context.RequiresPropertyScope || !_context.CanManageProperty) return Forbid();
+            var error=await new UnitTransfer(_context).Move(id,source,0,revision,optimize:true);
+            if(error!=null) TempData["ReservationError"]=error;
+            return RedirectToPage("./Index");
+        }
+
+        public async Task<IActionResult> OnPostMoveAsync(int id,int source,int target,long revision,bool confirm=false,bool transfer=false,bool upgrade=false,bool consent=false)
+        {
+            if(transfer && (!consent || !_context.CanManageProperty)) return BadRequest("Manager and guest confirmation required.");
+            var error = await new UnitTransfer(_context).Move(id, source, target, revision,confirm,transfer:transfer,upgrade:upgrade);
             if (error != null) return StatusCode(409,error);
             return RedirectToPage("./Index");
         }

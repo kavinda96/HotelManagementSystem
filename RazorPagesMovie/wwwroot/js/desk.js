@@ -2,8 +2,60 @@
 'use strict';
 const $=id=>document.getElementById(id), config=JSON.parse($('deskData').textContent);
 const input=i=>$('d'+i), value=i=>input(i).value;
+const hotelTime=new Intl.DateTimeFormat('en-GB',{
+ timeZone:$('desk').dataset.zone,day:'2-digit',month:'short',year:'numeric',
+ hour:'2-digit',minute:'2-digit',second:'2-digit',hourCycle:'h23',timeZoneName:'longOffset'
+});
+// SQL-backed UTC fields can arrive without an ISO offset.
+const instant=value=>new Date(/(?:Z|[+-]\d\d:\d\d)$/i.test(value)?value:value+'Z');
+const display=value=>hotelTime.format(instant(value));
 let ticket, busy=false, version=0;
 const msg=t=>$('message').textContent=t;
+function stage(index) {
+ Array.from($('bookingPath').children).forEach((item,i)=>{
+  item.classList.toggle('passed',i<index);
+  if(i===index)item.setAttribute('aria-current','step');
+  else item.removeAttribute('aria-current');
+ });
+}
+function visit(id){
+ const target=$(id);
+ target.focus({preventScroll:true});
+ target.scrollIntoView({block:'start'});
+}
+let holdClock;
+function showHold(expires){
+ $('heldStatus').classList.remove('elapsed');
+ $('heldStatus').querySelector('button')?.remove();
+ stage(3);
+ $('checkout').hidden=false;
+ $('heldLabel').textContent='Held until '+display(expires);
+ $('guestHint').textContent='Enter the lead guest’s details and select Confirm booking to finish. Release hold returns the rooms to inventory.';
+ const heldId=ticket;
+ const tick=()=>{
+  if(heldId!==ticket || $('checkout').hidden)return;
+  const seconds=Math.max(0,Math.ceil((instant(expires)-Date.now())/1000));
+  $('holdTime').textContent=seconds?Math.floor(seconds/60)+':'+String(seconds%60).padStart(2,'0')+' remaining':'Hold time elapsed';
+  if(!seconds){
+   $('heldStatus').classList.add('elapsed');
+   clearInterval(holdClock);
+   $('guestHint').textContent='Hold time elapsed. Check reservations before retrying an interrupted confirmation.';
+   button($('heldStatus'),'Return to room selection',()=>{
+    if(busy || ticket!==heldId)return;
+    $('checkout').hidden=true;
+    $('editor').hidden=false;
+    $('editor').disabled=false;
+    reset();
+    msg('Recheck availability. If confirmation was interrupted, check reservations before booking again.');
+    visit('message');
+   });
+  }
+ };
+ clearInterval(holdClock);
+ holdClock=setInterval(tick,1000);
+ tick();
+ visit('heldStatus');
+}
 function node(parent,tag,text='',style=''){
  const el=document.createElement(tag); el.className=style; el.textContent=text; parent.append(el); return el;
 }
@@ -17,10 +69,30 @@ function options(el,items,first){
 }
 options($('preferred'),config.units,'Any');
 options($('source'),config.sources,'Direct');
-$('source').onchange=()=>{$('reference').disabled=!$('source').value;$('reference').value='';};
+$('source').onchange=()=>{$('reference').disabled=!$('source').value;$('reference').value='';
+ options($('agreement'),config.agreements.filter(a=>a.source===+$('source').value),'None');syncAgreement();};
+function agreement(){return config.agreements.find(a=>a.id===$('agreement').value);}
+function availablePlans(){
+ const a=agreement();
+ return config.plans.filter(p=>a?p.id===a.plan:!p.restricted);
+}
+function syncAgreement(){
+ const a=agreement();
+ options(input(8),availablePlans(),a?null:'Standard');
+ for(const el of [$('allPlans'),$('meal'),input(8)])el.disabled=!!a;
+ if(a){input(8).value=a.plan;$('allPlans').checked=false;$('meal').value='';}
+ for(const box of $('lines').querySelectorAll('fieldset'))box.updatePlan?.();
+}
+$('agreement').onchange=syncAgreement;
 options(input(5),['USD','LKR']);
+const prefill = new URLSearchParams(location.search);
+if(prefill.get('fromAvailability')==='1' && ['USD','LKR'].includes(prefill.get('currency'))){
+ input(0).value=prefill.get('arrival');
+ input(1).value=prefill.get('departure');
+ input(5).value=prefill.get('currency');
+}
 options(input(7),config.types,'Any type');
-options(input(8),config.plans,'Standard');
+options(input(8),availablePlans(),'Standard');
 options(input(9),[{id:'Price',name:'Lowest total'},{id:'Property',name:'Property priority'},{id:'Nearby',name:'Nearby · same floor if known'},{id:'Fewest',name:'Fewest rooms'},{id:'Same',name:'Least type variation'},{id:'Mixed',name:'Mix types'},{id:'Family',name:'Keep children together'},{id:'Fit',name:'Least unused capacity'},{id:'Preference',name:'Bed layout match'}]);
 async function post(op,data,done){
  if(busy)return;
@@ -34,8 +106,8 @@ async function post(op,data,done){
   const result=await response.json();
   if(!response.ok)throw Error(result.error||'Review your entries.');
   if(start!==version && ['quote','recommend','distribute','linked'].includes(op))return;
-  msg(''); done(result);
- }catch(e){msg(e.message);}finally{busy=false;}
+  msg(''); if(['hold','release','confirm'].includes(op))window.dispatchEvent(new CustomEvent('holds-changed',{detail:{expires:result.expiresUtc,remove:op!=='hold'}})); done(result);
+ }catch(e){msg(e.message);visit('message');}finally{busy=false;}
 }
 function ages(){return value(3).trim()?value(3).split(',').map(a=>/^\d+$/.test(a.trim())?Number(a):-1):[];}
 function party(){
@@ -43,11 +115,15 @@ function party(){
  return [...Array(count(2)).fill('Adult'),...ages().map(a=>'Child '+a),...Array(count(4)).fill('Infant')].map((v,i)=>(i+1)+' · '+v);
 }
 function remaining(){
+ if(!ticket)stage($('lines').childElementCount || $('choices').childElementCount ? 1 : 0);
+ Array.from($('lines').children).forEach((box,i)=>box.querySelector('legend').textContent='Room '+(i+1));
  const slots=Array.from($('lines').children,b=>b.read().slots).flat();
  const unique=new Set(slots);
  $('remaining').textContent=(party().length-unique.size)+' unallocated · '+(slots.length-unique.size)+' repeated';
 }
 function reset(){
+ clearInterval(holdClock);
+ $('pendingStay').hidden=true;
  queueMicrotask(remaining);
  version++;ticket=null;$('linkedResults').replaceChildren();$('review').replaceChildren();$('choices').replaceChildren();msg('');
  $('party').textContent=party().join('  /  ');
@@ -55,6 +131,7 @@ function reset(){
 function add(line={}){
  queueMicrotask(remaining);
  const box=node($('lines'),'fieldset','','border rounded p-3 mb-2');
+ node(box,'legend','','desk-legend');
  const grid=node(box,'div','','row g-2');
  function field(label,tag='select'){
   const e=node(node(grid,'label',label,'col-md-3'),tag,'',tag==='select'?'form-select':'form-control');
@@ -66,7 +143,11 @@ function add(line={}){
  if(line.type||value(7))type.value=line.type||value(7);
  function refresh(){
   options(room,config.units.filter(u=>u.type===type.value),'By type');
-  options(plan,config.plans.filter(p=>p.types.includes(type.value)),'Standard');
+  box.updatePlan=()=>{
+   options(plan,availablePlans().filter(p=>p.types.includes(type.value)),agreement()?null:'Standard');
+   plan.disabled=!!agreement();
+  };
+  box.updatePlan();
  }
  const capacity=node(box,'p','','mt-2 mb-0');
  function describe(){
@@ -94,9 +175,13 @@ $('editor').oninput=e=>{
  reset();
  if(['d2','d3','d4'].includes(e.target.id))Array.from($('lines').children).forEach(b=>b.draw());
 };
+$('manual').onclick=()=>{
+ if(!$('lines').childElementCount)$('add').click();
+ visit('roomSelection');
+};
 $('add').onclick=()=>{reset();add();};
 function request(manual){
- return {source:+$('source').value||null,reference:$('reference').value.trim(),preferredRoom:+$('preferred').value||null,arrival:value(0),departure:value(1),adults:+value(2),ages:ages(),infants:+value(4),currency:value(5),
+ return {agreementId:$('agreement').value||null,source:+$('source').value||null,reference:$('reference').value.trim(),preferredRoom:+$('preferred').value||null,arrival:value(0),departure:value(1),adults:+value(2),ages:ages(),infants:+value(4),currency:value(5),
  quantity:manual?0:+value(6),preferred:value(7)||null,plan:value(8)||null,rank:value(9),access:value(10).trim(),preference:value(11).trim(),
  comparePlans:!manual&&$("allPlans").checked,meal:manual?"":$("meal").value.trim(),commercialOnly:$('commercial').checked,lines:manual?Array.from($('lines').children,b=>b.read()):[]};
 }
@@ -104,6 +189,7 @@ function render(parent,q){
  const el=node(parent,'article','','border rounded p-3 my-2 text-break');
  const money=n=>q.request.currency+' '+n.toFixed(2);
  node(el,'h3',q.lines.length+' room(s) · '+money(q.total),'h5');
+ if(q.terms)node(el,'p','Trade agreement · '+q.terms.code);
  if(q.request.preferredRoom&&!q.lines.some(l=>l.physical===q.request.preferredRoom))node(el,'p','Preferred room unavailable in this combination.');
  if(q.request.rank==='Nearby')node(el,'p',q.lines.some(l=>!l.zone)?'Some locations unknown.':new Set(q.lines.map(l=>l.zone)).size===1?'Same floor suggested.':'More than one floor or wing. Proximity is not guaranteed.');
  q.lines.forEach(l=>{
@@ -141,10 +227,12 @@ function compare(cursor=null,previous=null){
  if(!cursor)reset();
  post('recommend',{request:request(false),cursor},r=>{
  previous?.remove();
+ stage(1);
  node($('choices'),'p',(r.incomplete?'Partial search. ':'')+(r.choices.length?'Choose a combination to customise.':'No standard fit found. Try another type, plan or manual allocation.'),'mt-2');
  r.choices.forEach(q=>button(render($('choices'),q),'Use combination',()=>{
-  reset();$('lines').replaceChildren();q.lines.forEach(l=>add(l.input));$('lines').scrollIntoView();
+  reset();$('lines').replaceChildren();q.lines.forEach(l=>add(l.input));visit('roomSelection');
  }));
+ if(!cursor)visit('choices');
  if(r.next){
   const more=button($('choices'),'Show more options',()=>compare(r.next,more));
  }
@@ -161,52 +249,104 @@ $('audit').onclick=()=>post('history',{},rows=>{
   const same=x=>x.quoteId===d.quoteId&&x.lineId===d.lineId&&x.ruleCode===d.ruleCode;
   node(el,'strong',d.typeName+' · '+d.arrival.slice(0,10)+' to '+d.departure.slice(0,10)+' · '+d.currency+' '+d.lineTotal+' · '+d.stage);
   node(el,'div','Policy v'+d.policyVersion+' · physical limit '+d.ceiling+' · '+d.beds+' extra beds · '+d.cots+' cots · '+(d.separateApprover?'Independent manager required':'Manager required')+' · expires '+d.expiresUtc+' UTC');
-  node(el,'p',d.recordedUtc+' UTC · '+d.actor+' · '+d.decisionName+' · '+d.ruleCode+' · '+d.originalRule+' → '+d.requestedValue+' · '+d.reason+' · quote '+d.quoteId+' · line '+d.lineId);
+  node(el,'p',display(d.recordedUtc)+' · '+d.actor+' · '+d.decisionName+' · '+d.ruleCode+' · '+d.originalRule+' → '+d.requestedValue+' · '+d.reason+' · quote '+d.quoteId+' · line '+d.lineId);
   if(config.manager&&d.stage==='Quoted'&&d.decisionName==='Requested'&&!rows.some(x=>same(x)&&x.decisionName!=='Requested'))
     decide(el,d.quoteId,d.lineId,d.ruleCode,['Approved','Rejected']);
  }
 });
 $('quote').onclick=()=>{
+ if(busy)return;
+ if(!$('lines').childElementCount){msg('Choose a combination or add a room before reviewing.');visit('message');return;}
  reset();post('quote',{request:request(true)},r=>{
  ticket=r.id;
+ stage(2);
+ node($('review'),'h2',r.quote.request.commercialOnly?'Price estimate':'Review your stay');
+ node($('review'),'p',value(0)+' – '+value(1)+' · '+party().length+' guests');
  const el=render($('review'),r.quote);
- node(el,'p','Quote '+ticket+' · expires '+new Date(r.expiresUtc).toLocaleTimeString());
- if(r.quote.request.commercialOnly){node(el,'p','Price only. Clear price only and review again to check availability.');return;}
- node(el,'p','Availability can change until held.');
+ const quoteInfo=node(el,'div','','desk-decision');
+ node(quoteInfo,'p','Quote expires '+display(r.expiresUtc));
+ const reference=node(el,'details');
+ node(reference,'summary','Quote reference');
+ node(reference,'small',ticket);
+ const editButton=button(quoteInfo,'Edit rooms',()=>visit('roomSelection'));
+ visit('review');
+ if(r.quote.request.commercialOnly){node(quoteInfo,'p','Price only. Clear Price only and review again to check availability.');button(quoteInfo,'Go to price settings',()=>$('commercial').focus());return;}
+ node(quoteInfo,'p','Rooms are not reserved yet. Hold all rooms to enter guest details, or use Save as tentative below if the guest needs more time.');
  for(const l of r.quote.lines)for(const x of l.exceptions){
   node(el,'p',l.name+' · '+(l.separateApprover?'Different manager required':'Manager required')+' · physical limit '+l.ceiling+' · '+x.rule+' · '+x.original+' → '+x.requested,'text-danger');
   decide(el,ticket,l.lineId,x.rule,['Requested']);
  }
- button(el,'Hold all rooms',()=>{
+ $('pendingStay').hidden=false;
+ const deadline=$('pendingDeadline'), windowData=r.window;
+ deadline.value=windowData?.suggested||'';
+ deadline.min=windowData?.earliest||'';
+ deadline.max=windowData?.latest||'';
+ deadline.disabled=$('savePending').disabled=$('useSuggestion').disabled=$('useLimit').disabled=!windowData;
+ $('expiryHint').textContent=windowData
+  ? 'Suggested hold based on arrival · '+windowData.hours+' h, capped at '+windowData.latest.replace('T',' ')+' hotel time. You can edit the expiry.'
+  : 'No valid expiry remains today. Use immediate confirmation instead.';
+ $('useSuggestion').onclick=()=>deadline.value=windowData.suggested;
+ $('useLimit').onclick=()=>deadline.value=windowData.latest;
+ el.append(quoteInfo);
+ const holdButton=button(quoteInfo,'Hold all rooms',()=>{
   if(busy)return;
   $('editor').disabled=true;
   post('hold',{id:ticket},h=>{
    el.querySelectorAll('button').forEach(b=>b.disabled=true);
-   $('checkout').hidden=false;
-   node(el,'strong','Held until '+new Date(h.expiresUtc).toLocaleTimeString());
-   const heldId=ticket;
-   setTimeout(()=>{
-    if(heldId!==ticket||$('checkout').hidden)return;
-    button(el,'Return to room selection',()=>{
-     if(busy)return;
-     $('checkout').hidden=true;$('editor').disabled=false;reset();
-     msg('Check reservations before starting again if confirmation was interrupted.');
-    });
-   },Math.max(0,new Date(h.expiresUtc)-Date.now()));
+   $('pendingStay').hidden=true;
+   quoteInfo.remove();
+   showHold(h.expiresUtc);
+
   }).finally(()=>{if($('checkout').hidden)$('editor').disabled=false;});
  });
- el.scrollIntoView();
+ quoteInfo.append(editButton);
+ holdButton.classList.replace('btn-outline-primary','btn-primary');
  });
 };
-$('release').onclick=()=>post('release',{id:ticket},()=>{$('checkout').hidden=true;$('editor').disabled=false;reset();msg('Hold released.');});
+$('release').onclick=()=>post('release',{id:ticket},()=>{$('checkout').hidden=true;$('editor').disabled=false;reset();$('editor').hidden=false;msg('Hold released.');visit('message');});
 $('confirm').onclick=()=>{
  const contact={};
  for(const k of ['Name','Document','Country','Address','Mobile','Email'])contact[k]=$('lead'+k).value.trim()||null;
  post('confirm',{id:ticket,contact},r=>{
+  clearInterval(holdClock);
+  stage(4);
+  ticket=null;
   $('checkout').hidden=true;msg('Confirmed reservation #'+r.reservationId);
   node($('message'),'a',' View reservations').href='/Reserve';
-  $('message').scrollIntoView();
+  visit('message');
  });
 };
+$('savePending').onclick=()=>{
+ if(!$('pendingDeadline').reportValidity())return;
+ const read=id=>$('pending'+id).value.trim();
+ const tentative={guest:read('Guest'),contactInfo:read('Contact'),reason:read('Reason'),deadline:read('Deadline')};
+ if(!ticket || Object.values(tentative).some(x=>!x)){msg('Complete the guest, contact, reason and hotel deadline.');return;}
+ $('editor').disabled=true;
+ post('tentative',{id:ticket,tentative},()=>location.assign('/Reserve/Tentative'))
+   .finally(()=>{$('editor').disabled=false;});
+};
 reset();
+if($('resumeDesk')){
+ const saved=JSON.parse($('resumeDesk').textContent);
+ if(!saved.id){msg('Hold ended or unavailable. Check current availability.');return;}
+ ticket=saved.id;
+ const q=saved.quote,r=q.request;
+ [r.arrival.slice(0,10),r.departure.slice(0,10),r.adults,r.ages.join(','),r.infants,r.currency].forEach((v,i)=>input(i).value=v);
+ $('editor').hidden=true;
+ const summary=render($('review'),q);
+ node(summary,'p',r.arrival.slice(0,10)+' – '+r.departure.slice(0,10));
+ showHold(saved.expiresUtc);
+
+}else if(prefill.get('tentative')==='1'){
+ $('pendingStay').open=true;
+ input(2).value=prefill.get('adults')||1;
+ input(3).value=new URLSearchParams(location.hash.slice(1)).get('ages')||'';
+ reset();
+ const units=prefill.getAll('unit').map(id=>config.units.find(u=>String(u.id)===id));
+ const plan=prefill.get('plan')||null;
+ if(units.length && units.every(Boolean) && (!plan || availablePlans().some(p=>p.id===plan))){
+  units.forEach(u=>add({type:u.type,room:u.id,plan,slots:units.length===1?party().map((_,i)=>i+1):[]}));
+  msg('Check guest assignments and review the quote to save a tentative stay.');
+ }else msg('Check room and plan eligibility, then choose a combination and review the quote.');
+}
 })();

@@ -1,0 +1,5 @@
+@{var shortTab=ViewContext.RouteData.Values["page"]?.ToString()=="/Reserve/Holds";}
+<nav class="nav nav-tabs my-3" aria-label="Hold type">
+<a asp-page="/Reserve/Holds" class="nav-link @(shortTab?"active":"")" aria-current="@(shortTab?"page":null)">Temporary holds</a>
+<a asp-page="/Reserve/Tentative" class="nav-link @(!shortTab?"active":"")" aria-current="@(!shortTab?"page":null)">Tentative reservations</a>
+</nav>

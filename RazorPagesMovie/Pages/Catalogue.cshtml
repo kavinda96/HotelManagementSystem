@@ -16,19 +16,22 @@
 }
 <partial name="_AccommodationNav" />
 <datalist id="amenity-list">@foreach (var item in facilities) { <option value="@item"></option> }</datalist>
-<div class="container py-4">
+<link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
+<div class="ops">
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
         <h1 class="h3">Accommodation</h1>
         @if (Model.Writable)
         {
-            <div><a class="btn btn-outline-primary" asp-page="/Accommodation/Occupancy">Occupancy policies</a>
-            <a class="btn btn-outline-primary" asp-page="/Accommodation/Types" asp-fragment="room-types">Manage room types</a>
-            <a class="btn btn-primary" asp-page="/Accommodation/Create">Add rooms</a></div>
+            <div><a class="btn btn-primary" asp-page="/Accommodation/Create">Add rooms</a></div>
         }
     </div>
     @if (Model.Message != null) { <p class="alert alert-info" role="status">@Model.Message</p> }
-    <p>@total units · @active active · @(total-active) inactive · @down out of order today</p>
-    <p>@data.Rows.Count types · @data.Units.Count mapped rooms · @data.Unclassified.Count unclassified</p>
+    <dl class="ac-summary">
+        <div><dt>Accommodation types</dt><dd>@data.Rows.Count</dd></div>
+        <div><dt>Physical units</dt><dd>@total</dd><small>@active active · @(total-active) inactive</small></div>
+        <div><dt>Mapped rooms</dt><dd>@data.Units.Count</dd><small>@data.Unclassified.Count unclassified</small></div>
+        <div><dt>Out of order today</dt><dd>@down</dd></div>
+    </dl>
     @if (Model.Writable)
     {
         <p>Review each type before mapping its numbered rooms. Rates and existing stays remain unchanged. Rate plans check the mapped capacity.</p>

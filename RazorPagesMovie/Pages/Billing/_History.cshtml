@@ -1,3 +1,4 @@
+@inject RazorPagesMovie.Data.RazorPagesMovieContext PropertyClock
 @model RazorPagesMovie.Pages.Billing.IndexModel
 @using RazorPagesMovie.Services
 @if (Model.HistoryRows.Count > 0)
@@ -9,7 +10,7 @@
             var entry = row.Entry;
             var stay = row.Stay;
             <details class="mt-2">
-                <summary>@entry.RecordedUtc.ToString("yyyy-MM-dd HH:mm") UTC · @entry.Action · @stay.Currency @stay.Nights.Sum(n => n.Gross).ToString("N2") gross</summary>
+                <summary>@HotelClock.Display(entry.RecordedUtc, PropertyClock.HotelTimeZoneId) · @entry.Action · @stay.Currency @stay.Nights.Sum(n => n.Gross).ToString("N2") gross</summary>
                 <div>Staff ID @entry.Actor · @stay.Guests guest(s) · Discount @stay.Discount% · @(stay.Agency ? "Agency" : "Direct")</div>
                 @if (stay.Nights.FirstOrDefault()?.Allocation is {} allocation)
                 {

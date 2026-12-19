@@ -2,7 +2,7 @@ name: Windows verification
 
 on:
   push:
-    branches: [codex/phase-04-dotnet-10, codex/phase-05-data-audit, codex/phase-06-security, codex/phase-07-inventory, codex/phase-07a-catalogue, codex/phase-07b-linked-inventory, codex/phase-07c-pricing, codex/phase-07d1-reservation-foundation, codex/phase-07d-commercial-reservations]
+    branches: [codex/phase-04-dotnet-10, codex/phase-05-data-audit, codex/phase-06-security, codex/phase-07-inventory, codex/phase-07a-catalogue, codex/phase-07b-linked-inventory, codex/phase-07c-pricing, codex/phase-07d1-reservation-foundation, codex/phase-07d-commercial-reservations, codex/phase-07-operations]
   workflow_dispatch:
 
 permissions:
@@ -54,6 +54,8 @@ jobs:
           $report = Join-Path $env:RUNNER_TEMP 'hotel-sql-tests.trx'
           dotnet test tests/HotelManagementSystem.Tests/HotelManagementSystem.Tests.csproj --logger "trx;LogFileName=$report"
           $testExit = $LASTEXITCODE
+          $sample = Join-Path $env:RUNNER_TEMP 'keeper-search-sample.txt'
+          if (Test-Path $sample) { Get-Content $sample }
           if ($testExit -ne 0 -and (Test-Path $report)) {
             [xml]$trx = Get-Content -Raw $report
             foreach ($test in $trx.TestRun.Results.UnitTestResult | Where-Object { $_.outcome -eq 'Failed' }) {

@@ -17,8 +17,9 @@ public static partial class LocalDbAudit
                 .UseSqlServer(target).Options);
             var applied = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
             var known = db.Database.GetMigrations().ToArray();
-            if (applied.Length is not (3 or 4 or 5 or 6 or 7 or 8 or 9) || !known.Take(applied.Length).SequenceEqual(applied) ||
-                known.Last() != "20261215120000_CommercialDesk")
+            if (applied.Length is not (3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or 11 or 12 or 13 or 14) || !known.Take(applied.Length).SequenceEqual(applied) ||
+                known[^5] != "20261215120000_CommercialDesk" || known[^4] != "20261216090000_PropertyOperations" ||
+                known[^3] != "20261216120000_BedCare" || known[^2] != "20261216160000_TentativeStays" || known.Last() != "20261217090000_ShortHolds")
                 throw new InvalidOperationException("Unexpected migration history.");
             var before = await Capture(target);
             await db.Database.MigrateAsync();
@@ -40,7 +41,7 @@ public static partial class LocalDbAudit
                      "PhysicalBeds", "CatalogueChanges", "AccommodationUnits", "InventoryProducts", "ProductUnits", "LinkedClaims", "InventoryBlocks", "RatePlans", "TypeRates", "UnitRecords",
                      "CommercialVersions", "ReservationLines", "ReservationLineVersions", "ReservationLineAssignments",
                      "ReservationLineNights", "ReservationPartySlots", "ReservationGuestNights", "DeskPolicies",
-                     "DeskQuotes", "DeskDecisions", "DeskClaims" })
+                     "DeskQuotes", "DeskDecisions", "DeskClaims", "GuestCards", "GuestRegistration", "GuestEvents", "UnitCare", "GroupPicks", "TradeTerms", "MixedOrders", "TentativeEvents", "ShortHolds", "ShortHoldLimits" })
         {
             hash.AppendData(JsonSerializer.SerializeToUtf8Bytes(table));
             // D1 adds legacy booking headers. Hash only pre-existing, unchanged contracts.
@@ -55,7 +56,9 @@ public static partial class LocalDbAudit
                 "ReservationGuestNights"=>"TenantId,HotelId,ReservationId,RevisionId,Slot,ServiceDate",
                 "DeskPolicies"=>"TenantId,HotelId,TypeId,Version",
                 "DeskDecisions"=>"TenantId,HotelId,QuoteId,LineId,RuleCode,Decision",
-                "DeskQuotes"=>"TenantId,HotelId,Id",
+                "GroupPicks"=>"TenantId,HotelId,QuoteId",
+                "GuestRegistration"=>"TenantId,HotelId,ReservationId,Slot",
+                "GuestCards" or "DeskQuotes"=>"TenantId,HotelId,Id",
                 "DeskClaims"=>"TenantId,HotelId,RoomId,ServiceDate",
                 _=>"Id"
             };
@@ -65,6 +68,9 @@ public static partial class LocalDbAudit
             {
                 var values = new object[reader.FieldCount];
                 reader.GetValues(values);
+                // Historical inspections predate BedId. Normalize only the new trailing NULL.
+                if(table=="UnitCare" && reader.GetName(reader.FieldCount-1)=="BedId" && values[^1] is DBNull)
+                    values=values[..^1];
                 hash.AppendData(JsonSerializer.SerializeToUtf8Bytes(values));
             }
         }

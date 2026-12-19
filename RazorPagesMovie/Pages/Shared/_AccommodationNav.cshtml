@@ -1,13 +1,29 @@
 @inject RazorPagesMovie.Data.RazorPagesMovieContext Property
-<nav aria-label="Accommodation sections" class="nav nav-pills gap-2 py-3">
-    <a class="nav-link" asp-page="/Catalogue">Overview and mapping</a>
+@{
+    var section = ViewContext.RouteData.Values["page"] as string;
+    if (section is "/Accommodation/Edit" or "/Accommodation/Create") section = "/Accommodation/Units";
+    var blocks = Context.Request.Query["maintenance"] == "true";
+    var tabs = new[] {
+        ("/Catalogue","Overview"),
+        ("/Accommodation/Types","Types"),
+        ("/Accommodation/Units","Rooms and units"),
+        ("/Inventory","Beds and linked inventory"),
+        ("/Accommodation/Facilities","Amenities"),
+        ("/Accommodation/Occupancy","Occupancy policies"),
+        ("/Inventory","Maintenance blocks")
+    };
+}
+<nav aria-label="Accommodation sections" class="ac-tabs">
+    @foreach (var (path,label) in tabs)
+    {
+        if (!Property.CanManageProperty && path != "/Catalogue") continue;
+        var maintenance = label == "Maintenance blocks";
+        var current = section == path && (path != "/Inventory" || blocks == maintenance);
+        <a asp-page="@path" asp-route-maintenance="@(maintenance ? "true" : null)"
+           aria-current="@(current ? "page" : null)">@label</a>
+    }
     @if (Property.CanManageProperty)
     {
-        <a class="nav-link" asp-page="/Accommodation/Types">Types</a>
-        <a class="nav-link" asp-page="/Accommodation/Units">Physical units</a>
-        <a class="nav-link" asp-page="/Accommodation/Facilities">Amenities</a>
-        <a class="nav-link" asp-page="/Inventory">Beds and linked inventory</a>
-        <a class="nav-link" asp-page="/Inventory" asp-fragment="maintenance">Maintenance</a>
-        <a class="nav-link" asp-page="/TypeRates">Type pricing</a>
+        <a class="ac-pricing" asp-page="/TypeRates">Type pricing ↗</a>
     }
 </nav>

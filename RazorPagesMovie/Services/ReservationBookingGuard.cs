@@ -7,8 +7,11 @@ namespace RazorPagesMovie.Services;
 
 public static class ReservationBookingGuard
 {
+    public static DateTime HotelLocalTime(DateTime utc, string timeZoneId) =>
+        TimeZoneInfo.ConvertTimeBySystemTimeZoneId(utc, timeZoneId);
+
     public static DateTime HotelToday(RazorPagesMovieContext? db = null) =>
-        TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, db?.HotelTimeZoneId ?? "Asia/Colombo").Date;
+        HotelLocalTime(DateTime.UtcNow, db?.HotelTimeZoneId ?? "Asia/Colombo").Date;
 
     public static bool TryReadDates(string checkIn, string checkOut, out DateTime start, out DateTime end)
     {

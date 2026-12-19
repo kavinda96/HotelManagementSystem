@@ -1,0 +1,69 @@
+@page
+@inject RazorPagesMovie.Data.RazorPagesMovieContext PropertyClock
+@using RazorPagesMovie.Services
+@model RazorPagesMovie.Pages.Reserve.MixedModel
+@{ViewData["Title"]="Mixed booking";}
+<a asp-page="Index">All reservations</a>
+@{
+    var stayStart = ReservationBookingGuard.HotelToday(PropertyClock);
+    var arrivalIso = stayStart.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+    var departureIso = stayStart.AddDays(1).ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+}
+<link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
+<div class="ops">
+<h1>Mixed booking</h1>
+<p>One lead guest, shared dates unless changed per item and separate reservation numbers and bills for each item.</p>
+@if(Model.Notice!=null){<p class="alert alert-info" role="status">@Model.Notice</p>}
+@if(Model.Sale is {} sale && Model.Order is {} order){
+<h2 class="h4">Review stay dates and terms</h2>
+@foreach(var item in sale.Parts){
+<details class="border rounded p-2 mb-2">
+<summary>@item.Name · @string.Join(", ",item.Numbers) · @((item.Choice.Arrival??sale.Start).ToString("d MMM yyyy")) – @((item.Choice.Departure??sale.End).ToString("d MMM yyyy")) · Adults @item.Choice.Adults · @sale.Currency @item.Nights.Sum(x=>x.Gross).ToString("N2")</summary>
+@if(item.Nights.First().Plan is {} plan){
+<p>@plan.Name v@(plan.Version) · @plan.Meals · Children @plan.Ages.Length</p>
+<p>Deposit — @plan.Deposit<br/>Cancellation — @plan.Cancellation</p>}
+@foreach(var night in item.Nights.GroupBy(n=>n.Date)){
+<p>@night.Key.ToString("d") · @night.Sum(x=>x.Gross).ToString("N2") including tax @night.Sum(x=>x.IncludedTax).ToString("N2")</p>}
+</details>}
+<p>Total @sale.Currency @sale.Parts.Sum(p=>p.Nights.Sum(n=>n.Gross)).ToString("N2")</p>
+@if(order.Receipt!=null){<p role="status">@(order.Released?"Released":"Confirmed reservations "+order.Receipt)</p>}
+else if(order.ExpiresUtc<=DateTime.UtcNow){<p>Hold expired.</p>}
+else{
+<p>Held until @HotelClock.Display(order.ExpiresUtc, PropertyClock.HotelTimeZoneId)</p>
+<form method="post" asp-page-handler="Complete" class="op-panel op-fields">
+<input name="id" type="hidden" value="@order.Id"/>
+<label>Lead guest<input name="guest" maxlength="100" class="form-control"/></label>
+<label>Document<input name="document" maxlength="20" class="form-control"/></label>
+<label>Address<input name="address" maxlength="200" class="form-control"/></label>
+<label>Country<input name="country" maxlength="100" class="form-control"/></label>
+<label>Phone<input name="phone" maxlength="40" class="form-control"/></label>
+<label><input type="checkbox" name="verified" value="true" required/> I verified this selection</label>
+<button class="btn btn-primary">Confirm all items</button>
+<button class="btn btn-outline-danger" name="release" value="true">Release all items</button>
+</form>}
+<a asp-page="Mixed">New selection</a>}
+else{
+<form method="post" asp-page-handler="Hold" class="op-panel">
+<div class="row g-3 mb-3">
+<label class="col-md-4">Arrival<input required type="date" name="start" value="@arrivalIso" class="form-control"/></label>
+<label class="col-md-4">Departure<input required type="date" name="end" value="@departureIso" class="form-control"/></label>
+<label class="col-md-4">Currency<select name="currency" class="form-select"><option>USD</option><option>LKR</option></select></label>
+</div>
+<p>Select 2–10 items. Each bed takes one adult. Availability is checked when you hold.</p>
+@foreach(var entry in Model.Options){
+<div class="op-choice">
+<label><input type="checkbox" value="@entry.Key" name="selected"/> @entry.Name</label>
+<label>Adults <input type="number" name="adults-@entry.Key" value="1" min="1" max="10"/></label>
+<details><summary>Dates and pricing</summary>
+<label>Arrival override<input type="date" name="arrival-@entry.Key" class="form-control"/></label>
+<label>Departure override<input type="date" name="departure-@entry.Key" class="form-control"/></label>
+@if(int.TryParse(entry.Key,out _)){
+<label>Plan<select name="plan-@entry.Key" class="form-select"><option value="">Standard</option>
+@foreach(var plan in Model.Plans){<option value="@plan.Id">@plan.Name</option>}
+</select></label>
+<label>Child ages with plan<input name="ages-@entry.Key" class="form-control" maxlength="40" placeholder="e.g. 4,8"/></label>
+}else{<p>Standard · adults only</p>}
+</details></div>}
+<button class="btn btn-primary mt-3">Hold for @(await new HoldDesk(PropertyClock).Minutes()) minutes and review prices</button>
+</form>}
+</div>

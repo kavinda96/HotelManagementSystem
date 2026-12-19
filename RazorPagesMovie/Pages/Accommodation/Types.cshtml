@@ -1,8 +1,9 @@
 @page
 @model RazorPagesMovie.Pages.Accommodation.TypesModel
 <partial name="_AccommodationNav" />
-<section class="container pb-4">
-    <h2 class="h4" id="room-types">Room types</h2>
+<link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
+<section class="ops">
+    <h1 id="room-types">Accommodation types</h1>
     <p>Define the names used at this property. Renaming a type updates its label across rooms and availability.</p>
     @if (Model.Notice != null) { <p class="alert alert-info" role="status">@Model.Notice</p> }
     <form method="post" asp-page-handler="RoomType" class="input-group mb-3">

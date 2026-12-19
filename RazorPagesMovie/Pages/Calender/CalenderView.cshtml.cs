@@ -2,6 +2,7 @@ using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
+using RazorPagesMovie.Data;
 using RazorPagesMovie.Models;
 using RazorPagesMovie.Services;
 using System;
@@ -21,7 +22,14 @@ namespace RazorPagesMovie.Pages.Calender
             _context = context;
         }
 
-        [BindProperty]
+        public DateTime Today { get; private set; }
+        public Dictionary<string,string> Names { get; } = new();
+        public HashSet<Guid> Tentative { get; } = new();
+        public Dictionary<Guid,string> Groups { get; } = new();
+        public Dictionary<Guid,string> HeldProducts { get; } = new();
+        public string Category(Room room) => Names.GetValueOrDefault(room.RoomType ?? "", "Unclassified");
+        public record GroupHold(Guid Token,string Label);
+
         public List<Room> Rooms { get; set; }
         public List<RazorPagesMovie.Models.InventoryHold> Holds { get; set; } = [];
         public List<InventoryBlock> Blocks { get; set; } = [];
@@ -41,31 +49,50 @@ namespace RazorPagesMovie.Pages.Calender
             public DateTime CheckInDate { get; set; }
             public DateTime CheckOutDate { get; set; }
             public int ReservationId { get; set; }
+            public string? Guest { get; set; }
+            public int? State { get; set; }
+            public string? Numbers { get; set; }
+            public string? Assignments { get; set; }
+            public bool Provisional
+            {
+                get
+                {
+                    var labels = (Numbers ?? "").Split(',', StringSplitOptions.TrimEntries);
+                    var ids = (Assignments ?? "").Split(',', StringSplitOptions.TrimEntries);
+                    var index = Array.IndexOf(ids, RoomId.ToString());
+                    return index >= 0 && index < labels.Length && labels[index].EndsWith("(provisional)");
+                }
+            }
             public bool IsThirdPartyBooking { get; set; }
             public int? ThirdPartyHandlerId { get; set; } // Nullable since normal bookings won't have a handler
         }
 
         public async Task<IActionResult> OnGetAsync(DateTime? startDate, DateTime? endDate)
         {
-            StartDate = startDate?.Date ?? ReservationBookingGuard.HotelToday();
+            Today = ReservationBookingGuard.HotelToday(_context);
+            StartDate = startDate?.Date ?? Today;
             if (!ModelState.IsValid || StartDate > DateTime.MaxValue.Date.AddDays(-29))
                 return BadRequest("Select valid calendar dates.");
-            EndDate = endDate?.Date ?? StartDate.AddDays(29);
+            EndDate = endDate?.Date ?? StartDate.AddDays(13);
             if (EndDate < StartDate || (EndDate - StartDate).Days > 92 || EndDate == DateTime.MaxValue.Date)
                 return BadRequest("Select a calendar range of up to 93 days.");
 
             DateRange = Enumerable.Range(0, (EndDate - StartDate).Days + 1)
                 .Select(i => StartDate.AddDays(i)).ToList();
 
-            Holds = await new RoomHolds(_context).Active(StartDate, EndDate.AddDays(1)).ToListAsync();
-            Rooms = await _context.Room.ToListAsync();
+            // Include the departure half of a hold ending on the first visible day.
+            var previous = StartDate == DateTime.MinValue ? StartDate : StartDate.AddDays(-1);
+            Holds = await new RoomHolds(_context).Active(previous, EndDate.AddDays(1)).ToListAsync();
+            Rooms = await _context.Room.AsNoTracking().OrderBy(r => r.RoomNo).ToListAsync();
+            foreach (var pair in await RoomTypeNames.Load(_context))
+                Names[pair.Key] = pair.Value;
 
             var scoped = _context.RequiresPropertyScope;
 
             // Fetch reservations that overlap with the selected date range and join with Reservations table
             ReservationLookup = await _context.RoomReservationcs
             .Where(rr => rr.CheckInDate < EndDate.AddDays(1)
-                         && rr.CheckOutDate >= StartDate.AddDays(1)
+                         && rr.CheckOutDate >= StartDate
                          && rr.Status == 1)
             .Join(
                 _context.Reservations, // Joining with Reservations table
@@ -78,6 +105,10 @@ namespace RazorPagesMovie.Pages.Calender
             .Select(joined => new ReservationDetails
             {
                 RoomId = joined.rr.RoomId,
+                Guest = joined.r.CustomerName,
+                State = joined.r.status,
+                Numbers = joined.r.SelectedRoomsNos,
+                Assignments = joined.r.SelectedRooms,
                 CheckInDate = joined.rr.CheckInDate,
                 CheckOutDate = joined.r.status >= ReservationLifecycle.CheckedOut &&
                     joined.r.RealCheckOutDate.Date >= joined.rr.CheckInDate.Date &&
@@ -91,6 +122,28 @@ namespace RazorPagesMovie.Pages.Calender
 
             if (scoped)
             {
+                if (Holds.Count > 0)
+                {
+                    var tokens = Holds.Select(h => h.Token).Distinct().ToArray();
+                    var linked = await (from c in _context.LinkedClaims join p in _context.InventoryProducts on c.ProductId equals p.Id
+                        where c.HoldToken.HasValue && tokens.Contains(c.HoldToken.Value)
+                        select new { Token = c.HoldToken!.Value, p.Name }).ToListAsync();
+                    foreach (var item in linked) HeldProducts[item.Token] = item.Name;
+                    var groups = await _context.Database.SqlQuery<GroupHold>($"""
+                        SELECT q.HoldToken AS Token, b.Label FROM dbo.GroupPicks b
+                        JOIN dbo.DeskQuotes q ON q.HotelId=b.HotelId AND q.TenantId=b.TenantId AND q.Id=b.QuoteId
+                        WHERE b.HotelId={_context.ActiveHotelId} AND b.TenantId={_context.ActiveTenantId}
+                        AND q.State='Held' AND q.HoldToken IS NOT NULL AND q.ExpiresUtc>SYSUTCDATETIME()
+                        """).ToListAsync();
+                    Tentative.UnionWith(await _context.Database.SqlQuery<Guid>($"""
+                        SELECT q.HoldToken AS Value FROM dbo.DeskQuotes q JOIN dbo.TentativeEvents e
+                        ON e.TenantId=q.TenantId AND e.HotelId=q.HotelId AND e.QuoteId=q.Id
+                        WHERE q.TenantId={_context.ActiveTenantId} AND q.HotelId={_context.ActiveHotelId}
+                          AND e.ActionName='Tentative' AND q.State='Held' AND q.HoldToken IS NOT NULL
+                          AND q.ExpiresUtc>SYSUTCDATETIME()
+                        """).ToListAsync());
+                    foreach (var group in groups) Groups[group.Token] = group.Label;
+                }
                 Blocks = await new LinkedInventory(_context).Blocks(StartDate, EndDate.AddDays(1)).ToListAsync();
                 var ids = ReservationLookup.Select(a => a.ReservationId).Distinct().ToList();
                 Products = await (from c in _context.LinkedClaims join p in _context.InventoryProducts on c.ProductId equals p.Id

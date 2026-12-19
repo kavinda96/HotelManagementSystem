@@ -1,41 +1,83 @@
-@inject RazorPagesMovie.Data.RazorPagesMovieContext PropertyContext
+@using RazorPagesMovie.Data
+@inject RazorPagesMovieContext Db
 @{
-    var pagePath = ViewContext.RouteData.Values["page"] as string ?? "";
-    var filter = new[] { "showUpcoming", "showTPB", "showActive" }
-        .FirstOrDefault(key => string.Equals(Context.Request.Query[key], "true", StringComparison.OrdinalIgnoreCase));
-    var canEdit = !PropertyContext.RequiresPropertyScope || PropertyContext.CanManageProperty;
-    var links = new (string Page, string Label, string Icon, string? Filter, bool Visible)[]
-    {
-        ("/Homepage/Index", "Home", "home", null, true),
-        ("/Reserve/Index", "All Reservations", "list-alt", null, true),
-        ("/Reserve/Index", "Upcoming Reservations", "calendar-alt", "showUpcoming", true),
-        ("/Reserve/Index", "3rd Party Reservations", "handshake", "showTPB", true),
-        ("/Reserve/Index", "Active Reservations", "play-circle", "showActive", true),
-        ("/Finalized/Index", "Finalized Reservations", "check-circle", null, true),
-        ("/RatePlans", "Rates and pricing", "tags", null, PropertyContext.RequiresPropertyScope),
-        ("/Catalogue", "Accommodation", "hotel", null, PropertyContext.RequiresPropertyScope),
-        ("/Calender/CalenderView", "Calendar", "calendar", null, true),
-        ("/FoodData/Index", "Foods", "utensils", null, canEdit),
-        ("/BeverageData/Index", "Beverages", "coffee", null, canEdit),
-        ("/Availability/Index", "Availability", "search", null, true),
-        ("/ThirdParty/Index", "Third Party Handlers", "building", null, canEdit),
-        ("/PropertySettings", "Property Settings", "cog", null, PropertyContext.CanManageProperty)
+    var current=ViewContext.RouteData.Values["page"] as string ?? "";
+    var filter=new[]{"arrivals","departures","inHouse","showUpcoming","showTPB","showActive"}
+        .FirstOrDefault(k=>string.Equals(Context.Request.Query[k],"true",StringComparison.OrdinalIgnoreCase));
+    var items=new (string Section,string Page,string Name,string? Filter,bool Scoped)[]{
+        ("Workspace","/Homepage/Index","Dashboard",null,false),
+        ("Workspace","/Calender/CalenderView","Calendar",null,false),
+        ("Workspace","/Availability/Index","Availability",null,false),
+        ("Front desk","/Reserve/Index","Arrivals","arrivals",false),
+        ("Front desk","/Reserve/Index","Departures","departures",false),
+        ("Front desk","/Reserve/Index","In-house guests","inHouse",false),
+        ("Reservations","/Reserve/Index","All Reservations",null,false),
+        ("Reservations","/Reserve/Index","Upcoming reservations","showUpcoming",false),
+        ("Reservations","/Reserve/Index","Partner bookings","showTPB",false),
+        ("Reservations","/Reserve/Holds","Holds & Tentative",null,true),
+        ("Reservations","/Reserve/Blocks","Group blocks",null,true),
+        ("Reservations","/Finalized/Index","Finalized reservations",null,false),
+        ("Guests","/Reserve/Guests","Guest directory",null,true),
+        ("Housekeeping","/Reserve/Care","Room status and inspections",null,true),
+        ("Rates & pricing","/TypeRates","Pricing calendar",null,true),
+        ("Rates & pricing","/RatePlans","Rate plans",null,true),
+        ("Rates & pricing","/Occasions","Seasonal occasions",null,true),
+        ("Sales & partners","/ThirdParty/Index","Partner directory",null,false),
+        ("Sales & partners","/Reserve/Agreements","Trade agreements",null,true),
+        ("Food & beverage","/FoodData/Index","Foods",null,false),
+        ("Food & beverage","/BeverageData/Index","Beverages",null,false),
+        ("Reports","/Reserve/Day","Daily reconciliation",null,true),
+        ("Accommodation","/Catalogue","Overview",null,true),
+        ("Accommodation","/Accommodation/Types","Accommodation types",null,true),
+        ("Accommodation","/Accommodation/Units","Rooms and units",null,true),
+        ("Accommodation","/Inventory","Beds and linked inventory",null,true),
+        ("Accommodation","/Accommodation/Facilities","Amenities and facilities",null,true),
+        ("Accommodation","/Accommodation/Occupancy","Occupancy policies",null,true),
+        ("Accommodation","/Inventory","Maintenance blocks","maintenance",true),
+        ("Settings","/PropertySettings","Property settings",null,true)
+    };
+    if(current=="/Inventory" && Context.Request.Query["maintenance"]=="true") filter="maintenance";
+    var visible=items.Where(i=>(!i.Scoped || Db.RequiresPropertyScope) && StaffPolicy.Allows(Db.Access,i.Page)).ToList();
+    var highlight=current switch {
+        "/Reserve/Builder" or "/Reserve/Mixed" or "/Reserve/Create" or "/Reserve/Edit" or "/Reserve/Details" or "/Reserve/Amend" or "/Reserve/Delete" or "/Billing/Index"=>"/Reserve/Index",
+        "/Accommodation/Edit" or "/Accommodation/Create"=>"/Accommodation/Units",
+        _ when current.StartsWith("/ThirdParty/")=>"/ThirdParty/Index",
+        "/Reserve/Tentative"=>"/Reserve/Holds",
+        _=>current
     };
 }
-<ul class="nav flex-column">
-    @foreach (var link in links.Where(item => item.Visible && RazorPagesMovie.Data.StaffPolicy.Allows(PropertyContext.Access, item.Page)))
+@if (ViewData["SectionTabs"] is true)
+{
+    var section = visible.FirstOrDefault(item => item.Page == current).Section;
+    var tabs = visible.Where(item => item.Section == section && item.Filter == null).ToList();
+    if (tabs.Count > 1)
     {
-        var section = link.Page.Split('/')[1];
-        var selected = (link.Page == "/Catalogue" && (pagePath.StartsWith("/Accommodation/") || pagePath == "/Inventory") ||
-            link.Page == "/RatePlans" && pagePath == "/TypeRates" || pagePath == link.Page || pagePath.StartsWith($"/{section}/", StringComparison.OrdinalIgnoreCase))
-            && (section != "Reserve" || link.Filter == filter);
-        var route = new Dictionary<string, string>();
-        if (link.Filter != null) route.Add(link.Filter, "true");
-        <li class="nav-item">
-            <a class="nav-link @(selected ? "active" : "text-muted")" aria-current="@(selected ? "page" : null)"
-               asp-area="" asp-page="@link.Page" asp-all-route-data="@route">
-                <i class="fas fa-@link.Icon me-2" aria-hidden="true"></i> @link.Label
-            </a>
-        </li>
+        <nav class="op-tabs" aria-label="@(section)">
+            @foreach (var tab in tabs)
+            {
+                <a asp-page="@tab.Page" asp-area="" aria-current="@(tab.Page == current ? "page" : null)">@tab.Name</a>
+            }
+        </nav>
     }
-</ul>
+}
+else
+{
+<div class="keeper-menu">
+@if(StaffPolicy.Allows(Db.Access,"/Reserve/Create")){
+    <partial name="_NewReservation"/>
+}
+@foreach(var group in visible.GroupBy(i=>i.Section)){
+    var active=group.Any(x=>x.Page==highlight && x.Filter==filter);
+    <details data-section="@group.Key" open="@(active || group.Key=="Workspace")" class="@(active?"current-section":"")">
+        <summary>@group.Key</summary>
+        @foreach(var item in group){
+            var selected=item.Page==highlight && item.Filter==filter;
+            var route=new Dictionary<string,string>();
+            if(item.Filter!=null) route[item.Filter]="true";
+            <a asp-page="@item.Page" asp-area="" asp-all-route-data="@route"
+               aria-current="@(selected?"page":null)" data-label="@item.Name">@item.Name</a>
+        }
+    </details>
+}
+</div>
+}

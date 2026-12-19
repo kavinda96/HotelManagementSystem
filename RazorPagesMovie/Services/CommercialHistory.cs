@@ -108,8 +108,15 @@ internal sealed class CommercialHistory(RazorPagesMovieContext db)
         var snapshot = JsonSerializer.Deserialize<StaySnapshot>(revision.Snapshot)!;
         var record = CommercialRecord.FromDesk(snapshot,pid,previous);
         var payload = JsonSerializer.Serialize(record);
-        if (snapshot.Nights.First().Allocation is {} allocation && (snapshot.Validity!=1 || snapshot.Status>=2))
-            await db.Database.ExecuteSqlInterpolatedAsync($"DELETE dbo.DeskClaims WHERE TenantId={tenant} AND HotelId={hotel} AND QuoteId={allocation.QuoteId}");
+        if (snapshot.Validity!=1 || snapshot.Status>=2)
+        {
+            // Separately managed lines can share the original quote.
+            foreach(var allocation in snapshot.Nights.Select(n=>n.Allocation).OfType<Allocation>().DistinctBy(a=>a.LineId))
+                await db.Database.ExecuteSqlInterpolatedAsync($"""
+                    DELETE dbo.DeskClaims WHERE TenantId={tenant} AND HotelId={hotel}
+                        AND QuoteId={allocation.QuoteId} AND LineId={allocation.LineId}
+                    """);
+        }
         var evidence = record.Lines[0].Slots!=null ? "Allocated" : record.Lines.Length == 1 ? "SingleLine" : "Unknown";
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             DECLARE @tenant uniqueidentifier={tenant}, @hotel uniqueidentifier={hotel},

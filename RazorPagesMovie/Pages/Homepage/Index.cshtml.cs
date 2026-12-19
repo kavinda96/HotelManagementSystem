@@ -1,31 +1,14 @@
 using Microsoft.AspNetCore.Authorization;
-using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
-using RazorPagesMovie.Models;
+using RazorPagesMovie.Data;
 
-namespace RazorPagesMovie.Pages.Homepage
+namespace RazorPagesMovie.Pages.Homepage;
+
+[Authorize]
+public class IndexModel(RazorPagesMovieContext context) : PageModel
 {
-    [Authorize]
-    public class IndexModel : PageModel
-    {
-        private readonly RazorPagesMovie.Data.RazorPagesMovieContext _context;
-        public IndexModel(RazorPagesMovie.Data.RazorPagesMovieContext context)
-        {
-            _context = context;
-        }
+    public string HotelTimeZoneId => context.HotelTimeZoneId;
 
-        public string HotelTimeZoneId => _context.HotelTimeZoneId;
-        public int TotalRooms { get; set; }
-        public int OccupiedRooms { get; set; }
-        public int TotalReservations { get; set; }
-        public int ActivelReservations { get; set; }
-
-        public DashboardViewModel DashboardData { get; set; }
-        public async Task OnGetAsync()
-        {
-
-            DashboardData = await _context.GetDashboardValuesAsync();
-
-        }
-    }
+    // StaffAuthorization explicitly allows this named GET handler for the dashboard.
+    public Task OnGetAsync() => Task.CompletedTask;
 }

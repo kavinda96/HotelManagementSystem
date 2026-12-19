@@ -12,6 +12,8 @@
     var query = Request.Query["q"].ToString().Trim();
 }
 <partial name="_AccommodationNav" />
+<link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
+<div class="ops">
 <h1 class="h3">Physical rooms and units</h1>
 <a asp-page="Create" class="btn btn-primary">Add rooms</a>
 <form class="input-group my-3" method="get"><input name="q" class="form-control" value="@query" aria-label="Number or type" /><button class="btn btn-outline-primary">Search</button></form>
@@ -25,3 +27,4 @@
     <td>@if (!retired.Contains(r.Id)) { <a asp-page="Edit" asp-route-id="@r.Id">Edit unit</a> } <a asp-page="/Catalogue" asp-route-search="@r.RoomNo">Mapping and retirement</a></td></tr>
 }
 </tbody></table></div>
+</div>

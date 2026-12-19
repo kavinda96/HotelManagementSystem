@@ -89,6 +89,8 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
                             return "An assigned room is missing or unavailable. Review the room assignment.";
                         var inventory = new LinkedInventory(context);
                         var sold = await inventory.ProductFor(id);
+                        if(context.RequiresPropertyScope && !await new Housekeeping(context).Ready(roomIds.ToList(),sold?.BedId))
+                            return "Housekeeping inspection required before arrival.";
                         var occupied = await inventory.ConflictingStays(ReservationBookingGuard.OccupiedRooms(context), sold?.BedId)
                             .FirstOrDefaultAsync(r => roomIds.Contains(r.RoomId));
                         if (occupied != null)
@@ -183,6 +185,8 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
 
         var charge = (await new StayBook(context).ForStay(reservation, assignments)).Sum(n => n.Gross);
         var nights = (reservation.ExpectedCheckOutDate.Date - reservation.CheckInDate.Date).Days;
+        foreach(var roomId in roomIds)
+            await new Housekeeping(context).Departure(roomId,reservation.Id);
         reservation.status = CheckedOut;
         reservation.RealCheckOutDate = ReservationBookingGuard.HotelToday(context);
         reservation.DiscountedPrice = 0;

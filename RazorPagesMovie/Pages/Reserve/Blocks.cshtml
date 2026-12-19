@@ -1,0 +1,45 @@
+@page
+@inject RazorPagesMovie.Data.RazorPagesMovieContext PropertyClock
+@using RazorPagesMovie.Services
+@model RazorPagesMovie.Pages.Reserve.BlocksModel
+@{ ViewData["Title"]="Group blocks"; }
+<a asp-page="Index">All reservations</a>
+<link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
+<div class="ops">
+<h1>Group blocks</h1>
+@if(Model.Notice!=null){<p role="status" class="alert alert-info">@Model.Notice</p>}
+<p>Reserve two or more mapped rooms at Standard rates. Only the manager who creates this block can pick up or release its rooms. Unused rooms reopen at the hotel cutoff. Rates and availability are checked again at pickup.</p>
+<form method="post" asp-page-handler="Block" class="card p-3 mb-4">
+<div class="row g-2">
+<label class="col-md-4">Group name<input name="label" maxlength="100" required class="form-control"/></label>
+<label class="col-md-4">Arrival<input type="date" name="start" required class="form-control"/></label>
+<label class="col-md-4">Departure<input type="date" name="end" required class="form-control"/></label>
+<label class="col-md-4">Release unused rooms (@PropertyClock.HotelTimeZoneId)<input type="datetime-local" name="hotelCutoff" required class="form-control"/></label>
+<label class="col-md-4">Adults per room<input type="number" name="adults" value="1" min="1" required class="form-control"/></label>
+<label class="col-md-4">Currency<select name="currency" class="form-select"><option>USD</option><option>LKR</option></select></label>
+</div>
+<fieldset class="my-3 op-picks"><legend>Rooms</legend>
+@foreach(var room in Model.Rooms){<label class="me-3"><input type="checkbox" name="units" value="@room.Key"/> @room.Value</label>}
+</fieldset><button class="btn btn-primary">Hold group</button></form>
+@foreach(var group in Model.Picks.GroupBy(x=>x.Pick.BlockId)){
+<h2 class="h4">@group.First().Pick.Label · @group.Count(x=>x.Pick.State=="Confirmed") of @group.Count() picked up</h2>
+<p>Cutoff @HotelClock.Display(group.First().Pick.CutoffUtc, PropertyClock.HotelTimeZoneId)</p>
+@foreach(var item in group){
+var q=item.Sale;
+<div class="border rounded p-3 mb-2">Room @q.Lines.Single().Number · @q.Request.Arrival.ToString("d") – @q.Request.Departure.ToString("d") · @q.Request.Adults adults · @q.Request.Currency @q.Total.ToString("N2") · @item.Pick.State @item.Pick.ReservationId
+@if(item.Pick.State=="Held"){
+<details><summary>Pick up or release</summary>
+<form method="post" asp-page-handler="Pick" class="d-grid gap-2">
+<input type="hidden" name="quote" value="@item.Pick.QuoteId"/>
+<label>Lead guest<input name="guest" maxlength="100" class="form-control"/></label>
+<label>Document<input name="document" maxlength="20" class="form-control"/></label>
+<label>Address<input name="address" maxlength="200" class="form-control"/></label>
+<label>Country<input name="country" maxlength="100" class="form-control"/></label>
+<label>Phone<input name="phone" maxlength="40" class="form-control"/></label>
+<label><input type="checkbox" name="verified" value="true" required/> I verified this room and action</label>
+<button class="btn btn-primary">Confirm reservation</button>
+<button class="btn btn-outline-danger" name="release" value="true">Release without booking</button>
+</form></details>}
+</div>}}
+
+</div>

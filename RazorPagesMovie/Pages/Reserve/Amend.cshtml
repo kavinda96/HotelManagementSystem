@@ -1,0 +1,17 @@
+@page
+@model RazorPagesMovie.Pages.Reserve.AmendModel
+@{ ViewData["Title"]="Review departure"; }
+<a asp-page="Index">All reservations</a>
+<h1>Change departure · #@Model.Id</h1>
+<p>Direct Standard reservations only. This changes all rooms. Retained nights keep their prices. Shortening releases the removed nights without a fee.</p>
+<div asp-validation-summary="All" role="alert" class="text-danger"></div>
+<form method="post">
+<input type="hidden" asp-for="Id"/><input type="hidden" asp-for="Revision"/>
+<label>New departure <input asp-for="Departure" type="date" required/></label>
+<button class="btn btn-outline-primary">Review nights</button>
+@if(Model.Quote is {} q){
+<p class="mt-3">@q.Previous.ToString("d") → @q.Departure.ToString("d") · @q.Currency @q.Before.ToString("N2") → @q.Nights.Sum(x=>x.Gross).ToString("N2")</p>
+@foreach(var night in q.Nights.GroupBy(x=>x.Date).OrderBy(x=>x.Key)){
+<p>@night.Key.ToString("d") · @night.Sum(x=>x.Gross).ToString("N2") · @(night.Key>=q.Previous?"Added":"Retained")</p>}
+<button class="btn btn-primary" name="stamp" value="@q.Stamp">Accept departure and total</button>}
+</form>

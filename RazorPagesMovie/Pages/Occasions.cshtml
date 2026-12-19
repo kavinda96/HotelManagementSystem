@@ -1,9 +1,10 @@
 @page
 @model RazorPagesMovie.Pages.OccasionsModel
 @{ViewData["Title"]="Seasonal occasions";}
-<div class="container py-4 mb-5">
-<a asp-page="/RatePlans">Rates and pricing</a> · <a asp-page="/TypeRates">Type calendars</a>
+<link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
+<div class="ops">
 <h1 class="h3 mt-3">Seasonal occasions</h1>
+<partial name="_SectionTabs" />
 <p>Adjust each type’s own base price for a holiday, event or low season. Existing reservations keep their agreed rates.</p>
 @if(Model.Notice!=null){<p role="status" class="alert alert-success">@Model.Notice</p>}
 @if(Model.Missing.Count>0){<p class="alert alert-warning">Excluded until base rates are published — @string.Join(", ",Model.Missing)</p>}

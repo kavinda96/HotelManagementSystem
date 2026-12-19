@@ -45,11 +45,11 @@ public sealed class InventoryModel(RazorPagesMovieContext db) : PageModel
             if (affected.Count > 0)
             {
                 Notice = "Room already booked. Affected reservations: " + string.Join(", ",affected) + ". Reassign before blocking.";
-                return RedirectToPage();
+                return RedirectToPage(new { maintenance = "true" });
             }
         }
         Notice = ModelState.IsValid ? await new LinkedInventory(db).Manage(operation, name, units, bed,
             roomId, start, end, id) : "Check the submitted values.";
-        return RedirectToPage();
+        return operation is "block" or "release" ? RedirectToPage(new { maintenance = "true" }) : RedirectToPage();
     }
 }

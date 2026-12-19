@@ -1,0 +1,38 @@
+@page
+@model RazorPagesMovie.Pages.Reserve.DayModel
+@{ ViewData["Title"]="Daily reconciliation"; }
+<a asp-page="Index">All reservations</a>
+<h1>Daily reconciliation</h1>
+@if(Model.Notice!=null){<p role="status" class="alert alert-info">@Model.Notice</p>}
+<form method="get" class="mb-3">
+<label asp-for="BusinessDate">Property date</label>
+<input asp-for="BusinessDate" type="date" required />
+<button class="btn btn-primary">Review day</button>
+</form>
+<p>Scheduled arrivals @Model.Rows.Count(x=>x.Arrival) · Departures @Model.Rows.Count(x=>x.Departure) · Assigned room nights @Model.Rows.Sum(x=>x.Nights) · Exceptions @Model.Rows.Count(x=>x.Warning!=null)</p>
+<p>Accepted prices before booking discounts. Desk sales are checked against sold lines, assignments, supplements and included tax. Exceptions are excluded from totals. These figures do not represent payments.</p>
+@foreach(var group in Model.Rows.Where(x=>x.Warning==null).GroupBy(x=>x.Currency)){
+<p><strong>@group.Key @group.Sum(x=>x.Gross).GetValueOrDefault().ToString("N2")</strong> gross · @group.Sum(x=>x.Tax).GetValueOrDefault().ToString("N2") included tax</p>
+}
+<div class="table-responsive">
+<table class="table">
+<thead><tr><th>Reservation</th><th>Rooms</th><th>Schedule</th><th>Night gross</th><th>Review</th></tr></thead>
+<tbody>
+@foreach(var row in Model.Rows){
+<tr><th scope="row">#@row.Id</th><td>@row.Rooms</td>
+<td>@(row.Arrival?"Arrival":row.Departure?"Departure":"Stay")</td>
+<td>@row.Currency @(row.Gross?.ToString("N2")??"—")</td>
+<td>@row.Warning
+@if(row.Overdue && row.Warning==null){
+<details><summary>Overdue arrival</summary>
+<form method="post" asp-page-handler="NoShow">
+<input type="hidden" asp-for="BusinessDate" asp-format="{0:yyyy-MM-dd}" id="date-@row.Id"/>
+<input type="hidden" name="id" value="@row.Id"/>
+<input type="hidden" name="revision" value="@row.Revision"/>
+<label><input type="checkbox" name="confirmed" value="true" required /> Release all rooms for #@row.Id without posting a fee</label>
+<button class="btn btn-outline-danger">Mark no-show</button>
+</form></details>
+}
+</td></tr>
+}
+</tbody></table></div>

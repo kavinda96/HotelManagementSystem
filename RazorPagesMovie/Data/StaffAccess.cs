@@ -27,10 +27,10 @@ public static class StaffPolicy
         {
             "/Homepage/Index" or "/Finalized/Index" => StaffAccess.Finance,
             "/Reserve/Index" or "/Reserve/Details" => StaffAccess.Desk | StaffAccess.Cashier,
-            "/Reserve/Builder" or "/Reserve/Create" or "/Reserve/Edit" or "/Reserve/Delete" or
+            "/Reserve/Mixed" or "/Reserve/Care" or "/Reserve/Guests" or "/Reserve/Holds" or "/Reserve/Tentative" or "/Reserve/Builder" or "/Reserve/Create" or "/Reserve/Edit" or "/Reserve/Delete" or
                 "/Catalogue" or "/Availability/Index" or "/Calender/CalenderView" => StaffAccess.Desk,
             "/Billing/Index" => StaffAccess.Cashier,
-            "/Accommodation/Occupancy" or "/Accommodation/Legacy" or "/Accommodation/Types" or "/Accommodation/Edit" or "/Accommodation/Create" or "/Accommodation/Units" or "/Accommodation/Facilities" or "/Occasions" or "/TypeRates" or "/RatePlans" or "/Inventory" or "/PropertySettings" => StaffAccess.Manager,
+            "/Accommodation/Occupancy" or "/Accommodation/Legacy" or "/Accommodation/Types" or "/Accommodation/Edit" or "/Accommodation/Create" or "/Accommodation/Units" or "/Accommodation/Facilities" or "/Reserve/Amend" or "/Reserve/Agreements" or "/Reserve/Blocks" or "/Reserve/Day" or "/Occasions" or "/TypeRates" or "/RatePlans" or "/Inventory" or "/PropertySettings" => StaffAccess.Manager,
             _ when page?.Split('/') is ["", "FoodData" or "BeverageData" or "ThirdParty",
                 "Index" or "Create" or "Edit" or "Details" or "Delete"] => StaffAccess.Manager,
             _ => StaffAccess.None
@@ -67,6 +67,8 @@ public sealed class StaffAuthorization : IPageFilter
             "/Catalogue" => db.RequiresPropertyScope &&
                 (method == "OnGetAsync" || method == "OnPostAsync" && db.CanManageProperty),
             "/Billing/Index" => StaffPolicy.Billing(db.Access, method),
+            "/Reserve/Edit" when method is "OnPostReleaseLineAsync" or "OnPostOptimizeAsync" =>
+                db.RequiresPropertyScope && db.CanManageProperty && StaffPolicy.Allows(db.Access,page),
             "/Reserve/Edit" when method is "OnGetMoveAsync" or "OnPostMoveAsync" => db.RequiresPropertyScope && StaffPolicy.Allows(db.Access,page),
             "/Reserve/Create" when method is "OnPostHoldAsync" or "OnPostReleaseAsync" => true,
             "/Accommodation/Types" or "/Accommodation/Edit" or "/Accommodation/Create" or "/Accommodation/Units" or "/Accommodation/Facilities" or "/Occasions" or "/TypeRates"

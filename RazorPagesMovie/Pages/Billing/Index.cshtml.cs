@@ -64,8 +64,17 @@ namespace RazorPagesMovie.Pages.Billing
         }
 
         public List<StayRevision> History { get; set; } = [];
+        public DateTime HotelTime { get; private set; }
         public int ExtraNights { get; private set; }
         public decimal ExtraRoomCharge { get; private set; }
+        public bool CanViewGuestProfiles { get; private set; }
+        public List<GuestDirectory.RegisteredGuest> RegisteredGuests { get; private set; } = [];
+        public decimal? BookingValue { get; private set; }
+        public List<Bill> PostedLines { get; private set; } = [];
+        public decimal PostedTotal => PostedLines.Sum(t => t.ItemPrice * t.ItemQty) ?? 0m;
+        public decimal FolioTotal => Reservation.status == ReservationLifecycle.Finalized
+            ? Reservation.TotalFinalAmount : PostedTotal;
+
         public bool Manager => _context.CanManageProperty;
 
         public async Task<IActionResult> OnGetAsync(int? id)
@@ -93,9 +102,10 @@ namespace RazorPagesMovie.Pages.Billing
                 if (oldRooms.Length > 0)
                     LegacyNumbers = await _context.Room.AsNoTracking().Where(r => oldRooms.Contains(r.Id))
                         .ToDictionaryAsync(r => r.Id, r => (string?)r.RoomNo);
+                HotelTime = ReservationBookingGuard.HotelLocalTime(DateTime.UtcNow, _context.HotelTimeZoneId);
                 if (Manager && Reservation.status == ReservationLifecycle.Booked && Reservation.validity == 1)
                 {
-                    var today = ReservationBookingGuard.HotelToday();
+                    var today = HotelTime.Date;
                     ExtraNights = (Reservation.CheckInDate.Date - today).Days;
                     if (ExtraNights > 0 && (Reservation.ExpectedCheckOutDate.Date - today).Days <= 366)
                     {
@@ -111,11 +121,33 @@ namespace RazorPagesMovie.Pages.Billing
                     }
                 }
 
-                // Get the invoice number
+                var directory = new GuestDirectory(_context);
+                CanViewGuestProfiles = _context.RequiresPropertyScope &&
+                    RazorPagesMovie.Data.StaffPolicy.Allows(_context.Access, "/Reserve/Guests") &&
+                    await directory.SupportsRegistration();
+                if (CanViewGuestProfiles)
+                    RegisteredGuests = await directory.ForReservation(Reservation.Id);
+
+                var row = new ReservationViewModel
+                {
+                    Id = Reservation.Id, CheckInDate = Reservation.CheckInDate,
+                    ExpectedCheckOutDate = Reservation.ExpectedCheckOutDate,
+                    SelectedCurrency = Reservation.SelectedCurrency, SelectedRooms = Reservation.SelectedRooms
+                };
+                if (History.Count > 0)
+                    BookingValue = ReservationAmounts.Accepted(row, History[0].Snapshot);
+                else
+                {
+                    var saved = await _context.RoomReservationcs.AsNoTracking()
+                        .Where(r => r.ResevationId == row.Id && r.Status == 1).ToArrayAsync();
+                    BookingValue = ReservationAmounts.Legacy(row, saved);
+                }
                 var invoice_no = Reservation.Id;
 
                 // Retrieve billing transactions for the reservation
                 BillingTransactions = _billingTransactionService.GetBillingTransactionsByReservationId(invoice_no);
+                PostedLines = BillingTransactions.Where(t => t.tranStatus == 1)
+                    .OrderBy(t => t.createdDate).ThenBy(t => t.Id).ToList();
                 NewTransaction = new Bill { Id = id.Value };
 
                 // Retrieve the ThirdPartyHandler name using the ThirdPartyHandlerId from the reservation
@@ -388,7 +420,7 @@ namespace RazorPagesMovie.Pages.Billing
                 }
 
 
-                DateTime currentDateTime = DateTime.Now;
+                DateTime currentDateTime = ReservationBookingGuard.HotelLocalTime(DateTime.UtcNow, _context.HotelTimeZoneId);
 
                 // Format the date-time as yyyymmddhhmm
                 string formattedDateTime = currentDateTime.ToString("yyyyMMddHHmm");
@@ -528,7 +560,7 @@ namespace RazorPagesMovie.Pages.Billing
             <p>The {hotelName} Team</p>
         </div>
         <div class='footer'>
-            <p>&copy; {DateTime.Now.Year} {hotelName}. All rights reserved.</p>
+            <p>&copy; {ReservationBookingGuard.HotelLocalTime(DateTime.UtcNow, _context.HotelTimeZoneId).Year} {hotelName}. All rights reserved.</p>
             <p>{hotelAddress1}, {hotelAddress2}</p>
         </div>
     </div>

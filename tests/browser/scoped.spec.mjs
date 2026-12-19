@@ -5,6 +5,12 @@ import { fillReservation } from './booking.mjs';
 // Surface a missing control early so subsequent inventory checks have useful diagnostics.
 test.use({ actionTimeout: 15000, navigationTimeout: 15000 });
 
+// The grid is server-rendered. Wait for the saved list, independent of slow page assets.
+async function submitToGrid(page) {
+  await page.getByRole('button', { name: 'Create', exact: true }).click({ noWaitAfter: true });
+  await expect(page.locator('#reservationGrid')).toBeVisible({ timeout: 30_000 });
+}
+
 async function login(page) {
   await page.goto('/Identity/Account/Login');
   await expect(page.locator('.navbar-brand')).toHaveText('KEEPER');
@@ -32,22 +38,25 @@ test('hotel clock, branding and admin links follow the active property', async (
 
   const desktop = page.getByRole('navigation', { name: 'Main navigation' });
   await expect(desktop.getByRole('link', { name: 'Rooms', exact: true })).toHaveCount(0);
-  await desktop.getByRole('link', { name: 'Accommodation', exact: true }).click();
+  await desktop.locator('[data-section="Accommodation"] summary').click();
+  await desktop.getByRole('link', {name:'Overview'}).click();
   await expect(page.locator('body')).toContainText('VISIBLE-101');
   await expect(page.locator('body')).not.toContainText('HIDDEN-202');
+  await desktop.locator('[data-section="Food & beverage"] summary').click();
   await desktop.getByRole('link', { name: 'Beverages' }).click();
   await expect(page.getByRole('heading', { name: 'Beverages' })).toBeVisible();
-  await expect(desktop.getByRole('link', { name: 'Property Settings' })).toBeVisible();
+  await desktop.locator('[data-section="Settings"] summary').click();
+  await expect(desktop.getByRole('link', { name: 'Property settings' })).toBeVisible();
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Toggle navigation' }).click();
   const mobile = page.getByRole('navigation', { name: 'Mobile navigation' });
   await expect(mobile.getByRole('link', { name: 'Beverages' })).toBeVisible();
   await expect(mobile.getByRole('link', {name:'Rooms', exact:true})).toHaveCount(0);
-  await mobile.getByRole('link', { name: 'Property Settings' }).click();
-  const name = page.locator('input[name=value]');
+  await mobile.getByRole('link', { name: 'Property settings' }).click();
+  const name = page.getByLabel('Property name',{exact:true});
   await expect(name).toHaveValue('First hotel');
   await name.fill('Updated hotel');
-  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Save Property name', exact: true }).click();
   await page.reload();
   await expect(name).toHaveValue('Updated hotel');
   await expect(page.locator('.navbar-brand')).toHaveText('Updated hotel');
@@ -77,12 +86,20 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await fillReservation(page, 'Scoped Guest', hotelDate(3), hotelDate(4), 'VISIBLE-101');
   await page.locator('#holdRooms').click();
   await expect(page.locator('#holdStatus')).toContainText('Rooms held');
+  const recovery=await page.context().newPage();
+  await recovery.goto('/Reserve/Holds');
+  await recovery.reload();
+  const quick=recovery.locator('article[data-left]').filter({hasText:'VISIBLE-101'}).first();
+  await quick.getByText('Resume booking').click();
+  await expect(recovery.locator('#availableRooms')).toContainText('VISIBLE-101');
+  await expect(recovery.locator('#holdToken')).toHaveValue(await page.locator('#holdToken').inputValue());
+  await recovery.close();
   await page.locator('#holdRooms').click();
   await expect(page.locator('#holdStatus')).toContainText('Hold released');
   await page.locator('#holdRooms').click();
   await expect(page.locator('#holdStatus')).toContainText('Rooms held');
   await expect(page.locator('#stayQuote')).toContainText('USD 11.00');
-  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await submitToGrid(page);
   const row = page.locator('#reservationGrid tr').filter({ hasText: 'Scoped Guest' });
   await row.getByRole('link', { name: 'Billing' }).click();
   await expect(page.locator('main')).toContainText('Scoped Guest');
@@ -104,8 +121,30 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await page.locator('[name="calendar.Decision"]').fill('End seasonal promotion');
   await page.getByRole('button', { name: 'Retire rate' }).click();
   await expect(page.getByRole('button', { name: 'Retire rate' })).toHaveCount(0);
+  await page.goto('/Reserve/Care');
+  const clean=page.getByRole('button',{name:'Mark clean'});
+  const approveRoom=page.getByRole('button',{name:'Approve inspection'});
+  await expect(clean.first()).toBeVisible();
+  while(await clean.count()) {
+    const before=await clean.count();
+    await clean.first().click();
+    await expect.poll(()=>clean.count()).toBeLessThan(before);
+  }
+  await expect(approveRoom.first()).toBeVisible();
+  while(await approveRoom.count()) {
+    const before=await approveRoom.count();
+    await approveRoom.first().click();
+    await expect.poll(()=>approveRoom.count()).toBeLessThan(before);
+  }
+  await expect(page.locator('main')).toContainText('Inspected');
   await page.goto(billingUrl);
   await expect(page.locator('main')).toContainText('USD 11.00 gross');
+  const sections = page.getByRole('navigation', { name: 'Reservation sections' });
+  await expect(page.locator('#overview')).toBeVisible();
+  await expect(page.locator('.fo-value')).toContainText('USD 11.00');
+  await sections.getByText('History', { exact: true }).click();
+  await expect(page.locator('#history')).toBeVisible();
+  await sections.getByText('Overview', { exact: true }).click();
   await page.locator('#checkinBtn').click();
   await page.getByRole('button', { name: 'Yes, proceed!', exact: true }).click();
   await expect(page.locator('main')).toContainText('Arrival is booked for');
@@ -119,6 +158,12 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await approve.click();
   await expect(page.locator('#invoiceTable')).toContainText('Manager early arrival');
   await expect(approve).toHaveCount(0);
+  await sections.getByText('Folio', { exact: true }).click();
+  await page.locator('[data-bs-target="#foodDrawer"]').click();
+  await expect(page.locator('#foodDrawer')).toBeVisible();
+  await page.locator('#foodDrawer .btn-close').click();
+  await expect(page.locator('#foodDrawer')).toBeHidden();
+  await expect(page.locator('#loadingOverlay')).toBeHidden();
   await page.locator('#checkOutBtn').click();
   await page.getByRole('button', { name: 'Yes, proceed!', exact: true }).click();
   await expect(page.locator('#invoiceTable')).toContainText('Checkout:Charges for 4 days stay');
@@ -142,13 +187,20 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await expect(page.locator('#finalizeBillBtn')).toBeDisabled();
   await expect(page.locator('#invoiceTable tr').filter({ hasText: 'Checkout:Charges for' })).toHaveCount(1);
   await expect(page.locator('#invoiceTable tr').filter({ hasText: 'Grand Total' })).toContainText('14.00');
+  await sections.getByText('Invoice', { exact: true }).click();
+  await expect(page.locator('#invoice')).toBeVisible();
+  await expect(page.locator('.inv-ref h3')).toHaveText('Invoice');
+  await expect(page.locator('.inv-stay')).toContainText('Stay dates');
+  await expect(page.locator('[data-invoice-lines] tfoot')).toContainText('14.00');
+  await expect(page.locator('#invoice')).not.toContainText('Manager early arrival');
+  await expect(page.locator('#invoice form, #sendBillButton, #foodDrawer')).toHaveCount(0);
   expect(attempts).toBe(1);
 });
 
 test('manager adds a batch and books the same inventory by type and number', async ({ page }) => {
   await login(page);
   await page.goto('/Rooms');
-  await page.getByRole('link', { name: 'Manage room types' }).click();
+  await page.getByRole('navigation', { name: 'Accommodation sections' }).getByRole('link', {name:'Types', exact:true}).click();
   const addType = async name => {
     await page.getByLabel('New room type').fill(name);
     await page.getByRole('button', { name: 'Add room type' }).click();
@@ -204,7 +256,7 @@ test('manager adds a batch and books the same inventory by type and number', asy
   await count.selectOption('2');
   await expect(group.locator(':checked[type=checkbox]')).toHaveCount(2);
   await expect(page.locator('#stayQuote')).toContainText('USD 400.00');
-  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await submitToGrid(page);
   const row = page.locator('#reservationGrid tr').filter({ hasText: 'Type Guest' });
   await expect(row).toContainText('007');
   await expect(row).toContainText('008');
@@ -237,7 +289,7 @@ test('catalogue preview, replay, stale edits, overrides and retirement', async (
     date(n) + '&checkOutDate=' + date(n + 1))).text();
   expect(await query(29)).toContain('Room 007 -');
   expect(await query(30)).not.toContain('Room 007 -');
-  const first = page.locator('details').first();
+  const first = page.locator('main details').filter({hasText:'Room overrides and retirement'}).first();
   await first.locator('summary').click();
   await first.locator('[name=amenities]').fill('Garden terrace');
   await first.getByRole('button', { name: 'Save overrides' }).click();
@@ -295,7 +347,7 @@ test('linked offers share availability with rooms, holds and maintenance', async
   } finally {
     await second.close();
   }
-  await page.getByRole('button', {name:'Create', exact:true}).click();
+  await submitToGrid(page);
   await expect(page.locator('#reservationGrid')).toContainText('Shared 1');
   const occupied = await query(6);
   expect(occupied).toContain('Shared 2');
@@ -304,6 +356,8 @@ test('linked offers share availability with rooms, holds and maintenance', async
   expect(occupied).not.toContain('Garden Villa');
   expect(await query(7)).toContain('Garden Villa');
   await page.goto('/Inventory');
+  await page.getByRole('navigation', { name: 'Accommodation sections' }).getByText('Maintenance blocks').click();
+  await expect(page.getByRole('heading', { name: 'Maintenance blocks', exact: true })).toBeVisible();
   const block = page.locator('form:has(select[name=roomId])');
   await block.locator('select').selectOption({ label: '007' });
   await block.locator('[name=start]').fill(day(5));
@@ -325,7 +379,7 @@ test('linked offers share availability with rooms, holds and maintenance', async
   await fillReservation(page, 'Villa Guest', day(7), day(8), '007');
   await page.getByRole('radio', {name:/Garden Villa/}).check();
   await expect(page.locator('#stayQuote')).toContainText('USD 200.00');
-  await page.getByRole('button', {name:'Create', exact:true}).click();
+  await submitToGrid(page);
   await expect(page.locator('#reservationGrid')).toContainText('Garden Villa');
   const exclusive = await query(7);
   for (const label of ['Shared 1', 'Shared 2', 'Room 007 -', 'Room 008 -', 'Garden Villa'])
@@ -370,7 +424,7 @@ test('mixed plan nights, stale terms, capacity and original contract', async ({p
   await page.getByRole('button', {name:'Create', exact:true}).click();
   await expect(page.locator('main')).toContainText('Plan changed or unavailable');
   await search();
-  await page.getByRole('button', {name:'Create', exact:true}).click();
+  await submitToGrid(page);
   const row = page.locator('#reservationGrid tr').filter({hasText:'Plan Guest'});
   await expect(row).toBeVisible();
   await revise(3);
@@ -422,7 +476,7 @@ test('type preview without allocation, revised prices and a same-type move', asy
   await expect(page.locator('main')).toContainText('Policy 2');
 });
 
-test('compare four adults, customise, hold and confirm two rooms',async({page})=>{
+test('tentative rooms remain protected until release',async({page})=>{
   const day=n=>new Date(Date.now()+n*86400000).toISOString().slice(0,10);
   await login(page);
   await page.goto('/Reserve/Builder');
@@ -438,27 +492,114 @@ test('compare four adults, customise, hold and confirm two rooms',async({page})=
   await page.locator('#lines fieldset').first().getByLabel('Assignment').selectOption({label:'007'});
   await page.locator('#quote').click();
   await expect(page.locator('#review')).toContainText('Exact 007');
-  await page.getByText('Hold all rooms').click();
+  const cutoff=hours=>new Date(Date.now()+(hours+5.5)*3600000).toISOString().slice(0,16);
+  await page.locator('#pendingStay summary').click();
+  await page.locator('#pendingGuest').fill('Tentative guest');
+  await page.locator('#pendingContact').fill('1234567890');
+  await page.locator('#pendingReason').fill('Waiting for call');
+  const expiry=page.locator('#pendingDeadline');
+  await expect(expiry).toHaveValue(await expiry.getAttribute('max'));
+  await expiry.fill(cutoff(3));
+  await page.locator('#savePending').click();
+  await expect(page.locator('main article').first()).toContainText('Tentative guest');
+  await expect(page.locator('main article').first()).toContainText(/USD 1,?050\.00/);
+  await page.goto('/Calender/CalenderView?startDate='+day(24)+'&endDate='+day(27));
+  await expect(page.locator('.stay.tentative')).toHaveCount(2);
+  await page.goto('/Reserve/Tentative');
+  const card=page.locator('main article').first();
+  await card.locator('summary.tent-row').click();
+  await card.getByText('Change deadline or release').click();
+  await card.locator('input[name=deadline]').fill(cutoff(6));
+  await card.getByText('Extend hold').click();
+  await expect(page.locator('main')).toContainText('Deadline extended');
+  await card.locator('summary.tent-row').click();
+  await card.getByText('Change deadline or release').click();
+  await card.getByLabel('Release all rooms').check();
+  await card.getByText('Release hold').click();
+  await expect(card).toContainText('Released');
+  await page.getByLabel('Filter holds').selectOption('Held');
+  await expect(card).toBeHidden();
+  await page.getByLabel('Filter holds').selectOption('Released');
+  await page.getByLabel('Search holds').fill('007');
+  await expect(card).toBeVisible();
+});
+
+test('compare four adults, customise, hold and confirm two rooms',async({page})=>{
+  test.setTimeout(90_000);
+  const day=n=>new Date(Date.now()+n*86400000).toISOString().slice(0,10);
+  await login(page);
+  await page.goto('/Reserve/Builder');
+  await page.locator('#d0').fill(day(24));
+  await page.locator('#d1').fill(day(27));
+  await page.locator('#d2').fill('4');
+  await page.locator('#d6').fill('2');
+  await page.locator('#d7').selectOption({label:'Updated Suite'});
+  await page.locator('#recommend').click();
+  await expect(page.locator('#choices')).toContainText('USD 1050.00');
+  await page.getByText('Use combination').first().click();
+  await expect(page.locator('#lines fieldset')).toHaveCount(2);
+  await page.locator('#lines fieldset').first().getByLabel('Assignment').selectOption({label:'007'});
+  await page.locator('#quote').click();
+  await expect(page.locator('#review')).toContainText('Exact 007');
+  await page.locator('#pendingStay summary').click();
+  await expect(page.locator('#savePending')).toBeVisible();
+  await page.locator('#pendingStay summary').click();
+  await page.getByRole('button',{name:'Hold all rooms',exact:true}).click();
   await expect(page.locator('#checkout')).toBeVisible();
+  await expect(page.locator('#heldStatus')).toContainText('Held until');
+  await expect(page.locator('#bookingPath [aria-current]')).toContainText('Guest & confirm');
+  await expect(page.locator('#review')).not.toContainText('Rooms are not reserved yet');
+  await page.reload();
+  await page.locator('#myHolds').click();
+  await page.locator('article[data-left]').filter({hasText:'007'}).first().getByText('Resume booking').click();
+  await expect(page.locator('#review')).toContainText('Exact 007');
   for(const [key,value] of Object.entries({Name:'Desk Party',Document:'TEST12',Address:'1 Road',Country:'LK',Mobile:'1234567890'}))
     await page.locator('#lead'+key).fill(value);
-  await page.locator('#confirm').click();
-  await expect(page.locator('#message')).toContainText('Confirmed reservation #');
+  // Observe the single confirmation POST without retrying a financial operation.
+  const [confirmation] = await Promise.all([
+    page.waitForResponse(response => {
+      const request = response.request();
+      return request.method() === 'POST' && new URL(response.url()).pathname === '/Reserve/Builder'
+        && new URLSearchParams(request.postData()).get('operation') === 'confirm';
+    }, { timeout: 30_000 }),
+    page.locator('#confirm').click(),
+  ]);
+  expect(confirmation.status(), 'Booking confirmation HTTP status').toBe(200);
+  const { reservationId } = await confirmation.json();
+  expect(reservationId).toBeGreaterThan(0);
+  await expect(page.locator('#message')).toContainText('Confirmed reservation #' + reservationId);
   await page.getByRole('link',{name:'View reservations'}).click();
   await page.locator('#reservationGrid tr').filter({hasText:'Desk Party'}).getByRole('link',{name:'Billing'}).click();
   const history=page.locator('details').filter({hasText:'Reservation history'}).first();
   await expect(history).toContainText('Exact · Room 007');
   await expect(history).toContainText('Type booking · Room 008');
+  await expect(history).toContainText('UTC+05:30');
   await expect(history).not.toContainText('Room ID');
   await page.goto('/Reserve');
   const group=page.locator('#reservationGrid tr').filter({hasText:'Desk Party'});
-  await expect(group).toContainText('008 (provisional)');
+  await expect(group.locator('.kg-numbers > span').filter({hasText:'008'}).locator('abbr')).toHaveText('PRV');
+  await expect(group.locator('.kg-numbers abbr')).toHaveAttribute('title','Provisional room assignment');
   await group.getByRole('link',{name:'Move',exact:true}).click();
   await expect(page.locator('main')).toContainText('Room 007 · Confirmed and locked');
   page.once('dialog',dialog=>dialog.accept());
   await page.getByRole('button',{name:'Confirm assignment · 008'}).click();
   await expect(group).toContainText('008');
-  await expect(group).not.toContainText('(provisional)');
+  await expect(group.locator('.kg-numbers abbr')).toHaveCount(0);
+});
+
+test('review, extend and restore a direct two-room departure',async({page})=>{
+  await login(page);
+  for(const offset of [28,27]){
+    await page.goto('/Reserve');
+    await page.locator('#reservationGrid tr').filter({hasText:'Desk Party'}).getByRole('link',{name:'Move',exact:true}).click();
+    await page.getByRole('link',{name:'Review departure change'}).click();
+    await page.locator('#Departure').fill(new Date(Date.now()+offset*86400000).toISOString().slice(0,10));
+    await page.getByRole('button',{name:'Review nights'}).click();
+    await expect(page.locator('main')).toContainText('Retained');
+    await expect(page.locator('main')).toContainText(offset===28?'Added':'Retained');
+    await page.getByRole('button',{name:'Accept departure and total'}).click();
+    await expect(page.locator('#reservationGrid')).toContainText('Desk Party');
+  }
 });
 
 test('authorised policy publication and quote-specific review',async({page})=>{
@@ -490,7 +631,7 @@ test('authorised policy publication and quote-specific review',async({page})=>{
   await page.locator('#history').getByLabel('Reason').fill('Physical limit verified');
   await page.getByRole('button',{name:'Approved',exact:true}).click();
   await expect(page.locator('#message')).toContainText('Decision recorded');
-  await page.getByText('Hold all rooms').click();
+  await page.getByRole('button',{name:'Hold all rooms',exact:true}).click();
   await expect(page.locator('#checkout')).toBeVisible();
   await page.locator('#release').click();
   await expect(page.locator('#message')).toContainText('Hold released');
@@ -499,7 +640,7 @@ test('authorised policy publication and quote-specific review',async({page})=>{
 test('preview, publish and retire a property occasion without copying defaults',async({page})=>{
   await login(page);
   await page.goto('/RatePlans');
-  await page.getByRole('link',{name:'Seasonal occasions'}).click();
+  await page.getByRole('main').getByRole('link',{name:'Seasonal occasions'}).click();
   await page.locator('#Title').fill('Festival');
   await page.locator('#Start').fill('2031-12-20');
   await page.locator('#End').fill('2031-12-27');
@@ -531,4 +672,164 @@ test('recheck a suggested linked group and exclude sold components',async({page}
   await page.locator('#linkedResults p').filter({hasText:'Garden Villa'}).getByRole('link').click();
   await expect(page.getByRole('radio',{name:/Garden Villa/})).toBeChecked();
   await expect(page.locator('#Reservations_GuestCount')).toHaveValue('2');
+});
+
+test('manager reviews scheduled room nights by property date', async({page})=>{
+  await login(page);
+  await page.goto('/Reserve');
+  await page.locator('nav[aria-label="Main navigation"] [data-section="Reports"] summary').click();
+  await page.getByRole('link',{name:'Daily reconciliation'}).click();
+  await page.locator('#BusinessDate').fill(new Date(Date.now()+24*86400000).toISOString().slice(0,10));
+  await page.getByRole('button',{name:'Review day'}).click();
+  await expect(page.locator('main')).toContainText('Assigned room nights');
+  await expect(page.locator('tbody tr')).not.toHaveCount(0);
+});
+
+test('cancel one Standard room while preserving the remaining price',async({page})=>{
+  await login(page);
+  await page.goto('/Reserve');
+  const row=page.locator('#reservationGrid tr').filter({hasText:'Desk Party'});
+  await row.getByRole('link',{name:'Move',exact:true}).click();
+  await page.getByText('Separate or cancel one room and its guests',{exact:true}).click();
+  const form=page.locator('form').filter({hasText:'Cancel room 008'});
+  await expect(form).toContainText('Remaining USD 525.00');
+  await form.getByRole('checkbox').check();
+  page.once('dialog',dialog=>dialog.accept());
+  await form.getByRole('button',{name:'Cancel room 008'}).click();
+  await expect(row).toContainText('007');
+  await row.getByRole('link',{name:'Billing'}).click();
+  await expect(page.locator('main')).toContainText('CancelLine');
+  await expect(page.locator('main')).toContainText('USD 525.00 gross');
+});
+
+test('property guest directory confirms potential duplicates before saving',async({page})=>{
+  await login(page);
+  await page.goto('/Reserve');
+  await page.locator('nav[aria-label="Main navigation"] [data-section="Guests"] summary').click();
+  await page.getByRole('link',{name:'Guest directory'}).click();
+  await page.locator('[name="fullName"]').fill('Visitor Example');
+  await page.getByRole('button',{name:'Save profile'}).click();
+  await expect(page.getByRole('heading',{name:'Register Visitor Example'})).toBeVisible();
+  await page.getByRole('link',{name:'New profile'}).click();
+  await page.locator('[name="fullName"]').fill('Visitor Example');
+  await page.getByRole('button',{name:'Save profile'}).click();
+  await expect(page.locator('main')).toContainText('Review possible duplicates');
+  await page.locator('[name="term"]').fill('Visitor');
+  await page.getByRole('button',{name:'Search profiles'}).click();
+  await page.getByRole('link',{name:'Visitor Example'}).click();
+  await expect(page.getByRole('heading',{name:'Stay history'})).toBeVisible();
+});
+
+test('manager can review group inventory and agreements',async({page})=>{
+  await login(page);
+  await page.goto('/Reserve/Blocks');
+  await expect(page.getByRole('button',{name:'Hold group'})).toBeVisible();
+  await page.goto('/Reserve/Agreements');
+  await expect(page.getByRole('button',{name:'Publish agreement'})).toBeVisible();
+});
+
+test('mixed booking reviews and releases linked and private inventory',async({page})=>{
+  await login(page);
+  await page.goto('/Reserve/Mixed');
+  const day=n=>new Date(Date.now()+86400000*n).toISOString().slice(0,10);
+  await page.locator('[name=start]').fill(day(28));
+  await page.locator('[name=end]').fill(day(29));
+  await page.getByRole('checkbox',{name:'Bed Shared 1'}).check();
+  await page.getByRole('checkbox',{name:'Room 008'}).check();
+  await page.getByRole('button',{name:/Hold for 10 minutes/}).click();
+  await expect(page.locator('main')).toContainText('Total USD');
+  await page.getByLabel('I verified this selection').check();
+  await page.getByRole('button',{name:'Release all items'}).click();
+  await expect(page.locator('main')).toContainText('Released');
+});
+
+test('hold a group, pick up one room, release the other and verify the day',async({page})=>{
+  await login(page);
+  const day=n=>new Date(Date.now()+86400000*n).toISOString().slice(0,10);
+  await page.goto('/Reserve/Blocks');
+  for(const [name,value] of Object.entries({label:'Training wedding',start:day(28),end:day(29),hotelCutoff:day(26)+'T12:00'}))
+    await page.locator('[name='+name+']').fill(value);
+  for(const room of ['007','008']) await page.getByRole('checkbox',{name:room,exact:true}).check();
+  await page.getByRole('button',{name:'Hold group'}).click();
+  await expect(page.locator('main')).toContainText('12:00 UTC+05:30');
+  await expect(page.locator('main')).toContainText('Training wedding · 0 of 2 picked up');
+  const picks=page.locator('main details');
+  await picks.first().locator('summary').click();
+  for(const [field,value] of Object.entries({guest:'Group visitor',document:'TEST12',address:'1 Road',country:'LK',phone:'1234567890'}))
+    await picks.first().locator('[name='+field+']').fill(value);
+  await picks.first().getByRole('checkbox').check();
+  await picks.first().getByRole('button',{name:'Confirm reservation'}).click();
+  await expect(page.locator('main')).toContainText('Training wedding · 1 of 2 picked up');
+  const id=(await page.locator('main [role=status]').innerText()).match(/#(\d+)/)[1];
+  await expect(picks).toHaveCount(1);
+  await picks.locator('summary').click();
+  await picks.getByRole('checkbox').check();
+  await picks.getByRole('button',{name:'Release without booking'}).click();
+  await expect(picks).toHaveCount(0);
+  await expect(page.locator('main')).toContainText('Released');
+  await page.goto('/Reserve/Day?BusinessDate='+day(28));
+  const row=page.locator('tbody tr').filter({has:page.getByRole('rowheader',{name:'#'+id,exact:true})});
+  await expect(row).toContainText('Arrival');
+  await expect(row).toContainText(/USD [1-9]/);
+  await page.goto('/Reserve/Guests');
+  await page.locator('[name=fullName]').fill('Group visitor');
+  await page.getByRole('button',{name:'Save profile'}).click();
+  await page.locator('[name=stay]').fill(id);
+  await page.locator('[name=slot]').fill('1');
+  await page.getByLabel('I verified the booking and guest').check();
+  await page.getByRole('button',{name:'Register guest'}).click();
+  await expect(page.locator('main')).toContainText('#'+id+' · Guest 1');
+  await page.getByLabel('Incorrect registration').check();
+  await page.getByRole('button',{name:'Unlink guest'}).click();
+  await expect(page.locator('main')).toContainText('Registration updated');
+  await expect(page.locator('main')).not.toContainText('#'+id+' · Guest 1');
+});
+
+test('publish an agreement, select it by source in the builder and retire it',async({page})=>{
+  await login(page);
+  await page.goto('/ThirdParty/Create');
+  for(const [field,value] of Object.entries({CompanyName:'Training Agency',Address:'1 Road',ContactNo:'1234567890',Email:'agency@example.invalid'}))
+    await page.locator('#ThirdPartyHandlers_'+field).fill(value);
+  await page.locator('input[type=submit]').click();
+  await expect(page.locator('main')).toContainText('Training Agency');
+  await page.goto('/Reserve/Agreements');
+  await page.locator('[name=partner]').selectOption({label:'Training Agency'});
+  await page.locator('[name=plan]').selectOption({label:'FLEX'});
+  for(const [name,value] of Object.entries({code:'AGENT10',starts:'2025-01-01',ends:'2035-01-01',commission:'10'}))
+    await page.locator('[name='+name+']').fill(value);
+  await page.getByRole('button',{name:'Publish agreement'}).click();
+  await expect(page.locator('main')).toContainText('Agreement published');
+  await page.goto('/Reserve/Builder');
+  await page.locator('#source').selectOption({label:'Training Agency'});
+  await page.locator('#agreement').selectOption({label:'AGENT10'});
+  await expect(page.locator('#d8 option:checked')).toContainText('FLEX');
+  await page.goto('/Reserve/Agreements');
+  await page.locator('form').filter({hasText:'AGENT10'}).getByRole('button',{name:'Retire'}).click();
+  await expect(page.locator('main')).toContainText('Agreement retired');
+});
+
+test('manager merges matching profiles and resets optional contact consent',async({page})=>{
+  await login(page);
+  for(const name of ['Synthetic Visitor','Synthetic Visitor Two']){
+    await page.goto('/Reserve/Guests');
+    await page.locator('[name=fullName]').fill(name);
+    await page.locator('[name=contact]').fill('shared@example.invalid');
+    await page.locator('[name=consent]').check();
+    await page.getByRole('button',{name:'Save profile'}).click();
+    if(name.endsWith('Two')){
+      await expect(page.locator('main')).toContainText('Review possible duplicates');
+      await page.locator('[name=reviewed]').check();
+      await page.getByRole('button',{name:'Save profile'}).click();
+    }
+    await expect(page.getByRole('heading',{name:'Register '+name,exact:true})).toBeVisible();
+  }
+  await page.getByText('Merge into this match',{exact:true}).click();
+  await page.locator('details [name=confirmed]').check();
+  await page.getByRole('button',{name:'Confirm merge'}).click();
+  await expect(page.locator('main')).toContainText('Profiles merged');
+  await expect(page.locator('[name=consent]')).not.toBeChecked();
+  await page.locator('[name=term]').fill('shared@example.invalid');
+  await page.getByRole('button',{name:'Search profiles'}).click();
+  await expect(page.getByRole('link',{name:'Synthetic Visitor',exact:true})).toBeVisible();
+  await expect(page.getByRole('link',{name:'Synthetic Visitor Two'})).toHaveCount(0);
 });

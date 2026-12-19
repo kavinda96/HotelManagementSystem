@@ -1,6 +1,8 @@
+@inject RazorPagesMovie.Data.RazorPagesMovieContext HoldDb
+@{var minutes=await new RazorPagesMovie.Services.HoldDesk(HoldDb).Minutes();}
 <div class="mb-3">
     <input type="hidden" name="holdToken" id="holdToken" />
-    <button type="button" id="holdRooms" class="btn btn-outline-primary">Hold rooms for 10 minutes</button>
+    <button type="button" id="holdRooms" class="btn btn-outline-primary">Hold rooms for @minutes minutes</button>
     <span role="status" id="holdStatus" class="ms-2"></span>
 </div>
 <script>
@@ -14,8 +16,43 @@
         clearTimeout(timer);
         token.value = '';
         status.textContent = message;
-        button.textContent = 'Hold rooms for 10 minutes';
+        button.textContent = 'Hold rooms for @minutes minutes';
     }
+    function hold(id,expires){
+        token.value=id;
+        token.dataset.expires=expires;
+        button.textContent='Release hold';
+        const left=Date.parse(expires)-Date.now();
+        status.textContent='Rooms held · '+Math.max(0,Math.ceil(left/60000))+' min remaining at load. Release before changing rooms or dates.';
+        timer=setTimeout(()=>status.textContent='Hold expired. Reload Quick booking to check availability.',Math.max(0,left));
+    }
+    document.addEventListener('DOMContentLoaded',()=>{
+        const saved=document.getElementById('resumeQuick');
+        if(!saved)return;
+        const data=JSON.parse(saved.textContent), selection=data.snapshot;
+        const list=document.getElementById('availableRooms');
+        list.textContent='Held rooms · '+data.Rooms;
+        function field(name,value){
+            const el=document.createElement('input');
+            el.type='hidden';el.name=name;el.value=value;list.append(el);
+        }
+        form.elements.checkInDate.value=data.Arrival;
+        form.elements.checkOutDate.value=data.Departure;
+        for(const [name,value] of Object.entries(selection.Fields)){
+            const control=form.elements.namedItem(name);
+            if(control && !name.includes('-'))control.value=value;
+            else field(name,value);
+        }
+        if(selection.Product){
+            field('linkedOffer',selection.Product);
+            field('members-'+selection.Product,selection.Rooms.join(','));
+        }else for(const room of selection.Rooms)field('SelectedRoomIds',room);
+        const currency=selection.Fields['Reservations.SelectedCurrency'];
+        const total=selection.Product?Number(selection.Fields['offer-'+currency+'-'+selection.Product]):
+            selection.Rooms.reduce((sum,id)=>sum+Number(selection.Fields['preview-'+currency+'-'+id]),0);
+        if(total>0)list.append(' · '+currency+' '+total.toFixed(2)+' before adjustments');
+        hold(data.Token,data.Expires);
+    });
     button.addEventListener('click', async () => {
         const releasing = !!token.value;
         const data = new FormData();
@@ -30,6 +67,10 @@
             const key = 'members-' + offer.value;
             data.set(key, form.elements[key].value);
         }
+        for(const [key,value] of new FormData(form)){
+            if(['Reservations.GuestCount','Reservations.SelectedCurrency','planId','ages'].includes(key) ||
+                /^(version|offer|preview|stamp)-/.test(key))data.set(key,value);
+        }
         button.disabled = true;
         try {
             const response = await fetch('?handler=' + (releasing ? 'Release' : 'Hold'), {method:'POST', body:data});
@@ -37,11 +78,14 @@
                 status.textContent = 'Cannot update hold. Check your session, dates and room selection.';
                 return;
             }
-            if (releasing) return clearHold('Hold released.');
-            token.value = (await response.json()).token;
-            button.textContent = 'Release hold';
-            status.textContent = 'Rooms held for 10 minutes. Release before changing rooms or dates.';
-            timer = setTimeout(() => status.textContent = 'Hold expired. Release and check availability again.', 600000);
+            if(releasing)window.dispatchEvent(new CustomEvent('holds-changed',{detail:{expires:token.dataset.expires,remove:true}}));
+            if(releasing){
+                if(document.getElementById('resumeQuick')){location.assign(location.pathname);return;}
+                return clearHold('Hold released.');
+            }
+            const result=await response.json();
+            hold(result.token,result.expires);
+            window.dispatchEvent(new CustomEvent('holds-changed',{detail:{expires:result.expires}}));
         } catch {
             status.textContent = 'Could not verify hold. Check availability before continuing.';
         } finally { button.disabled = false; }

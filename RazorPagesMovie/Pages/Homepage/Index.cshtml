@@ -1,208 +1,67 @@
 @page
 @model RazorPagesMovie.Pages.Homepage.IndexModel
+@using RazorPagesMovie.Data
+@inject RazorPagesMovieContext Scope
 @{
     ViewData["Title"] = "Dashboard";
+    bool Can(string path) => StaffPolicy.Allows(Scope.Access, path);
+    var shortcuts = new (string Path, string Icon, string Label, bool Scoped)[] {
+        ("/Availability/Index", "magnifying-glass", "Check availability", false),
+        ("/Calender/CalenderView", "calendar-days", "Reservation calendar", false),
+        ("/Reserve/Index", "list", "All reservations", false),
+        ("/Reserve/Care", "bed", "Housekeeping", true),
+        ("/Reserve/Guests", "address-book", "Guest directory", true),
+        ("/Reserve/Day", "file-lines", "Daily reconciliation", true)
+    }.Where(x => (!x.Scoped || Scope.RequiresPropertyScope) && Can(x.Path)).ToArray();
 }
-<!-- Header box with original color -->
-<div class="card mb-4 shadow-lg" id="headbox">
-    <div class="card-body text-center text-white py-4">
-        <h2 class="m-0 display-6 display-md-5 display-lg-4">KEEPER: The Hotel Management Dashboard</h2>
-    </div>
+<link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true" />
+<div class="hotel-home">
+    <header class="home-welcome">
+        <svg aria-hidden="true" viewBox="0 0 420 210" preserveAspectRatio="xMaxYMax meet">
+            <circle cx="288" cy="83" r="42" fill="#ffcf78"/>
+            <path fill="#468b96" d="M0 210Q60 75 175 122T420 65V210Z"/>
+            <path fill="#205968" d="M0 210Q130 160 205 166T420 98V210Z"/>
+            <path fill="#103949" d="M100 210V146H166V92H243V151H300V118H375V210Z"/>
+            <path stroke="#8ac5bf" fill="none" stroke-width="3" d="M155 92H254M177 91V74H232V91M290 118H385M100 146H166M243 151H300"/>
+            <path stroke="#ffd98a" stroke-width="9" stroke-dasharray="10 10" d="M180 111h52M180 133h52M180 155h52M315 138h48M315 160h48M112 164h40M254 169h35"/>
+            <path fill="#0c2c40" d="M0 210Q95 167 227 189T420 157V210Z"/>
+        </svg>
+        <h1 id="greetingMessage">Welcome</h1>
+        <p id="dateTime" data-time-zone="@Model.HotelTimeZoneId"></p>
+        @if (Can("/Reserve/Create"))
+        {
+            <partial name="_NewReservation" />
+        }
+    </header>
+    @if (Can("/Reserve/Index"))
+    {
+        <h2>Front desk</h2>
+        <div class="home-desk">
+            <a asp-page="/Reserve/Index" asp-route-arrivals="true">
+                <i class="fas fa-arrow-right-to-bracket" aria-hidden="true"></i>
+                <strong>Arrivals</strong><span>Prepare today's check-ins</span>
+            </a>
+            <a asp-page="/Reserve/Index" asp-route-inHouse="true">
+                <i class="fas fa-bed" aria-hidden="true"></i>
+                <strong>In-house guests</strong><span>View current stays</span>
+            </a>
+            <a asp-page="/Reserve/Index" asp-route-departures="true">
+                <i class="fas fa-arrow-right-from-bracket" aria-hidden="true"></i>
+                <strong>Departures</strong><span>Review today's check-outs</span>
+            </a>
+        </div>
+    }
+    @if (shortcuts.Length > 0)
+    {
+        <h2>Quick access</h2>
+        <nav class="home-links" aria-label="Dashboard shortcuts">
+            @foreach (var link in shortcuts)
+            {
+                <a asp-page="@link.Path"><i class="fas fa-@link.Icon" aria-hidden="true"></i>@link.Label</a>
+            }
+        </nav>
+    }
 </div>
-
-<div class="container mt-5">
-    <div class="row text-center mb-4">
-        <div class="col">
-            <p class="lead text-muted">Welcome to the hotel management system. Manage reservations, check-ins, and check-outs effortlessly.</p>
-        </div>
-    </div>
-
-    <!-- Date, Time, and Greeting in bold colors -->
-    <div class="row justify-content-center mb-5">
-        <div class="col-lg-10 text-center">
-            <h1 id="greetingMessage" class="display-6 text-primary fw-bold"></h1>
-            <p id="dateTime" data-time-zone="@Model.HotelTimeZoneId" class="h4 text-secondary fw-bold"></p>
-        </div>
-    </div>
-
-    <!-- Quick Actions -->
-    <div class="row text-center mb-5">
-        <div class="col-md-4 mb-4">
-            <a asp-page="/Reserve/Create" class="btn btn-lg btn-block btn-gradient-success shadow-sm rounded-pill">Make a Reservation</a>
-        </div>
-        <div class="col-md-4 mb-4">
-            <a asp-page="/Availability/Index" class="btn btn-lg btn-block btn-gradient-warning shadow-sm rounded-pill">Check Availability</a>
-        </div>
-        <div class="col-md-4 mb-4">
-            <a asp-page="/Reserve/Index" class="btn btn-lg btn-block btn-gradient-danger shadow-sm rounded-pill">Reservations List</a>
-        </div>
-    </div>
-
-    <!-- Dashboard Stats -->
-    <div class="row text-center">
-        <div class="col-md-4 mb-4">
-            <div class="card shadow-sm border-0 rounded-lg bg-gradient-light">
-                <div class="card-body py-4">
-                    <h5 class="card-title text-muted">Total Reservations</h5>
-                    <p class="card-text display-4">@Model.DashboardData.TotalReservation</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4 mb-4">
-            <div class="card shadow-sm border-0 rounded-lg bg-gradient-light">
-                <div class="card-body py-4">
-                    <h5 class="card-title text-muted">Upcoming Reservations</h5>
-                    <p class="card-text display-4">@Model.DashboardData.UpcomingReservation</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4 mb-4">
-            <div class="card shadow-sm border-0 rounded-lg bg-gradient-light">
-                <div class="card-body py-4">
-                    <h5 class="card-title text-muted">Active Reservations</h5>
-                    <p class="card-text display-4">@Model.DashboardData.ActiveReservation</p>
-                </div>
-            </div>
-        </div>
-
-        <!-- Example additional stat cards -->
-        <div class="col-md-4 mb-4">
-            <div class="card shadow-sm border-0 rounded-lg bg-gradient-light">
-                <div class="card-body py-4">
-                    <h5 class="card-title text-muted">Total Rooms</h5>
-                    <p class="card-text display-4">@Model.DashboardData.TotalRooms</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4 mb-4">
-            <div class="card shadow-sm border-0 rounded-lg bg-gradient-light">
-                <div class="card-body py-4">
-                    <h5 class="card-title text-muted">Rooms Available Tonight</h5>
-                    <p class="card-text display-4">@Model.DashboardData.AvailableRoomCountToday</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4 mb-4">
-            <div class="card shadow-sm border-0 rounded-lg bg-gradient-light">
-                <div class="card-body py-4">
-                    <h5 class="card-title text-muted">Occupied Rooms</h5>
-                    <p class="card-text display-4">@Model.DashboardData.OccupiedRoomCountToday</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4 mb-4">
-            <div class="card shadow-sm border-0 rounded-lg bg-gradient-light">
-                <div class="card-body py-4">
-                    <h5 class="card-title text-muted">Intended Check-ins Today </h5>
-                    <p class="card-text display-4">@Model.DashboardData.IntendedCheckinCountToday</p>
-                </div>
-            </div>
-        </div>
-
-
-
-        <div class="col-md-4 mb-4">
-            <div class="card shadow-sm border-0 rounded-lg bg-gradient-light">
-                <div class="card-body py-4">
-                    <h5 class="card-title text-muted">Intended Check-ins Tomorrow </h5>
-                    <p class="card-text display-4">@Model.DashboardData.IntendedCheckinCountTomorrow</p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4 mb-4">
-            <div class="card shadow-sm border-0 rounded-lg bg-gradient-light">
-                <div class="card-body py-4">
-                    <h5 class="card-title text-muted"> Intended Check-outs Today </h5>
-                    <p class="card-text display-4">@Model.DashboardData.IntendedCheckOutCountToday </p>
-                </div>
-            </div>
-        </div>
-        <div class="col-md-4 mb-4">
-            <div class="card shadow-sm border-0 rounded-lg bg-gradient-light">
-                <div class="card-body py-4">
-                    <h5 class="card-title text-muted">Intended Check-outs Tomorrow </h5>
-                    <p class="card-text display-4">@Model.DashboardData.IntendedCheckOutCountTomorrow</p>
-                </div>
-            </div>
-        </div>
-    </div>
-</div>
-
-
-@*  public int TotalRooms { get; set;}
-        public int AvailableRoomCountToday { get; set; }
-        public int IntendedCheckinCountToday { get; set; }
-        public int IntendedCheckinCountTomorrow { get; set; }
-        public int IntendedCheckOutCountToday { get; set; }
-        public int IntendedCheckOutCountTomorrow { get; set; } *@
-
-<!-- Custom Styles -->
-<style>
-    body {
-        background-color: #f3f4f6;
-        font-family: 'Poppins', sans-serif;
-    }
-
-  /*   #headbox {
-        background-color: #0052cc;
-        border-radius: 10px;
-        box-shadow: 0 4px 12px rgba(0, 0, 0, 0.15);
-    } */
-
-    .btn-gradient-success {
-        background: linear-gradient(135deg, #4caf50, #388e3c);
-        color: white;
-    }
-
-    .btn-gradient-warning {
-        background: linear-gradient(135deg, #ff9800, #f57c00);
-        color: white;
-    }
-
-    .btn-gradient-danger {
-        background: linear-gradient(135deg, #f44336, #d32f2f);
-        color: white;
-    }
-
-    .card {
-        box-shadow: 0 6px 12px rgba(0, 0, 0, 0.1);
-    }
-
-    .bg-gradient-light {
-        background: linear-gradient(135deg, #f8f9fa, #e0e0e0);
-    }
-
-    .rounded-pill {
-        border-radius: 50px;
-    }
-
-    .shadow-sm {
-        box-shadow: 0 2px 4px rgba(0, 0, 0, 0.08) !important;
-    }
-
-    .text-primary {
-        color: #007bff !important;
-    }
-
-    .text-secondary {
-        color: #6c757d !important;
-    }
-
-    .fw-bold {
-        font-weight: 700 !important;
-    }
-
-    .display-6 {
-        font-size: 1.75rem;
-    }
-
-    .display-4 {
-        font-size: 2.5rem;
-        font-weight: 700;
-        color: #333;
-    }
-</style>
-
 <script>
     document.addEventListener("DOMContentLoaded", () => {
         const clock = document.getElementById("dateTime");
