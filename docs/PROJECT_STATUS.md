@@ -1,5 +1,7 @@
 # KEEPER implementation status · 16 December 2026
 
+**V2.1 review snapshot** · Development 14a64b6 includes finance and reports. Phase 10A f8fe6a4 is separately tested and unmerged. [Review the evidence and launch blockers](pilot/README.md). Historical entries below are point-in-time records. No pilot signed off.
+
 ## Phase 07 operations · under review
 
 PR #12 builds on #10 and #11. See the [upgrade and acceptance guide](PHASE_07_OPERATIONS.md) for bed inspections, mixed stays, complimentary in-house transfers, separate Standard lines and reconciliation. The current migration target is ShortHolds, following BedCare and TentativeStays. The Linux verification copy built with 59 warnings and no errors. Of 110 .NET tests, 102 passed and eight SQL Server cases were skipped. A simulated Chromium multi-room journey passed. These checks exclude live database and authenticated Windows evidence. Keep the pilot gate open pending browser regression results, operator acceptance, a restore rehearsal with a property copy and representative workload measurements. No Phase 08 posting changes are included.

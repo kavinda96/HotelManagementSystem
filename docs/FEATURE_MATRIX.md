@@ -1,5 +1,16 @@
 # Feature matrix · V2
 
+## V2.1 pilot delta · [evidence and gaps](pilot/README.md)
+
+| Capability | Baseline | Gate |
+|---|---|---|
+| One-hotel access | Separate 10A branch | G10 prerequisite |
+| Sources, contract overrides, immutable room nights | Partial quotes and agreements | G10C mandatory |
+| External references and manual stock queue | Proposed | G10C mandatory |
+| Receipts independent of ledger, custody, split liability and private documents | Journal-dependent or incomplete | G10D mandatory |
+| Owner collections, bulk settlements, channel net and operational close | Partial journal and sales reports | G10D mandatory |
+| General ledger, automated connectors, extended BI | Optional ledger, later integrations and dashboards | Enabled controls only, 13/14/20C |
+
 ## [07D delivery gates](PHASE_07D_IMPLEMENTATION_PLAN.md)
 
 D1 under review covers scoped booking identities, independently identified commercial lines, historical component assignments, nightly totals and anonymous slots. D2 occupancy, D3 quotations, D4 pooling, D5 atomic conversion, D6 desk experience and D7 verification remain delivery gates.
@@ -23,7 +34,7 @@ Evidence at 14 December 2026. Merged means present in integration. It does not c
 | Commercial accommodation, reservations, pricing, inventory, guest profiles and basic housekeeping | P | Partial on separate branch | R07 → 07 → G07 |
 | Financial engine, folios, cashier management, currencies, taxes, receivables, night audit and financial reporting | P | Legacy bills only | R08 → 08 → G08 |
 | Complete premium SaaS UI transformation | P | Razor and Bootstrap | R09 → 09 → G09 |
-| Hotel onboarding, configuration, property switching, staff and import | P | Partial settings | R10 → 10 → G10 |
+| Hotel onboarding, configuration, single-hotel staff and import | P | Partial settings | R10 → 10 → G10 |
 | Secure public booking API | C | Proposed | R11 → 11 → G11 |
 | Dynamic customer websites and direct booking | C | Proposed | R12 → 12 → G12 |
 | Payment gateway integration | C | Proposed | R13 → 13 → G13 |

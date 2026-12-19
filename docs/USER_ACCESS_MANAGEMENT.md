@@ -1,5 +1,7 @@
 # KEEPER · User & Access Management
 
+**Pilot scope amendment** · [V2.1](pilot/README.md) requires exactly one active hotel. Cases involving switching below are deferred. Test separate principals, denied ambiguous memberships, forged scope and stale requests instead.
+
 B13 · Owner direction recorded 18 December 2026 · Planned work
 
 A hotel owner can decide who may perform each action at each property. KEEPER operators manage the service separately. This plan extends [R06, R09B, R10A and R18A–B](MASTER_REQUIREMENTS.md) within the existing [release boundaries](ROADMAP.md). No application changes or release sign-off are implied.

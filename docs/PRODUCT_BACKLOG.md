@@ -1,5 +1,15 @@
 # Product backlog · V2
 
+## V2.1 mandatory pilot work
+
+[Ordered implementation backlog with independent PR exits](pilot/RELEASE.md). B13 access review precedes all delegated actions.
+
+| ID | Owner | Scope | Exit |
+|---|---|---|---|
+| B10C | Front desk lead | 10C.1–10 sources, partners, pricing, amendments, manual channels | G10C |
+| B10D | Finance and operations leads | 10D.1–16 operational payments, privacy, settlement, cashier and Orchid | G10D |
+| B17C | Pilot lead | Repeat acceptance independently for Rita’s after Blue Sky | G17C |
+
 ## [07D delivery gates](PHASE_07D_IMPLEMENTATION_PLAN.md)
 
 Mandatory before pooled sales — reconcile ambiguous legacy assignments, unify capacity validation, replace fixed hotel offsets, protect all inventory writers and prove expiry/confirmation races. Benchmark ranking at D7. Keep advanced channel and optimisation work separate.

@@ -1,5 +1,11 @@
 # Master requirements · V2
 
+## V2.1 pilot requirements · [normative proposal](pilot/DESIGN.md)
+
+- R10C.1–10 · Configure sources, unique channel references and a single partner directory. Enforce authorised price methods, exact line-night allocations, protected revisions, manual stock tasks and acceptance checks across all reservation flows.
+- R10D.1–16 · Core money works through every accounting state. Separate responsibility, coverage, custody and hotel cash. Require controlled adjustments, confidential documents, FX evidence, operational statements and reconciled shifts.
+- R17C · Rita’s requires its own policies and release approval after Blue Sky. Pilot single-hotel scope supersedes older switching examples.
+
 ## [07D delivery gates](PHASE_07D_IMPLEMENTATION_PLAN.md)
 
 R07D requires optional recommendations, first-class manual type and exact inventory selection, independent allocations and plans, audited commercial exceptions, continuity across shared resources and atomic confirmation. D1 supplies commercial identity and evidence only.
@@ -23,7 +29,7 @@ Proposed obligations. Each R number owns the matching roadmap phase, feature mat
 | R07 | Catalogue, capacity, pricing and holds. Reservations, parties, registration and room readiness. | Support units, beds, exclusive bundles, groups, companies and agents with immutable offer snapshots. |
 | R08 | Post split folios, deposits, tender, reversals and receivables. Close shifts and business dates with reconciled reports. | Balance each currency, preserve tax basis and require supervised corrections after close. |
 | R09 | Ship React shell, design system and management contracts. Replace each staff route with accessible operational screens. | Keep server authority, include dark mode, mobile and assistive technology. |
-| R10 | Configure inventory, policies, users and scoped switching. Preview, validate and reconcile staged imports. | Version hotel policies and membership changes, isolate staged files and reject stale scope. |
+| R10 | Configure inventory, policies, users and single-hotel membership. Preview, validate and reconcile staged imports. | Version hotel policies and membership changes, isolate staged files and reject stale scope. |
 | R11 | Publish constrained search, quote and hold contracts. Confirm and retrieve via scoped capabilities. | Minimise guest fields, throttle abuse and bind idempotency keys to request hashes. |
 | R12 | Publish accessible localised templates with verified domains. Complete quote, checkout and confirmation. | Isolate property domains, content approval, SEO and locale fallbacks. |
 | R13 | Certify hosted collection and merchant routing. Reconcile deposits, late events, refunds and disputes. | Never receive raw card data, separate hotel settlement from platform subscriptions. |
@@ -50,7 +56,7 @@ Proposed obligations. Each R number owns the matching roadmap phase, feature mat
 | R08A | 1. Route room, guest and company charges to separate folio windows and transfer with history. 2. Split tender and apply an advance once. 3. Approve a partial refund and reconcile the remaining debt by debtor and due date. |
 | R08B | 1. Reconcile float, paid-outs, blind count and supervised variance. 2. Restart night audit without reposting. 3. Reconcile trial balance, tax, aged receivables and daily revenue reports to journals. Define occupancy as occupied eligible unit nights divided by sellable unit nights, ADR as room revenue per sold room night and RevPAR as room revenue per available room night. Keep bed and room denominators separate and show unavailable for zero denominator. |
 | R09B | Verify shell, dashboard, timeline, stay, finance and administration cohorts separately using the journey gates in the UI strategy. Review [Orchid staff access designs](USER_ACCESS_MANAGEMENT.md) before implementation. |
-| R10A | 1. Validate property calendar, tax, language, branding and document numbering. 2. Invite, revoke and switch a multi-property employee. 3. Verify that an in-flight response never populates the newly selected property. 4. Manage [roles, employee exceptions, approval limits, sessions and audit history](USER_ACCESS_MANAGEMENT.md) per property. |
+| R10A | 1. Validate property calendar, tax, language, branding and document numbering. 2. Invite and revoke a single-hotel employee. 3. Reject ambiguous memberships and stale commands. 4. Manage [roles, employee exceptions, approval limits, sessions and audit history](USER_ACCESS_MANAGEMENT.md) per property. |
 | R18A–B | 1. Trial and plan limits enforced by server. 2. Replayed billing events do not double provision. 3. Dispute grace protects guest departures. 4. Terminate access and validate export, retention and deletion record. 5. Separate [operator, hotel owner and temporary support access](USER_ACCESS_MANAGEMENT.md). |
 | R19A | 1. Route modifiers and allergens to the right kitchen station. 2. Bump, recall and void with audit. 3. Post a split check to an authorised room once. 4. Reconcile recipes, yield, substitutions, unit conversions and waste. |
 | R19B | 1. Match purchase order, partial receipt and invoice. 2. Trace lot expiry, transfers and count adjustments. 3. Assign housekeeping by zone, inspect and reopen. 4. Track asset service, parts, downtime and preventive work orders. |

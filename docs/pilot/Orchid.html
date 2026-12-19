@@ -1,0 +1,58 @@
+<!doctype html>
+<html lang="en"><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>KEEPER · Orchid pilot review</title>
+<style>
+*{box-sizing:border-box}body{--bg:#f6f5fa;--paper:white;--ink:#241b3c;--muted:#655e79;--line:#e1ddee;--tint:#eee7ff;--purple:#6836ad;--good:#d6f4ed;--fg:#095947;margin:0;background:var(--bg);color:var(--ink);font:15px/1.52 "DM Sans",system-ui,sans-serif}body.dark{color-scheme:dark;--bg:#161321;--paper:#262038;--ink:#faf8ff;--muted:#c7bfdb;--line:#4c435f;--tint:#423161;--purple:#cdaeff;--good:#163d38;--fg:#a7ead6}header,nav,.row,footer{display:flex;align-items:center;gap:14px;flex-wrap:wrap}header{padding:14px 3%;background:var(--paper);border-bottom:1px solid var(--line)}header strong{letter-spacing:4px;color:var(--purple)}header span{margin-right:auto}nav{background:#2a1745;padding:12px;align-content:start;flex-direction:column;align-items:stretch;gap:5px}nav b{font-size:36px;color:#ffb78d;text-align:center;padding:10px}button,select,input{font:inherit;color:inherit;background:var(--paper);border:1px solid var(--line);border-radius:9px;padding:9px 12px;min-height:44px;max-width:100%;min-width:0}button{font-weight:600;cursor:pointer}nav button{background:transparent;border:0;color:white;font-size:13px}nav button[aria-pressed=true],nav button:hover{background:#55367b;color:#ffe1cc}.primary{background:#6836ad;color:white;border:0}button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid #4887ed;outline-offset:2px}.shell{display:grid;grid-template-columns:120px 1fr;min-height:calc(100vh - 74px)}main{width:100%;max-width:1360px;margin:auto;margin-top:0;padding:3%;min-width:0}article,aside{background:var(--paper);border-radius:15px;border:1px solid var(--line);padding:clamp(14px,2vw,28px);min-width:0}h1,h2,h3,p{margin:0 0 16px}h1{letter-spacing:-1px;font-size:clamp(24px,3vw,34px)}h2{font-size:19px}small,label,p,footer{color:var(--muted)}label{display:grid;gap:5px;font-size:14px}label>*{color:var(--ink)}.grid{display:grid;grid-template-columns:2fr 1fr;gap:20px;align-items:start}.fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(190px,100%),1fr));gap:16px;margin-bottom:20px}.row{justify-content:space-between;padding:12px 0;border-bottom:1px solid var(--line)}.tile{padding:15px;background:var(--tint);border-radius:10px;margin:14px 0}.total{font-size:27px;display:block;font-weight:700;font-variant-numeric:tabular-nums}.status{padding:7px 12px;background:var(--good);color:var(--fg);border-radius:8px;font-weight:600}.warning{background:#ffe8d7;color:#89340c}footer{padding:22px 0;font-size:13px}section[hidden]{display:none}dialog{border:1px solid var(--line);background:var(--paper);color:var(--ink);border-radius:16px;padding:24px;width:min(430px,94%)}dialog::backdrop{background:#17122b99}input{width:100%}aside button{margin-top:12px}button:disabled{opacity:.55;cursor:default}
+@media(max-width:900px){.grid{grid-template-columns:1fr}.shell{display:block}nav{flex-direction:row;justify-content:center;flex-wrap:wrap;padding:6px}nav b{display:none}nav button{padding:7px}header{gap:8px}main{padding:18px 4%}}
+</style>
+<header><strong>KEEPER</strong><span>Hotel Blue Sky · Hikkaduwa</span><small>Orchid / review only</small><button id="theme">Dark theme</button><button onclick="location.reload()">Reset</button></header>
+<div class="shell"><nav aria-label="Workspace"><b>K</b><button>Calendar</button><button>Pricing</button><button>Payments</button><button>Partners</button><button>Channels</button><button>Settings</button></nav>
+<main><small>FRONT DESK　/　SYNTHETIC STAY 024</small><h1 id="title"></h1>
+<section><div class="grid"><article><h2>Room plan · 18–21 Dec</h2><div class="row"><b>101</b><button class="status" onclick="show(2)">Maya Chen · View payments →</button></div><div class="row"><b>102</b><button onclick="show(1)">+ Price a stay</button></div><div class="row"><b>201</b><span class="status warning">Maintenance · blocked</span></div></article><aside><h2>Today’s desk</h2><div id="cal"></div><button onclick="show(4)">Channel tasks →</button></aside></div></section>
+<section><div class="grid"><article><h2>Accommodation · 3 nights</h2><div class="fields">
+<label>Booking source<select id="source"><option>Booking.com</option><option>Walk-in</option><option>Partner</option></select></label>
+<label>Price method<select id="method"><option>External confirmed</option><option>Standard</option><option>Negotiated</option><option>Complimentary</option></select></label>
+<label>Entry mode<select id="mode"><option>Stay total</option><option>Nightly amounts</option></select></label>
+<label>Stay total · USD<input id="price" type="number" min="0" step=".01" value="300"></label></div>
+<div class="fields" id="nights"></div><p>Reference USD 300.00 · 3 × 100.00. Changing the source keeps payer and price separate.</p>
+<label>Evidence or reason<input id="reason" value="OTA confirmation DEMO-024"></label>
+<div class="row"><button id="multi">Show multi-room example</button><button onclick="show(2)" class="primary">Preview payer split →</button></div>
+<div id="sample" hidden><p>Independent example · nightly rates in USD</p><div class="row">101 · 50 / 50 / 60 <b>160</b></div><div class="row">102 · 50 / 50 / 60 <b>160</b></div><div class="row">201 · 70 / 70 / 80 <b>220</b></div><div class="row">170 / 170 / 200 <b>540</b></div></div></article><aside><h2>Price review</h2><div id="quote"></div><small>Illustrative controls only. No reservation is created.</small></aside></div></section>
+<section><div class="grid"><article><h2>Payments · internal preview</h2><div class="fields"><label>Room responsibility<select id="payer"><option>Partner credit</option><option>OTA prepaid</option><option>OTA partial</option><option>Guest pays</option></select></label><label>Covered by OTA · USD<input id="cover" value="100" type="number" min="0" step=".01"></label><label>Guest advance · USD<input id="advance" value="0" type="number" min="0" step=".01"></label><label>Security held · USD<input id="security" value="100" type="number" min="0" step=".01"></label></div>
+<div id="split"></div><p>Security remains refundable and separate. This example assumes no additional tax due.</p><button id="invoice" class="primary">Guest document preview</button></article><aside><h2>Collection</h2><div id="due" aria-live="polite"></div><button onclick="show(3)">Partner settlement →</button></aside></div></section>
+<section><div class="grid"><article><h2>ABC Travels · separate batch example</h2><div class="row">Contract · USD 70 <span class="status">Net terms</span></div><div class="row">Invoice P01 <b>USD 120</b></div><div class="row">Invoice P02 <b>USD 250</b></div><p>Apply oldest first. Owner bank transfer · outside drawer.</p><label>Verified transfer · USD<input id="transfer" type="number" value="400" min="0" step=".01"></label></article><aside><h2>Allocation preview</h2><div id="batch" aria-live="polite"></div></aside></div></section>
+<section><article><h2>Manual channel queue</h2><p>Stock may change until the extranet is updated. Check current availability before confirming.</p><div class="row">Booking.com · Standard double · 18 Dec · Front desk <span class="status warning" id="task">Pending</span></div><label>Extranet confirmation reference<input id="proof"></label><button id="complete" disabled>Mark manually confirmed</button></article></section>
+<section><article><h2>Hotel policy preview</h2><div class="fields"><label>Reception negotiation limit %<input id="limit" type="number" min="0" max="100" value="10"></label><label>Advanced accounting<select id="books"><option>Off</option><option>On</option></select></label></div><p>Core payments remain available in both modes. These settings exist only in this page.</p><button onclick="show(1)">Review pricing →</button></article></section>
+<footer>Design simulation · USD · No live data, saved changes, payments or external connections.</footer>
+</main></div>
+<dialog id="doc"><h2>Hotel Blue Sky</h2><p>Guest statement · sample</p><div id="guest"></div><form method="dialog"><button>Close</button></form></dialog>
+<script>
+const el=id=>document.getElementById(id),buttons=[...document.querySelectorAll('nav button')],sections=[...document.querySelectorAll('section')];
+function show(i){sections.forEach((s,j)=>{s.hidden=i!==j;buttons[j].setAttribute('aria-pressed',i===j)});el('title').textContent=buttons[i].textContent;window.scrollTo(0,0)}
+buttons.forEach((b,i)=>b.onclick=()=>show(i));
+el('theme').onclick=()=>el('theme').textContent=document.body.classList.toggle('dark')?'Light theme':'Dark theme';
+el('nights').innerHTML=[1,2,3].map(i=>'<label>Night '+i+' · USD<input type="number" step=".01" min="0" value="100" id="n'+i+'"></label>').join('');
+const money=n=>'USD '+(n/100).toFixed(2),amt=id=>Math.round(el(id).valueAsNumber*100),row=(s,n)=>'<div class="row">'+s+'<b>'+money(n)+'</b></div>',tile=(s,n)=>'<div class="tile">'+s+'<strong class="total">'+money(n)+'</strong></div>';
+function render(){
+const method=el('method').selectedIndex,locked=method===1||method===3,nightly=el('mode').selectedIndex===1&&!locked;
+el('mode').disabled=locked;el('price').disabled=locked||nightly;
+let amount=locked?(method===1?30000:0):nightly?[1,2,3].reduce((s,i)=>s+amt('n'+i),0):amt('price');
+if(!nightly)for(let i=1;i<=3;i++)el('n'+i).value=((Math.floor(amount/3)+(i<=amount%3?1:0))/100).toFixed(2);
+for(let i=1;i<=3;i++)el('n'+i).disabled=!nightly;
+if(nightly||locked)el('price').value=(amount/100).toFixed(2);
+const p=el('payer').selectedIndex;el('cover').disabled=p!==2;
+const covered=p===3?0:p===2?amt('cover'):amount,advance=amt('advance'),due=amount-covered+5000-advance;
+const invalid=[...document.querySelectorAll('input[type=number]:enabled')].some(x=>!x.value||!x.validity.valid)||covered>amount||(!amount&&method!==3);
+const flag=method===3?'Complimentary approval':method===0?'Verify external confirmation':method===1?'Published rate':amount>30000||30000-amount>300*Number(el('limit').value)?'Manager approval required':'Within example limit';
+el('quote').innerHTML=tile('Proposed',amount)+row('Difference',amount-30000)+'<p>'+flag+'</p>';
+el('invoice').disabled=invalid;
+el('split').innerHTML=row('Accommodation',amount)+row('Restaurant',4000)+row('Laundry',1000)+row('Security held separately',amt('security'));
+el('due').innerHTML=invalid?'Check amounts and coverage before preview.':tile(due<0?'Guest credit':'Guest due',Math.abs(due))+row(p===0?'Partner pending':'OTA covered',covered)+'<p>Hotel receipt against third-party balance · USD 0.00</p>';
+el('cal').innerHTML=invalid?'Check amounts':tile(due<0?'Guest credit':'Guest due',Math.abs(due))+'<span class="status">'+(covered?(p===0?'Partner pending':'OTA collected'):'Guest pays')+'</span>';
+el('guest').innerHTML=(amount>covered?row('Accommodation payable here',amount-covered):'')+row('Restaurant',4000)+row('Laundry',1000)+(advance?row('Advance applied',-Math.min(advance,amount-covered+5000)):'')+tile(due<0?'Available credit':'Guest payable',Math.abs(due));
+const t=amt('transfer');el('batch').innerHTML=t>=0?row('P01',Math.min(12000,t))+row('P02',Math.max(0,Math.min(25000,t-12000)))+row('Unallocated credit',Math.max(0,t-37000))+row('Open debt',Math.max(0,37000-t)):'Check amount';
+el('complete').disabled=!el('proof').value.trim()||el('proof').disabled}
+el('invoice').onclick=()=>el('doc').showModal();el('multi').onclick=()=>el('sample').hidden=!el('sample').hidden;
+el('complete').onclick=()=>{el('task').textContent='Manually confirmed';el('proof').disabled=true;render()};
+document.addEventListener('input',render);render();show(0)
+</script></html>
