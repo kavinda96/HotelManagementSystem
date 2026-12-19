@@ -27,6 +27,20 @@ async function signIn(page) {
   await authenticate(page);
 }
 
+async function desktopDestination(page, section, name) {
+  const desktop = page.getByRole('navigation', { name: 'Main navigation' });
+  if (process.env.Orchid__Shell === 'true') {
+    await desktop.getByRole('button', { name: 'All pages', exact: true }).click();
+    const drawer = page.getByRole('dialog', { name: 'All pages' });
+    return drawer.locator('section').filter({
+      has: page.getByRole('heading', { name: section, exact: true })
+    }).getByRole('link', { name, exact: true });
+  }
+  const group = desktop.locator(`details[data-section="${section}"]`);
+  if (await group.getAttribute('open') === null) await group.locator('summary').click();
+  return group.getByRole('link', { name, exact: true });
+}
+
 test('hotel clock, branding and admin links follow the active property', async ({ browser }) => {
   const page = await browser.newPage({ timezoneId: 'America/Los_Angeles' });
   // Tuesday in Colombo, still Monday afternoon on the browser clock.
@@ -38,16 +52,22 @@ test('hotel clock, branding and admin links follow the active property', async (
   await expect(page.locator('#greetingMessage')).toHaveText('Good Morning');
 
   const desktop = page.getByRole('navigation', { name: 'Main navigation' });
-  await expect(desktop.getByRole('link', { name: 'Rooms', exact: true })).toHaveCount(0);
-  await desktop.locator('[data-section="Accommodation"] summary').click();
-  await desktop.getByRole('link', {name:'Overview'}).click();
+  const rooms = desktop.getByRole('link', { name: 'Rooms', exact: true });
+  if (process.env.Orchid__Shell === 'true') {
+    const granted = desktop.locator('.keeper-menu a[data-page="/Reserve/Care"]');
+    await expect(granted).toHaveCount(1);
+    await expect(rooms).toHaveCount(1);
+    await expect(rooms).toHaveAttribute('href', await granted.evaluate(a => a.href));
+  } else {
+    await expect(rooms).toHaveCount(0);
+  }
+  await (await desktopDestination(page, 'Accommodation', 'Overview')).click();
   await expect(page.locator('body')).toContainText('VISIBLE-101');
   await expect(page.locator('body')).not.toContainText('HIDDEN-202');
-  await desktop.locator('[data-section="Food & beverage"] summary').click();
-  await desktop.getByRole('link', { name: 'Beverages' }).click();
+  await (await desktopDestination(page, 'Food & beverage', 'Beverages')).click();
   await expect(page.getByRole('heading', { name: 'Beverages' })).toBeVisible();
-  await desktop.locator('[data-section="Settings"] summary').click();
-  await expect(desktop.getByRole('link', { name: 'Property settings' })).toBeVisible();
+  await expect(await desktopDestination(page, 'Settings', 'Property settings')).toBeVisible();
+  if (process.env.Orchid__Shell === 'true') await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Toggle navigation' }).click();
   const mobile = page.getByRole('navigation', { name: 'Mobile navigation' });
@@ -690,8 +710,7 @@ test('recheck a suggested linked group and exclude sold components',async({page}
 test('manager reviews scheduled room nights by property date', async({page})=>{
   await login(page);
   await page.goto('/Reserve');
-  await page.locator('nav[aria-label="Main navigation"] [data-section="Reports"] summary').click();
-  await page.getByRole('link',{name:'Daily reconciliation'}).click();
+  await (await desktopDestination(page, 'Reports', 'Daily reconciliation')).click();
   await page.locator('#BusinessDate').fill(new Date(Date.now()+24*86400000).toISOString().slice(0,10));
   await page.getByRole('button',{name:'Review day'}).click();
   await expect(page.locator('main')).toContainText('Assigned room nights');
@@ -718,8 +737,7 @@ test('cancel one Standard room while preserving the remaining price',async({page
 test('property guest directory confirms potential duplicates before saving',async({page})=>{
   await login(page);
   await page.goto('/Reserve');
-  await page.locator('nav[aria-label="Main navigation"] [data-section="Guests"] summary').click();
-  await page.getByRole('link',{name:'Guest directory'}).click();
+  await (await desktopDestination(page, 'Guests', 'Guest directory')).click();
   await page.locator('[name="fullName"]').fill('Visitor Example');
   await page.getByRole('button',{name:'Save profile'}).click();
   await expect(page.getByRole('heading',{name:'Register Visitor Example'})).toBeVisible();
