@@ -140,7 +140,7 @@
     </section>
     <div class="op-buttons">
         <a asp-page="Index">Back to List</a>
-        @if (await new RazorPagesMovie.Services.FinancialDesk(DeskDb).CanTakePayments())
+        @if (DeskDb.Rights?.Money("Deposit")!=false && await new RazorPagesMovie.Services.FinancialDesk(DeskDb).CanTakePayments())
         {
             <fieldset class="op-panel">
                 <legend>Advance received · optional</legend>

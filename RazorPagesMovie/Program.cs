@@ -35,6 +35,7 @@ builder.Services.AddRazorPages(options =>
 {
     options.Conventions.AuthorizeFolder("/");
     options.Conventions.AllowAnonymousToPage("/Error");
+    options.Conventions.AllowAnonymousToPage("/Join");
 }).AddMvcOptions(o => o.Filters.Add(new StaffAuthorization()));
 builder.Services.Configure<SecurityStampValidatorOptions>(o =>
 {

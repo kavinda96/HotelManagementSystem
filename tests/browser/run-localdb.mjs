@@ -76,6 +76,7 @@ try {
     Finance__AllowOpening: String(scoped && !workload),
   };
   browserEnv.KEEPER_WORKLOAD_DB = workload ? database : '';
+  browserEnv.KEEPER_ACCESS_FIXTURE = scoped && !workload ? database : "";
   delete browserEnv.DevelopmentSetup__AdminPassword;
   browserEnv.HOTEL_BROWSER_ADMIN_PASSWORD = env.DevelopmentSetup__AdminPassword;
   const cli = fileURLToPath(new URL('./node_modules/@playwright/test/cli.js', import.meta.url));

@@ -14,6 +14,8 @@ public sealed class StaffPrincipalFactory(UserManager<ApplicationUser> users,
     {
         var identity = await base.GenerateClaimsAsync(user);
         foreach (var claim in identity.FindAll("amr").ToArray()) identity.RemoveClaim(claim);
+        foreach(var claim in identity.FindAll("keeper.session").ToArray())identity.RemoveClaim(claim);
+        identity.AddClaim(new Claim("keeper.session",Guid.NewGuid().ToString("D")));
         return identity;
     }
 
@@ -24,6 +26,14 @@ public sealed class StaffPrincipalFactory(UserManager<ApplicationUser> users,
             context.CurrentPrincipal.FindFirstValue(ClaimTypes.NameIdentifier) is { } id &&
             id == context.NewPrincipal.FindFirstValue(ClaimTypes.NameIdentifier))
             identity.AddClaim(new Claim("amr", "mfa"));
+        if(context.NewPrincipal?.Identity is ClaimsIdentity next &&
+            context.CurrentPrincipal?.FindFirstValue(ClaimTypes.NameIdentifier) is string subject &&
+            subject==context.NewPrincipal.FindFirstValue(ClaimTypes.NameIdentifier))
+        {
+            foreach(var claim in next.FindAll("keeper.session").ToArray())next.RemoveClaim(claim);
+            if(context.CurrentPrincipal.FindFirstValue("keeper.session") is string session)
+                next.AddClaim(new Claim("keeper.session",session));
+        }
         return Task.CompletedTask;
     }
 }

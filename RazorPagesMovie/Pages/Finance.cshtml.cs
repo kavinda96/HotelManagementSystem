@@ -20,6 +20,7 @@ public sealed class FinanceModel(RazorPagesMovieContext db, IConfiguration confi
           await db.Set<Hotel>().AnyAsync(h=>h.TenantId==db.ActiveTenantId && h.Id==db.ActiveHotelId &&
               h.Code=="blue-sky" && h.TimeZoneId=="Asia/Colombo")));
     public bool Manager=>db.CanManageProperty;
+    public bool Can(string kind)=>db.Rights?.Money(kind)??(Manager || kind is "Float" or "Count" or "Expense" or "Apply" or "Transfer");
     public bool Reports=>Manager || db.Access.HasFlag(StaffAccess.Finance);
     public bool Cashier=>Manager || db.Access.HasFlag(StaffAccess.Cashier);
     [BindProperty] public MoneyRequest Entry {get;set;}=new();
@@ -30,6 +31,7 @@ public sealed class FinanceModel(RazorPagesMovieContext db, IConfiguration confi
     public async Task<IActionResult> OnGetAsync(int? stay,DateTime? date)
     {
         if(!db.RequiresPropertyScope || !StaffPolicy.Allows(db.Access,"/Finance")) return Forbid();
+        if(stay.HasValue && db.Rights is { } r && !r.Has("finance.read") && !r.Has("bill.view"))return Forbid();
         CanOpen=await AllowOpeningAsync();
         await Book.Read(invoiceStay:stay,report:date?.Date??ReservationBookingGuard.HotelToday(db));
         Stay=stay;
@@ -41,6 +43,7 @@ public sealed class FinanceModel(RazorPagesMovieContext db, IConfiguration confi
     public async Task<IActionResult> OnPostAsync(int? billingStay=null)
     {
         if(!db.RequiresPropertyScope || !StaffPolicy.Allows(db.Access,"/Finance")) return Forbid();
+        if(db.Rights?.Money(Entry.Kind)==false)return Forbid();
         if(!billingStay.HasValue && (Entry.Kind is "Pay" or "Deposit" or "Collect" or "Refund" ||
             Entry.Kind=="RefundDeposit" && Entry.Original.HasValue)) return BadRequest("Use Billing for this receipt.");
         if(billingStay.HasValue && (!Cashier || billingStay<=0 ||

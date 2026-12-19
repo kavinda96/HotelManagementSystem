@@ -38,10 +38,11 @@
         ("Accommodation","/Accommodation/Facilities","Amenities and facilities",null,true),
         ("Accommodation","/Accommodation/Occupancy","Occupancy policies",null,true),
         ("Accommodation","/Inventory","Maintenance blocks","maintenance",true),
+        ("Administration","/Staff","Users & access",null,true),
         ("Settings","/PropertySettings","Property settings",null,true)
     };
     if(current=="/Inventory" && Context.Request.Query["maintenance"]=="true") filter="maintenance";
-    var visible=items.Where(i=>(!i.Scoped || Db.RequiresPropertyScope) && StaffPolicy.Allows(Db.Access,i.Page)).ToList();
+    var visible=items.Where(i=>(!i.Scoped || Db.RequiresPropertyScope) && Db.CanVisit(i.Page)).ToList();
     var highlight=current switch {
         "/Reserve/Builder" or "/Reserve/Mixed" or "/Reserve/Create" or "/Reserve/Edit" or "/Reserve/Details" or "/Reserve/Amend" or "/Reserve/Delete" or "/Billing/Index"=>"/Reserve/Index",
         "/Accommodation/Edit" or "/Accommodation/Create"=>"/Accommodation/Units",
@@ -68,7 +69,7 @@
 else
 {
 <div class="keeper-menu">
-@if(StaffPolicy.Allows(Db.Access,"/Reserve/Create")){
+@if(Db.CanVisit("/Reserve/Create")){
     <partial name="_NewReservation"/>
 }
 @foreach(var group in visible.GroupBy(i=>i.Section)){

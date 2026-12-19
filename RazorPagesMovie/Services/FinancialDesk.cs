@@ -31,7 +31,7 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
     }
 
     internal async Task<bool> CanTakePayments() =>
-        StaffPolicy.Billing(db.Access,"OnGetAsync") && await IsEnabledAsync();
+        (db.Rights==null ? StaffPolicy.Billing(db.Access,"OnGetAsync") : db.Rights.Has("receipts") || db.Rights.Has("refund")) && await IsEnabledAsync();
 
     internal bool ShiftOpen(string currency) =>
         Rows.LastOrDefault(x=>x.Actor==db.Actor && x.Currency==currency && x.Kind is "Float" or "Count")?.Kind=="Float";
@@ -141,7 +141,8 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
         Require(!string.IsNullOrWhiteSpace(cmd.Memo),"Enter a reason or reference.");
         Require(cmd.HotelId==db.ActiveHotelId && cmd.TenantId==db.ActiveTenantId,"Property changed. Reload finance.");
         Require(cmd.RequestId!=Guid.Empty,"Reload this form.");
-        Authorize(cmd.Kind,db.CanManageProperty,db.Access.HasFlag(StaffAccess.Cashier));
+        if(db.Rights is { } rights) Require(rights.Money(cmd.Kind),"This transaction is restricted.");
+        else Authorize(cmd.Kind,db.CanManageProperty,db.Access.HasFlag(StaffAccess.Cashier));
         Require(cmd.Kind=="MoveDeposit" || cmd.ReplacementStayId==null,"Clear the replacement reservation.");
         var prior=Rows.SingleOrDefault(x=>x.RequestId==cmd.RequestId);
         if(prior!=null)
@@ -312,6 +313,15 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
                 entries.Sum(x=>x.Account=="Cash"?x.Amount:0)>=0,"Insufficient drawer cash.");
         if(cmd.StayId.HasValue && cmd.Kind!="Reverse" && rate>0)
             entries=JournalRules.ClearFx(entries,currencyRows.Where(x=>x.StayId==cmd.StayId));
+        if(db.Staff is { } staff && cmd.Kind is "Refund" or "RefundDeposit" or "Expense")
+        {
+            var action=cmd.Kind=="Expense"?"expense":"refund";
+            var summary=$"{cmd.Kind} {cmd.Currency} {amount} · stay {cmd.StayId} · source {cmd.Original} · {cmd.Tender}";
+            var retry=System.Text.Json.JsonSerializer.SerializeToNode(cmd)!.AsObject();
+            retry.Remove(nameof(cmd.RequestId));
+            if(!await staff.Permit(action,amount,cmd.Currency,summary,retry))
+                return "Pending independent approval. Repeat the same details after approval within 30 minutes.";
+        }
         await Write(cmd,rate,entries,stats);
         if(incoming!=null)
         {

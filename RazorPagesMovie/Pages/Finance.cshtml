@@ -72,29 +72,29 @@
 <div class="row g-3">
 <label class="col-md-6">Action<select class="form-select" asp-for="Entry.Kind" required>
 <option value="">Choose an action</option>
-@if(book.Base==""){<option value="Open">Open books in selected currency</option>}
+@if(book.Base==""){@if(Model.Can("Open")){<option value="Open">Open books in selected currency</option>}}
 else{
 <optgroup label="Cashier">
-<option value="Float">Start shift with opening float</option>
-<option value="Count">End shift with counted cash</option>
-<option value="Expense">Cash paid out</option>
+@if(Model.Can("Float")){<option value="Float">Start shift with opening float</option>}
+@if(Model.Can("Count")){<option value="Count">End shift with counted cash</option>}
+@if(Model.Can("Expense")){<option value="Expense">Cash paid out</option>}
 </optgroup>
 <optgroup label="Settlement">
-<option value="Apply">Apply deposit</option>
-<option value="Transfer">Transfer folio balance</option>
+@if(Model.Can("Apply")){<option value="Apply">Apply deposit</option>}
+@if(Model.Can("Transfer")){<option value="Transfer">Transfer folio balance</option>}
 
 </optgroup>
-@if(Model.Manager){
+@if(Model.Manager || Model.Can("Close") || Model.Can("Reverse") || Model.Can("RefundDeposit")){
 <optgroup label="Manager">
-@if(book.CanImportOpening){<option value="Opening">Opening safe cash</option><option value="CarryForward">Import opening trial balance</option>}
-<option value="MoveDeposit">Transfer retained deposit</option>
-<option value="Complimentary">Approve complimentary allowance</option>
-<option value="ServiceCharge">Service charge · enter percentage in Amount</option>
-<option value="Reconcile">Reconcile treasury balance</option>
-<option value="Rate">Set foreign rate for this day</option>
-<option value="RefundDeposit">Return transferred or imported credit</option>
-<option value="InvoiceAR">Move to receivables</option><option value="Reverse">Reverse posting</option>
-<option value="ApproveVariance">Approve variance</option><option value="Close">Run night audit and close day</option>
+@if(book.CanImportOpening){@if(Model.Can("Opening")){<option value="Opening">Opening safe cash</option>}@if(Model.Can("CarryForward")){<option value="CarryForward">Import opening trial balance</option>}}
+@if(Model.Can("MoveDeposit")){<option value="MoveDeposit">Transfer retained deposit</option>}
+@if(Model.Can("Complimentary")){<option value="Complimentary">Approve complimentary allowance</option>}
+@if(Model.Can("ServiceCharge")){<option value="ServiceCharge">Service charge · enter percentage in Amount</option>}
+@if(Model.Can("Reconcile")){<option value="Reconcile">Reconcile treasury balance</option>}
+@if(Model.Can("Rate")){<option value="Rate">Set foreign rate for this day</option>}
+@if(Model.Can("RefundDeposit")){<option value="RefundDeposit">Return transferred or imported credit</option>}
+@if(Model.Can("InvoiceAR")){<option value="InvoiceAR">Move to receivables</option>}@if(Model.Can("Reverse")){<option value="Reverse">Reverse posting</option>}
+@if(Model.Can("ApproveVariance")){<option value="ApproveVariance">Approve variance</option>}@if(Model.Can("Close")){<option value="Close">Run night audit and close day</option>}
 </optgroup>
 }
 }
@@ -107,7 +107,7 @@ else{
 <label class="col-md-3">Folio<select asp-for="Entry.Window" class="form-select"><option>Guest</option><option>Room</option><option>Company</option></select></label>
 <label class="col-md-3">Transfer to<select asp-for="Entry.Destination" class="form-select"><option>Company</option><option>Guest</option><option>Room</option></select></label>
 <label class="col-md-3">Source journal #<input asp-for="Entry.Original" class="form-control" min="1"/></label>
-@if(Model.Manager){
+@if(Model.Manager || Model.Can("Close") || Model.Can("Reverse") || Model.Can("RefundDeposit")){
 <label class="col-md-3">Replacement reservation<input asp-for="Entry.ReplacementStayId" class="form-control" min="1"/></label>
 <label class="col-md-3">Debtor reference<input asp-for="Entry.Debtor" class="form-control" maxlength="60"/></label>
 <label class="col-md-3">Due date<input asp-for="Entry.Due" type="date" class="form-control"/></label>

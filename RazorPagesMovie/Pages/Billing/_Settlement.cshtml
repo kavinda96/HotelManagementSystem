@@ -37,7 +37,7 @@
                 options.Add(("Collect",$"Collect #{row.Id} · {account.Split('|').Last()}","Company",row.Id,null,due));
             continue;
         }
-        if(!Db.CanManageProperty) continue;
+        if(!(Db.Rights?.Has("refund")??Db.CanManageProperty)) continue;
         var tender=row.Read().Single(x=>x.Account is "Cash" or "Card" or "Bank").Account;
         var limit=Net(related,tender);
         var advance=row.Kind=="Deposit";
@@ -46,10 +46,11 @@
         var window=advance?"Guest":windows.Single(w=>Net(new[]{row},w)<0);
         options.Add((advance?"RefundDeposit":"Refund",$"Refund #{row.Id} · {tender}",window,row.Id,tender,limit));
     }
+    options.RemoveAll(x=>Db.Rights?.Money(x.Kind)==false);
     if(!shift && options.Count>0)
     {
         options.Clear();
-        options.Add(("Float","Open shift with zero cash","Guest",null,"Cash",0));
+        if(Db.Rights?.Money("Float")!=false) options.Add(("Float","Open shift with zero cash","Guest",null,"Cash",0));
     }
 }
 <section class="my-3 border rounded p-3" aria-label="Payments">

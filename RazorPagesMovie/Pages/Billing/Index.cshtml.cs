@@ -244,6 +244,9 @@ namespace RazorPagesMovie.Pages.Billing
                 if (entry == null || entry.InvoiceNo != reservationId || entry.tranStatus != 1 ||
                     (entry.Category == "3" && string.IsNullOrEmpty(entry.BillingItem)))
                     return "This transaction cannot be voided.";
+                if(_context.Staff is { } store && !await store.Permit("void",0,"",
+                    $"Void charge #{id} · stay #{reservationId}",new {id,reservationId,entry.ItemQty,entry.ItemPrice}))
+                    return "Review required";
                 entry.tranStatus = 2;
                 return null;
             });
@@ -279,10 +282,25 @@ namespace RazorPagesMovie.Pages.Billing
                 if (reservation == null || !ReservationLifecycle.CanChangeBill(reservation))
                     return "This reservation no longer allows billing changes.";
                 var error = await update(reservation);
+                if(error=="Review required")
+                {
+                    await transaction.CommitAsync();
+                    return "Pending independent approval. Repeat the void after approval within 30 minutes.";
+                }
                 if (error != null)
                     return error;
                 if (_context.Entry(reservation).Property(r => r.DiscountRate).OriginalValue != reservation.DiscountRate)
+                {
+                    if(_context.Staff is { } staff && !await staff.Permit("discount",reservation.DiscountRate,"%",
+                        $"Stay #{id} · discount {reservation.DiscountRate}%",new { id,reservation.status,reservation.ExpectedCheckOutDate,
+                        prior=_context.Entry(reservation).Property(r=>r.DiscountRate).OriginalValue }))
+                    {
+                        await transaction.CommitAsync();
+                        _context.Entry(reservation).State=EntityState.Detached;
+                        return "Pending independent approval. Repeat the discount after approval within 30 minutes.";
+                    }
                     await new StayBook(_context).RecordCurrent(reservation, "Discount");
+                }
                 await _context.SaveChangesAsync();
                 await transaction.CommitAsync();
                 return null;

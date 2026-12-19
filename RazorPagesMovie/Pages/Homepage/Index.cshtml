@@ -4,7 +4,7 @@
 @inject RazorPagesMovieContext Scope
 @{
     ViewData["Title"] = "Dashboard";
-    bool Can(string path) => StaffPolicy.Allows(Scope.Access, path);
+    bool Can(string path) => Scope.CanVisit(path);
     var shortcuts = new (string Path, string Icon, string Label, bool Scoped)[] {
         ("/Availability/Index", "magnifying-glass", "Check availability", false),
         ("/Calender/CalenderView", "calendar-days", "Reservation calendar", false),

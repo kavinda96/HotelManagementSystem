@@ -28,6 +28,7 @@ public sealed class CareModel(RazorPagesMovieContext db):PageModel
         var used=await ReservationBookingGuard.OccupiedRooms(db).Select(x=>x.RoomId).ToListAsync();
         foreach(var room in await db.Room.Where(r=>r.IsAvailable==1).OrderBy(r=>r.RoomNo).ToListAsync())
         {
+            if(db.Rights?.Profile.Rooms is { } assigned && !assigned.Contains(room.Id))continue;
             var row=Housekeeping.RoomStatus(care[room.Id],room.Id);
             Rooms.Add(new(room.Id,room.RoomNo,row.State,row.Version,used.Contains(room.Id)));
             var occupied=occupants.Where(x=>x.RoomId==room.Id).ToList();

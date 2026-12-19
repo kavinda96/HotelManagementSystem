@@ -2,7 +2,7 @@
 @model RazorPagesMovie.Pages.Shared.ReservationGridModel
 @{
     string DisplayValue(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
-    bool Can(string path) => RazorPagesMovie.Data.StaffPolicy.Allows(Db.Access,path);
+    bool Can(string path) => Db.CanVisit(path);
     string Link(int index, string? order=null)
     {
         var args = Context.Request.Query.Where(x => !new[]{"pageIndex","sort","pageSize","handler"}.Contains(x.Key,StringComparer.OrdinalIgnoreCase))

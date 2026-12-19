@@ -86,7 +86,7 @@ public sealed class DeskBooking(RazorPagesMovieContext db)
         var q=JsonSerializer.Deserialize<DeskQuote>(row.Document)!;
         var offer=q.Lines.SingleOrDefault(l=>l.LineId==line)??throw Changed();
         var issue=offer.Exceptions.SingleOrDefault(e=>e.Rule==rule)??throw Changed();
-        if (decision!="Requested" && offer.SeparateApprover && row.Actor==db.Actor)
+        if (decision!="Requested" && (offer.SeparateApprover || db.Rights!=null) && row.Actor==db.Actor)
             throw new PricingUnavailable("A different authorised manager must review this request.");
         if (decision=="Approved")
         {
@@ -117,8 +117,11 @@ public sealed class DeskBooking(RazorPagesMovieContext db)
         if (!q.Lines.Any(l=>l.Exceptions.Length>0)) return;
         var approvals=(await Audit(id)).Where(d=>d.DecisionName=="Approved").ToArray();
         var users=await db.Set<HotelMembership>().Where(m=>m.TenantId==t && m.HotelId==h && m.IsActive &&
-            db.UserClaims.Any(c=>c.UserId==m.UserId && c.ClaimType=="hotel:manage" && c.ClaimValue==h.ToString("D")))
+            (db.Rights!=null || db.UserClaims.Any(c=>c.UserId==m.UserId && c.ClaimType=="hotel:manage" && c.ClaimValue==h.ToString("D"))))
             .Select(m=>m.UserId).ToListAsync();
+        if(db.Staff is { } staff)
+            foreach(var user in users.ToArray())
+                if(!await staff.Authorized(user,"occupancy"))users.Remove(user);
         foreach(var line in q.Lines)
         foreach(var rule in line.Exceptions)
             if (!approvals.Any(a=>a.LineId==line.LineId && a.RuleCode==rule.Rule && users.Contains(a.Actor)))

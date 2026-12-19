@@ -64,6 +64,7 @@ public sealed class Housekeeping(RazorPagesMovieContext db)
     }
     public async Task<bool> Change(int room,long version,string next,Guid? bed=null)
     {
+        if(db.Rights?.Profile.Rooms is { } assigned && !assigned.Contains(room))return false;
         DeskPolicy.Scope(db);
         await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         if(!await db.Room.AnyAsync(x=>x.Id==room && x.IsAvailable==1) ||

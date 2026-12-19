@@ -30,7 +30,7 @@ public static class StaffPolicy
             "/Reserve/Mixed" or "/Reserve/Care" or "/Reserve/Guests" or "/Reserve/Holds" or "/Reserve/Tentative" or "/Reserve/Builder" or "/Reserve/Create" or "/Reserve/Edit" or "/Reserve/Delete" or
                 "/Catalogue" or "/Availability/Index" or "/Calender/CalenderView" => StaffAccess.Desk,
             "/Billing/Index" => StaffAccess.Cashier,
-            "/Reports" => StaffAccess.Manager,
+            "/Reports" or "/Staff" => StaffAccess.Manager,
             "/Transactions" => StaffAccess.Finance,
             "/Finance" => StaffAccess.Cashier | StaffAccess.Finance,
             "/Accommodation/Occupancy" or "/Accommodation/Legacy" or "/Accommodation/Types" or "/Accommodation/Edit" or "/Accommodation/Create" or "/Accommodation/Units" or "/Accommodation/Facilities" or "/Reserve/Amend" or "/Reserve/Agreements" or "/Reserve/Blocks" or "/Reserve/Day" or "/Occasions" or "/TypeRates" or "/RatePlans" or "/Inventory" or "/PropertySettings" => StaffAccess.Manager,
@@ -64,8 +64,28 @@ public sealed class StaffAuthorization : IPageFilter
         var db = services.GetRequiredService<RazorPagesMovieContext>();
         var method = context.HandlerMethod?.MethodInfo.Name;
         var page = context.ActionDescriptor.ViewEnginePath;
+        if(db.Rights is { } rights && string.IsNullOrEmpty(context.ActionDescriptor.AreaName))
+        {
+            var op=context.HandlerArguments.TryGetValue(page=="/Reserve/Tentative"?"action":"operation",out var operation)?operation as string:null;
+            if(!rights.Handler(page,method,HttpMethods.IsGet(context.HttpContext.Request.Method),op) ||
+                page=="/Reserve/Care" && !rights.Owner && rights.Profile.Rooms is { } rooms &&
+                    context.HandlerArguments.TryGetValue("room",out var room) && room is int number && !rooms.Contains(number) ||
+                page=="/Reserve/Create" && context.HandlerInstance is Pages.Reserve.CreateModel booking && booking.Received>0 && !rights.Money("Deposit"))
+            {
+                services.GetRequiredService<SecurityAudit>().Record(db,"handler.denied",method);
+                context.Result=new StatusCodeResult(403);
+                return;
+            }
+            if(page=="/Reserve/Guests" && method=="OnPostLinkAsync" && context.HandlerArguments.TryGetValue("remove",out var remove) && remove is true && rights.Has("guest.merge"))
+                db.Access=StaffAccess.Manager;
+            if(page=="/Billing/Index" && method is "OnPostEarlyCheckInAsync" or "OnPostDiscountAsync" or "OnPostDeletedddAsync" or "OnPostEditCheckoutDateAsync" ||
+               page=="/Reserve/Edit" && method is "OnPostReleaseLineAsync" or "OnPostOptimizeAsync" ||
+               page=="/Reserve/Guests" && method=="OnPostMergeAsync")
+                db.Access=StaffAccess.Manager;
+        }
         var allowed = page switch
         {
+            "/Staff" => db.Rights!=null && db.RequiresPropertyScope,
             "/RatePlans" or "/Inventory" => db.RequiresPropertyScope && db.CanManageProperty && method is "OnGetAsync" or "OnPostAsync",
             "/Catalogue" => db.RequiresPropertyScope &&
                 (method == "OnGetAsync" || method == "OnPostAsync" && db.CanManageProperty),

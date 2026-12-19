@@ -4,7 +4,7 @@
 <a asp-page="/Reserve/Create" asp-area="">Quick booking</a>
 @if(Db.RequiresPropertyScope){
 <a asp-page="/Reserve/Builder" asp-area="">Multi-room and partner booking</a>
-<a asp-page="/Reserve/Mixed" asp-area="">Mixed booking</a>
-@if(Db.CanManageProperty){<a asp-page="/Reserve/Blocks" asp-area="">Group booking</a>}
+@if(Db.CanVisit("/Reserve/Mixed")){<a asp-page="/Reserve/Mixed" asp-area="">Mixed booking</a>}
+@if(Db.CanVisit("/Reserve/Blocks")){<a asp-page="/Reserve/Blocks" asp-area="">Group booking</a>}
 }
 </details>

@@ -1,0 +1,97 @@
+using Microsoft.Data.SqlClient;
+using Microsoft.EntityFrameworkCore;
+using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Identity;
+using Microsoft.Extensions.Configuration;
+using Microsoft.Extensions.DependencyInjection;
+using RazorPagesMovie.Data;
+using RazorPagesMovie.Models;
+using System.Security.Claims;
+using Xunit;
+
+namespace HotelManagementSystem.Tests;
+
+public sealed class StaffStoreTests
+{
+    [Phase05LocalDbFact]
+    public async Task PropertySessionAndIndependentApproval()
+    {
+        var sql=new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable(LocalSqlServerFactAttribute.ConnectionVariable))
+        {InitialCatalog=$"HotelPhase05Tenancy_{Guid.NewGuid():N}",Pooling=false};
+        var options=new DbContextOptionsBuilder<RazorPagesMovieContext>().UseSqlServer(sql.ConnectionString).Options;
+        await using var db=new RazorPagesMovieContext(options);
+        await using var services=new ServiceCollection().AddSingleton<IConfiguration>(new ConfigurationBuilder().Build()).BuildServiceProvider();
+        var tenant=new Tenant{Code="team",Name="Synthetic"};
+        var foreign=new Tenant{Code="outside",Name="Outside"};
+        var owner=new ApplicationUser{UserName="owner",SecondaryUserId=1,TwoFactorEnabled=true};
+        var desk=new ApplicationUser{UserName="desk",SecondaryUserId=2,TwoFactorEnabled=true};
+        var session=Guid.NewGuid();
+        async Task<int> Send(ApplicationUser user, string path,Func<StaffStore,Task>? work=null)
+        {
+            await using var context=new RazorPagesMovieContext(options);
+            var http=new DefaultHttpContext{RequestServices=services,User=new ClaimsPrincipal(new ClaimsIdentity(new[]{
+                new Claim(ClaimTypes.NameIdentifier,user.Id),new Claim("amr","mfa"),
+                new Claim("keeper.session",user==desk?session.ToString():Guid.NewGuid().ToString())},"test"))};
+            http.Request.RouteValues["page"]=path;
+            http.Request.Method="GET";
+            await new PropertyReservationScopeMiddleware(async _=>{
+                if(work==null)return;
+                await using var tx=await context.Database.BeginTransactionAsync();
+                var store=new StaffStore(context);
+                await store.Load(true);
+                await work(store);
+                await tx.CommitAsync();
+            }).InvokeAsync(http,context);
+            return http.Response.StatusCode;
+        }
+        try
+        {
+            await db.Database.MigrateAsync();
+            db.AddRange(tenant,foreign,owner,desk);
+            await db.SaveChangesAsync();
+            var hotel=new Hotel{TenantId=tenant.Id,Code="A",Name="A",TimeZoneId="UTC"};
+            var other=new Hotel{TenantId=tenant.Id,Code="B",Name="B",TimeZoneId="UTC"};
+            var outside=new Hotel{TenantId=foreign.Id,Code="C",Name="C",TimeZoneId="UTC"};
+            db.AddRange(hotel,other,outside);
+            await db.SaveChangesAsync();
+            foreach(var u in new[]{owner,desk})db.Add(new HotelMembership{TenantId=tenant.Id,HotelId=hotel.Id,UserId=u.Id,IsActive=true});
+            foreach(var h in new[]{other,outside})db.UserClaims.Add(new IdentityUserClaim<string>{UserId=desk.Id,ClaimType="hotel:owner",ClaimValue=h.Id.ToString("D")});
+            db.UserClaims.Add(new IdentityUserClaim<string>{UserId=owner.Id,ClaimType="hotel:owner",ClaimValue=hotel.Id.ToString("D")});
+            await db.SaveChangesAsync();
+            Assert.Equal(403,await Send(desk,"/Staff"));
+            Assert.Equal(200,await Send(owner,"/Staff",async s=>{
+                s.State.Profiles[desk.Id]=new("Manager",[],[],Discount:5,Refund:100);
+                await s.Save("Assigned",desk.Id,"Fixture");
+            }));
+            string key="";
+            Assert.Equal(200,await Send(desk,"/Finance",async s=>{
+                Assert.True(await s.Permit("discount",5,"%","discount",1));
+                Assert.True(await s.Permit("refund",100,"LKR","refund",1));
+                Assert.False(await s.Permit("refund",101,"LKR","refund",1));
+                key=Assert.Single(s.State.Decisions).Key;
+                await Assert.ThrowsAsync<AccessConflict>(()=>s.Review(key,"self",true));
+            }));
+            Assert.Equal(200,await Send(owner,"/Staff",async s=>{
+                await s.Review(key,"review",true);
+                await Assert.ThrowsAsync<AccessConflict>(()=>s.Review(key,"duplicate",true));
+            }));
+            Assert.Equal(200,await Send(desk,"/Finance",async s=>{
+                Assert.False(await s.Permit("refund",101,"USD","refund",1));
+                Assert.False(await s.Permit("refund",101,"LKR","refund",2));
+                Assert.True(await s.Permit("refund",101,"LKR","refund",1));
+                Assert.False(await s.Permit("refund",101,"LKR","refund",1));
+            }));
+            Assert.Equal(200,await Send(owner,"/Staff",async s=>{
+                await s.Revoke(desk.Id);
+                Assert.Contains(await s.History(),x=>x.EventName=="Approval used");
+            }));
+            Assert.Equal(403,await Send(desk,"/Finance"));
+            session=Guid.NewGuid();
+            Assert.Equal(200,await Send(desk,"/Finance"));
+            db.Add(new HotelMembership{TenantId=tenant.Id,HotelId=other.Id,UserId=desk.Id,IsActive=true});
+            await db.SaveChangesAsync();
+            Assert.Equal(403,await Send(desk,"/Finance"));
+        }
+        finally {await db.Database.EnsureDeletedAsync();}
+    }
+}

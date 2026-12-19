@@ -25,8 +25,8 @@ else
     var nights = (stay.ExpectedCheckOutDate.Date - stay.CheckInDate.Date).Days;
     var invoice = $"{stay.CheckInDate:yyyyMMdd} - {stay.Id}";
     var canEmail = final && active && !Db.RequiresPropertyScope && StaffPolicy.Billing(Db.Access,"OnPostSendEmailWithPDF");
-    var canEdit = StaffPolicy.Billing(Db.Access,"OnPostEditCheckoutDateAsync");
-    var canVoid = StaffPolicy.Billing(Db.Access,"OnPostDeletedddAsync");
+    var canEdit = (Db.Rights?.Has("dates") ?? StaffPolicy.Billing(Db.Access,"OnPostEditCheckoutDateAsync"));
+    var canVoid = (Db.Rights?.Has("void") ?? StaffPolicy.Billing(Db.Access,"OnPostDeletedddAsync"));
     <div class="folio" data-folio data-id="@stay.Id" data-currency="@currency" data-state="@stay.status"
          data-page="@Url.Page("./Index",new {id=stay.Id})" data-finalize="@Url.Page("./Index","BillFinalized")">
         @Html.AntiForgeryToken()
@@ -43,17 +43,17 @@ else
                     <small>Hotel time at page load · @Model.HotelTime.ToString("dd MMM yyyy, HH:mm") (@Db.HotelTimeZoneId)</small>
                 }
             </div>
-            @if (active && stay.status == 0) {
+            @if (active && stay.status == 0 && Db.Rights?.Has("checkin")!=false) {
                 <form method="post" asp-page-handler="CheckIn" id="checkInForm" data-confirm="Check in this guest?">
                     <input type="hidden" name="sid" value="@stay.Id"/>
                     <button class="btn btn-primary" id="checkinBtn" disabled data-await-confirm>Check in</button>
                 </form>
-            } else if (live) {
+            } else if (live && Db.Rights?.Has("checkout")!=false) {
                 <form method="post" asp-page-handler="CheckOut" id="checkOutForm" data-confirm="Check out this guest and post the stay charges?">
                     <input type="hidden" name="sid" value="@stay.Id"/>
                     <button class="btn btn-primary" id="checkOutBtn" disabled data-await-confirm>Check out</button>
                 </form>
-            } else if (active && stay.status == 2) {
+            } else if (active && stay.status == 2 && Db.Rights?.Has("finalize")!=false) {
                 <button type="button" id="finalizeBillBtn" class="btn btn-primary">Finalize bill</button>
             } else if (final) {
                 <button type="button" id="finalizeBillBtn" hidden disabled>Finalized</button>
@@ -94,7 +94,7 @@ else
                             <dt>Rate plans</dt><dd>@string.Join(", ",accepted.Select(n => n.Plan?.Name ?? "Standard").Distinct())</dd>
                         }
                     </dl>
-                    @if (active && stay.status == 0 && Model.Manager) {
+                    @if (active && stay.status == 0 && (Db.Rights?.Has("early") ?? Model.Manager)) {
                                 @if (Model.ExtraNights > 0 && Model.ExtraRoomCharge > 0)
                                 {
                                     <form class="border rounded p-2 mt-2" method="post" asp-page-handler="EarlyCheckIn"
@@ -122,7 +122,7 @@ else
                             <button class="btn btn-outline-primary">Update date</button>
                         </form>
                     }
-                    @if (live && StaffPolicy.Billing(Db.Access,"OnPostDiscountAsync")) {
+                    @if (live && (Db.Rights?.Has("discount") ?? StaffPolicy.Billing(Db.Access,"OnPostDiscountAsync"))) {
                         <h3>Room discount</h3>
                         <form method="post" asp-page-handler="Discount" id="discountForm" class="fo-inline" data-confirm="Update the room discount?">
                             <input type="hidden" name="sid" value="@stay.Id"/>
@@ -221,7 +221,7 @@ else
             </div>
             <aside>
                 <h2>Financial summary</h2>
-                @if(Db.RequiresPropertyScope && StaffPolicy.Allows(Db.Access,"/Finance"))
+                @if(Db.RequiresPropertyScope && Db.CanVisit("/Finance"))
                 {
                     <a class="fo-link" asp-page="/Finance" asp-route-stay="@stay.Id">Optional accounting · payments and balances →</a>
                 }

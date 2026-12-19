@@ -12,7 +12,7 @@
 <section class="av" id="inventorySearch" data-today="@today" data-url="@Url.Page("/Availability/Index","AvailableRooms")">
     <header class="av-row">
         <div><small>Workspace</small><h1>Availability</h1></div>
-        @if (Db.RequiresPropertyScope && StaffPolicy.Allows(Db.Access,"/Reserve/Builder"))
+        @if (Db.RequiresPropertyScope && Db.CanVisit("/Reserve/Builder"))
         {
             <a asp-page="/Reserve/Builder" id="avBuilder" class="av-action">Compare multi-room stays →</a>
         }

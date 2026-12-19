@@ -13,7 +13,7 @@
     }
     var holds = Model.Holds.ToLookup(x => x.RoomId);
     var blocks = Model.Blocks.ToLookup(x => x.RoomId);
-    bool Can(string route) => RazorPagesMovie.Data.StaffPolicy.Allows(Db.Access,route);
+    bool Can(string route) => Db.CanVisit(route);
     // Two tracks per day. The midpoint is a visual handover marker only.
     int Boundary(DateTime date, bool overnight) =>
         1 + Math.Clamp(2 * (date.Date - Model.StartDate).Days + (overnight ? 1 : 0), 0, 2 * count);

@@ -1006,3 +1006,61 @@ if (process.env.KEEPER_VISUAL_REVIEW === '1') {
     }
   });
 }
+
+// Last test only. Opt in after the legacy compatibility journeys on this disposable database.
+if (process.env.KEEPER_ACCESS_FIXTURE) {
+  test('staff ownership, invitation rotation, direct denials and revocation', async ({page,browser,baseURL}) => {
+    const { execFileSync } = await import('node:child_process');
+    const { fileURLToPath } = await import('node:url');
+    await login(page);
+    execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-File',
+      fileURLToPath(new URL('./enable-owner.ps1',import.meta.url)),process.env.KEEPER_ACCESS_FIXTURE]);
+    await page.goto('/Staff');
+    const email='cleaner@example.invalid';
+    const invite=page.locator('form').filter({has:page.getByRole('button',{name:'Invite staff'})});
+    await invite.locator('[name=email]').fill(email);
+    await invite.locator('[name=role]').selectOption({label:'Housekeeper'});
+    await invite.locator('[name=reason]').fill('Start shift');
+    await invite.getByRole('button').click();
+    const token=async()=> (await page.locator('.staff [role=status]').innerText()).split(' ').at(-1);
+    const old=await token();
+    const resend=page.locator('form').filter({has:page.getByRole('button',{name:'Resend'})});
+    await resend.locator('[name=reason]').fill('Replace invitation');
+    await resend.getByRole('button',{name:'Resend'}).click();
+    const code=await token();
+    expect(code!==old).toBeTruthy();
+    const guest=await browser.newPage({baseURL});
+    const join=async value=>{
+      await guest.goto('/Join');
+      await guest.locator('[name=code]').fill(value);
+      await guest.locator('[name=password]').first().fill(process.env.HOTEL_BROWSER_STAFF_PASSWORD);
+      await guest.getByRole('button',{name:'Activate account'}).click();
+    };
+    await join(old);
+    await expect(guest).toHaveURL(/\/Join$/);
+    await join(code);
+    await expect(guest).toHaveURL(/Account\/Login/);
+    await join(code);
+    await expect(guest).toHaveURL(/\/Join$/);
+    await page.reload();
+    const employee=page.locator('[data-person="cleaner@example.invalid"]');
+    await employee.locator('summary').first().click();
+    await employee.locator('[name=mfa]').uncheck();
+    await employee.locator('[name=reason]').fill('Basic access');
+    await employee.getByRole('button',{name:'Save access'}).click();
+    await guest.goto('/Identity/Account/Login?returnUrl=%2FReserve%2FCare');
+    await guest.locator('#Input_Email').fill(email);
+    await guest.locator('#Input_Password').fill(process.env.HOTEL_BROWSER_STAFF_PASSWORD);
+    await guest.locator('#login-submit').click();
+    await expect(guest).toHaveURL(/\/Reserve\/Care/);
+    expect((await guest.request.get('/Reserve/Care')).status()).toBe(200);
+    for(const path of ['/Staff','/Finance','/Reserve','/Reports','/PropertySettings','/Billing','/UserManagement'])
+      expect((await guest.request.get(path,{maxRedirects:0})).status(),path).toBe(403);
+    await employee.locator('summary').first().click();
+    await employee.locator('[name=reason]').fill('End shift');
+    await employee.getByRole('button',{name:'Suspend'}).click();
+    await expect(page.locator('.staff [role=status]')).toHaveText('Saved.');
+    expect((await guest.request.get('/Reserve/Care',{maxRedirects:0})).status()).toBe(403);
+    await guest.close();
+  });
+}

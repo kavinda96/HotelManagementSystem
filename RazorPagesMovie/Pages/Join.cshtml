@@ -1,0 +1,16 @@
+@page
+@model RazorPagesMovie.Pages.JoinModel
+<h1>Activate staff account</h1>
+<form method="post">
+<div asp-validation-summary="All" role="alert"></div>
+<label>Invitation code<input class="form-control" name="code" required autocomplete="off"></label>
+<label>New password<input class="form-control" name="password" type="password" required minlength="12" autocomplete="new-password"></label>
+<button class="btn btn-primary">Activate account</button>
+</form>
+<details><summary>Reset my password</summary>
+<form method="post" asp-page-handler="Reset">
+<label>Email<input class="form-control" type="email" name="email" required></label>
+<label>Recovery code<input class="form-control" name="token" required autocomplete="off"></label>
+<label>New password<input class="form-control" type="password" name="password" minlength="12" required autocomplete="new-password"></label>
+<button class="btn btn-primary">Reset password</button>
+</form></details>
