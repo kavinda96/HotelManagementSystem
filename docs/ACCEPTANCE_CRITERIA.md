@@ -1,5 +1,9 @@
 # Acceptance criteria · V2
 
+## V2.1 pilot gate additions
+
+[Executable scenario specifications and cutover checklist](pilot/RELEASE.md) supplement existing gates. G10C requires C01–07. G10D requires D01–10 with accounting disabled as the minimum configuration. G08 journal checks remain required for the accounting-enabled path. G17C repeats the site acceptance after Blue Sky approval. No switching in the pilot.
+
 ## [07D delivery gates](PHASE_07D_IMPLEMENTATION_PLAN.md)
 
 G07D1 requires distinct private lines vs one buyout, no invented historical assignments, unchanged scope and financial controls, stable line identity on Move, duplicate guest-night and cross-property rejection, SQL restore and repeat application. G07D2–7 remain open.
@@ -23,7 +27,7 @@ For each increment demonstrate its [roadmap](ROADMAP.md) action against a synthe
 | G07 | Pass all 07A–H cases including mixed inventory races and preservation of sold terms. |
 | G08 | Replay close and refund after a crash with identical journals, zero unexplained variance and no duplicate invoice. |
 | G09 | Reconcile totals and permissions against Razor fixtures, pass keyboard and touch journeys and prove route rollback. Review Orchid user management journeys in both themes, including denied access. Run the corresponding [B13 cases](USER_ACCESS_MANAGEMENT.md). |
-| G10 | Onboard two properties without code, switch during a stale edit and reject it, replay import without duplicates. Verify staff invitations, role and exception limits, approval thresholds, session revocation and property isolation. Run the corresponding [B13 cases](USER_ACCESS_MANAGEMENT.md). |
+| G10 | Onboard two properties without code, use independent sessions and reject stale edits and multiple active memberships, replay import without duplicates. Verify staff invitations, role and exception limits, approval thresholds, session revocation and property isolation. Run the corresponding [B13 cases](USER_ACCESS_MANAGEMENT.md). |
 | G11 | Prove least-privilege SQL denies staff data, forged scope fails and retry confirms once. |
 | G12 | Two hostnames isolate branding and caches, stale quote prompts consent, unpublished content stays private. |
 | G13 | Replay signed sandbox events out of order, reject wrong merchant, balance settlement and quarantine late success. |
