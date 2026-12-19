@@ -27,7 +27,15 @@ The 20 phase numbers are stable. Letters are delivery increments inside a phase.
 | 17 | Azure deployment and Hotel Blue Sky pilot | P | 16 | A. Rehearse staging deployment, cutover and rollback. B. Train staff and supervise pilot close. |
 | 18 | Commercial SaaS administration and subscriptions | C | 17 | A. Provision plans, entitlements, trials and metering. B. Manage dunning, suspension, export and offboarding. Separate [platform administration and support access](USER_ACCESS_MANAGEMENT.md) from hotel staff permissions. |
 | 19 | Restaurant POS, kitchen displays, procurement, inventory and advanced operations | C | 08,09,10,18 | A. Route tickets, recipes, stock and room postings. B. Reconcile purchasing, waste, assets, housekeeping and maintenance. |
-| 20 | Revenue management, analytics, CRM, loyalty, AI, events and international expansion | F | 18 and relevant 19 data | A. Deliver governed BI, CRM, loyalty and event allocation. B. Evaluate forecasts, supervised AI and additional jurisdiction packs. |
+| 20 | Revenue management, analytics, CRM, loyalty, AI, events and international expansion | F | 18 and relevant 19 data | A. Deliver CRM, loyalty and event allocation. B. Evaluate forecasts, supervised AI and additional jurisdiction packs. C. Complete management reporting and governed BI after all other modules. |
+
+## Delivery order · reporting last
+
+Proceed with Phase 10A property setup, staff permissions and safe property switching, then 10B import preview and reconciliation. Follow the existing dependencies through Phase 20B, including Phase 19 POS. Preserve the current reports and defer additional management dashboards, comparisons, exports and scheduled delivery to 20C.
+
+Each module must retain the source data needed for later reporting, including property, event time, status history, currency and reversal references where applicable. Keep operational checks, accounting controls and existing automated tests in their owning phases.
+
+For 20C, verify that management reports work with accounting disabled. Keep accounting statements separate. Reconcile room transfers against POS tickets once per sale, separate currencies and test period boundaries, property isolation and both themes with synthetic data.
 
 ## Change control
 
