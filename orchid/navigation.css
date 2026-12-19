@@ -168,3 +168,18 @@
   .orchid-active a[aria-current] { text-decoration: underline; border-inline-start: 3px solid Highlight; }
   .orchid-active :focus-visible { outline: 2px solid Highlight !important; }
 }
+
+@media screen {
+  .orchid-active[data-orchid="dark"] :is(.orchid-drawer, #planner) { color-scheme: dark; }
+  .orchid-active .orchid-drawer input::placeholder { color: #655c78; opacity: 1; }
+  .orchid-active[data-orchid="dark"] .orchid-drawer input::placeholder { color: #c7bfdc; }
+  .orchid-active .orchid-heading button { font-size: 22px; line-height: 1; }
+  .orchid-active .orchid-heading button:hover { background: var(--selected); }
+  .orchid-active #mainnavbar .navbar-nav .nav-item { min-width: 0; }
+  .orchid-active #mainnavbar .navbar-nav button.nav-link { min-height: 44px; padding-inline: 8px; }
+}
+@media screen and (max-width: 767.98px) {
+  .orchid-active #mainnavbar .container-fluid { row-gap: 2px; }
+  .orchid-active #mainnavbar .navbar-brand { flex-basis: 100%; padding-block: 0; }
+  .orchid-active #mainnavbar .navbar-nav { gap: 0; }
+}

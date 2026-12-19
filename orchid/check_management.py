@@ -1,5 +1,17 @@
 """Synthetic pages for check_shell.py. All network calls are intercepted."""
+import os
+from pathlib import Path
 from playwright.sync_api import expect
+
+
+def capture(page, name, width, dark):
+    folder = os.getenv("ORCHID_FIXTURE_SHOTS")
+    if folder:
+        label = name.strip("/").replace("/", "-")
+        mode = "dark" if dark else "light"
+        page.screenshot(path=Path(folder) / str(width) / f"{label}-{mode}.png",
+                        full_page=True, animations="disabled")
+
 
 availability = """
 <section class="av" id="inventorySearch" data-today="2026-12-19" data-url="/results">
@@ -78,6 +90,7 @@ def check_management(page, html, assets, width):
             if toggle.get_attribute("aria-pressed") != str(dark).lower():
                 toggle.click()
             expect(surface).to_have_css("background-color", "rgb(36, 32, 54)" if dark else "rgb(255, 255, 255)")
+            capture(page, key, width, dark)
             if content == availability:
                 page.locator("#avTypes").select_option("linked")
                 expect(page.locator("article[data-room]")).to_be_hidden()
@@ -118,3 +131,4 @@ def check_management(page, html, assets, width):
             page.locator("[data-account-theme-toggle]").click()
             dark = page.locator("html").get_attribute("data-account-theme") == "dark"
             expect(page.locator("main")).to_have_css("background-color", "rgb(36, 32, 54)" if dark else "rgb(255, 255, 255)")
+            capture(page, account, width, dark)

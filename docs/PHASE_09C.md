@@ -30,3 +30,11 @@ The suite checks representative components and shell surfaces. Record pages shar
 1. Run the full SQL-backed test suite and authenticated scoped browser journey on disposable Windows LocalDB. The authenticated Orchid check exercises the skip link and both themes before checking menu permissions. Compare permitted actions, room counts, currency totals and cross-property exclusions against classic pages using the same seed and role.
 2. Inspect a cold refresh on a throttled connection, theme persistence, keyboard order, screen reader announcements, touch scrolling, 200% zoom, print invoices and the mobile Bootstrap drawer. Check real room cards, mixed booking, housekeeping and long translated labels. Capture only synthetic data.
 3. Exercise Use classic menu and set Orchid:Classic:/Reserve/Index to true in development to verify route rollback. Clear the override afterwards. For full rollback disable both Orchid:Shell and Orchid:CalendarNavigation, then restart. Retain all finance restrictions.
+
+## Visual review evidence
+
+Set ORCHID_FIXTURE_SHOTS to a temporary folder when running check_shell.py to save paired synthetic screenshots. The four widths produce 400 PNG files. The sample markup is deliberately abbreviated.
+
+On Windows, build Orchid and run the complete scoped journey with KEEPER_VISUAL_REVIEW=1, Orchid__Shell=true and Orchid__CalendarNavigation=true. The optional final check uses the signed-in synthetic manager on the disposable LocalDB server. It walks unique URLs from the granted property and booking menus, including filtered links. It checks document width at 1440, 820 and 390 pixels and saves full-page light and dark PNGs under tests/browser/test-results. Review these locally before the next Playwright run clears the folder. Do not commit screenshots.
+
+This checks menu destinations. Record-specific pages such as populated folios and edit dialogs, other roles, print, screen readers and physical touch still need individual review. The screenshot check does not approve the design or enable production accounting.

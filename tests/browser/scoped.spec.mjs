@@ -908,3 +908,39 @@ test('finance reconciles a drawer and rejects changed replay and property mismat
   await expect(page.locator('summary').filter({hasText:'· Expense ·'})).toHaveCount(1);
   await expect(page.locator('summary').filter({hasText:'· Count ·'})).toHaveCount(1);
 });
+
+// Only collect synthetic staff screens on the disposable scoped LocalDB host.
+if (process.env.KEEPER_VISUAL_REVIEW === '1') {
+  test('capture granted Orchid pages in both themes', async ({ page }, info) => {
+    test.setTimeout(15 * 60_000);
+    const origin = new URL(process.env.HOTEL_BROWSER_URL);
+    expect(origin.hostname).toBe('127.0.0.1');
+    expect(process.env.Orchid__Shell).toBe('true');
+    expect(process.env.ConnectionStrings__RazorPagesMovieContext?.includes('Database=HotelPhase05Tenancy_')).toBe(true);
+    await login(page);
+    const links = page.locator('body > nav.sidebar-left .keeper-menu a[href]');
+    const destinations = [...new Set(await links.evaluateAll(items => items.map(a => a.href)))];
+    expect(destinations.length).toBeGreaterThan(0);
+    for (const [index, href] of destinations.entries()) {
+      const url = new URL(href);
+      expect(url.origin).toBe(origin.origin);
+      await test.step(url.pathname + ' #' + index, async () => {
+        for (const width of [1440, 820, 390]) {
+          await page.setViewportSize({ width, height: 900 });
+          const response = await page.goto(href);
+          expect(response?.status()).toBe(200);
+          const theme = page.getByRole('button', { name: 'Dark navigation theme', exact: true });
+          await expect(theme).toBeVisible();
+          for (const mode of ['light', 'dark']) {
+            if (await theme.getAttribute('aria-pressed') !== String(mode === 'dark')) await theme.click();
+            await expect(page.locator('body')).toHaveAttribute('data-orchid', mode);
+            await page.evaluate(() => document.fonts.ready.then(() => window.scrollTo(0, 0)));
+            const name = index + '-' + url.pathname.replace(/[^a-z0-9]+/gi, '-') + '-' + width + '-' + mode;
+            await page.screenshot({ path: info.outputPath(name + '.png'), fullPage: true, animations: 'disabled' });
+            expect.soft(await page.evaluate(() => document.documentElement.scrollWidth), name).toBeLessThanOrEqual(width);
+          }
+        }
+      });
+    }
+  });
+}

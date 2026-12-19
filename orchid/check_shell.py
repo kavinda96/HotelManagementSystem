@@ -1,6 +1,6 @@
 """Run after npm run build with Python Playwright and Chromium."""
 import os
-from check_management import check_management
+from check_management import check_management, capture
 import html as markup_tools
 import json
 from pathlib import Path
@@ -153,6 +153,7 @@ with sync_playwright() as pw:
         find.click()
         search = page.get_by_role("searchbox")
         expect(search).to_be_focused()
+        assert search.evaluate("e => getComputedStyle(e, '::placeholder').color") == "rgb(199, 191, 220)"
         search.fill("arr")
         expect(page.locator("dialog a")).to_have_attribute("href", "https://example.test/Reserve?arrivals=true")
         search.fill("finance")
@@ -173,6 +174,9 @@ with sync_playwright() as pw:
             dark = toggle.get_attribute("aria-pressed") == "true"
             expect(page.locator("#planner")).to_have_css("background-color",
                 "rgb(36, 32, 54)" if dark else "rgb(255, 255, 255)")
+            capture(page, "Calendar", width, dark)
+            if dark:
+                expect(page.locator("#planner")).to_have_css("color-scheme", "dark")
             for color in page.locator(".stay").evaluate_all("els => els.map(e => getComputedStyle(e).backgroundColor)"):
                 assert color.startswith("rgb(") and (int(color[4:].split(",")[0]) < 128) == dark, color
             toggle.click()
@@ -183,6 +187,7 @@ with sync_playwright() as pw:
             for surface in ("#planner", ".op-card"):
                 expect(page.locator(surface).first).to_have_css("background-color",
                     "rgb(36, 32, 54)" if dark else "rgb(255, 255, 255)")
+            capture(page, "Dashboard", width, dark)
             expect(page.locator(".hotel-home")).to_be_hidden()
             toggle.click()
         expect(page.locator(".op-guest")).to_contain_text("Guest <example>")
@@ -207,6 +212,7 @@ with sync_playwright() as pw:
                 expect(page.locator("body")).to_have_css("background-color",
                     "rgb(23, 20, 36)" if dark else "rgb(246, 245, 250)")
                 assert page.evaluate("document.body.scrollWidth <= innerWidth"), (screen, width, dark)
+                capture(page, screen, width, dark)
                 toggle.click()
                 expect(toggle).to_have_attribute("aria-pressed", "false" if dark else "true")
         visit("Agreements")
@@ -313,6 +319,7 @@ with sync_playwright() as pw:
                 if case in ("Guests", "/Finance"):
                     page.locator(".stay-index button").last.click()
                     expect(page.locator("main h2").last).to_be_focused()
+                capture(page, case, width, dark)
                 assert page.evaluate("document.body.scrollWidth <= innerWidth"), (case, width, dark)
         def restricted_finance(route):
             markup = html.replace("/Calender/CalenderView", "/Finance", 1).replace(
