@@ -68,9 +68,9 @@ else
         {
             <p role="status" class="alert alert-info">@notice</p>
         }
-        @if (await new FinancialDesk(Db).CanTakePayments())
+        @if (Model.Payments is { } statement)
         {
-            <partial name="_Settlement" model="stay" />
+            <partial name="_Settlement" model="statement" />
         }
         <nav class="fo-nav" aria-label="Reservation sections">
             <a href="#overview">Overview</a><a href="#folio">Folio</a><a href="#guest">Guest details</a>
@@ -171,6 +171,7 @@ else
                             </table>
                         </div>
                     }
+                    @if(Model.Payments!=null){<partial name="_PaymentHistory" model="Model.Payments" />}
                 </section>
                 <section id="guest" data-panel>
                     <h2>Lead guest</h2>
@@ -221,9 +222,9 @@ else
             </div>
             <aside>
                 <h2>Financial summary</h2>
-                @if(Db.RequiresPropertyScope && Db.CanVisit("/Finance"))
+                @if(Model.Payments?.Desk.Standalone==false && Db.CanVisit("/Finance"))
                 {
-                    <a class="fo-link" asp-page="/Finance" asp-route-stay="@stay.Id">Optional accounting · payments and balances →</a>
+                    <a class="fo-link" asp-page="/Finance" asp-route-stay="@stay.Id">Accounting journal →</a>
                 }
                 <small>Invoice @invoice · @currency</small>
                 @if (Model.BookingValue.HasValue) {

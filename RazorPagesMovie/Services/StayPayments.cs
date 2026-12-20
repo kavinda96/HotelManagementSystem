@@ -1,0 +1,137 @@
+using Microsoft.EntityFrameworkCore;
+using RazorPagesMovie.Data;
+using RazorPagesMovie.Models;
+using static RazorPagesMovie.Services.JournalRules;
+
+namespace RazorPagesMovie.Services;
+
+public sealed class StayReceipt
+{
+    public long Id {get;set;}
+    public long? Original {get;set;}
+    public Guid RequestId {get;set;}
+    public string Fingerprint {get;set;}="";
+    public string Currency {get;set;}="";
+    public string Tender {get;set;}="";
+    public string Kind {get;set;}="";
+    public decimal Amount {get;set;}
+    public DateTime RecordedUtc {get;set;}
+    public string Memo {get;set;}="";
+    public string Actor {get;set;}="";
+    public string Label => Kind switch {
+        "Deposit"=>"Advance", "RefundDeposit" or "Refund"=>"Refund", "Reverse"=>"Reversal",
+        "ReceiveDeposit"=>"Advance transferred in", "MoveDeposit"=>"Advance transferred out",
+        "OpeningLine"=>"Opening credit", _=>"Payment"
+    };
+}
+
+public sealed partial class FinancialDesk
+{
+    public List<StayReceipt> Receipts {get;private set;}=[];
+    public bool Standalone => Base=="" || IsPaused;
+    public long PaymentVersion => Standalone ? ReceiptVersion(Receipts) : Version;
+    // Separate version namespaces so a stale form cannot cross an accounting mode change.
+    private static long ReceiptVersion(IEnumerable<StayReceipt> list) => -1-list.Select(x=>x.Id).DefaultIfEmpty().Max();
+
+    private async Task<List<StayReceipt>> LoadReceipts(int id, Guid token) =>
+        await db.Database.SqlQuery<StayReceipt>($"""
+            SELECT Id,Original,RequestId,Fingerprint,Currency,Tender,Kind,Amount,RecordedUtc,Memo,Actor
+            FROM dbo.StayReceipts WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId}
+              AND (StayId={id} OR RequestId={token}) ORDER BY Id
+            """).ToListAsync();
+
+    public static IEnumerable<StayReceipt> JournalReceipts(IEnumerable<JournalRow> rows)
+    {
+        foreach(var row in rows)
+        {
+            var lines=row.Read();
+            var tender=lines.FirstOrDefault(x=>x.Account is "Cash" or "Card" or "Bank");
+            var amount=tender?.Amount??0;
+            if(row.Kind is "MoveDeposit" or "ReceiveDeposit" or "OpeningLine")
+                amount=-Net([row],"Deposit");
+            if(amount==0) continue;
+            yield return new StayReceipt {Id=row.Id, Original=row.Original, RecordedUtc=row.RecordedUtc,
+                Kind=row.Kind, Tender=tender?.Account??"Credit", Currency=row.Currency,
+                Amount=amount, Actor=row.Actor, Memo=row.Memo};
+        }
+    }
+
+    public async Task LoadPayments(int id)
+    {
+        await Read(invoiceStay:id);
+        Receipts=await LoadReceipts(id,Guid.Empty);
+    }
+
+    private async Task<string?> OperationalPayment(MoneyRequest cmd,bool newBooking)
+    {
+        Require(cmd.StayId>0 && cmd.Currency is "USD" or "LKR","Verify reservation and currency.");
+        var list=await LoadReceipts(cmd.StayId!.Value,cmd.RequestId);
+        var prior=list.SingleOrDefault(x=>x.RequestId==cmd.RequestId);
+        if(prior!=null)
+        {
+            Require(prior.Fingerprint==cmd.Hash(db.Actor),"Request reused with different details.");
+            return $"Already recorded as R{prior.Id}.";
+        }
+        if(!Standalone) return null;
+        Require(newBooking || cmd.Version==ReceiptVersion(list),"Payments changed. Refresh and check the balance.");
+        var stay=await db.Reservations.SingleOrDefaultAsync(x=>x.Id==cmd.StayId);
+        if(stay==null || stay.SelectedCurrency!=cmd.Currency && cmd.Kind!="RefundDeposit")
+            throw new FinanceError("Verify reservation and currency.");
+        Require(cmd.Tender is "Cash" or "Card" or "Bank" && cmd.Memo?.Length<=200,"Check method and reference.");
+        Require(cmd.Amount>0 && cmd.Amount<=999999999 && Round(cmd.Amount)==cmd.Amount,"Enter a positive amount with up to two decimals.");
+        var refund=cmd.Kind is "Refund" or "RefundDeposit";
+        var same=list.Where(x=>x.Currency==cmd.Currency).ToList();
+        if(refund)
+        {
+            var source=same.SingleOrDefault(x=>x.Id==cmd.Original);
+            Require(source!=null && source.Kind==(cmd.Kind=="Refund"?"Pay":"Deposit")
+                && source.Tender==cmd.Tender && cmd.Amount<=source.Amount+same.Where(x=>x.Original==source.Id).Sum(x=>x.Amount),
+                "Check the original receipt, payment method and refundable amount.");
+            if(!await ApproveMoney(cmd)) return PendingPayment;
+        }
+        else
+        {
+            Require(stay.validity==1 && cmd.Original==null,"Use an active reservation.");
+            if(cmd.Kind=="Deposit") Require(stay.status<3,"Use a payment after finalization.");
+            else
+            {
+                Require(stay.status==ReservationLifecycle.Finalized,"Record an advance before finalization.");
+                var paid=same.Sum(x=>x.Amount)+JournalReceipts(Rows.Where(r=>r.StayId==stay.Id && r.Currency==cmd.Currency)).Sum(x=>x.Amount);
+                Require(cmd.Amount<=stay.TotalFinalAmount-paid,"Payment exceeds the remaining balance.");
+            }
+        }
+        var signed=refund?-cmd.Amount:cmd.Amount;
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT dbo.StayReceipts(TenantId,HotelId,StayId,RequestId,Fingerprint,BusinessDate,Actor,Kind,Original,Currency,Tender,Amount,Memo)
+            VALUES({db.ActiveTenantId},{db.ActiveHotelId},{stay.Id},{cmd.RequestId},{cmd.Hash(db.Actor)},
+              {ReservationBookingGuard.HotelToday(db)},{db.Actor},{cmd.Kind},{cmd.Original},{cmd.Currency},{cmd.Tender},{signed},{cmd.Memo})
+            """);
+        return refund?"Refund recorded.":cmd.Kind=="Deposit"?"Advance recorded.":"Payment recorded.";
+    }
+
+    private const string PendingPayment="Pending independent approval. Repeat the same details after approval within 30 minutes.";
+    private async Task<bool> ApproveMoney(MoneyRequest cmd)
+    {
+        if(db.Staff is not { } staff) return true;
+        var action=cmd.Kind=="Expense"?"expense":"refund";
+        var summary=$"{cmd.Kind} {cmd.Currency} {cmd.Amount} · stay {cmd.StayId} · source {cmd.Original} · {cmd.Tender}";
+        var retry=System.Text.Json.JsonSerializer.SerializeToNode(cmd)!.AsObject();
+        retry.Remove(nameof(cmd.RequestId));
+        return await staff.Permit(action,cmd.Amount,cmd.Currency,summary,retry);
+    }
+}
+
+public sealed record PaymentStatement(FinancialDesk Desk, Reservations Stay, decimal Charges)
+{
+    public List<JournalRow> History => Desk.Rows.Where(r=>r.StayId==Stay.Id && r.Currency==Stay.SelectedCurrency).ToList();
+    public bool Final => Stay.status==ReservationLifecycle.Finalized;
+    public IEnumerable<(string Number,StayReceipt Row)> Lines =>
+        Desk.Receipts.Select(r=>($"R{r.Id}",r))
+        .Concat(FinancialDesk.JournalReceipts(Desk.Rows.Where(r=>r.StayId==Stay.Id)).Select(r=>($"J{r.Id}",r)))
+        .OrderBy(x=>x.r.RecordedUtc);
+    public decimal Received => Lines.Where(x=>x.Row.Currency==Stay.SelectedCurrency).Sum(x=>x.Row.Amount);
+    public decimal Due => !Desk.Standalone && Final && History.Any(r=>r.Kind is "Invoice" or "OpeningLine")
+        ? Net(History,"Room")+Net(History,"Guest")+Net(History,"Company")-Math.Max(0,-Net(History,"Deposit"))
+        : Charges-Received;
+    public string Status => !Final ? "Draft" : Due<0 ? "Credit" : Due==0 ? "Paid" : Received>0 ? "Partly paid" : "Unpaid";
+}

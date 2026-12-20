@@ -240,6 +240,14 @@
                 if (column.index > 0) cell.styles.halign='right';
             }
         });
+        const payments = root.querySelector('#invoice [data-payment-lines]');
+        if (payments) doc.autoTable({
+            html:payments, margin, startY:doc.lastAutoTable.finalY+5,
+            showFoot:'lastPage', rowPageBreak:'avoid', theme:'striped',
+            styles:{fontSize:9,cellPadding:3,textColor:navy},
+            headStyles:{fillColor:teal},footStyles:{fillColor:navy},
+            columnStyles:{3:{halign:'right'}}
+        });
         const terms = [...root.querySelector('[data-invoice-terms]').children].map(el => [el.textContent.trim()]);
         doc.autoTable({body:terms,theme:'plain',margin,pageBreak:'avoid',
             startY:doc.lastAutoTable.finalY+7,styles:{fontSize:8,textColor:navy,cellPadding:1},

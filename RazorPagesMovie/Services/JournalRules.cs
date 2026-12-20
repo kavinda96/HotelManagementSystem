@@ -241,6 +241,23 @@ public static class JournalRules
         Require(amount>0 && amount<=999999999m && amount==Round(amount),"Enter a positive amount with at most two decimals.");
         Require(request.Tender is "Cash" or "Card" or "Bank","Choose a tender.");
         string[] windows=["Guest","Room","Company"];
+        if(request.Window=="Auto" && request.Kind is "Pay" or "Refund")
+        {
+            var refund=request.Kind=="Refund";
+            var pool=rows;
+            if(refund)
+            {
+                Require(rows.Any(x=>x.Kind=="Pay" && x.Id==request.Original) &&
+                    !rows.Any(x=>x.Kind=="Reverse" && x.Original==request.Original),"Choose a valid receipt.");
+                pool=rows.Where(x=>x.Id==request.Original || x.Original==request.Original).ToList();
+                Require(Net(pool,request.Tender)>=amount,"Check original payment method and remaining balance.");
+            }
+            var sign=refund?-1:1;
+            var room=Math.Min(amount,Math.Max(0,sign*Net(pool,"Room")));
+            var guest=amount-room;
+            Require(guest<=Math.Max(0,sign*Net(pool,"Guest")),"Amount exceeds remaining balance.");
+            return Balance(rate,(request.Tender,sign*amount),("Room",-sign*room),("Guest",-sign*guest));
+        }
         Require(windows.Contains(request.Window) && windows.Contains(request.Destination),"Unknown folio.");
         string window=request.Window;
         var balance=Net(rows,window);
@@ -302,7 +319,7 @@ public static class JournalRules
                 Require(payment!=null && !rows.Any(x=>x.Original==payment.Id && x.Kind=="Reverse"),
                     "Select an unreversed payment.");
                 var remaining=Net(rows.Where(x=>x.Id==payment!.Id || x.Original==payment.Id),request.Tender);
-                Require(amount<=remaining && Net([payment!],window)<0,"Match the original tender and folio. Check refundable balance.");
+                Require(amount<=remaining && amount<=-Net(rows.Where(x=>x.Id==payment!.Id || x.Original==payment.Id),window),"Match the original tender and folio. Check refundable balance.");
                 return Balance(rate,(window,amount),(request.Tender,-amount));
             default: throw new FinanceError("Unknown settlement action.");
         }

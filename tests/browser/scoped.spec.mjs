@@ -175,6 +175,22 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await sections.getByText('History', { exact: true }).click();
   await expect(page.locator('#history')).toBeVisible();
   await sections.getByText('Overview', { exact: true }).click();
+  async function takeMoney(label,amount,reason) {
+    const box=page.locator('section[aria-label="Payments"] details').filter({hasText:label}).first();
+    await box.locator('summary').click();
+    await box.locator('[name="Entry.Amount"]').fill(amount);
+    await box.locator('[name="Entry.Memo"]').fill(reason);
+    const payload=await box.locator('form').evaluate(el=>[el.action,Object.fromEntries(new FormData(el))]);
+    await box.getByRole('button').click();
+    await page.getByRole('button',{name:'Yes, proceed!',exact:true}).click();
+    await expect(page.locator('[data-folio] [role=status]').filter({hasText:'recorded'})).toBeVisible();
+    return payload;
+  }
+  const [receiptUrl,receipt]=await takeMoney('Record advance','4.50','Private receipt note');
+  await page.request.post(receiptUrl,{form:receipt});
+  await page.reload();
+  await expect(page.locator('#folio [data-payment-lines] tbody tr')).toHaveCount(1);
+  await expect(page.locator('#folio [data-payment-lines]')).toContainText('USD 4.50');
   await page.locator('#checkinBtn').click();
   await page.getByRole('button', { name: 'Yes, proceed!', exact: true }).click();
   await expect(page.locator('main')).toContainText('Arrival is booked for');
@@ -224,6 +240,17 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await expect(page.locator('[data-invoice-lines] tfoot')).toContainText('14.00');
   await expect(page.locator('#invoice')).not.toContainText('Manager early arrival');
   await expect(page.locator('#invoice form, #sendBillButton, #foodDrawer')).toHaveCount(0);
+  await expect(page.locator('#invoice [data-payment-lines]')).toContainText('USD 9.50');
+  await takeMoney('Receive payment','9.50','Private receipt note');
+  await expect(page.locator('#folio [data-payment-lines] tfoot')).toContainText('Paid');
+  await takeMoney('Refund R','1.00','Private refund note');
+  for(const view of ['#folio','#invoice']) {
+    const table=page.locator(view+' [data-payment-lines]');
+    await expect(table.locator('tbody tr')).toHaveCount(3);
+    await expect(table.locator('tfoot')).toContainText('USD 1.00');
+    await expect(table.locator('tbody')).toContainText('Refund');
+  }
+  await expect(page.locator('#invoice')).not.toContainText('Private');
   expect(attempts).toBe(1);
 });
 

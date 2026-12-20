@@ -140,11 +140,11 @@
     </section>
     <div class="op-buttons">
         <a asp-page="Index">Back to List</a>
-        @if (DeskDb.Rights?.Money("Deposit")!=false && await new RazorPagesMovie.Services.FinancialDesk(DeskDb).CanTakePayments())
+        @if (DeskDb.Rights?.Money("Deposit")!=false && new RazorPagesMovie.Services.FinancialDesk(DeskDb).CanTakePayments())
         {
             <fieldset class="op-panel">
                 <legend>Advance received · optional</legend>
-                <p>Leave blank for an unpaid booking. Use the selected booking currency and an open cashier shift.</p>
+                <p>Leave blank for an unpaid booking. Use the booking currency. Only record money already received.</p>
                 <input type="hidden" name="ReceiptId" value="@Guid.NewGuid()" />
                 <input type="hidden" name="ReceiptHotel" value="@DeskDb.ActiveHotelId" />
                 <input type="hidden" name="ReceiptTenant" value="@DeskDb.ActiveTenantId" />

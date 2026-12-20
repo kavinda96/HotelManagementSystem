@@ -1,3 +1,4 @@
+using RazorPagesMovie.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -69,6 +70,7 @@ namespace RazorPagesMovie.Pages.Billing
         public decimal ExtraRoomCharge { get; private set; }
         public bool CanViewGuestProfiles { get; private set; }
         public List<GuestDirectory.RegisteredGuest> RegisteredGuests { get; private set; } = [];
+        public PaymentStatement? Payments {get;private set;}
         public decimal? BookingValue { get; private set; }
         public List<Bill> PostedLines { get; private set; } = [];
         public decimal PostedTotal => PostedLines.Sum(t => t.ItemPrice * t.ItemQty) ?? 0m;
@@ -148,6 +150,12 @@ namespace RazorPagesMovie.Pages.Billing
                 BillingTransactions = _billingTransactionService.GetBillingTransactionsByReservationId(invoice_no);
                 PostedLines = BillingTransactions.Where(t => t.tranStatus == 1)
                     .OrderBy(t => t.createdDate).ThenBy(t => t.Id).ToList();
+                if (_context.RequiresPropertyScope && StaffPolicy.Billing(_context.Access,"OnGetAsync"))
+                {
+                    var desk=new FinancialDesk(_context);
+                    await desk.LoadPayments(Reservation.Id);
+                    Payments=new PaymentStatement(desk, Reservation, FolioTotal);
+                }
                 NewTransaction = new Bill { Id = id.Value };
 
                 // Retrieve the ThirdPartyHandler name using the ThirdPartyHandlerId from the reservation

@@ -56,6 +56,7 @@
             <tfoot><tr><th scope="row" colspan="3">Total · @stay.SelectedCurrency</th><td>@Model.FolioTotal.ToString("N2")</td></tr></tfoot>
         </table>
     </div>
+    @if(Model.Payments!=null){<partial name="_PaymentHistory" model="Model.Payments" />}
     <div data-invoice-terms>
         <h3>Terms and conditions</h3>
         <p>All payments are non-refundable.</p>

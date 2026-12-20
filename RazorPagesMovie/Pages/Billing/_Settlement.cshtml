@@ -1,30 +1,35 @@
-@model RazorPagesMovie.Models.Reservations
+@model RazorPagesMovie.Services.PaymentStatement
 @using RazorPagesMovie.Services
 @using static RazorPagesMovie.Services.JournalRules
 @inject RazorPagesMovie.Data.RazorPagesMovieContext Db
 @{
-    var desk=new FinancialDesk(Db);
-    await desk.Read(invoiceStay:Model.Id);
-    if(desk.Base=="" || desk.IsPaused) return;
-    var currency=Model.SelectedCurrency;
-    var rows=desk.Rows.Where(x=>x.StayId==Model.Id && x.Currency==currency).ToList();
+    var desk=Model.Desk;
+    var stay=Model.Stay;
+    var currency=stay.SelectedCurrency;
+    var rows=Model.History;
     var credit=-Net(rows,"Deposit");
-    var final=Model.status==ReservationLifecycle.Finalized;
-    var windows=new[]{"Room","Guest","Company"};
-    var debt=windows.Sum(w=>Net(rows,w));
-    var receivable=rows.SelectMany(r=>r.Read()).Where(l=>l.Account.StartsWith("AR|")).Sum(l=>l.Amount);
-    var tracked=rows.Any(x=>x.Kind is "Invoice" or "OpeningLine");
-    var shift=currency!=null && desk.ShiftOpen(currency);
-    var amounts=rows.SelectMany(x=>x.Read()).Where(x=>x.Account is "Cash" or "Card" or "Bank");
-    var received=amounts.Sum(x=>x.Amount);
+    var final=Model.Final;
+    var shift=desk.Standalone || currency!=null && desk.ShiftOpen(currency);
     var options=new List<(string Kind,string Label,string Window,long? Source,string? Tender,decimal Limit)>();
-    if(Model.validity==1 && !final)
+    if(stay.validity==1 && !final)
         options.Add(("Deposit","Record advance","Guest",null,null,999999999m));
-    if(Model.validity==1 && final)
+    if(stay.validity==1 && final)
     {
-        foreach(var w in windows.Where(w=>Net(rows,w)>0))
-            options.Add(("Pay",$"Receive · {w}",w,null,null,Net(rows,w)));
+        var due=desk.Standalone?Model.Due:Net(rows,"Room")+Net(rows,"Guest");
+        if(due>0) options.Add(("Pay","Receive payment","Auto",null,null,due));
+        if(!desk.Standalone && Net(rows,"Company")>0)
+            options.Add(("Pay","Receive company payment","Company",null,null,Net(rows,"Company")));
     }
+    if(desk.Standalone && (Db.Rights?.Has("refund")??Db.CanManageProperty))
+    {
+        foreach(var receipt in desk.Receipts.Where(x=>x.Currency==currency && x.Amount>0))
+        {
+            var limit=receipt.Amount+desk.Receipts.Where(x=>x.Original==receipt.Id).Sum(x=>x.Amount);
+            if(limit>0) options.Add((receipt.Kind=="Deposit"?"RefundDeposit":"Refund",
+                $"Refund R{receipt.Id} · {receipt.Tender}","Guest",receipt.Id,receipt.Tender,limit));
+        }
+    }
+    if(!desk.Standalone)
     foreach(var row in rows.Where(r=>r.Kind is "Pay" or "Deposit" or "InvoiceAR"))
     {
         var related=rows.Where(r=>r.Id==row.Id || r.Original==row.Id).ToList();
@@ -33,7 +38,7 @@
         {
             var account=row.Read().Single(x=>x.Account.StartsWith("AR|")).Account;
             var due=Net(related.Where(r=>!rows.Any(z=>z.Kind=="Reverse" && z.Original==r.Id)),account);
-            if(due>0 && Model.validity==1)
+            if(due>0 && stay.validity==1)
                 options.Add(("Collect",$"Collect #{row.Id} · {account.Split('|').Last()}","Company",row.Id,null,due));
             continue;
         }
@@ -43,7 +48,7 @@
         var advance=row.Kind=="Deposit";
         if(advance) limit=Math.Min(limit,credit);
         if(limit<=0) continue;
-        var window=advance?"Guest":windows.Single(w=>Net(new[]{row},w)<0);
+        var window=advance?"Guest":Net([row],"Company")<0?"Company":"Auto";
         options.Add((advance?"RefundDeposit":"Refund",$"Refund #{row.Id} · {tender}",window,row.Id,tender,limit));
     }
     options.RemoveAll(x=>Db.Rights?.Money(x.Kind)==false);
@@ -55,37 +60,29 @@
 }
 <section class="my-3 border rounded p-3" aria-label="Payments">
     <div class="d-flex flex-wrap gap-3 align-items-center">
-        <strong>Payments · @currency</strong>
-        <span>Net received @received.ToString("N2")</span>
-        <span>Unused advance @credit.ToString("N2")</span>
-        @if(final && tracked){
-            <strong>Folio due @debt.ToString("N2")</strong>
-            @if(receivable>0){<span>On account @receivable.ToString("N2")</span>}
-        }else if(final){
-            <span>Invoice outside journal</span>
-        }else{
-            <span>Advances apply at finalization</span>
-        }
-        <a asp-page="/Finance" asp-route-stay="@Model.Id">Journal &amp; shifts</a>
+        <strong>@Model.Status · @currency</strong>
+        <span>@(final?"Total charges":"Posted so far") @Model.Charges.ToString("N2")</span>
+        <span>Net paid @Model.Received.ToString("N2")</span>
+        @if(final){<strong>@(Model.Due<0?"Credit":"Balance due") @Math.Abs(Model.Due).ToString("N2")</strong>}
+        <a href="#folio">Payment history</a>
     </div>
-    @if(options.Count>0){
-        <small>Business date @desk.Day.ToString("dd MMM yyyy") · Record money already exchanged, once per method. No bank transfer or card processing.</small>
-    }
     @foreach(var option in options)
     {
         var opening=option.Kind=="Float";
         var refund=option.Kind.StartsWith("Refund");
-        <form method="post" asp-page="/Finance" asp-route-billingStay="@Model.Id"
+        <details class="mt-2">
+        <summary>@option.Label</summary>
+        <form method="post" asp-page="/Finance" asp-route-billingStay="@stay.Id"
               class="d-flex flex-wrap gap-2 align-items-end mt-2" data-confirm="Confirm @option.Label in @currency?">
             <input type="hidden" name="Entry.Kind" value="@option.Kind"/>
             <input type="hidden" name="Entry.HotelId" value="@Db.ActiveHotelId"/>
             <input type="hidden" name="Entry.TenantId" value="@Db.ActiveTenantId"/>
             <input type="hidden" name="Entry.RequestId" value="@Guid.NewGuid()"/>
-            <input type="hidden" name="Entry.Version" value="@desk.Version"/>
+            <input type="hidden" name="Entry.Version" value="@desk.PaymentVersion"/>
             <input type="hidden" name="Entry.Currency" value="@currency"/>
             <input type="hidden" name="Entry.Window" value="@option.Window"/>
             @if(!opening){
-                <input type="hidden" name="Entry.StayId" value="@Model.Id"/>
+                <input type="hidden" name="Entry.StayId" value="@stay.Id"/>
                 <label>@option.Label @(option.Kind=="Deposit"?"":$"· up to {option.Limit:N2}")
                     <input type="number" name="Entry.Amount" min="0.01" step="0.01" required
                            max="@option.Limit.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control"/>
@@ -104,9 +101,10 @@
             }else if(!opening){
                 <label>Reference (optional)<input name="Entry.Memo" maxlength="150" placeholder="No card details" class="form-control"/></label>
             }else{
-                <input type="hidden" name="Entry.Memo" value="Billing · @option.Label · #@Model.Id"/>
+                <input type="hidden" name="Entry.Memo" value="Billing · @option.Label · #@stay.Id"/>
             }
             <button class="btn btn-outline-primary" disabled data-await-confirm>@option.Label</button>
         </form>
+        </details>
     }
 </section>

@@ -30,8 +30,8 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
             """);
     }
 
-    internal async Task<bool> CanTakePayments() =>
-        (db.Rights==null ? StaffPolicy.Billing(db.Access,"OnGetAsync") : db.Rights.Has("receipts") || db.Rights.Has("refund")) && await IsEnabledAsync();
+    internal bool CanTakePayments() => db.RequiresPropertyScope &&
+        (db.Rights==null ? StaffPolicy.Billing(db.Access,"OnGetAsync") : db.Rights.Has("receipts") || db.Rights.Has("refund"));
 
     internal bool ShiftOpen(string currency) =>
         Rows.LastOrDefault(x=>x.Actor==db.Actor && x.Currency==currency && x.Kind is "Float" or "Count")?.Kind=="Float";
@@ -149,6 +149,23 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
         {
             Require(prior.Fingerprint==cmd.Hash(db.Actor),"Request reused with different details.");
             return $"Already recorded as #{prior.Id}.";
+        }
+        if(cmd.Kind is "Deposit" or "Pay" or "Refund" or "RefundDeposit" && cmd.StayId.HasValue)
+        {
+            var result=await OperationalPayment(cmd,newBooking);
+            if(result!=null) return result;
+        }
+        if(cmd.Kind is "Open" or "Resume")
+        {
+            var outstanding=await db.Database.SqlQuery<int>($"""
+                SELECT COUNT(*) AS [Value] FROM (
+                  SELECT p.StayId,p.Currency FROM dbo.StayReceipts p
+                  JOIN dbo.Reservations r ON r.TenantId=p.TenantId AND r.HotelId=p.HotelId AND r.Id=p.StayId
+                  WHERE p.TenantId={db.ActiveTenantId} AND p.HotelId={db.ActiveHotelId} AND r.status<>3
+                  GROUP BY p.StayId,p.Currency HAVING SUM(p.Amount)<>0
+                ) pending
+                """).SingleAsync();
+            Require(outstanding==0,"Settle outstanding booking advances before starting accounting.");
         }
         if(newBooking) cmd.Version=Version;
         Require(cmd.Version==Version,"Another posting arrived. Refresh and review balances.");
@@ -313,15 +330,8 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
                 entries.Sum(x=>x.Account=="Cash"?x.Amount:0)>=0,"Insufficient drawer cash.");
         if(cmd.StayId.HasValue && cmd.Kind!="Reverse" && rate>0)
             entries=JournalRules.ClearFx(entries,currencyRows.Where(x=>x.StayId==cmd.StayId));
-        if(db.Staff is { } staff && cmd.Kind is "Refund" or "RefundDeposit" or "Expense")
-        {
-            var action=cmd.Kind=="Expense"?"expense":"refund";
-            var summary=$"{cmd.Kind} {cmd.Currency} {amount} · stay {cmd.StayId} · source {cmd.Original} · {cmd.Tender}";
-            var retry=System.Text.Json.JsonSerializer.SerializeToNode(cmd)!.AsObject();
-            retry.Remove(nameof(cmd.RequestId));
-            if(!await staff.Permit(action,amount,cmd.Currency,summary,retry))
-                return "Pending independent approval. Repeat the same details after approval within 30 minutes.";
-        }
+        if(cmd.Kind is "Refund" or "RefundDeposit" or "Expense" && !await ApproveMoney(cmd))
+            return PendingPayment;
         await Write(cmd,rate,entries,stats);
         if(incoming!=null)
         {
