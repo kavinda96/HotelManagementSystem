@@ -133,13 +133,20 @@
 .pay-state.due,.pay-warning {background:#ffe7d5;color:#8b310a}
 .pay-tools .pay-more {font-size:1.25rem;line-height:1.25}
 .pay-strip .pay-action {margin:0;padding:0;border:0;max-width:100%}
-.pay-strip .pay-action>summary {background:#6635ad;color:white;min-height:2.5rem;list-style:none;display:flex;align-items:center;flex-wrap:wrap}
+/* Keep generic Orchid disclosure colours off filled payment actions. */
+body .folio .pay-strip .pay-action > summary,
+body .folio .pay-strip .pay-popup button {
+    color:#fff !important;
+    background:#6635ad !important;
+}
+body .folio .pay-strip .pay-action > summary strong { color:inherit !important; }
+body .folio .pay-strip .pay-action > summary:is(:hover,:focus-visible) { background:#502589 !important; }
+.pay-strip .pay-action>summary {min-height:2.5rem;list-style:none;display:flex;align-items:center;flex-wrap:wrap}
 .pay-strip:has(.pay-tools > details[open]) .pay-tools {width:100%;align-items:start}
 .pay-tools > details[open] {flex:1 1 22rem}
 .pay-popup[popover] {background:Canvas;color:CanvasText;border:1px solid var(--edge);padding:1.25rem;max-width:100vw;width:25rem;box-sizing:border-box;inset:0 0 0 auto;height:100dvh;max-height:100dvh;margin:0;overflow:auto}
 .pay-popup::backdrop {background:#21143e55}
 .pay-popup a,.pay-popup button {display:block;padding:.75rem;margin-bottom:.5rem;font-weight:600}
-.pay-popup button {background:#6635ad;color:white}
 .pay-popup .pay-action {margin-bottom:.7rem}
 .pay-strip form label,.pay-strip form input,.item-payment select {max-width:100%;min-width:0}
 .item-payment fieldset:not([hidden]) {display:grid;gap:.5rem;padding:.6rem 0}

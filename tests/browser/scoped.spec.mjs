@@ -165,6 +165,21 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   const payments=page.getByRole('region',{name:'Payments',exact:true});
   await expect(payments).toBeVisible();
   await expect(payments.locator('summary').first()).toHaveText('Record advance');
+  const advanceAction=payments.locator('.pay-tools > details > summary').first();
+  if(await page.locator('body[data-orchid]').count()){
+    const switchTheme=page.getByRole('button',{name:'Dark navigation theme',exact:true});
+    const originalTheme=await page.locator('body').getAttribute('data-orchid');
+    for(const mode of ['light','dark',originalTheme]){
+      if(await switchTheme.getAttribute('aria-pressed')!==String(mode==='dark')) await switchTheme.click();
+      await expect(page.locator('body')).toHaveAttribute('data-orchid',mode);
+      await page.mouse.move(0,0);
+      await expect(advanceAction).toHaveCSS('color','rgb(255, 255, 255)');
+      await expect(advanceAction).toHaveCSS('background-color','rgb(102, 53, 173)');
+      await advanceAction.hover();
+      await expect(advanceAction).toHaveCSS('color','rgb(255, 255, 255)');
+      await expect(advanceAction).toHaveCSS('background-color','rgb(80, 37, 137)');
+    }
+  }
   await expect(page.locator('#folio [data-payment-lines] tbody')).toContainText('USD 1.00');
   await expect(page.locator('#invoice [data-payment-lines] tbody')).toContainText('Bank');
   await expect(payments.locator('[name="Entry.Kind"][value="Float"]')).toHaveCount(0);
@@ -306,6 +321,7 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   });
   expect(await blockedClose.json()).toMatchObject({success:false,message:expect.stringContaining('9.50')});
   const settlement=payments.locator('details').filter({hasText:'Receive payment'}).first();
+  await expect(settlement.locator('summary')).toHaveCSS('color','rgb(255, 255, 255)');
   await expect(settlement.locator('[name="Entry.Amount"]')).toHaveValue('9.50');
   const [payUrl,payForm]=await takeMoney('Receive payment','9.50','Private receipt note');
   await page.request.post(payUrl,{form:payForm});
