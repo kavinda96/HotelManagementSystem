@@ -73,6 +73,7 @@ public sealed partial class FinancialDesk
             return $"Already recorded as R{prior.Id}.";
         }
         if(!Standalone) return null;
+        Require(!cmd.ExpectedDay.HasValue && !cmd.StartShift && cmd.Rate==0,"Accounting mode changed. Refresh before recording money.");
         Require(newBooking || cmd.Version==ReceiptVersion(list),"Payments changed. Refresh and check the balance.");
         var stay=await db.Reservations.SingleOrDefaultAsync(x=>x.Id==cmd.StayId);
         if(stay==null || stay.SelectedCurrency!=cmd.Currency && cmd.Kind!="RefundDeposit")

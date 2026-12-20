@@ -96,6 +96,7 @@ public sealed class HotelRights
             "/Reserve/Holds" or "/Reserve/Tentative" when Has("settings")=>StaffAccess.Manager,
             "/Reserve/Care" when Has("inspect")=>StaffAccess.Manager,
             "/Reserve/Builder" when Has("occupancy")=>StaffAccess.Manager,
+            "/Reserve/Builder" when Money("Deposit")=>StaffAccess.Desk|StaffAccess.Cashier,
             "/Reserve/Blocks" or "/Reserve/Agreements" or "/Reserve/Day" or "/Reserve/Amend"=>StaffAccess.Manager,
             _ when StaffPolicy.Allows(StaffAccess.Desk,path)=>StaffAccess.Desk,
             _=>StaffAccess.Manager

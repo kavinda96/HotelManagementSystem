@@ -16,6 +16,7 @@ public record Decision(Guid QuoteId,Guid LineId,string RuleCode,string OriginalR
     string DecisionName,string Actor,string Reason,DateTime RecordedUtc,DateTime BusinessDate,
     int PolicyVersion,DateTime ExpiresUtc,string Stage,string TypeName,string LineTotal,string Currency,
     string Arrival,string Departure,int Beds,int Cots,int Ceiling,bool SeparateApprover);
+public record BookingPayment(decimal Amount,string Method,string? Reference,DateTime? Day,bool StartShift=false,decimal Rate=0);
 public record Receipt(string State,DateTime ExpiresUtc,int? ReservationId=null);
 
 public sealed class DeskBooking(RazorPagesMovieContext db)
@@ -184,7 +185,7 @@ public sealed class DeskBooking(RazorPagesMovieContext db)
         return block;
     }
 
-    public async Task<Receipt> Execute(Guid id,string action,Contact? contact=null,TentativeInput? tentative=null,DateTime? extendTo=null)
+    public async Task<Receipt> Execute(Guid id,string action,Contact? contact=null,TentativeInput? tentative=null,DateTime? extendTo=null,BookingPayment? advance=null)
     {
         var (t,h)=DeskPolicy.Scope(db);
         if (action is not ("hold" or "release" or "confirm" or "tentative" or "extend")) throw Changed();
@@ -194,7 +195,17 @@ public sealed class DeskBooking(RazorPagesMovieContext db)
             throw new PricingUnavailable("Enter guest name, phone or email and a reason for the tentative booking.");
         if (action=="confirm" && (contact==null || !Validator.TryValidateObject(contact,new ValidationContext(contact),null,true)))
             throw new PricingUnavailable("Review the contact name, identity document, address, country, phone and email.");
-        var hash=Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new {id,contact})));
+        if(advance!=null)
+        {
+            if(action!="confirm" || !(db.Rights?.Money("Deposit")??StaffPolicy.Billing(db.Access,"OnGetAsync")))
+                throw new UnauthorizedAccessException();
+            if(advance.Amount<=0 || advance.Amount!=decimal.Round(advance.Amount,2) ||
+               advance.Method is not ("Cash" or "Card" or "Bank") || advance.Reference?.Length>120)
+                throw new FinanceError("Check the advance amount, payment method and reference.");
+        }
+        var payload=advance==null?JsonSerializer.SerializeToUtf8Bytes(new {id,contact})
+            :JsonSerializer.SerializeToUtf8Bytes(new {id,contact,advance,db.Actor});
+        var hash=Convert.ToHexString(SHA256.HashData(payload));
         await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         var resource="desk-"+t+"-"+h;
         await db.Database.ExecuteSqlInterpolatedAsync($"""
@@ -255,6 +266,16 @@ public sealed class DeskBooking(RazorPagesMovieContext db)
                 var nights=q.Lines.SelectMany(l=>l.Nights.Select(n=>n with {Allocation=new(id,l.LineId,l.Party,l.Version,
                     l.Input.Room.HasValue,l.Input.Beds,l.Input.Cots,r.Access)})).ToList();
                 await SaleWriter.Save(db,stay,rooms,holds,null,nights);
+                if(advance!=null)
+                {
+                    if(advance.Amount>q.Total) throw new FinanceError("Advance exceeds the confirmed quote.");
+                    await new FinancialDesk(db).BookingAdvance(stay,new MoneyRequest {
+                        RequestId=id,HotelId=h,TenantId=t,Kind="Deposit",Tender=advance.Method,
+                        Currency=r.Currency,Amount=advance.Amount,ExpectedDay=advance.Day,
+                        StartShift=advance.StartShift,Rate=advance.Rate,
+                        Memo=$"Booking #{stay.Id} · {advance.Reference?.Trim()}".TrimEnd(' ','·')
+                    });
+                }
                 booking=stay.Id;
             }
         }

@@ -24,7 +24,44 @@ function visit(id){
  target.scrollIntoView({block:'start'});
 }
 let holdClock;
-function showHold(expires){
+function prepareAdvance(q){
+ const box=$('advanceBox');
+ if(!box)return;
+ const toggle=$('takeAdvance'), fields=$('advanceFields'), amount=$('advanceAmount');
+ const currency=q.request.currency, cents=Math.round(q.total*100);
+ const money=n=>currency+' '+(n/100).toFixed(2);
+ $('advanceTotal').textContent='Booking total · '+money(cents);
+ toggle.checked=false; amount.value=''; amount.max=(cents/100).toFixed(2);
+ $('advanceMethod').value='Cash'; $('advanceReference').value='';
+ if($('startShift'))$('startShift').checked=false;
+ if($('advanceRate'))$('advanceRate').value='';
+ const fx=currency===box.dataset.fx, shift=box.dataset[currency.toLowerCase()]==='closed';
+ if($('advanceFx'))$('advanceFx').hidden=!fx;
+ if($('advanceShift'))$('advanceShift').hidden=!shift;
+ if($('advanceRate'))$('advanceRate').disabled=!fx;
+ if($('startShift'))$('startShift').disabled=!shift;
+ const update=()=>{
+  fields.hidden=fields.disabled=!toggle.checked;
+  const left=cents-Math.round(Number(amount.value)*100);
+  $('advanceBalance').textContent=q.request.source
+   ? 'Guest credit for extras only. Room charges stay with the partner.'
+   : left<0?'Advance exceeds the booking total.':'Remaining balance · '+money(left);
+ };
+ toggle.onchange=amount.oninput=update; update();
+}
+function readAdvance(){
+ if(!$('takeAdvance')?.checked)return null;
+ for(const el of $('advanceFields').querySelectorAll('input'))if(!el.reportValidity())return false;
+ if(( $('advanceFx') && !$('advanceFx').hidden && !$('advanceRate')) ||
+    ( $('advanceShift') && !$('advanceShift').hidden && !$('startShift'))){
+  msg('Complete the payment setup or leave the advance unchecked to book without payment.');visit('message');return false;
+ }
+ return {amount:Number($('advanceAmount').value),method:$('advanceMethod').value,
+  reference:$('advanceReference').value.trim(),day:$('advanceBox').dataset.day||null,
+  rate:Number($('advanceRate')?.value||0),startShift:!!$('startShift')?.checked};
+}
+function showHold(expires,q){
+ prepareAdvance(q);
  $('heldStatus').classList.remove('elapsed');
  $('heldStatus').querySelector('button')?.remove();
  stage(3);
@@ -295,7 +332,7 @@ $('quote').onclick=()=>{
    el.querySelectorAll('button').forEach(b=>b.disabled=true);
    $('pendingStay').hidden=true;
    quoteInfo.remove();
-   showHold(h.expiresUtc);
+   showHold(h.expiresUtc,r.quote);
 
   }).finally(()=>{if($('checkout').hidden)$('editor').disabled=false;});
  });
@@ -307,11 +344,14 @@ $('release').onclick=()=>post('release',{id:ticket},()=>{$('checkout').hidden=tr
 $('confirm').onclick=()=>{
  const contact={};
  for(const k of ['Name','Document','Country','Address','Mobile','Email'])contact[k]=$('lead'+k).value.trim()||null;
- post('confirm',{id:ticket,contact},r=>{
+ const advance=readAdvance();
+ if(advance===false)return;
+ post('confirm',{id:ticket,contact,advance},r=>{
   clearInterval(holdClock);
   stage(4);
   ticket=null;
   $('checkout').hidden=true;msg('Confirmed reservation #'+r.reservationId);
+  if(advance)node($('message'),'a',' View payment').href='/Billing?id='+r.reservationId+'#folio';
   node($('message'),'a',' View reservations').href='/Reserve';
   visit('message');
  });
@@ -335,7 +375,7 @@ if($('resumeDesk')){
  $('editor').hidden=true;
  const summary=render($('review'),q);
  node(summary,'p',r.arrival.slice(0,10)+' – '+r.departure.slice(0,10));
- showHold(saved.expiresUtc);
+ showHold(saved.expiresUtc,q);
 
 }else if(prefill.get('tentative')==='1'){
  $('pendingStay').open=true;

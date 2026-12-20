@@ -88,7 +88,44 @@
 <label class="col-md-4">Address<input class="form-control" id="leadAddress"/></label>
 <label class="col-md-4">Mobile<input class="form-control" id="leadMobile"/></label>
 <label class="col-md-4">Email (optional)<input class="form-control" id="leadEmail"/></label>
-</div><div class="mt-3"><button id="confirm" class="btn btn-primary">Confirm booking</button>
+</div>
+@if(Model.Payments is { } desk)
+{
+    <div class="mt-3 border rounded p-3" id="advanceBox"
+         data-day="@(desk.Standalone?"":desk.Day.ToString("yyyy-MM-dd"))"
+         data-usd="@(desk.Standalone || desk.ShiftOpen("USD")?"open":"closed")"
+         data-lkr="@(desk.Standalone || desk.ShiftOpen("LKR")?"open":"closed")"
+         data-fx="@(desk.NeedsRate("USD")?"USD":desk.NeedsRate("LKR")?"LKR":"")">
+        <div class="d-flex flex-wrap gap-3 justify-content-between">
+            <label><input type="checkbox" id="takeAdvance" /> Advance payment received</label>
+            <strong id="advanceTotal"></strong>
+        </div>
+        <fieldset hidden disabled id="advanceFields" class="mt-2">
+            <div class="row g-2">
+                <label class="col-md-4">Amount received<input class="form-control" id="advanceAmount" type="number" min="0.01" step="0.01" required /></label>
+                <label class="col-md-3">Method<select class="form-select" id="advanceMethod"><option>Cash</option><option>Card</option><option value="Bank">Bank transfer</option></select></label>
+                <label class="col-md-5">Reference (optional)<input id="advanceReference" class="form-control" maxlength="120" placeholder="No card details" /></label>
+            </div>
+            @if(!desk.Standalone)
+            {
+                <p class="mt-2">Accounting date · @desk.Day.ToString("dd MMM yyyy") · @desk.Base</p>
+                <div id="advanceFx" hidden>
+                @if(desk.MaySetRate){
+                    <label>Set daily rate · @desk.Base per 1 @(desk.Base=="USD"?"LKR":"USD")
+                    <input class="form-control" id="advanceRate" type="number" required min="0.000001" max="1000000" step="0.000001" /></label>
+                }else{<p>Ask a manager to set the daily exchange rate first.</p>}
+                </div>
+                <div id="advanceShift" hidden>
+                @if(desk.MayOpenShift){
+                    <label><input id="startShift" type="checkbox" required /> Open my shift with zero starting cash when I confirm</label>
+                }else{<p>Ask a cashier with shift permissions to take the advance.</p>}
+                </div>
+            }
+            <p class="mt-2 mb-0" aria-live="polite" id="advanceBalance"></p>
+        </fieldset>
+    </div>
+}
+<div class="mt-3"><button id="confirm" class="btn btn-primary">Confirm booking</button>
 <button id="release" class="btn btn-outline-secondary">Release hold</button></div>
 </div>
 <button id="audit" class="btn btn-outline-dark">Review exception requests</button>

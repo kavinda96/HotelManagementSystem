@@ -52,6 +52,11 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
     public sealed record StayReference(int? PartnerId);
 
     public long Version => Rows.LastOrDefault()?.Id ?? 0;
+    internal bool NeedsRate(string? currency) => !Standalone && currency!=Base && Exchange==0;
+    internal bool MaySetRate => db.Rights?.Money("Rate")??db.CanManageProperty;
+    internal bool MayOpenShift => db.Rights?.Money("Float")??CanTakePayments();
+    internal string RateHint(string? currency) =>
+        $"Set the {Base} rate for 1 {currency} for {Day:dd MMM yyyy} in Finance before recording money.";
     private decimal Exchange => Rows.LastOrDefault(x=>x.Kind=="Rate" && x.BusinessDate==Day)?.Rate ?? 0;
     private decimal Rate(string currency) => currency==Base ? 1 : Exchange;
 
@@ -176,6 +181,33 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
         Require(cmd.Kind is "CarryForward" or "Reconcile" or "Opening" or "MoveDeposit" or "Complimentary" or "ServiceCharge" or "Float" or "Count" or "Expense" or "Deposit" or "Apply" or "Pay" or "Transfer" or "Collect" or "Refund" or "RefundDeposit" or "InvoiceAR" || cmd.Amount==0,
             "Leave the amount at zero for this action.");
         var today=ReservationBookingGuard.HotelToday(db);
+        if(cmd.ExpectedDay.HasValue)
+            Require(cmd.ExpectedDay.Value==Day,"Business date changed. Refresh before recording money.");
+        if(cmd.Kind is "Deposit" or "Pay" or "Collect" || cmd.Kind=="Float" && cmd.ExpectedDay.HasValue && cmd.Rate!=0)
+        {
+            // Set up only explicitly requested controls, under the same transaction
+            // and property lock. Each uses the normal permission and audit path.
+            async Task Prepare(string kind)
+            {
+                await Record(new MoneyRequest {Kind=kind,RequestId=Guid.NewGuid(),TenantId=db.ActiveTenantId,
+                    HotelId=db.ActiveHotelId,Version=Version,Currency=cmd.Currency,Rate=kind=="Rate"?cmd.Rate:0,
+                    Memo=$"Billing setup for reservation #{cmd.StayId}"});
+                await Read(true,cmd);
+            }
+            if(cmd.Rate!=0)
+            {
+                Require(cmd.ExpectedDay==Day && NeedsRate(cmd.Currency) && MaySetRate,
+                    "Review the current exchange rate and business date before continuing.");
+                await Prepare("Rate");
+            }
+            if(cmd.StartShift && cmd.Kind!="Float" && !ShiftOpen(cmd.Currency))
+            {
+                Require(cmd.ExpectedDay==Day && MayOpenShift,"Review the cashier shift before continuing.");
+                await Prepare("Float");
+            }
+        }
+        if(cmd.Kind is "Float" or "Deposit" or "Pay" or "Collect" or "Refund" or "RefundDeposit" or "Count")
+            Require(!NeedsRate(cmd.Currency),RateHint(cmd.Currency));
         var rate=Rate(cmd.Currency);
         var amount=cmd.Amount;
         Require(amount>=0 && amount<=999999999 && Round(amount)==amount,"Check amount and currency precision.");
@@ -226,6 +258,8 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
                 entries=Balance(rate,("Safe",amount),("Opening equity",-amount));
                 break;
             case "Rate":
+                Require(cmd.Rate>0 && cmd.Rate<=1000000 && decimal.Round(cmd.Rate,6)==cmd.Rate,
+                    $"Enter {Base} per 1 {cmd.Currency}, with up to six decimal places.");
                 Require(cmd.Currency!=Base && Exchange==0,"Set one foreign rate per business date.");
                 rate=cmd.Rate;
                 break;
@@ -382,7 +416,8 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
             Require(!Rows.Any(x=>x.Kind=="Night" && x.StayId==stay.Id && x.BusinessDate==Day),
                 "Night already posted. Reconcile before closing.");
             var factor=1-stay.DiscountRate/100;
-            var rate=Rate(stay.SelectedCurrency!);
+            Require(!NeedsRate(stay.SelectedCurrency),RateHint(stay.SelectedCurrency));
+        var rate=Rate(stay.SelectedCurrency!);
             await Write(new(){RequestId=Guid.NewGuid(),Kind="Night",Currency=stay.SelectedCurrency!,StayId=stay.Id},
                 rate,Revenue(rate,Round(nights.Sum(x=>x.Gross)*factor),Round(nights.Sum(x=>x.IncludedTax)*factor),0),
                 new TaxBasis(nights.Sum(x=>x.Gross),stay.DiscountRate,nights.Sum(x=>x.IncludedTax),

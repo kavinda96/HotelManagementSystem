@@ -65,6 +65,10 @@ public sealed class MoneyRequest
     public string? Debtor { get; set; }
     public DateTime? Due { get; set; }
     public decimal Amount { get; set; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool StartShift {get;set;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public DateTime? ExpectedDay {get;set;}
     public decimal Rate { get; set; }
     public string? Memo { get; set; }
     public int? RoomsAvailable {get;set;}

@@ -52,10 +52,14 @@
         options.Add((advance?"RefundDeposit":"Refund",$"Refund #{row.Id} · {tender}",window,row.Id,tender,limit));
     }
     options.RemoveAll(x=>Db.Rights?.Money(x.Kind)==false);
-    if(!shift && options.Count>0)
+    var needsRate=desk.NeedsRate(currency);
+    var blocked=options.Count>0 && ((!shift && !desk.MayOpenShift) || (needsRate && !desk.MaySetRate));
+    if(blocked) options.Clear();
+    else if(!shift || needsRate)
     {
-        options.Clear();
-        if(Db.Rights?.Money("Float")!=false) options.Add(("Float","Open shift with zero cash","Guest",null,"Cash",0));
+        var hiddenRefunds=options.RemoveAll(x=>x.Kind.StartsWith("Refund"));
+        if(hiddenRefunds>0 && !shift && desk.MayOpenShift)
+            options.Add(("Float","Open shift with zero cash","Guest",null,"Cash",0));
     }
 }
 <section class="my-3 border rounded p-3" aria-label="Payments">
@@ -67,6 +71,16 @@
         @if(Model.OnAccount>0){<span>On account @Model.OnAccount.ToString("N2")</span>}
         <a href="#folio" data-go-payments>Payment history</a>
     </div>
+    @if(!desk.Standalone){
+        <small>Accounting date · @desk.Day.ToString("dd MMM yyyy") · @desk.Base</small>
+        @if(desk.Day.Date!=ReservationBookingGuard.HotelToday(Db)){
+            <p role="note">The accounting date differs from the hotel date. Check the posting day before continuing.</p>
+        }
+        @if(needsRate){
+            <p>@(desk.MaySetRate?"A daily exchange rate is required. Enter it with the payment or set it in Finance.":desk.RateHint(currency))</p>
+        }
+        @if(blocked && !shift && !desk.MayOpenShift){<p>Ask an authorised cashier to open a shift and record this payment.</p>}
+    }
     @if(final && Model.Due>0 && !desk.Standalone && !Model.Tracked){
         <p>This invoice predates accounting. Ask a manager to reconcile the opening balance before collection.</p>
     }
@@ -85,6 +99,17 @@
             <input type="hidden" name="Entry.Version" value="@desk.PaymentVersion"/>
             <input type="hidden" name="Entry.Currency" value="@currency"/>
             <input type="hidden" name="Entry.Window" value="@option.Window"/>
+            @if(!desk.Standalone){
+                <input type="hidden" name="Entry.ExpectedDay" value="@desk.Day.ToString("yyyy-MM-dd")"/>
+            }
+            @if(needsRate){
+                <label>Set daily rate · @desk.Base per 1 @currency
+                    <input class="form-control" name="Entry.Rate" type="number" min="0.000001" max="1000000" step="0.000001" required/>
+                </label>
+            }
+            @if(!shift && !opening){
+                <label><input type="checkbox" name="Entry.StartShift" value="true" required/> Open my @currency shift with zero starting cash</label>
+            }
             @if(!opening){
                 <input type="hidden" name="Entry.StayId" value="@stay.Id"/>
                 <label>Amount · @currency @(option.Kind=="Deposit"?"":$"· up to {option.Limit:N2}")

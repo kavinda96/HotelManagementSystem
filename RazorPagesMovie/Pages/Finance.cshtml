@@ -66,6 +66,12 @@
 <input asp-for="Entry.TenantId" type="hidden"/><input asp-for="Entry.HotelId" type="hidden"/>
 <input asp-for="Entry.Version" type="hidden"/><input asp-for="Entry.RequestId" type="hidden"/>
 <h2>@(book.Base==""?"Set up accounting":"Shift & cash controls")</h2>
+@if(book.Base!="" && !book.IsPaused){
+    var foreign=book.Base=="USD"?"LKR":"USD";
+    @if(book.NeedsRate(foreign)){
+        <p role="note">No @foreign rate for @book.Day.ToString("dd MMM yyyy"). Select @foreign and use “Set foreign rate for this day” to enter @book.Base per 1 @foreign. Manager permission required.</p>
+    }
+}
 @if(book.Base!=""){
 <p>Use Billing for guest advances, payments, collections and refunds. <a asp-page="/Reserve/Index">Find a reservation →</a></p>
 }

@@ -12,3 +12,11 @@ When books are inactive or paused the property writes immutable StayReceipts wit
 - Validate a 10,500 LKR invoice after a 4,500 advance, a mixed room and extras payment, partial refund and excessive refund rejection.
 - With accounting off verify an advance, retry, checkout, final bill, payment, refund, both statement views and private note exclusion. Verify normal Finance activation remains restricted.
 - Keep the same permissions and property scope. Never enable accounting or migrate a live hotel as part of CI.
+
+## Multi-room and partner confirmation
+
+Under Guest & confirm, check Advance payment received only for money already collected. Select the method and enter an optional non-sensitive reference. The held quote sets the maximum. The remaining room balance is an estimate until checkout. For partner-paid rooms the receipt is guest credit for extras only. The hold, reservation and advance commit together, and a changed replay cannot charge the guest again.
+
+If accounting is active, use the displayed accounting day. An authorised cashier can explicitly start a zero-cash shift with collection. A manager with permission can enter the missing daily exchange rate there. To start with cash, use Finance first. No rate is assumed and no automatic day close occurs. When books are inactive or paused neither setup step is required.
+
+Acceptance includes resuming a held two-room quote, collecting and refunding a card advance while books are inactive, and taking USD with a new daily rate and shift under LKR books. The synthetic rate in tests is never a production default.

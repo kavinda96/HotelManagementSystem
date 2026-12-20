@@ -588,6 +588,7 @@ test('tentative rooms remain protected until release',async({page})=>{
   await expect(card).toBeVisible();
 });
 
+let multiRoomBilling;
 test('compare four adults, customise, hold and confirm two rooms',async({page})=>{
   test.setTimeout(90_000);
   const day=n=>new Date(Date.now()+n*86400000).toISOString().slice(0,10);
@@ -619,6 +620,10 @@ test('compare four adults, customise, hold and confirm two rooms',async({page})=
   await expect(page.locator('#review')).toContainText('Exact 007');
   for(const [key,value] of Object.entries({Name:'Desk Party',Document:'TEST12',Address:'1 Road',Country:'LK',Mobile:'1234567890'}))
     await page.locator('#lead'+key).fill(value);
+  await page.locator('#takeAdvance').check();
+  await page.locator('#advanceAmount').fill('10');
+  await page.locator('#advanceMethod').selectOption('Card');
+  await expect(page.locator('#advanceBalance')).toContainText('USD 1040.00');
   // Observe the single confirmation POST without retrying a financial operation.
   const [confirmation] = await Promise.all([
     page.waitForResponse(response => {
@@ -634,7 +639,17 @@ test('compare four adults, customise, hold and confirm two rooms',async({page})=
   await expect(page.locator('#message')).toContainText('Confirmed reservation #' + reservationId);
   await page.getByRole('link',{name:'View reservations'}).click();
   await page.locator('#reservationGrid tr').filter({hasText:'Desk Party'}).getByRole('link',{name:'Billing'}).click();
+  multiRoomBilling=page.url();
   const history=page.locator('details').filter({hasText:'Reservation history'}).first();
+  await expect(page.locator('#folio [data-payment-lines] tbody')).toContainText('USD 10.00');
+  await expect(page.locator('#invoice [data-payment-lines] tbody')).toContainText('Card');
+  const credit=page.locator('section[aria-label="Payments"] details').filter({hasText:'Refund R'}).first();
+  await credit.locator('summary').click();
+  await credit.locator('[name="Entry.Amount"]').fill('10');
+  await credit.locator('[name="Entry.Memo"]').fill('Return test advance');
+  await credit.getByRole('button').click();
+  await page.getByRole('button',{name:'Yes, proceed!',exact:true}).click();
+  await expect(page.locator('#folio [data-payment-lines] tbody')).toContainText('Refund');
   await expect(history).toContainText('Exact · Room 007');
   await expect(history).toContainText('Type booking · Room 008');
   await expect(history).toContainText('UTC+05:30');
@@ -976,6 +991,16 @@ test('finance reconciles a drawer and rejects changed replay and property mismat
   await expect(page.locator('.rp tbody')).toContainText(/LKR -20[.,]00/);
   await page.goto('/Reserve/Create');
   await expect(page.locator('select[name=Method]')).toHaveValue('Cash');
+  await page.goto(multiRoomBilling);
+  const advance=page.locator('section[aria-label="Payments"] details').filter({hasText:'Record advance'});
+  await advance.locator('summary').click();
+  await advance.locator('[name="Entry.Amount"]').fill('10');
+  await advance.locator('[name="Entry.Rate"]').fill('300');
+  await advance.locator('[name="Entry.StartShift"]').check();
+  await advance.getByRole('button').click();
+  await page.getByRole('button',{name:'Yes, proceed!',exact:true}).click();
+  await expect(page.locator('#invoice [data-payment-lines] tfoot')).toContainText('10.00');
+  await expect(page.locator('[name="Entry.Rate"]')).toHaveCount(0);
 });
 
 // Only collect synthetic staff screens on the disposable scoped LocalDB host.
