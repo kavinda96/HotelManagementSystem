@@ -97,6 +97,8 @@ public sealed class SourcePricing(RazorPagesMovieContext db)
         if(rule==null || !rule.Active || partner.HasValue && input.Channel!="DIRECT")
             throw new PricingUnavailable("Select an active source or partner.");
         var key=partner.HasValue?"P-"+partner:rule.Code;
+        if(partner.HasValue && rule.Adjustment!=0 && db.Rights?.Has("price.contract")==false)
+            throw new PricingUnavailable("Partner pricing permission required.");
         var ext=(partner.HasValue?reference:input.External)?.Trim().ToUpperInvariant();
         if(string.IsNullOrEmpty(ext)) ext=null;
         if(ext?.Length>80 || ext==null && (rule.Manual || key is "BOOKINGCOM" or "AGODA" or "EXPEDIA" or "AIRBNB"))
@@ -106,6 +108,7 @@ public sealed class SourcePricing(RazorPagesMovieContext db)
             WHERE TenantId={t} AND HotelId={h} AND SourceKey={key} AND ExternalRef={ext}
             """).AnyAsync() || partner.HasValue && await db.Reservations.AnyAsync(x=>x.ThirdPartyHandlerId==partner && x.BookingReference!=null && x.BookingReference.Trim().ToUpper()==ext)))
             throw new PricingUnavailable("This source already has a reservation with that reference.");
+        if(input.Method=="Standard") input=input with {Mode="Total",Values="",Reason="",Verified=false};
         if(input.Reason?.Length>250 || input.Mode?.Length>20 || input.Values?.Length>32000 || input.External?.Length>80)
             throw new PricingUnavailable("Shorten the price details.");
         if(input.Method!="Standard" && (string.IsNullOrWhiteSpace(input.Reason) || input.Reason.Length>250))

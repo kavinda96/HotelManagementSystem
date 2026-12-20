@@ -30,7 +30,7 @@
 <tbody id="reservationGrid">
 @foreach(var item in Model.Reservations){
     var status=item.Status switch {0=>"Booked",1=>"Checked in",2=>"Checked out",3=>"Finalized",_=>"Unknown"};
-    var amount = item.DisplayAmount is decimal value ? $"{item.SelectedCurrency} {value:N2}" : "Unavailable";
+    var amount = item.IsThirdPartyBooking && item.Status!=3 && !(Db.Rights?.Has("price.contract")??Db.CanManageProperty) ? "Confidential" : item.DisplayAmount is decimal value ? $"{item.SelectedCurrency} {value:N2}" : "Unavailable";
     var nights=(item.ExpectedCheckOutDate.Date-item.CheckInDate.Date).Days;
     var source=channels.GetValueOrDefault(item.Id)??(item.IsThirdPartyBooking ? item.ThirdPartyHandlerName ?? "Partner" : "Direct");
     var edit=(item.Status==0 || item.Status==1 && Db.CanManageProperty) && !item.Linked && Can("/Reserve/Edit");

@@ -72,7 +72,7 @@ public sealed class HotelRights
         "/Billing/Index"=>Has("bill.view"),
         "/Catalogue" or "/Inventory"=>Has("inventory"),
         "/RatePlans" or "/Occasions" or "/TypeRates"=>Has("rates"),
-        "/Reserve/Agreements"=>Has("partners"),
+        "/Reserve/Agreements"=>Has("partners") && Has("price.contract"),
         "/PropertySettings"=>Has("settings"),
         _ when path?.StartsWith("/Accommodation/")==true=>Has("inventory"),
         _ when path?.StartsWith("/ThirdParty/")==true=>Has("partners"),

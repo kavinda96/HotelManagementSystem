@@ -44,22 +44,41 @@ window.saleInput=()=>({
  mode:el('priceMode').value,values:el('priceValues').value.trim(),reason:el('priceReason').value.trim(),verified:el('verified').checked,guestPays:el('guestPays').value==='true'
 });
 form.addEventListener('change',e=>{
+ if(e.target===el('channel')||e.target===partner||e.target===el('thirdPartyBooking')){
+   el('external').value='';
+   el('verified').checked=false;
+ }
+ if(e.target===el('external')||e.target===el('priceValues')||e.target===el('Reservations_BookingReference'))el('verified').checked=false;
  update();
  if(quick && [partner,el('thirdPartyBooking'),el('checkInDate'),el('checkOutDate')].includes(e.target))contracts();
 });
 update();
 if(!quick)return;
 contracts();
+let scheduled;
+function queuePreview(){
+ clearTimeout(scheduled);
+ if(el('priceMethod').value!=='Standard'||!form.querySelector('[name=SelectedRoomIds]:checked,[name=linkedOffer]:checked,[name=SelectedRoomIds][type=hidden]'))return;
+ if(hasPartner()&&!partner.value)return;
+ if(!hasPartner()&&el('channel').value==='DIRECT'&&!Number(el('channel').selectedOptions[0]?.dataset.percent))return;
+ scheduled=setTimeout(()=>el('previewSale').click(),250);
+}
+form.addEventListener('change',e=>{
+ if(e.target.closest('#commercialPrice,#availableRooms,#thirdPartyFields')||['thirdPartyBooking','Reservations_SelectedCurrency'].includes(e.target.id))queuePreview();
+});
 form.addEventListener('input',e=>{
  if(e.target.closest('#commercialPrice,#availableRooms,#thirdPartyFields')||['thirdPartyBooking','checkInDate','checkOutDate','Reservations_SelectedCurrency','Reservations_GuestCount','planId','ages'].includes(e.target.id))invalidate();
 });
 new MutationObserver(invalidate).observe(el('availableRooms'),{childList:true});
 el('previewSale').onclick=async()=>{
+ clearTimeout(scheduled);
  invalidate();
  const current=revision,out=el('saleResult'),currency=el('Reservations_SelectedCurrency').value;
  out.textContent='Checking price…';
  try{
    const data=new FormData(form);
+   for(const field of ['NIN','CustomerName','Country','Mobile','Address','Email'])data.delete('Reservations.'+field);
+   for(const field of ['TakeAdvance','Received','PaymentReference','Method','PaymentRate','StartShift'])data.delete(field);
    const result=await fetch('?handler=Price',{method:'POST',body:data});
    const r=await result.json();
    if(current!==revision)return;

@@ -9,6 +9,10 @@
         {
             var entry = row.Entry;
             var stay = row.Stay;
+            if(stay.Agency && !(PropertyClock.Rights?.Has("price.contract")??PropertyClock.CanManageProperty)){
+                <p>@HotelClock.Display(entry.RecordedUtc,PropertyClock.HotelTimeZoneId) · @entry.Action · Confidential partner price</p>
+                continue;
+            }
             <details class="mt-2">
                 <summary>@HotelClock.Display(entry.RecordedUtc, PropertyClock.HotelTimeZoneId) · @entry.Action · @stay.Currency @stay.Nights.Sum(n => n.Gross).ToString("N2") gross</summary>
                 <div>Staff ID @entry.Actor · @stay.Guests guest(s) · Discount @stay.Discount% · @(stay.Agency ? "Agency" : "Direct")</div>

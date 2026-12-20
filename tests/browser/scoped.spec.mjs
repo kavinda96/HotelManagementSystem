@@ -647,7 +647,8 @@ test('compare four adults, customise, hold and confirm two rooms',async({page})=
   await page.locator('#priceReason').fill('Two rooms together');
   await page.locator('#quote').click();
   await expect(page.locator('#review')).toContainText('Agreed USD 999.99');
-  await page.locator('#priceMethod').selectOption('Standard');
+  await page.locator('#priceMode').selectOption('Nights');
+  await page.locator('#priceValues').fill('170,175,180,168,177,180');
   await page.locator('#lines fieldset').first().getByLabel('Assignment').selectOption({label:'007'});
   await page.locator('#quote').click();
   await expect(page.locator('#review')).toContainText('Exact 007');
@@ -663,6 +664,8 @@ test('compare four adults, customise, hold and confirm two rooms',async({page})=
   await page.locator('#myHolds').click();
   await page.locator('article[data-left]').filter({hasText:'007'}).first().getByText('Resume booking').click();
   await expect(page.locator('#review')).toContainText('Exact 007');
+  await expect(page.locator('#review')).toContainText('USD 168.00');
+  await expect(page.locator('#review')).toContainText('Agreed USD 1050.00');
   for(const [key,value] of Object.entries({Name:'Desk Party',Document:'TEST12',Address:'1 Road',Country:'LK',Mobile:'1234567890'}))
     await page.locator('#lead'+key).fill(value);
   await page.locator('#takeAdvance').check();
@@ -1085,8 +1088,16 @@ test('channel adjustment, confirmation, duplicate prevention and manual follow-u
   await page.locator('#external').fill('Ref-109');
   await page.locator('#previewSale').click();
   await expect(page.locator('#saleResult')).toContainText('Source rate USD '+(Math.round(base*110)/100).toFixed(2));
+  await page.locator('#priceMethod').selectOption('External');
+  await page.locator('#priceValues').fill('44.50');
+  await page.locator('#priceReason').fill('Confirmed portal amount');
+  await page.locator('#verified').check();
+  await page.locator('#previewSale').click();
+  await expect(page.locator('#saleResult')).toContainText('Agreed USD 44.50');
   await submitToGrid(page);
-  await expect(page.locator('#reservationGrid')).toContainText('Test portal');
+  const channelRow=page.locator('#reservationGrid tr').filter({hasText:'Channel guest'});
+  await expect(channelRow).toContainText('Test portal');
+  await expect(channelRow).toContainText('USD 44.50');
   await fillReservation(page,'Duplicate guest',day(68),day(69),'VISIBLE-101');
   await page.locator('#channel').selectOption('WEBTEST');
   await page.locator('#external').fill(' ref-109 ');
@@ -1097,6 +1108,14 @@ test('channel adjustment, confirmation, duplicate prevention and manual follow-u
   await expect(page.locator('main')).toContainText('Test portal · Create');
   await page.getByRole('button',{name:'Confirm manual update'}).first().click();
   await expect(page.locator('main')).toContainText('Confirmed by');
+  await page.locator('summary').filter({hasText:'Booking price history'}).click();
+  await page.locator('summary').filter({hasText:'Test portal · USD 44.50'}).click();
+  const change=page.locator('form:visible').filter({has:page.locator('[name=newAmount]')});
+  await change.locator('[name=newAmount]').fill('42');
+  await change.locator('[name=reason]').fill('Correction from portal');
+  await change.getByRole('button').click();
+  await expect(page.locator('main')).toContainText('Original and revised prices retained');
+  await expect(page.locator('main')).toContainText('Correction from portal');
 });
 
 // Only collect synthetic staff screens on the disposable scoped LocalDB host.

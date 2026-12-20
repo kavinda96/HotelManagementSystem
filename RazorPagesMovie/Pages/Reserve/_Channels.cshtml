@@ -35,6 +35,7 @@ var profile=rule.Profile==null?null:JsonSerializer.Deserialize<AgreementsModel.P
 <label class="col-md-4">Credit days<input class="form-control" name="creditDays" type="number" value="@(profile?.CreditDays??0)"/></label>
 <label class="col-md-4">Settlement frequency<input class="form-control" name="frequency" value="@profile?.Frequency"/></label>
 <label class="col-md-4">Default commission %<input class="form-control" name="fee" type="number" step=".01" value="@(profile?.Fee??0)"/></label>
+<label class="col-md-4">Agreement document reference<input class="form-control" name="documentReference" value="@profile?.DocumentReference" maxlength="300"/></label>
 <label class="col-md-4">Internal notes<input class="form-control" name="notes" value="@profile?.Notes"/></label>
 }
 <div><button class="btn btn-primary">Save source</button></div>

@@ -32,7 +32,7 @@ public sealed class AgreementsModel(RazorPagesMovieContext db):PageModel
     public SourceRule[] Channels {get;private set;}=[];
     public List<ChannelTask> Tasks {get;private set;}=[];
     public record Profile(string? Contact,string? Category,string? Country,string? Registration,string? Currency,
-        string? Arrangement,decimal CreditLimit,int CreditDays,string? Frequency,decimal Fee,string? Notes);
+        string? Arrangement,decimal CreditLimit,int CreditDays,string? Frequency,decimal Fee,string? Notes,string? DocumentReference);
     public record PriceRow(int StayId,string SourceKey,string? ExternalRef,string Actor,DateTime RecordedUtc,string Document);
     public record Correction(int StayId,decimal OldPrice,decimal NewPrice,string Reason,string Actor,DateTime RecordedUtc);
     public List<Correction> Changes {get;private set;}=[];
@@ -92,7 +92,7 @@ public sealed class AgreementsModel(RazorPagesMovieContext db):PageModel
         if(!db.RequiresPropertyScope || !db.CanManageProperty || db.Rights?.Has("rates")==false)return Forbid();
         var (t,h)=DeskPolicy.Scope(db);
         var code=sourceKey?.Trim().ToUpperInvariant()??"";
-        if(!ModelState.IsValid || !System.Text.RegularExpressions.Regex.IsMatch(code,"^[A-Z0-9_]{1,40}$") ||
+        if(!ModelState.IsValid || profile==null || !System.Text.RegularExpressions.Regex.IsMatch(code,"^[A-Z0-9_]{1,40}$") ||
            string.IsNullOrWhiteSpace(label) || label.Length>80 || adjustment is <=-100 or >1000 ||
            adjustment!=decimal.Round(adjustment,2) || code=="DIRECT" && (!active || manual || partnerId!=null) ||
            profile.CreditLimit is <0 or >9999999999m || profile.CreditDays is <0 or >3650 || profile.Fee is <0 or >100 ||

@@ -27,6 +27,7 @@ public sealed class DeskBooking(RazorPagesMovieContext db)
     public async Task<Ticket> Quote(DeskRequest request)
     {
         var (t,h)=DeskPolicy.Scope(db);
+        request=request with {Sale=request.Sale??new SaleInput()};
         var quote=await new SourcePricing(db).Apply((await DeskSearch.Load(db,request)).Build(request.Lines));
         var id=Guid.NewGuid();
         var expires=DateTime.UtcNow.AddMinutes(15);
