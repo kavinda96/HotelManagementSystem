@@ -15,6 +15,16 @@
             <label>Menu item
                 <input type="search" id="menuSearch" placeholder="Search by item name" class="form-control" autocomplete="off" required/>
             </label>
+            <div id="menuMatches" hidden aria-label="Matching menu items" role="group">
+                @foreach(var choice in Model.FoodItems.Where(x=>x.FoodType is 1 or 2)){
+                    var unit=Model.Reservation.SelectedCurrency=="USD"?choice.PriceUSD:choice.Price;
+                    <button type="button" hidden data-kind="@choice.FoodType" data-code="@choice.FoodCode"
+                        data-item="@choice.Id" data-name="@choice.FoodName" data-price="@unit.ToString(System.Globalization.CultureInfo.InvariantCulture)">
+                        @choice.FoodCode · @choice.FoodName · @unit.ToString("N2")
+                    </button>
+                }
+                <small role="status"></small>
+            </div>
             <input type="hidden" id="selectedFoodId" name="foodId"/>
             <input type="hidden" id="selectedBeverageId" name="beverageId"/>
             <label>Unit price · @Model.Reservation.SelectedCurrency

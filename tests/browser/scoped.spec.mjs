@@ -248,7 +248,7 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
     await page.locator('[data-bs-target="#foodDrawer"]').click();
     await page.locator('#billingCategory').selectOption(category);
     await page.locator('#menuSearch').fill(menu);
-    await page.locator('#foodDrawer .ui-menu-item').filter({hasText:menu}).first().click();
+    await page.locator('#menuMatches').getByRole('button',{name:new RegExp(menu)}).click();
     await page.locator('#billingForm [data-pay-choice]').selectOption('now');
     await page.locator('#billingForm [name="Collection.Method"]').selectOption('Card');
     await page.locator('#submitBtn').click();
@@ -282,6 +282,12 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await taxi.getByRole('button',{name:'Record payment'}).click();
   await page.getByRole('button',{name:'Yes, proceed!',exact:true}).click();
   await expect(taxi).toContainText('Paid USD 3.00');
+  await expect(taxi.getByRole('button',{name:'Remove'})).toHaveCount(0);
+  const taxiId=(await taxi.innerText()).match(/Item #(\d+)/)[1];
+  const voidAttempt=await page.request.post(new URL('/Billing?handler=Deleteddd',page.url()).href,{
+    form:{id:taxiId,__RequestVerificationToken:await page.locator('[name="__RequestVerificationToken"]').first().inputValue()}
+  });
+  expect(await voidAttempt.text()).toContain('Refund this item before removing the charge.');
   await expect(payments).toContainText('Extras paid 8.00');
   await expect(page.locator('#history [data-payment-lines] tbody')).toContainText('Bank transfer');
   await expect(page.locator('#loadingOverlay')).toBeHidden();

@@ -151,3 +151,7 @@
     .pay-tools summary,.pay-tools button {min-height:44px}
 }
 @media print { .pay-strip,.pay-popup[popover] {display:none!important} }
+
+#menuMatches { max-height:14rem;overflow:auto;border:1px solid var(--edge,#b9b2cd);border-radius:.55rem }
+#menuMatches button:not([hidden]) { display:block;width:100%;padding:.6rem .8rem;text-align:left;color:inherit;background:transparent;border:0 }
+#menuMatches button:is(:hover,:focus-visible) {background:#6635ad;color:white}

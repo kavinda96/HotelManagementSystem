@@ -176,37 +176,42 @@
             food.value = beverage.value = price.value = '';
             submit.disabled = true;
         }
-        search.addEventListener('input',resetItem);
-        category.addEventListener('change',() => {
+        // Search only the available menu already loaded for this property.
+        const matches=byId('menuMatches');
+        function filterMenu(){
             resetItem();
-            search.value = '';
-            $(search).autocomplete('close');
-        });
-        $(search).autocomplete({
-            appendTo:'#foodDrawer .offcanvas-body',
-            async source(request, respond) {
-                const isFood = category.value === '1';
-                const url = endpoint(isFood ? 'FoodItems' : 'BeverageItems');
-                url.searchParams.set('term',request.term);
-                url.searchParams.set('currency',currency);
-                try {
-                    const items = await (await fetch(url)).json();
-                    if (request.term !== search.value || isFood !== (category.value === '1')) return respond([]);
-                    respond(items.map(item => ({
-                        label: (item.foodCode ?? item.beverageCode) + ' · ' + (item.foodName ?? item.beverageName),
-                        value: item.foodName ?? item.beverageName, id:item.id, price:item.price, isFood
-                    })));
-                } catch { respond([]); }
-            },
-            focus: () => false,
-            select(event, {item}) {
-                if (item.isFood !== (category.value === '1')) return false;
-                resetItem();
-                (item.isFood ? food : beverage).value = item.id;
-                price.value = item.price;
-                price.dispatchEvent(new Event('input',{bubbles:true}));
-                submit.disabled = false;
+            price.dispatchEvent(new Event('input',{bubbles:true}));
+            const term=search.value.trim().toLocaleLowerCase();
+            matches.hidden=!term;
+            let count=0;
+            for(const button of matches.querySelectorAll('button')){
+                const row=button.dataset;
+                const found=row.kind===category.value && (row.name.toLocaleLowerCase().includes(term) || row.code===term);
+                button.hidden=!found || ++count>20;
             }
+            matches.querySelector('small').textContent=!count?'No matching items':count>20?'Showing 20 matches. Type more to narrow the list.':'';
+        }
+        search.addEventListener('input',filterMenu);
+        category.addEventListener('change',()=>{search.value='';filterMenu();});
+        search.addEventListener('keydown',event=>{
+            if(!matches.hidden && (event.key==='ArrowDown'||event.key==='Enter')){
+                event.preventDefault();
+                matches.querySelector('button:not([hidden])')?.focus();
+            }
+        });
+        matches.addEventListener('click',event=>{
+            const button=event.target.closest('button');
+            if(!button || button.hidden || matches.hidden || button.dataset.kind!==category.value) return;
+            const row=button.dataset;
+            resetItem();
+            (row.kind==='1'?food:beverage).value=row.item;
+            search.value=row.name;
+            search.setCustomValidity('');
+            price.value=row.price;
+            price.dispatchEvent(new Event('input',{bubbles:true}));
+            matches.hidden=true;
+            submit.disabled=false;
+            search.focus();
         });
         foodForm.addEventListener('submit',e => {
             if (!food.value && !beverage.value) {
