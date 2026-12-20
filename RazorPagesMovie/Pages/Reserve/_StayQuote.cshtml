@@ -10,6 +10,10 @@
         const offer = form.querySelector('[name=linkedOffer]:checked');
         if (offer) rooms.push(offer);
         const cents = rooms.map(r => Math.round(Number(r.dataset[currency.toLowerCase()]) * 100));
+        window.bookingAdvance?.prepare({
+            request:{currency,source:!!document.getElementById('thirdPartyBooking')?.checked},
+            total:nights>0 && cents.every(rate=>rate>0) ? cents.reduce((sum,rate)=>sum+rate,0)/100 : 0
+        });
         output.textContent = !rooms.length || !(nights > 0) ? '' :
             cents.some(rate => !(rate > 0)) ? 'A room has no rate for this currency.' :
             (offer ? '1 offer' : rooms.length + ' room(s)') + ' × ' + nights + ' night(s) · ' + currency + ' ' +

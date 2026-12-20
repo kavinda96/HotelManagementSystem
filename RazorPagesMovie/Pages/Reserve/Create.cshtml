@@ -138,20 +138,19 @@
         </div>
         </div>
     </section>
+    @{
+        var paymentDesk=new RazorPagesMovie.Services.FinancialDesk(DeskDb);
+    }
+    @if (DeskDb.Rights?.Money("Deposit")!=false && paymentDesk.CanTakePayments())
+    {
+        await paymentDesk.Read(invoiceStay:0);
+        <input type="hidden" name="ReceiptId" value="@Guid.NewGuid()" />
+        <input type="hidden" name="ReceiptHotel" value="@DeskDb.ActiveHotelId" />
+        <input type="hidden" name="ReceiptTenant" value="@DeskDb.ActiveTenantId" />
+        <partial name="_BookingAdvance" model="paymentDesk" />
+    }
     <div class="op-buttons">
         <a asp-page="Index">Back to List</a>
-        @if (DeskDb.Rights?.Money("Deposit")!=false && new RazorPagesMovie.Services.FinancialDesk(DeskDb).CanTakePayments())
-        {
-            <fieldset class="op-panel">
-                <legend>Advance received · optional</legend>
-                <p>Leave blank for an unpaid booking. Use the booking currency. Only record money already received.</p>
-                <input type="hidden" name="ReceiptId" value="@Guid.NewGuid()" />
-                <input type="hidden" name="ReceiptHotel" value="@DeskDb.ActiveHotelId" />
-                <input type="hidden" name="ReceiptTenant" value="@DeskDb.ActiveTenantId" />
-                <label>Amount received<input asp-for="Received" type="number" min="0" step="0.01" class="form-control" /></label>
-                <label>Method<select asp-for="Method" class="form-select"><option>Cash</option><option>Card</option><option>Bank</option></select></label>
-            </fieldset>
-        }
         <input type="submit" value="Create" class="btn btn-primary" />
     </div>
 </form>

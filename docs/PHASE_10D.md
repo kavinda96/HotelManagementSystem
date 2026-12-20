@@ -20,3 +20,7 @@ Under Guest & confirm, check Advance payment received only for money already col
 If accounting is active, use the displayed accounting day. An authorised cashier can explicitly start a zero-cash shift with collection. A manager with permission can enter the missing daily exchange rate there. To start with cash, use Finance first. No rate is assumed and no automatic day close occurs. When books are inactive or paused neither setup step is required.
 
 Acceptance includes resuming a held two-room quote, collecting and refunding a card advance while books are inactive, and taking USD with a new daily rate and shift under LKR books. The synthetic rate in tests is never a production default.
+
+## Shared Quick Booking advance
+
+Quick Booking and the multi-room builder share the optional payment fields and balance calculation. The Quick Booking amount is checked against the server quote before booking and receipt commit. A currency change resets payment details. Direct reservations show an estimated balance and third-party stays show a guest-credit explanation. Leaving the checkbox clear submits no advance. Verify the receipt in Billing, including privacy of the reference on guest copies.

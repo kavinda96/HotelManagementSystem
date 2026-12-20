@@ -103,6 +103,11 @@ namespace RazorPagesMovie.Pages.Reserve
         public async Task<IActionResult> OnPostReleaseAsync(Guid token) =>
             await new RoomHolds(_context).Release(token) ? new OkResult() : NotFound();
 
+        [BindProperty] public bool TakeAdvance {get;set;}
+        [BindProperty] public string? PaymentReference {get;set;}
+        [BindProperty] public decimal PaymentRate {get;set;}
+        [BindProperty] public DateTime? PaymentDay {get;set;}
+        [BindProperty] public bool StartShift {get;set;}
         [BindProperty] public decimal? Received { get; set; }
         [BindProperty] public string? Method { get; set; }
         [BindProperty] public Guid ReceiptId { get; set; }
@@ -112,7 +117,8 @@ namespace RazorPagesMovie.Pages.Reserve
         public async Task<IActionResult> OnPostAsync()
         {
             ThirdPartyHandlers = await _context.ThirdPartyHandlers.ToListAsync();
-            if (Received < 0 || ModelState[nameof(Received)]?.Errors.Count > 0)
+            if (TakeAdvance && (Received is null or <=0 || PaymentReference?.Length>120)
+                || Received < 0 || ModelState[nameof(Received)]?.Errors.Count > 0)
                 ModelState.AddModelError("", "Check the advance amount.");
             var validDates = ReservationBookingGuard.TryReadDates(Request.Form["checkInDate"].ToString(),
                 Request.Form["checkOutDate"].ToString(), out var checkIn, out var checkOut);
@@ -242,10 +248,13 @@ namespace RazorPagesMovie.Pages.Reserve
                 await SaleWriter.Save(_context,reservation,roomIds.ToList(),holds.ToList(),product,quote);
                 if (Received > 0)
                 {
+                    if(Received>quote.Sum(n=>n.Gross) || PaymentReference?.Length>120)
+                        throw new FinanceError("Check the advance against the booking total and shorten the reference to 120 characters.");
                     await new FinancialDesk(_context).BookingAdvance(reservation, new MoneyRequest {
                         Kind="Deposit", Currency=reservation.SelectedCurrency!, Amount=Received.Value,
                         Tender=Method??"", RequestId=ReceiptId, HotelId=ReceiptHotel, TenantId=ReceiptTenant,
-                        Memo=$"Quick booking · reservation #{reservation.Id}"
+                        ExpectedDay=PaymentDay, StartShift=StartShift, Rate=PaymentRate,
+                        Memo=$"Quick booking · reservation #{reservation.Id} · {PaymentReference?.Trim()}".TrimEnd(' ','·')
                     });
                 }
                 await transaction.CommitAsync();

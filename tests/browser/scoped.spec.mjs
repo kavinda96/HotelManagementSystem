@@ -128,6 +128,18 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await page.locator('#holdRooms').click();
   await expect(page.locator('#holdStatus')).toContainText('Rooms held');
   await expect(page.locator('#stayQuote')).toContainText('USD 11.00');
+  await expect(page.locator('#advanceFields')).toBeHidden();
+  await page.locator('#takeAdvance').check();
+  await page.locator('#advanceAmount').fill('12');
+  expect(await page.locator('#advanceAmount').evaluate(el=>el.validity.rangeOverflow)).toBe(true);
+  await page.locator('#advanceAmount').fill('1');
+  await page.locator('#advanceMethod').selectOption('Bank');
+  await page.locator('#advanceReference').fill('Private bank note');
+  await expect(page.locator('#advanceBalance')).toContainText('USD 10.00');
+  await expect(page.locator('#startShift')).toHaveCount(0);
+  await page.locator('#takeAdvance').uncheck();
+  expect(await page.locator('#advanceBox').evaluate(el=>new FormData(el.closest('form')).has('Received'))).toBe(false);
+  await page.locator('#takeAdvance').check();
   await submitToGrid(page);
   const row = page.locator('#reservationGrid tr').filter({ hasText: 'Scoped Guest' });
   await row.getByRole('link', { name: 'Billing' }).click();
@@ -135,7 +147,9 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await expect(page.locator('main')).toContainText('VISIBLE-101');
   const payments=page.getByRole('region',{name:'Payments',exact:true});
   await expect(payments).toBeVisible();
-  await expect(payments.locator('summary')).toHaveText('Record advance');
+  await expect(payments.locator('summary').first()).toHaveText('Record advance');
+  await expect(page.locator('#folio [data-payment-lines] tbody')).toContainText('USD 1.00');
+  await expect(page.locator('#invoice [data-payment-lines] tbody')).toContainText('Bank');
   await expect(payments.locator('[name="Entry.Kind"][value="Float"]')).toHaveCount(0);
   const billingUrl = page.url();
   await page.clock.install();
@@ -189,11 +203,11 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
     await expect(page.locator('[data-folio] [role=status]').filter({hasText:'recorded'})).toBeVisible();
     return payload;
   }
-  const [receiptUrl,receipt]=await takeMoney('Record advance','4.50','Private receipt note');
+  const [receiptUrl,receipt]=await takeMoney('Record advance','3.50','Private receipt note');
   await page.request.post(receiptUrl,{form:receipt});
   await page.reload();
-  await expect(page.locator('#folio [data-payment-lines] tbody tr')).toHaveCount(1);
-  await expect(page.locator('#folio [data-payment-lines]')).toContainText('USD 4.50');
+  await expect(page.locator('#folio [data-payment-lines] tbody tr')).toHaveCount(2);
+  await expect(page.locator('#folio [data-payment-lines] tfoot')).toContainText('4.50');
   await page.locator('#checkinBtn').click();
   await page.getByRole('button', { name: 'Yes, proceed!', exact: true }).click();
   await expect(page.locator('main')).toContainText('Arrival is booked for');
@@ -249,7 +263,7 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await takeMoney('Refund R','1.00','Private refund note');
   for(const view of ['#folio','#invoice']) {
     const table=page.locator(view+' [data-payment-lines]');
-    await expect(table.locator('tbody tr')).toHaveCount(3);
+    await expect(table.locator('tbody tr')).toHaveCount(4);
     await expect(table.locator('tfoot')).toContainText('USD 1.00');
     await expect(table.locator('tbody')).toContainText('Refund');
   }
@@ -1001,6 +1015,18 @@ test('finance reconciles a drawer and rejects changed replay and property mismat
   await page.getByRole('button',{name:'Yes, proceed!',exact:true}).click();
   await expect(page.locator('#invoice [data-payment-lines] tfoot')).toContainText('10.00');
   await expect(page.locator('[name="Entry.Rate"]')).toHaveCount(0);
+  const arrival=n=>new Date(Date.now()+n*86400000).toISOString().slice(0,10);
+  await fillReservation(page,'Quick Shift',arrival(55),arrival(56),'VISIBLE-101');
+  await page.locator('#Reservations_SelectedCurrency').selectOption('LKR');
+  await page.locator('#takeAdvance').check();
+  await page.locator('#advanceAmount').fill('10');
+  await page.locator('#startShift').check();
+  await page.locator('#advanceReference').fill('Private shift note');
+  await submitToGrid(page);
+  await page.locator('#reservationGrid tr').filter({hasText:'Quick Shift'}).getByRole('link',{name:'Billing'}).click();
+  for(const view of ['#folio','#invoice'])
+    await expect(page.locator(view+' [data-payment-lines] tbody')).toContainText('LKR 10.00');
+  await expect(page.locator('#invoice')).not.toContainText('Private shift note');
 });
 
 // Only collect synthetic staff screens on the disposable scoped LocalDB host.
