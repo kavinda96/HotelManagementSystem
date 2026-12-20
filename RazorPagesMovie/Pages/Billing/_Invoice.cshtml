@@ -3,6 +3,7 @@
 @{
     var stay = Model.Reservation;
     var final = stay.status == RazorPagesMovie.Services.ReservationLifecycle.Finalized;
+    var receipt=ViewData["IsReceipt"] is true;
     var hotel = await HotelInfoService.GetHotelNameAsync();
     var phone = await HotelInfoService.GetHotelContactAsync();
     var address1 = await HotelInfoService.GetHotelAddressline1Async();
@@ -18,19 +19,20 @@
             <p>@email</p>
         </div>
         <div class="inv-ref">
-            <h3>@(final ? "Invoice" : "Draft invoice")</h3>
-            <strong>#@stay.CheckInDate.ToString("yyyyMMdd")-@stay.Id</strong>
-            @if (!final) {
+            <h3>@(receipt ? "Payment receipt" : final ? "Invoice" : "Draft invoice")</h3>
+            @if(receipt){<strong>Reservation #@stay.Id</strong>}
+            else {<strong>#@stay.CheckInDate.ToString("yyyyMMdd")-@stay.Id</strong>}
+            @if (!final && !receipt) {
                 <p class="inv-draft">@(stay.status==2?"Guest bill · before finalization":"Draft · posted charges only")</p>
             }
         </div>
     </header>
     <div class="inv-stay">
         <div>
-            <span>Billed to</span>
+            <span>@(receipt?"Guest":"Billed to")</span>
             <strong>@stay.CustomerName</strong>
             <p>@stay.GuestCount @(stay.GuestCount == 1 ? "guest" : "guests")</p>
-            @if (stay.IsThirdPartyBooking) {
+            @if (!receipt && stay.IsThirdPartyBooking) {
                 <p>@ViewData["ThirdPartyHandlerName"] · @stay.BookingReference</p>
             }
         </div>
@@ -40,6 +42,24 @@
             <p>Rooms · @stay.SelectedRoomsNos</p>
         </div>
     </div>
+    @if(receipt && Model.Payments is { } paid)
+    {
+        <partial name="_PaymentHistory" model="paid" />
+        @if(!stay.IsThirdPartyBooking && Model.BookingValue is decimal value)
+        {
+            var remaining=value+paid.Charges-paid.Received;
+            <div class="inv-stay">
+                <div><span>Booking including posted extras</span><strong>@stay.SelectedCurrency @((value+paid.Charges).ToString("N2"))</strong></div>
+                <div><span>@(remaining<0?"Credit":"Estimated remaining")</span>
+                    <strong>@stay.SelectedCurrency @Math.Abs(remaining).ToString("N2")</strong>
+                    @if(remaining==0){<p>Paid in full for current booking</p>}
+                </div>
+            </div>
+        }
+        <p>This receipt confirms payments to date. Additional charges may apply before checkout.</p>
+    }
+    else
+    {
     <div class="fo-scroll">
         <table data-invoice-lines aria-label="Itemized charges">
             <thead><tr><th scope="col">Description</th><th scope="col">Qty</th><th scope="col">Rate</th><th scope="col">Amount (@stay.SelectedCurrency)</th></tr></thead>
@@ -59,6 +79,7 @@
         </table>
     </div>
     @if(Model.Payments!=null){<partial name="_PaymentHistory" model="Model.Payments" />}
+    }
     <div data-invoice-terms>
         <h3>Terms and conditions</h3>
         

@@ -68,17 +68,22 @@ namespace RazorPagesMovie.Data
 
         internal async Task RequireRateTargetAsync(Guid tenantId, Guid hotelId, CancellationToken token)
         {
+            await BindJobAsync(tenantId, hotelId, token);
+            RateJob = true;
+        }
+
+        internal async Task BindJobAsync(Guid tenantId, Guid hotelId, CancellationToken token)
+        {
             if (ScopeRequired || ChangeTracker.Entries().Any())
-                throw new InvalidOperationException("Rate jobs require a fresh context.");
+                throw new InvalidOperationException("Property jobs require a fresh context.");
             RequirePropertyScope();
             var zone = await Set<Hotel>().Where(h => h.Id == hotelId && h.TenantId == tenantId)
                 .Select(h => h.TimeZoneId).SingleOrDefaultAsync(token);
             if (zone == null)
-                throw new InvalidOperationException("Unknown rate job target.");
+                throw new InvalidOperationException("Unknown property job target.");
             ActiveTenantId = tenantId;
             ActiveHotelId = hotelId;
             HotelTimeZoneId = RazorPagesMovie.Services.HotelClock.Zone(zone).Id;
-            RateJob = true;
         }
 
         internal void RequirePropertyScope() => ScopeRequired = true;

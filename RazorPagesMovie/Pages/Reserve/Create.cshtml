@@ -23,18 +23,18 @@
         <h2>Stay details</h2>
         <div class="op-fields">
         <div class="form-group">
-            <label asp-for="Reservations.CheckInDate" for="checkInDate" class="control-label"></label>
+            <label asp-for="Reservations.CheckInDate" for="checkInDate" class="control-label">Check-in</label>
             <input asp-for="Reservations.CheckInDate" class="form-control" id="checkInDate" name="checkInDate" />
             <span asp-validation-for="Reservations.CheckInDate" class="text-danger"></span>
         </div>
 
         <div class="form-group">
-            <label asp-for="Reservations.ExpectedCheckOutDate" for="checkOutDate" class="control-label"></label>
+            <label asp-for="Reservations.ExpectedCheckOutDate" for="checkOutDate" class="control-label">Check-out</label>
             <input asp-for="Reservations.ExpectedCheckOutDate" class="form-control" id="checkOutDate" name="checkOutDate" />
             <span asp-validation-for="Reservations.ExpectedCheckOutDate" class="text-danger"></span>
         </div>
         <div class="form-group">
-            <label asp-for="Reservations.SelectedCurrency" class="control-label">Currency </label>
+            <label asp-for="Reservations.SelectedCurrency" class="control-label">Currency</label>
             <select asp-for="Reservations.SelectedCurrency" class="form-control">
                 <option value="LKR">LKR</option>
                 <option value="USD">USD</option>
@@ -44,7 +44,7 @@
         </div>
 
         <div class="form-group">
-            <label asp-for="Reservations.GuestCount" class="control-label"></label>
+            <label asp-for="Reservations.GuestCount" class="control-label">Guests including children</label>
             <input asp-for="Reservations.GuestCount" class="form-control" />
             <span asp-validation-for="Reservations.GuestCount" class="text-danger"></span>
         </div>
@@ -81,7 +81,7 @@
         </div>
         <div id="thirdPartyFields" class="op-fields" style="display:none">
         <div class="form-group">
-            <label asp-for="Reservations.ThirdPartyHandlerId" class="control-label" >Third Party Handler</label>
+            <label asp-for="Reservations.ThirdPartyHandlerId" class="control-label" >Booking source</label>
             <select asp-for="Reservations.ThirdPartyHandlerId" class="form-control">
                 <option value="">Select Third Party</option>
                 @foreach (var handler in Model.ThirdPartyHandlers)
@@ -93,7 +93,7 @@
         </div>
 
         <div class="form-group">
-            <label asp-for="Reservations.BookingReference" class="control-label">Booking Reference</label>
+            <label asp-for="Reservations.BookingReference" class="control-label">Booking reference</label>
             <input asp-for="Reservations.BookingReference" class="form-control" />
             <span asp-validation-for="Reservations.BookingReference" class="text-danger"></span>
         </div>
@@ -104,36 +104,36 @@
         <h2>Lead guest</h2>
         <div class="op-fields op-contact">
         <div class="form-group">
-            <label asp-for="Reservations.CustomerName" class="control-label"></label>
+            <label asp-for="Reservations.CustomerName" class="control-label">Guest name</label>
             <input asp-for="Reservations.CustomerName" class="form-control" />
             <span asp-validation-for="Reservations.CustomerName" class="text-danger"></span>
         </div>
 
         <div class="form-group">
-            <label asp-for="Reservations.NIN" class="control-label"></label>
+            <label asp-for="Reservations.NIN" class="control-label">Document</label>
             <input asp-for="Reservations.NIN" class="form-control" />
             <span asp-validation-for="Reservations.NIN" class="text-danger"></span>
         </div>
         <div class="form-group">
-            <label asp-for="Reservations.Address" class="control-label"></label>
+            <label asp-for="Reservations.Address" class="control-label">Address</label>
             <input asp-for="Reservations.Address" class="form-control" />
             <span asp-validation-for="Reservations.Address" class="text-danger"></span>
         </div>
 
         <div class="form-group">
-            <label asp-for="Reservations.Country" class="control-label"></label>
+            <label asp-for="Reservations.Country" class="control-label">Country</label>
             <input asp-for="Reservations.Country" class="form-control" />
             <span asp-validation-for="Reservations.Country" class="text-danger"></span>
         </div>
         <div class="form-group">
-            <label asp-for="Reservations.Mobile" class="control-label"></label>
+            <label asp-for="Reservations.Mobile" class="control-label">Mobile</label>
             <input asp-for="Reservations.Mobile" class="form-control" />
             <span asp-validation-for="Reservations.Mobile" class="text-danger"></span>
         </div>
 
     
         <div class="form-group">
-            <label asp-for="Reservations.Email" class="control-label"></label>
+            <label asp-for="Reservations.Email" class="control-label">Email (optional)</label>
             <input asp-for="Reservations.Email" class="form-control" />
             <span asp-validation-for="Reservations.Email" class="text-danger"></span>
         </div>

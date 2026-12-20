@@ -240,6 +240,12 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await page.reload();
   await expect(page.locator('#folio [data-payment-lines] tbody tr')).toHaveCount(2);
   await expect(page.locator('#folio [data-payment-lines] tfoot')).toContainText('4.50');
+  await page.locator('a[href="#invoice"]').first().click();
+  await expect(page.locator('#invoice')).toContainText('Payment receipt');
+  await expect(page.locator('#invoice [data-payment-lines] tfoot')).toContainText('4.50');
+  await expect(page.locator('#invoice')).not.toContainText('Private receipt note');
+  await expect(page.locator('#printInvoice')).toBeVisible();
+  await page.locator('a[href="#overview"]').first().click();
   await page.locator('#checkinBtn').click();
   await page.getByRole('button', { name: 'Yes, proceed!', exact: true }).click();
   await expect(page.locator('main')).toContainText('Arrival is booked for');

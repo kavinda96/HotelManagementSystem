@@ -1211,6 +1211,24 @@ public sealed class PropertyReservationScopeTests
                 var pendingDay=Command("Close",(await Journal()).Last().Id,0);
                 pendingDay.ExpectedDay=(await Journal()).First().BusinessDate;
                 Assert.False(await AutomaticClose(pendingDay)); // Never invent a closing cash count.
+                var unattended=new Hotel { TenantId=secondTenant.Id,Code="auto",Name="Scheduled",TimeZoneId="UTC" };
+                database.Add(unattended);
+                await database.SaveChangesAsync();
+                Stamp(new Room { RoomNo="S01",RoomType="Test",PriceUSD=50,BedsCount=1,IsAvailable=1 },unattended);
+                await database.SaveChangesAsync();
+                await database.Database.ExecuteSqlInterpolatedAsync($"""
+                    INSERT dbo.FinancialJournal(TenantId,HotelId,RequestId,Fingerprint,BusinessDate,Actor,Kind,Currency,Rate,Memo,Entries)
+                    VALUES({secondTenant.Id},{unattended.Id},NEWID(),REPLICATE('0',64),DATEADD(day,-1,CONVERT(date,SYSUTCDATETIME())),
+                        {"fixture"},'Open','USD',1,'Synthetic prior day','[]')
+                    """);
+                var worker=new NightAuditWorker(provider.GetRequiredService<IServiceScopeFactory>(),NullLogger<NightAuditWorker>.Instance);
+                await Task.WhenAll(worker.Sweep(default),worker.Sweep(default));
+                await worker.Sweep(default);
+                Assert.Equal(1,await database.Database.SqlQuery<int>($"""
+                    SELECT COUNT(*) AS [Value] FROM dbo.FinancialJournal WHERE TenantId={secondTenant.Id}
+                        AND HotelId={unattended.Id} AND Kind='Close' AND Actor='system:night-audit'
+                    """).SingleAsync());
+                Assert.DoesNotContain(await Journal(),x=>x.Kind=="Close");
                 await Send(Command("Count",(await Journal()).Last().Id,30));
                 await Send(Command("Reconcile",(await Journal()).Last().Id,29));
                 await Assert.ThrowsAsync<FinanceError>(async ()=>await Send(Command("Close",(await Journal()).Last().Id,0)));

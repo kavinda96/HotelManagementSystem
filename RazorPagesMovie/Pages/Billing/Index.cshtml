@@ -14,6 +14,8 @@ else
     var canSeeRates = !stay.IsThirdPartyBooking || (Db.Rights?.Has("price.contract")??Db.CanManageProperty);
     var final = stay.status == ReservationLifecycle.Finalized;
     var active = stay.validity == 1;
+    var receipt = active && stay.status is 0 or 1 && Model.Payments is { Received: > 0 };
+    ViewData["IsReceipt"]=receipt;
     var live = active && stay.status == ReservationLifecycle.CheckedIn;
     var canCharge = live || (active && stay.status == ReservationLifecycle.CheckedOut);
     var status = stay.status switch { 0 => "Booked", 1 => "In-house", 2 => "Checked out", 3 => "Finalized Invoice", _ => "Unknown" };
@@ -76,7 +78,7 @@ else
         }
         <nav class="fo-nav" aria-label="Reservation sections">
             <a href="#overview">Overview</a><a href="#folio">Folio</a><a href="#guest">Guest details</a>
-            <a href="#notes">Notes</a><a href="#history">History</a><a href="#invoice">Invoice</a>
+            <a href="#notes">Notes</a><a href="#history">History</a><a href="#invoice">@(receipt?"Receipt":"Invoice")</a>
         </nav>
         <div class="fo-layout">
             <div class="fo-main">
@@ -236,10 +238,10 @@ else
                 </section>
                 <section id="invoice" data-panel>
                     <partial name="_Invoice" model="Model"/>
-                    @if ((active && stay.status==2) || (final && total == grand)) {
+                    @if (receipt || (active && stay.status==2) || (final && total == grand)) {
                         <div class="fo-buttons">
-                            <button type="button" id="printInvoice" class="btn btn-primary">Print / Save PDF</button>
-                            @if (canEmail) {
+                            <button type="button" id="printInvoice" class="btn btn-primary">@(receipt?"Print receipt / Save PDF":"Print / Save PDF")</button>
+                            @if (!receipt && canEmail) {
                                 <button type="button" class="btn btn-outline-primary" id="sendBillButton">Email invoice</button>
                             }
                         </div>
@@ -281,7 +283,7 @@ else
                 @if (final && total != grand) {
                     <p role="alert" class="alert alert-warning">The posted lines differ from the saved final bill. Review before issuing an invoice.</p>
                 }
-                <a class="fo-link" href="#invoice">@(final?"View invoice":"Preview draft") →</a>
+                <a class="fo-link" href="#invoice">@(receipt?"View receipt":final?"View invoice":"Preview draft") →</a>
             </aside>
         </div>
     </div>
