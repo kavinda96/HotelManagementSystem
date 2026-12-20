@@ -1196,7 +1196,7 @@ test('finance reconciles a drawer and rejects changed replay and property mismat
     await expect(page.locator(view+' [data-payment-lines] tbody')).toContainText('LKR 10.00');
   await expect(page.locator('#invoice')).not.toContainText('Private shift note');
   const dueText=await page.locator('.pay-strip strong').filter({hasText:'Est. remaining'}).innerText();
-  const remainder=Number(dueText.replace(/[^0-9.]/g,''));
+  const remainder=Number(dueText.split('remaining').at(-1).trim().replaceAll(',',''));
   expect(remainder).toBeGreaterThan(0);
   const full=page.locator('.pay-strip details').filter({hasText:'Record advance'}).first();
   await full.locator('summary').click();
