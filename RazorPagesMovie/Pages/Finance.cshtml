@@ -13,6 +13,7 @@
 <div><span>Business date · @book.Day.ToString("dd MMM yyyy")</span><h1>Finance</h1></div>
 @if(book.Base!=""){<strong>Functional currency · @book.Base</strong>}
 </header>
+<partial name="_AccountingDay" model="book"/>
 @if(Model.Reports && book.Base!=""){
 <p><a asp-page="/Transactions" asp-route-from="@Model.ReportDate.ToString("yyyy-MM-dd")" asp-route-to="@Model.ReportDate.ToString("yyyy-MM-dd")">Transactions by type →</a></p>
 }

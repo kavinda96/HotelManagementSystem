@@ -40,9 +40,36 @@ public sealed class FinanceModel(RazorPagesMovieContext db, IConfiguration confi
         Entry=new(){TenantId=db.ActiveTenantId,HotelId=db.ActiveHotelId,Version=Book.Version,RequestId=Guid.NewGuid(),StayId=stay,Currency=Book.Base};
         return Page();
     }
-    public async Task<IActionResult> OnPostAsync(int? billingStay=null)
+    public async Task<IActionResult> OnPostAsync(int? billingStay=null,bool autoClose=false)
     {
         if(!db.RequiresPropertyScope || !StaffPolicy.Allows(db.Access,"/Finance")) return Forbid();
+        if(autoClose)
+        {
+            if(!Can("Close") || billingStay.HasValue || Entry.Kind!="Close") return Forbid();
+            if(!ModelState.IsValid || !Entry.ExpectedDay.HasValue || Entry.TenantId!=db.ActiveTenantId ||
+                Entry.HotelId!=db.ActiveHotelId || Entry.RequestId==Guid.Empty) return BadRequest();
+
+            // Reconstruct a close-only request. Never trust posted currency, counts or amounts.
+            await Book.Read(report:Entry.ExpectedDay.Value);
+            var today=ReservationBookingGuard.HotelToday(db);
+            if(Book.Standalone || Book.Day>=today || Entry.ExpectedDay!=Book.Day || Entry.Version!=Book.Version)
+                return new JsonResult(new {closed=false,message="Accounting changed. Refresh before posting."});
+            var close=new MoneyRequest {
+                TenantId=db.ActiveTenantId,HotelId=db.ActiveHotelId,Kind="Close",Currency=Book.Base,
+                Version=Book.Version,ExpectedDay=Book.Day,RequestId=Entry.RequestId,
+                Memo="Automatic night audit"
+            };
+            try
+            {
+                // Execute takes the property lock and rechecks version, date and every normal close rule.
+                await Book.Execute(close);
+                return new JsonResult(new {closed=true});
+            }
+            catch(FinanceError error){return new JsonResult(new {closed=false,message=error.Message});}
+            catch(PricingUnavailable error){return new JsonResult(new {closed=false,message=error.Message});}
+            catch(Exception error) when(ReservationBookingGuard.IsConcurrencyConflict(error))
+            {return new JsonResult(new {closed=false,message="Another posting is in progress. Refresh to retry."});}
+        }
         if(db.Rights?.Money(Entry.Kind)==false)return Forbid();
         if(!billingStay.HasValue && (Entry.Kind is "Pay" or "Deposit" or "Collect" or "Refund" ||
             Entry.Kind=="RefundDeposit" && Entry.Original.HasValue)) return BadRequest("Use Billing for this receipt.");

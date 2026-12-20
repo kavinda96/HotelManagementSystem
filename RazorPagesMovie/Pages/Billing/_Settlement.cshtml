@@ -90,13 +90,6 @@
     @if(Model.OnAccount>0){<span>On account @Model.OnAccount.ToString("N2")</span>}
     @if(Model.Lines.Count>0){<span>@string.Join(" + ",Model.Methods.Select(m=>m.Name))</span>}
     <div class="pay-tools">
-        @if(warning){
-            <button type="button" popovertarget="pay-day" class="pay-warning">⚠ Check date</button>
-            <div id="pay-day" class="pay-popup" popover>
-                Accounting date · @desk.Day.ToString("dd MMM yyyy") · @desk.Base
-                <p>The hotel date differs. Verify the posting date before recording money.</p>
-            </div>
-        }
         @foreach(var option in primary){
             <partial name="_PaymentAction" model="@(new PaymentAction(Model,option,shift,needsRate,warning))"/>
         }
@@ -121,6 +114,7 @@
             }
         </div>
     }
+    <partial name="_AccountingDay" model="desk"/>
     @if(blocked){
         <small>@(!shift && !desk.MayOpenShift?"Ask an authorised cashier to open a shift and record this payment.":desk.RateHint(currency))</small>
     }

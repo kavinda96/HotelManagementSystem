@@ -1194,6 +1194,23 @@ public sealed class PropertyReservationScopeTests
                 await Send(refund);
                 Assert.StartsWith("Already recorded",await Send(refund));
                 Assert.Equal(0m,JournalRules.Net(await Journal(),"Deposit"));
+                async Task<bool> AutomaticClose(MoneyRequest request)
+                {
+                    var success=false;
+                    await RequestAsync(operatorId,"/Finance",async (db,http,_)=>{
+                        var page=new RazorPagesMovie.Pages.FinanceModel(db,null!) {
+                            Entry=request,PageContext=new PageContext {
+                                HttpContext=http,ViewData=new ViewDataDictionary(new EmptyModelMetadataProvider(),new ModelStateDictionary())
+                            }
+                        };
+                        var response=Assert.IsType<JsonResult>(await page.OnPostAsync(autoClose:true));
+                        success=System.Text.Json.JsonSerializer.SerializeToElement(response.Value).GetProperty("closed").GetBoolean();
+                    });
+                    return success;
+                }
+                var pendingDay=Command("Close",(await Journal()).Last().Id,0);
+                pendingDay.ExpectedDay=(await Journal()).First().BusinessDate;
+                Assert.False(await AutomaticClose(pendingDay)); // Never invent a closing cash count.
                 await Send(Command("Count",(await Journal()).Last().Id,30));
                 await Send(Command("Reconcile",(await Journal()).Last().Id,29));
                 await Assert.ThrowsAsync<FinanceError>(async ()=>await Send(Command("Close",(await Journal()).Last().Id,0)));
@@ -1204,8 +1221,13 @@ public sealed class PropertyReservationScopeTests
                 close.BedsAvailable=close.BedsOccupied=close.BedsSold=0;
                 await Interrupt(close);
                 Assert.DoesNotContain(await Journal(),x=>x.Kind=="Night");
-                await Send(close);
-                Assert.StartsWith("Already recorded",await Send(close));
+                var automatic=Command("Close",close.Version,0);
+                automatic.ExpectedDay=pendingDay.ExpectedDay;
+                automatic.Memo="Automatic night audit";
+                Assert.False(await AutomaticClose(pendingDay)); // stale version
+                Assert.True(await AutomaticClose(automatic));
+                Assert.False(await AutomaticClose(automatic)); // no second day
+                Assert.StartsWith("Already recorded",await Send(automatic));
                 var closed=Assert.Single((await Journal()),x=>x.Kind=="Close");
                 var metrics=System.Text.Json.JsonSerializer.Deserialize<CloseSummary>(closed.Statistics!)!;
                 Assert.Equal(50m,metrics.Rooms.Revenue);
