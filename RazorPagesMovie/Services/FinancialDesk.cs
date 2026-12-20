@@ -309,7 +309,12 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
                     stats=new StayReference(stay.IsThirdPartyBooking ? stay.ThirdPartyHandlerId : null);
                 var history=currencyRows.Where(x=>x.StayId==cmd.StayId).ToList();
                 Require(cmd.Kind is "MoveDeposit" or "RefundDeposit" or "Reverse" || stay.validity==1,"Inactive reservation.");
-                if(cmd.Kind=="Deposit") Require(stay.status<3,"Use a payment for a finalized stay.");
+                if(cmd.Kind=="Deposit")
+                {
+                    Require(stay.status<3,"Use a payment for a finalized stay.");
+                    if(stay.status==ReservationLifecycle.CheckedOut)
+                        Require(cmd.Amount<=await CheckoutDue(stay),"Payment exceeds the remaining balance.");
+                }
                 if(cmd.Kind=="InvoiceAR") Require(cmd.Due.HasValue && cmd.Due.Value.Date>=Day,"Check the due date.");
                 if(cmd.Kind=="MoveDeposit")
                 {

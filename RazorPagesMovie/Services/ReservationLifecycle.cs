@@ -46,6 +46,12 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
                 var total = await context.BillingTransactions
                     .Where(bill => bill.InvoiceNo == id && bill.tranStatus == 1)
                     .SumAsync(bill => bill.ItemPrice * bill.ItemQty) ?? 0;
+                if(context.RequiresPropertyScope)
+                {
+                    var remaining=await journal.CheckoutDue(reservation,total);
+                    if(remaining>0) return $"Receive the outstanding {reservation.SelectedCurrency} {remaining:N2} before finalizing.";
+                    if(remaining<0) return $"Resolve the credit of {reservation.SelectedCurrency} {-remaining:N2} before finalizing.";
+                }
                 reservation.TotalFinalAmount = total;
                 reservation.TotalAmount = total - reservation.DiscountedPrice;
                 reservation.status = Finalized;

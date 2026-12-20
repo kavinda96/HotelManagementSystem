@@ -210,14 +210,14 @@ else
                 </section>
                 <section id="invoice" data-panel>
                     <partial name="_Invoice" model="Model"/>
-                    @if (final && total == grand) {
+                    @if ((active && stay.status==2) || (final && total == grand)) {
                         <div class="fo-buttons">
                             <button type="button" id="printInvoice" class="btn btn-primary">Print / Save PDF</button>
                             @if (canEmail) {
                                 <button type="button" class="btn btn-outline-primary" id="sendBillButton">Email invoice</button>
                             }
                         </div>
-                        @if (!canEmail) { <p>Email delivery is unavailable for this property or staff role.</p> }
+                        @if (final && !canEmail) { <p>Email delivery is unavailable for this property or staff role.</p> }
                     }
                 </section>
             </div>
@@ -244,6 +244,14 @@ else
                     <dt>Other charges</dt><dd>@((total-room-meal).ToString("N2"))</dd>
                 </dl>
                 <div class="fo-total">@(final?"Final amount":"Posted total")<strong>@currency @grand.ToString("N2")</strong></div>
+                @if(Model.Payments is { } bill && (bill.CheckedOut || bill.Final))
+                {
+                    @foreach(var method in bill.Methods)
+                    {
+                        <p>@method.Name · @currency @method.Net.ToString("N2")</p>
+                    }
+                    <strong>@(bill.Due<0?"Credit":"Balance due") · @currency @Math.Abs(bill.Due).ToString("N2")</strong>
+                }
                 @if (final && total != grand) {
                     <p role="alert" class="alert alert-warning">The posted lines differ from the saved final bill. Review before issuing an invoice.</p>
                 }

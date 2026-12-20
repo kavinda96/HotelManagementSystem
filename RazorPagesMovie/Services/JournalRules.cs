@@ -251,10 +251,19 @@ public static class JournalRules
             var pool=rows;
             if(refund)
             {
-                Require(rows.Any(x=>x.Kind=="Pay" && x.Id==request.Original) &&
+                var applied=rows.Any(x=>x.Kind=="Deposit" && x.Id==request.Original);
+                Require((applied || rows.Any(x=>x.Kind=="Pay" && x.Id==request.Original)) &&
                     !rows.Any(x=>x.Kind=="Reverse" && x.Original==request.Original),"Choose a valid receipt.");
                 pool=rows.Where(x=>x.Id==request.Original || x.Original==request.Original).ToList();
                 Require(Net(pool,request.Tender)>=amount,"Check original payment method and remaining balance.");
+                if(applied)
+                {
+                    Require(rows.Any(x=>x.Kind=="Invoice") && Net(rows,"Deposit")==0,
+                        "Resolve unapplied credit before refunding an applied payment.");
+                    var deposits=rows.Where(x=>x.Kind=="Deposit").Select(x=>x.Id).ToHashSet();
+                    pool=rows.Where(x=>x.Kind=="Apply" ||
+                        (x.Kind=="Refund" && x.Original.HasValue && deposits.Contains(x.Original.Value))).ToList();
+                }
             }
             var sign=refund?-1:1;
             var room=Math.Min(amount,Math.Max(0,sign*Net(pool,"Room")));

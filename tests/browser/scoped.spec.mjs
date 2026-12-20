@@ -250,6 +250,22 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await expect(page.locator('main')).toContainText('USD 14.00 gross');
   await expect(page.locator('main')).toContainText('1.00 (10');
 
+  await expect(page.locator('#printInvoice')).toBeVisible();
+  await expect(page.locator('#invoice [data-payment-lines]')).toContainText('USD 9.50');
+  const billingRoot=page.locator('[data-folio]');
+  const blockedClose=await page.request.post(new URL(await billingRoot.getAttribute('data-finalize'),page.url()).href,{
+    form:{ReservationId:await billingRoot.getAttribute('data-id'),
+      __RequestVerificationToken:await page.locator('input[name="__RequestVerificationToken"]').first().inputValue()}
+  });
+  expect(await blockedClose.json()).toMatchObject({success:false,message:expect.stringContaining('9.50')});
+  const settlement=payments.locator('details').filter({hasText:'Receive payment'}).first();
+  await expect(settlement.locator('[name="Entry.Amount"]')).toHaveValue('9.50');
+  const [payUrl,payForm]=await takeMoney('Receive payment','9.50','Private receipt note');
+  await page.request.post(payUrl,{form:payForm});
+  await page.reload();
+  await expect(page.locator('#folio [data-payment-lines] tbody tr')).toHaveCount(3);
+  await expect(payments).toContainText('Balance due 0.00');
+
   // Simulate a lost response after the scoped manager's transaction committed.
   let attempts = 0;
   await page.route('**/Billing*handler=BillFinalized*', async route => {
@@ -274,8 +290,7 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await expect(page.locator('[data-invoice-lines] tfoot')).toContainText('14.00');
   await expect(page.locator('#invoice')).not.toContainText('Manager early arrival');
   await expect(page.locator('#invoice form, #sendBillButton, #foodDrawer')).toHaveCount(0);
-  await expect(page.locator('#invoice [data-payment-lines]')).toContainText('USD 9.50');
-  await takeMoney('Receive payment','9.50','Private receipt note');
+  await expect(page.locator('#invoice [data-payment-lines]')).toContainText('USD 0.00');
   await expect(page.locator('#folio [data-payment-lines] tfoot')).toContainText('Paid');
   await takeMoney('Refund R','1.00','Private refund note');
   for(const view of ['#folio','#invoice']) {

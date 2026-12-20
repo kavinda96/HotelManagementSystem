@@ -14,7 +14,7 @@
             @if(row.Original.HasValue && row.Kind is "Refund" or "RefundDeposit" or "Reverse"){
                 <small>for @(item.Number[0])@row.Original</small>
             }
-            </td><td>@row.Tender</td><td>@row.Currency @row.Amount.ToString("N2")</td></tr>
+            </td><td>@PaymentStatement.Method(row.Tender)</td><td>@row.Currency @row.Amount.ToString("N2")</td></tr>
     }
     @if(!Model.Lines.Any()){<tr><td colspan="4">No payments recorded</td></tr>}
     </tbody>
@@ -23,7 +23,7 @@
         @if(Model.OnAccount>0){
             <tr><th colspan="3">On account</th><td>@Model.Stay.SelectedCurrency @Model.OnAccount.ToString("N2")</td></tr>
         }
-        @if(Model.Final){
+        @if(Model.Final || Model.CheckedOut){
             <tr><th colspan="3">@(Model.Due<0?"Credit":"Balance due") · @Model.Status</th><td>@Model.Stay.SelectedCurrency @Math.Abs(Model.Due).ToString("N2")</td></tr>
         }
     </tfoot>

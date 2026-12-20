@@ -62,6 +62,30 @@ public sealed partial class FinancialDesk
         Receipts=await LoadReceipts(id,Guid.Empty);
     }
 
+    internal async Task<decimal> CheckoutDue(Reservations stay, decimal? total=null)
+    {
+        // Keep the exclusive journal snapshot acquired by PrepareInvoice.
+        var snapshot=this;
+        if(Standalone)
+        {
+            snapshot=new FinancialDesk(db);
+            snapshot.Rows=await db.Database.SqlQuery<JournalRow>($"""
+                SELECT Id,RequestId,Fingerprint,BusinessDate,RecordedUtc,Actor,Kind,StayId,Original,Currency,Rate,Memo,[Statistics],Entries
+                FROM dbo.FinancialJournal WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId}
+                  AND StayId={stay.Id}
+                """).ToListAsync();
+        }
+        snapshot.Receipts=await LoadReceipts(stay.Id,Guid.Empty);
+        var charges=total ?? (await db.BillingTransactions
+            .Where(b=>b.InvoiceNo==stay.Id && b.tranStatus==1)
+            .SumAsync(b=>b.ItemPrice*b.ItemQty) ?? 0m);
+        var statement=new PaymentStatement(snapshot,stay,charges);
+        Require(!statement.Lines.GroupBy(x=>x.Row.Currency)
+            .Any(g=>g.Key!=stay.SelectedCurrency && g.Sum(x=>x.Row.Amount)!=0),
+            "Resolve payments in the original currency first.");
+        return statement.Due;
+    }
+
     private async Task<string?> OperationalPayment(MoneyRequest cmd,bool newBooking)
     {
         Require(cmd.StayId>0 && cmd.Currency is "USD" or "LKR","Verify reservation and currency.");
@@ -93,7 +117,12 @@ public sealed partial class FinancialDesk
         else
         {
             Require(stay.validity==1 && cmd.Original==null,"Use an active reservation.");
-            if(cmd.Kind=="Deposit") Require(stay.status<3,"Use a payment after finalization.");
+            if(cmd.Kind=="Deposit")
+            {
+                Require(stay.status<3,"Use a payment after finalization.");
+                if(stay.status==ReservationLifecycle.CheckedOut)
+                    Require(cmd.Amount<=await CheckoutDue(stay),"Payment exceeds the remaining balance.");
+            }
             else
             {
                 Require(stay.status==ReservationLifecycle.Finalized,"Record an advance before finalization.");
@@ -127,6 +156,11 @@ public sealed partial class FinancialDesk
 public sealed record PaymentStatement(FinancialDesk Desk, Reservations Stay, decimal Charges)
 {
     public List<JournalRow> History {get;}=Desk.Rows.Where(r=>r.StayId==Stay.Id && r.Currency==Stay.SelectedCurrency).ToList();
+    public bool CheckedOut => Stay.status==ReservationLifecycle.CheckedOut;
+    public static string Method(string tender) => tender=="Bank"?"Bank transfer":tender;
+    public IEnumerable<(string Name,decimal Net)> Methods => Lines
+        .Where(x=>x.Row.Currency==Stay.SelectedCurrency)
+        .GroupBy(x=>x.Row.Tender).Select(g=>(Method(g.Key),g.Sum(x=>x.Row.Amount)));
     public bool Final => Stay.status==ReservationLifecycle.Finalized;
     public bool Tracked => History.Any(r=>r.Kind is "Invoice" or "OpeningLine");
     public IReadOnlyList<(string Number,StayReceipt Row)> Lines {get;}=

@@ -261,8 +261,12 @@ namespace RazorPagesMovie.Pages.Billing
             return BackToBill(reservationId, error);
         }
 
-        public async Task<IActionResult> OnPostCheckOutAsync(int sid) =>
-            BackToBill(sid, await new ReservationLifecycle(_context).ApplyAsync(sid, ReservationAction.CheckOut));
+        public async Task<IActionResult> OnPostCheckOutAsync(int sid)
+        {
+            var error=await new ReservationLifecycle(_context).ApplyAsync(sid, ReservationAction.CheckOut);
+            if(error!=null) return BackToBill(sid,error);
+            return RedirectToPage("./Index", null, new { id=sid }, "invoice");
+        }
 
         public async Task<IActionResult> OnPostCheckInAsync(int sid) =>
             BackToBill(sid, await new ReservationLifecycle(_context).ApplyAsync(sid, ReservationAction.CheckIn));

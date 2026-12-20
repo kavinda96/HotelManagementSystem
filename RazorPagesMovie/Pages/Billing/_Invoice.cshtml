@@ -21,7 +21,7 @@
             <h3>@(final ? "Invoice" : "Draft invoice")</h3>
             <strong>#@stay.CheckInDate.ToString("yyyyMMdd")-@stay.Id</strong>
             @if (!final) {
-                <p class="inv-draft">Draft · posted charges only</p>
+                <p class="inv-draft">@(stay.status==2?"Guest bill · before finalization":"Draft · posted charges only")</p>
             }
         </div>
     </header>
@@ -59,7 +59,7 @@
     @if(Model.Payments!=null){<partial name="_PaymentHistory" model="Model.Payments" />}
     <div data-invoice-terms>
         <h3>Terms and conditions</h3>
-        <p>All payments are non-refundable.</p>
+        
         <p>Check-in time is at 2:00 PM and check-out time is at 11:00 AM.</p>
         <p>Guests are responsible for any damages to the property.</p>
         <p>Please present your ID upon check-in.</p>

@@ -94,7 +94,9 @@
         <td data-field="Stay">@item.CheckInDate.ToString("d MMM yyyy")<small>to @item.ExpectedCheckOutDate.ToString("d MMM yyyy") · @nights @(nights==1?"night":"nights")</small></td>
         <td data-field="Rooms"><partial name="_RoomNumbers" model="DisplayValue(item.SelectedRoomsNos)"/> @if(item.Linked){<small>Linked stay</small>}</td>
         <td data-field="Status"><span class="kg-badge">@status</span></td>
-        <td data-field="Amount">@amount<small>@item.AmountLabel</small></td>
+        <td data-field="Amount">@amount<small>@item.AmountLabel</small>
+            @if(Model.PaymentMethods.TryGetValue(item.Id,out var methods)){<small>Method · @methods</small>}
+        </td>
         <td data-field="Created">@item.CreatedDate.ToString("d MMM yyyy")</td>
         <td data-field="Actions">
             @if(edit && Db.RequiresPropertyScope){<a asp-page="/Reserve/Edit" asp-page-handler="Move" asp-route-id="@item.Id">@(item.Status==1?"Transfer":"Move")</a>}

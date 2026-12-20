@@ -449,6 +449,12 @@ public sealed class PropertyReservationScopeTests
             await database.SaveChangesAsync();
             await RequestAsync(member.Id, "/Billing/Index", async (db, _, _) =>
             {
+                Assert.NotNull(await new ReservationLifecycle(db).ApplyAsync(ownFinalized.Id, ReservationAction.Finalize));
+                await db.Database.ExecuteSqlInterpolatedAsync($"""
+                    INSERT dbo.StayReceipts(TenantId,HotelId,StayId,RequestId,Fingerprint,BusinessDate,Actor,Kind,Currency,Tender,Amount,Memo)
+                    VALUES({db.ActiveTenantId},{db.ActiveHotelId},{ownFinalized.Id},{Guid.NewGuid()},{new string('a',64)},
+                        {start},{member.Id},'Deposit','USD','Cash',50,'Scoped receipt')
+                    """);
                 Assert.Null(await new ReservationLifecycle(db).ApplyAsync(ownFinalized.Id, ReservationAction.Finalize));
                 Assert.Equal(50m, await db.Reservations.Where(row => row.Id == ownFinalized.Id)
                     .Select(row => row.TotalFinalAmount).SingleAsync());
@@ -1244,6 +1250,12 @@ public sealed class PropertyReservationScopeTests
                 deposit.StayId=checkout.Id;
                 await Send(deposit);
                 Assert.StartsWith("Already recorded",await Send(deposit));
+                Assert.Contains("11.00",await FinalizeOnce());
+                var balanceReceipt=Command("Deposit",(await Journal()).Last().Id,11);
+                balanceReceipt.Currency="LKR";
+                balanceReceipt.Tender="Card";
+                balanceReceipt.StayId=checkout.Id;
+                await Send(balanceReceipt);
                 var outcomes=await Task.WhenAll(FinalizeOnce(),FinalizeOnce());
                 Assert.Single(outcomes,x=>x==null);
                 Assert.Single((await Journal()),x=>x.Kind=="Invoice" && x.StayId==checkout.Id);
@@ -1258,10 +1270,11 @@ public sealed class PropertyReservationScopeTests
                 var settled=(await Journal()).Where(x=>x.StayId==checkout.Id).ToList();
                 Assert.Single(settled,x=>x.Kind=="Apply");
                 Assert.Equal(0m,JournalRules.Net(settled,"Deposit"));
-                Assert.Equal(11m,JournalRules.Net(settled,"Guest"));
-                await Send(await Foreign("Pay",11));
+                Assert.Equal(0m,JournalRules.Net(settled,"Guest"));
+                await Assert.ThrowsAsync<FinanceError>(async ()=>{await Send(await Foreign("Pay",11));});
                 var partial=await Foreign("Refund",5);
-                partial.Original=(await Journal()).Single(x=>x.Kind=="Pay").Id;
+                partial.Window="Auto";
+                partial.Original=settled.Single(x=>x.RequestId==balanceReceipt.RequestId).Id;
                 await Send(partial);
                 Assert.StartsWith("Already recorded",await Send(partial));
                 var afterRefund=(await Journal()).Where(x=>x.StayId==checkout.Id).ToList();
@@ -1331,6 +1344,14 @@ public sealed class PropertyReservationScopeTests
                 });
                 await RequestAsync(managerId,"/Billing/Index",async (db,_,_)=>
                 {
+                    Assert.NotNull(await new ReservationLifecycle(db).ApplyAsync(standalone.Id,ReservationAction.Finalize));
+                    var desk=new FinancialDesk(db);
+                    await desk.LoadPayments(standalone.Id);
+                    var tender=Command("Deposit",desk.PaymentVersion,25);
+                    tender.Currency="LKR";
+                    tender.HotelId=first.Id;
+                    tender.StayId=standalone.Id;
+                    await desk.Execute(tender);
                     Assert.Null(await new ReservationLifecycle(db).ApplyAsync(standalone.Id,ReservationAction.Finalize));
                     var saved=await db.Reservations.AsNoTracking().SingleAsync(r=>r.Id==standalone.Id);
                     Assert.Equal(ReservationLifecycle.Finalized,saved.status);
@@ -1342,7 +1363,8 @@ public sealed class PropertyReservationScopeTests
                     await book.Read();
                     Assert.True(book.IsPaused);
                     await book.LoadPayments(standalone.Id);
-                    var payment=Command("Pay",book.PaymentVersion,20);
+                    var payment=Command("RefundDeposit",book.PaymentVersion,20);
+                    payment.Original=Assert.Single(book.Receipts).Id;
                     payment.Currency="LKR";
                     payment.HotelId=first.Id;
                     payment.StayId=otherStay.Id;
@@ -1358,13 +1380,14 @@ public sealed class PropertyReservationScopeTests
                     payment.RequestId=Guid.NewGuid();
                     await Assert.ThrowsAsync<FinanceError>(()=>book.Execute(payment)); // stale version
                     await book.LoadPayments(standalone.Id);
-                    var original=Assert.Single(book.Receipts);
+                    var original=book.Receipts.Single(x=>x.Amount>0);
                     payment.Version=book.PaymentVersion;
-                    payment.Amount=6;
+                    payment.Amount=21;
                     await Assert.ThrowsAsync<FinanceError>(()=>book.Execute(payment));
-                    payment.Kind="Refund";
-                    payment.Original=original.Id;
-                    payment.Tender="Bank";
+                    payment.Kind="Pay";
+                    payment.Amount=9;
+                    payment.Original=null;
+                    payment.Tender="Invalid";
                     await Assert.ThrowsAsync<FinanceError>(()=>book.Execute(payment));
                     payment.Tender="Cash";
                     await book.Execute(payment);

@@ -11,7 +11,9 @@
     var final=Model.Final;
     var shift=desk.Standalone || currency!=null && desk.ShiftOpen(currency);
     var options=new List<(string Kind,string Label,string Window,long? Source,string? Tender,decimal Limit)>();
-    if(stay.validity==1 && !final)
+    if(stay.validity==1 && Model.CheckedOut && Model.Due>0)
+        options.Add(("Deposit","Receive payment","Guest",null,null,Model.Due));
+    if(stay.validity==1 && !final && !Model.CheckedOut)
         options.Add(("Deposit","Record advance","Guest",null,null,999999999m));
     if(stay.validity==1 && final)
     {
@@ -45,7 +47,7 @@
         if(!(Db.Rights?.Has("refund")??Db.CanManageProperty)) continue;
         var tender=row.Read().Single(x=>x.Account is "Cash" or "Card" or "Bank").Account;
         var limit=Net(related,tender);
-        var advance=row.Kind=="Deposit";
+        var advance=row.Kind=="Deposit" && (!final || credit>0);
         if(advance) limit=Math.Min(limit,credit);
         if(limit<=0) continue;
         var window=advance?"Guest":Net([row],"Company")<0?"Company":"Auto";
@@ -67,7 +69,8 @@
         <strong>@Model.Status · @currency</strong>
         <span>@(final?"Total charges":"Posted so far") @Model.Charges.ToString("N2")</span>
         <span>Net paid @Model.Received.ToString("N2")</span>
-        @if(final){<strong>@(Model.Due<0?"Credit":"Balance due") @Math.Abs(Model.Due).ToString("N2")</strong>}
+        @if(final){<span>@string.Join(" + ",Model.Methods.Select(m=>m.Name))</span>}
+        @if(final || Model.CheckedOut){<strong>@(Model.Due<0?"Credit":"Balance due") @Math.Abs(Model.Due).ToString("N2")</strong>}
         @if(Model.OnAccount>0){<span>On account @Model.OnAccount.ToString("N2")</span>}
         <a href="#folio" data-go-payments>Payment history</a>
     </div>
@@ -114,6 +117,7 @@
                 <input type="hidden" name="Entry.StayId" value="@stay.Id"/>
                 <label>Amount · @currency @(option.Kind=="Deposit"?"":$"· up to {option.Limit:N2}")
                     <input type="number" name="Entry.Amount" min="0.01" step="0.01" required
+                           value="@(option.Label=="Receive payment"?option.Limit.ToString("0.00",System.Globalization.CultureInfo.InvariantCulture):null)"
                            max="@option.Limit.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control"/>
                 </label>
             }
