@@ -115,3 +115,10 @@
 }
 .fo-note { padding:1rem 0; border-top:1px solid var(--edge); }
 .fo-note p { white-space:pre-wrap; margin:.4rem 0 0; }
+.folio [data-payment-lines] :is(th,td) { padding:.55rem .6rem; text-align:left; }
+.folio [data-payment-lines] tr > :last-child:not([colspan]) { text-align:right; white-space:nowrap; }
+.folio [data-payment-lines] small { display:block; color:inherit; }
+@media print {
+    .fo-paper .table-responsive { overflow:visible; }
+    .fo-paper [data-payment-lines] { font-size:9pt; }
+}

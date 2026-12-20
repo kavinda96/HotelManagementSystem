@@ -28,7 +28,11 @@
         event.preventDefault();
         history.replaceState(null,'',link.hash);
         switchSection();
-        root.scrollIntoView({block:'start'});
+        if (link.hasAttribute('data-go-payments')) {
+            const heading = byId('folio').querySelector('[data-payment-heading]');
+            heading.focus({preventScroll:true});
+            heading.scrollIntoView({block:'center'});
+        } else root.scrollIntoView({block:'start'});
     }));
 
     async function send(handler, data) {

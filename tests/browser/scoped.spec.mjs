@@ -133,7 +133,10 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await row.getByRole('link', { name: 'Billing' }).click();
   await expect(page.locator('main')).toContainText('Scoped Guest');
   await expect(page.locator('main')).toContainText('VISIBLE-101');
-  await expect(page.getByRole('region',{name:'Payments',exact:true})).toHaveCount(0);
+  const payments=page.getByRole('region',{name:'Payments',exact:true});
+  await expect(payments).toBeVisible();
+  await expect(payments.locator('summary')).toHaveText('Record advance');
+  await expect(payments.locator('[name="Entry.Kind"][value="Float"]')).toHaveCount(0);
   const billingUrl = page.url();
   await page.clock.install();
   await page.goto('/Reserve');
@@ -251,6 +254,10 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
     await expect(table.locator('tbody')).toContainText('Refund');
   }
   await expect(page.locator('#invoice')).not.toContainText('Private');
+  await page.emulateMedia({media:'print'});
+  await expect(page.locator('#invoice [data-payment-lines]')).toBeVisible();
+  await expect(payments).toBeHidden();
+  await page.emulateMedia({media:'screen'});
   expect(attempts).toBe(1);
 });
 

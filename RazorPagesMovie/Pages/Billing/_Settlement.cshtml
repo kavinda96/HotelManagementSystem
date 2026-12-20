@@ -16,7 +16,7 @@
     if(stay.validity==1 && final)
     {
         var due=desk.Standalone?Model.Due:Net(rows,"Room")+Net(rows,"Guest");
-        if(due>0) options.Add(("Pay","Receive payment","Auto",null,null,due));
+        if(due>0 && !(desk.Standalone && Model.Tracked)) options.Add(("Pay","Receive payment","Auto",null,null,due));
         if(!desk.Standalone && Net(rows,"Company")>0)
             options.Add(("Pay","Receive company payment","Company",null,null,Net(rows,"Company")));
     }
@@ -64,13 +64,17 @@
         <span>@(final?"Total charges":"Posted so far") @Model.Charges.ToString("N2")</span>
         <span>Net paid @Model.Received.ToString("N2")</span>
         @if(final){<strong>@(Model.Due<0?"Credit":"Balance due") @Math.Abs(Model.Due).ToString("N2")</strong>}
-        <a href="#folio">Payment history</a>
+        @if(Model.OnAccount>0){<span>On account @Model.OnAccount.ToString("N2")</span>}
+        <a href="#folio" data-go-payments>Payment history</a>
     </div>
+    @if(final && Model.Due>0 && !desk.Standalone && !Model.Tracked){
+        <p>This invoice predates accounting. Ask a manager to reconcile the opening balance before collection.</p>
+    }
     @foreach(var option in options)
     {
         var opening=option.Kind=="Float";
         var refund=option.Kind.StartsWith("Refund");
-        <details class="mt-2">
+        <details class="mt-2" name="settlement-action">
         <summary>@option.Label</summary>
         <form method="post" asp-page="/Finance" asp-route-billingStay="@stay.Id"
               class="d-flex flex-wrap gap-2 align-items-end mt-2" data-confirm="Confirm @option.Label in @currency?">
@@ -83,7 +87,7 @@
             <input type="hidden" name="Entry.Window" value="@option.Window"/>
             @if(!opening){
                 <input type="hidden" name="Entry.StayId" value="@stay.Id"/>
-                <label>@option.Label @(option.Kind=="Deposit"?"":$"· up to {option.Limit:N2}")
+                <label>Amount · @currency @(option.Kind=="Deposit"?"":$"· up to {option.Limit:N2}")
                     <input type="number" name="Entry.Amount" min="0.01" step="0.01" required
                            max="@option.Limit.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control"/>
                 </label>

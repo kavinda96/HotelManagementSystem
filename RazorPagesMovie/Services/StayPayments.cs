@@ -96,7 +96,9 @@ public sealed partial class FinancialDesk
             else
             {
                 Require(stay.status==ReservationLifecycle.Finalized,"Record an advance before finalization.");
-                var paid=same.Sum(x=>x.Amount)+JournalReceipts(Rows.Where(r=>r.StayId==stay.Id && r.Currency==cmd.Currency)).Sum(x=>x.Amount);
+                var history=Rows.Where(r=>r.StayId==stay.Id && r.Currency==cmd.Currency).ToList();
+                Require(!history.Any(r=>r.Kind is "Invoice" or "OpeningLine"),"This invoice was settled before accounting was paused.");
+                var paid=same.Sum(x=>x.Amount)+JournalReceipts(history).Sum(x=>x.Amount);
                 Require(cmd.Amount<=stay.TotalFinalAmount-paid,"Payment exceeds the remaining balance.");
             }
         }
@@ -123,15 +125,18 @@ public sealed partial class FinancialDesk
 
 public sealed record PaymentStatement(FinancialDesk Desk, Reservations Stay, decimal Charges)
 {
-    public List<JournalRow> History => Desk.Rows.Where(r=>r.StayId==Stay.Id && r.Currency==Stay.SelectedCurrency).ToList();
+    public List<JournalRow> History {get;}=Desk.Rows.Where(r=>r.StayId==Stay.Id && r.Currency==Stay.SelectedCurrency).ToList();
     public bool Final => Stay.status==ReservationLifecycle.Finalized;
-    public IEnumerable<(string Number,StayReceipt Row)> Lines =>
+    public bool Tracked => History.Any(r=>r.Kind is "Invoice" or "OpeningLine");
+    public IReadOnlyList<(string Number,StayReceipt Row)> Lines {get;}=
         Desk.Receipts.Select(r=>($"R{r.Id}",r))
         .Concat(FinancialDesk.JournalReceipts(Desk.Rows.Where(r=>r.StayId==Stay.Id)).Select(r=>($"J{r.Id}",r)))
-        .OrderBy(x=>x.r.RecordedUtc);
+        .OrderBy(x=>x.r.RecordedUtc).ToArray();
     public decimal Received => Lines.Where(x=>x.Row.Currency==Stay.SelectedCurrency).Sum(x=>x.Row.Amount);
-    public decimal Due => !Desk.Standalone && Final && History.Any(r=>r.Kind is "Invoice" or "OpeningLine")
-        ? Net(History,"Room")+Net(History,"Guest")+Net(History,"Company")-Math.Max(0,-Net(History,"Deposit"))
+    public decimal OnAccount => History.SelectMany(x=>x.Read()).Where(x=>x.Account.StartsWith("AR|")).Sum(x=>x.Amount);
+    public decimal Due => Final && Tracked
+        ? Net(History,"Room")+Net(History,"Guest")+Net(History,"Company")+Net(History,"Deposit")
         : Charges-Received;
-    public string Status => !Final ? "Draft" : Due<0 ? "Credit" : Due==0 ? "Paid" : Received>0 ? "Partly paid" : "Unpaid";
+    public string Status => !Final ? "Draft" : Due<0 ? "Credit" : Due==0 ? OnAccount>0 ? "On account" : "Paid"
+        : Received>0 ? "Partly paid" : "Unpaid";
 }

@@ -1338,6 +1338,35 @@ public sealed class PropertyReservationScopeTests
                     var book=new FinancialDesk(db);
                     await book.Read();
                     Assert.True(book.IsPaused);
+                    await book.LoadPayments(standalone.Id);
+                    var payment=Command("Pay",book.PaymentVersion,20);
+                    payment.Currency="LKR";
+                    payment.HotelId=first.Id;
+                    payment.StayId=otherStay.Id;
+                    await Assert.ThrowsAsync<FinanceError>(()=>book.Execute(payment));
+                    payment.StayId=standalone.Id;
+                    payment.HotelId=other.Id;
+                    await Assert.ThrowsAsync<FinanceError>(()=>book.Execute(payment));
+                    payment.HotelId=first.Id;
+                    await book.Execute(payment);
+                    Assert.StartsWith("Already recorded",await book.Execute(payment));
+                    payment.Amount=1;
+                    await Assert.ThrowsAsync<FinanceError>(()=>book.Execute(payment));
+                    payment.RequestId=Guid.NewGuid();
+                    await Assert.ThrowsAsync<FinanceError>(()=>book.Execute(payment)); // stale version
+                    await book.LoadPayments(standalone.Id);
+                    var original=Assert.Single(book.Receipts);
+                    payment.Version=book.PaymentVersion;
+                    payment.Amount=6;
+                    await Assert.ThrowsAsync<FinanceError>(()=>book.Execute(payment));
+                    payment.Kind="Refund";
+                    payment.Original=original.Id;
+                    payment.Tender="Bank";
+                    await Assert.ThrowsAsync<FinanceError>(()=>book.Execute(payment));
+                    payment.Tender="Cash";
+                    await book.Execute(payment);
+                    await book.LoadPayments(standalone.Id);
+                    Assert.Equal(11m,new PaymentStatement(book,standalone,25).Due);
                     Assert.Empty(await book.Balances(book.Day));
                     var resume=Command("Resume",book.Version,0);
                     resume.HotelId=first.Id;
@@ -1346,6 +1375,12 @@ public sealed class PropertyReservationScopeTests
                     await book.Read();
                     Assert.False(book.IsPaused);
                     Assert.DoesNotContain(book.Rows,x=>x.Kind=="Invoice");
+                });
+                await RequestAsync(operatorId,"/Finance",async (db,_,_)=>
+                {
+                    var otherDesk=new FinancialDesk(db);
+                    await otherDesk.LoadPayments(standalone.Id);
+                    Assert.Empty(otherDesk.Receipts);
                 });
                 Assert.DoesNotContain(await Journal(),x=>x.Kind is "Pause" or "Resume");
             }
