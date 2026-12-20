@@ -309,8 +309,22 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await page.emulateMedia({media:'print'});
   await expect(page.locator('#invoice [data-payment-lines]')).toBeVisible();
   await expect(payments).toBeHidden();
-  await page.emulateMedia({media:'screen'});
+  const historyTable=page.locator('#invoice [data-payment-lines]');
+  for(const media of ['print','screen']){
+    await page.emulateMedia({media});
+    await expect(historyTable.locator('thead th').nth(1)).toHaveCSS('text-align','left');
+    await expect(historyTable.locator('tbody tr').first().locator('td').nth(1)).toHaveCSS('text-align','left');
+    await expect(historyTable.locator('thead th').last()).toHaveCSS('text-align','right');
+  }
   expect(attempts).toBe(1);
+  await page.goto('/Finalized');
+  const opener=page.locator('[data-grid="finalized"] tbody [data-open]').first();
+  await opener.click();
+  const viewBilling=page.getByRole('dialog',{name:'Reservation details'}).getByRole('link',{name:'View billing'});
+  await expect(viewBilling).toBeVisible();
+  await expect(viewBilling).toHaveCSS('color','rgb(255, 255, 255)');
+  await viewBilling.hover();
+  await expect(viewBilling).toHaveCSS('color','rgb(255, 255, 255)');
 });
 
 test('manager adds a batch and books the same inventory by type and number', async ({ page }) => {

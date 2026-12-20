@@ -64,7 +64,7 @@
 .inv-stay { padding:1rem; background:#f2f7f8; border-block:1px solid #d6e4e6; margin-bottom:1.4rem; }
 .inv-stay strong { display:block; font-size:.94rem; margin-bottom:.3rem; }
 .fo-paper thead th { font-size:.8rem; background:white; color:#496174; border-bottom:2px solid #8fabb5; }
-.fo-paper thead th:nth-child(2) { text-align:right; }
+.fo-paper [data-invoice-lines] thead th:nth-child(2) { text-align:right; }
 .fo-paper tbody td:last-child { font-weight:650; }
 .fo-paper tfoot :is(th,td) { color:white; background:#15394c; padding:1rem; vertical-align:middle; }
 .fo-paper tfoot td { font-size:1.2rem; font-weight:700; }
