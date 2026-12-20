@@ -17,7 +17,7 @@ public sealed class StayBook(RazorPagesMovieContext db)
 {
     public async Task<List<Night>> Quote(int id, IReadOnlyCollection<int> ids,
         DateTime start, DateTime end, string currency, InventoryProduct? product = null,
-        Dictionary<int,int>? replacements = null)
+        Dictionary<int,int>? replacements = null, decimal? unlistedTax=null)
     {
         if (end <= start || (end - start).Days > 366 || ids.Count > 100)
             throw new ArgumentOutOfRangeException(nameof(end));
@@ -74,7 +74,13 @@ public sealed class StayBook(RazorPagesMovieContext db)
             {
                 var key = tokens[room] ?? "";
                 if (!tariffs.TryGetValue(key, out var rate))
-                    throw new PricingUnavailable("Missing accommodation-type pricing. Publish rates before selling.");
+                {
+                    if(id!=0 || product!=null || unlistedTax==null || string.IsNullOrEmpty(key))
+                        throw new PricingUnavailable("Missing accommodation-type pricing. Publish rates before selling.");
+                    nights.Add(new Night(room,date,0,unlistedTax.Value,0,null,fx?.ExchangeRateAmount,fx?.Id,
+                        RoomTypeNames.Display(labels,key),TypeKey:key,Source:"Unlisted"));
+                    continue;
+                }
                 var calendar = calendars[key];
                 var night = TypePricing.Resolve(rate, calendar, date, currency);
                 if (product?.BedId != null)
@@ -117,7 +123,7 @@ public sealed class StayBook(RazorPagesMovieContext db)
         db.Revisions.Add(revision);
         await db.SaveChangesAsync();
         await new CommercialHistory(db).Append(revision, replacements);
-        if(action is "Create" or "NoShow" or "ChangeDeparture" or "CancelLine" or "Cancel" or "Reassign" or "InHouseUpgrade" or "InHouseTransfer" or "Edit" or "Move" or "CheckOut" or "Change departure")
+        if(action is "Create" or "NoShow" or "ChangeDeparture" or "CancelLine" or "Cancel" or "Reassign" or "InHouseUpgrade" or "InHouseTransfer" or "Edit" or "Move" or "CheckOut" or "Change departure" or "SeparateLine")
             await SourcePricing.Notify(db,$"{action} · reservation #{stay.Id}");
     }
 

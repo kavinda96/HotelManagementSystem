@@ -208,6 +208,11 @@ namespace RazorPagesMovie.Pages.Reserve
                 existing.Mobile = Reservations.Mobile;
                 existing.Email = Reservations.Email;
                 existing.GuestCount = Reservations.GuestCount;
+                if((await SourcePricing.Labels(_context,[existing.Id])).Count!=0 &&
+                    (existing.IsThirdPartyBooking!=Reservations.IsThirdPartyBooking ||
+                    existing.ThirdPartyHandlerId!=Reservations.ThirdPartyHandlerId ||
+                    (existing.BookingReference??"")!=(Reservations.BookingReference??"")))
+                    throw new PricingUnavailable("This stay has an accepted source and reference. Keep these details unchanged.");
                 existing.IsThirdPartyBooking = Reservations.IsThirdPartyBooking;
                 existing.ThirdPartyHandlerId = Reservations.ThirdPartyHandlerId;
                 existing.BookingReference = Reservations.BookingReference;

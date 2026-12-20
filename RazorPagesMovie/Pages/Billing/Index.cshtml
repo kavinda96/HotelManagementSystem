@@ -87,7 +87,7 @@ else
                     <dl>
                         @if (stay.status >= 2 && stay.RealCheckOutDate != default) { <dt>Checked out</dt><dd>@stay.RealCheckOutDate.ToString("d MMM yyyy")</dd> }
                         <dt>Rooms</dt><dd>@stay.SelectedRoomsNos</dd>
-                        <dt>Source</dt><dd>@(stay.IsThirdPartyBooking ? ViewData["ThirdPartyHandlerName"] : "Direct") @stay.BookingReference</dd>
+                        <dt>Source</dt><dd>@((await SourcePricing.Labels(Db,[stay.Id])).GetValueOrDefault(stay.Id)??(stay.IsThirdPartyBooking ? ViewData["ThirdPartyHandlerName"]?.ToString() : "Direct")) @stay.BookingReference</dd>
                         <dt>Discount</dt><dd>@stay.DiscountRate.ToString("0.##")%</dd>
                         @if (Model.HistoryRows.FirstOrDefault()?.Stay.Nights is { Count: > 0 } accepted) {
                             <dt>Accommodation</dt><dd>@string.Join(", ",accepted.Select(n => n.SoldType).Where(t => !string.IsNullOrWhiteSpace(t)).Distinct())</dd>

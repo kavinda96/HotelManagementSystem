@@ -24,7 +24,7 @@ function prepare(q,reset=false){
  const update=()=>{
   fields.hidden=fields.disabled=!toggle.checked;
   const left=cents-Math.round(Number(amount.value)*100);
-  $('advanceBalance').textContent=q.request.source
+  $('advanceBalance').textContent=q.request.source && !q.request.sale?.guestPays
    ? 'Guest credit for extras only. Room charges stay with the partner.'
    : left<0?'Advance exceeds the booking total.':'Remaining balance · '+money(left);
  };

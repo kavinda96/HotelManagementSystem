@@ -27,6 +27,8 @@ foreach(var a in await new TradeTerms(Db).Current().Where(a=>plans.Any(p=>p.Id==
 }
 </select></label>
 }
+<label class="col-md-4" id="payerBox" hidden>Room payment<select id="guestPays" name="guestPays" class="form-select">
+<option value="false">Partner pays · guest pays extras</option><option value="true">Guest pays hotel</option></select></label>
 <label class="col-md-4">Accommodation price
 <select class="form-select" id="priceMethod" name="priceMethod">
 <option value="Standard">Published or agreed partner rate</option>

@@ -17,9 +17,9 @@ public static partial class LocalDbAudit
                 .UseSqlServer(target).Options);
             var applied = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
             var known = db.Database.GetMigrations().ToArray();
-            if (applied.Length is not (3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or 11 or 12 or 13 or 14 or 15 or 16 or 17) || !known.Take(applied.Length).SequenceEqual(applied) ||
-                known[^8] != "20261215120000_CommercialDesk" || known[^7] != "20261216090000_PropertyOperations" ||
-                known[^6] != "20261216120000_BedCare" || known[^5] != "20261216160000_TentativeStays" || known[^4] != "20261217090000_ShortHolds" || known[^3] != "20261218090000_FinancialJournal" || known[^2] != "20261220090000_StaffControl" || known.Last() != "20261221090000_StayReceipts")
+            if (applied.Length is not (3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or 11 or 12 or 13 or 14 or 15 or 16 or 17 or 18) || !known.Take(applied.Length).SequenceEqual(applied) ||
+                known[^9] != "20261215120000_CommercialDesk" || known[^8] != "20261216090000_PropertyOperations" ||
+                known[^7] != "20261216120000_BedCare" || known[^6] != "20261216160000_TentativeStays" || known[^5] != "20261217090000_ShortHolds" || known[^4] != "20261218090000_FinancialJournal" || known[^3] != "20261220090000_StaffControl" || known[^2] != "20261221090000_StayReceipts" || known.Last() != "20261222090000_SourcePricing")
                 throw new InvalidOperationException("Unexpected migration history.");
             var before = await Capture(target);
             await db.Database.MigrateAsync();
@@ -41,12 +41,16 @@ public static partial class LocalDbAudit
                      "PhysicalBeds", "CatalogueChanges", "AccommodationUnits", "InventoryProducts", "ProductUnits", "LinkedClaims", "InventoryBlocks", "RatePlans", "TypeRates", "UnitRecords",
                      "CommercialVersions", "ReservationLines", "ReservationLineVersions", "ReservationLineAssignments",
                      "ReservationLineNights", "ReservationPartySlots", "ReservationGuestNights", "DeskPolicies",
-                     "DeskQuotes", "DeskDecisions", "DeskClaims", "GuestCards", "GuestRegistration", "GuestEvents", "UnitCare", "GroupPicks", "TradeTerms", "MixedOrders", "TentativeEvents", "ShortHolds", "ShortHoldLimits", "FinancialJournal" })
+                     "DeskQuotes", "DeskDecisions", "DeskClaims", "GuestCards", "GuestRegistration", "GuestEvents", "UnitCare", "GroupPicks", "TradeTerms", "MixedOrders", "TentativeEvents", "ShortHolds", "ShortHoldLimits", "FinancialJournal", "StayReceipts", "SourceRules", "SalePrices", "ChannelUpdates", "ManualPricePolicy", "PriceAmendments" })
         {
             hash.AppendData(JsonSerializer.SerializeToUtf8Bytes(table));
             // D1 adds legacy booking headers. Hash only pre-existing, unchanged contracts.
             var order=table switch
             {
+                "PriceAmendments"=>"TenantId,HotelId,StayId,RevisionId",
+                "ManualPricePolicy"=>"TenantId,HotelId",
+                "SourceRules"=>"TenantId,HotelId,Code",
+                "SalePrices"=>"TenantId,HotelId,StayId",
                 "CommercialVersions"=>"TenantId,HotelId,ReservationId,RevisionId",
                 "ReservationLines"=>"TenantId,HotelId,ReservationId,LineId",
                 "ReservationLineVersions"=>"TenantId,HotelId,ReservationId,RevisionId,LineId",

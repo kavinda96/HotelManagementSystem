@@ -38,6 +38,10 @@ namespace RazorPagesMovie.Pages.Reserve
         public async Task<IActionResult> OnGetAsync(Guid? resume=null)
         {
             ThirdPartyHandlers = await _context.ThirdPartyHandlers.ToListAsync();
+            if(_context.RequiresPropertyScope){
+                var sources=await new SourcePricing(_context).Rules();
+                ThirdPartyHandlers=ThirdPartyHandlers.Where(p=>!sources.Any(s=>s.PartnerId==p.Id && !s.Active)).ToList();
+            }
             if(resume.HasValue)
             {
                 var desk=new HoldDesk(_context);
@@ -127,6 +131,10 @@ namespace RazorPagesMovie.Pages.Reserve
         private async Task<IActionResult> Submit(bool preview)
         {
             ThirdPartyHandlers = await _context.ThirdPartyHandlers.ToListAsync();
+            if(_context.RequiresPropertyScope){
+                var sources=await new SourcePricing(_context).Rules();
+                ThirdPartyHandlers=ThirdPartyHandlers.Where(p=>!sources.Any(s=>s.PartnerId==p.Id && !s.Active)).ToList();
+            }
             if (!preview && (TakeAdvance && (Received is null or <=0 || PaymentReference?.Length>120)
                 || Received < 0 || ModelState[nameof(Received)]?.Errors.Count > 0))
                 ModelState.AddModelError("", "Check the advance amount.");
@@ -192,7 +200,9 @@ namespace RazorPagesMovie.Pages.Reserve
                 if (Reservations.SelectedCurrency is not ("USD" or "LKR"))
                     return BadRequest("Choose USD or LKR.");
                 var book = new StayBook(_context);
-                var quote = await book.Quote(0, roomIds, checkIn, checkOut, Reservations.SelectedCurrency!, product);
+                var manualTax=Request.Form["priceMethod"]=="Negotiated" && string.IsNullOrEmpty(Request.Form["planId"]) && string.IsNullOrEmpty(Request.Form["contractId"])
+                    ? await new SourcePricing(_context).ManualTax():null;
+                var quote = await book.Quote(0, roomIds, checkIn, checkOut, Reservations.SelectedCurrency!, product,unlistedTax:manualTax);
                 var planId = Request.Form["planId"].ToString();
                 if (planId.Length > 0)
                 {
@@ -258,7 +268,7 @@ namespace RazorPagesMovie.Pages.Reserve
                     }
                     var input=new SaleInput(f["channel"].FirstOrDefault()??"DIRECT",f["priceMethod"].FirstOrDefault()??"Standard",
                         f["priceMode"].FirstOrDefault()??"Total",f["priceValues"].ToString(),f["priceReason"].ToString(),
-                        f["external"].ToString(),f["verified"]=="true");
+                        f["external"].ToString(),f["verified"]=="true",f["guestPays"]=="true");
                     quote=quote.OrderBy(n=>n.RoomId).ThenBy(n=>n.Date).ToList();
                     sale=await pricing.Review(input,Reservations.ThirdPartyHandlerId,Reservations.BookingReference,agreement,
                         Reservations.SelectedCurrency!,quote.GroupBy(n=>n.RoomId).Select(x=>x.ToArray()).ToArray());
@@ -286,7 +296,7 @@ namespace RazorPagesMovie.Pages.Reserve
                     GuestCount = Reservations.GuestCount,
                     CheckInDate = checkIn,
                     ExpectedCheckOutDate = checkOut,
-                    IsThirdPartyBooking = Reservations.IsThirdPartyBooking,
+                    IsThirdPartyBooking = Reservations.IsThirdPartyBooking && sale?.Input.GuestPays!=true,
                     ThirdPartyHandlerId = Reservations.ThirdPartyHandlerId,
                     BookingReference = Reservations.IsThirdPartyBooking?Reservations.BookingReference:sale?.Reference,
                     SelectedCurrency = Reservations.SelectedCurrency,
@@ -324,7 +334,7 @@ namespace RazorPagesMovie.Pages.Reserve
             }
         }
 
-        public async Task<IActionResult> OnGetAvailableRoomsAsync(string checkInDate, string checkOutDate, string? planId = null, int party = 1, string? ages = null)
+        public async Task<IActionResult> OnGetAvailableRoomsAsync(string checkInDate, string checkOutDate, string? planId = null, int party = 1, string? ages = null,bool manual=false)
         {
             if (ReservationBookingGuard.TryReadDates(checkInDate, checkOutDate, out var parsedCheckInDate, out var parsedCheckOutDate))
             {
@@ -341,7 +351,7 @@ namespace RazorPagesMovie.Pages.Reserve
                 List<LinkedOffer> offers;
                 try
                 {
-                    (availableRooms, offers) = await _reservationService.Preview(parsedCheckInDate, parsedCheckOutDate, plan, stamps);
+                    (availableRooms, offers) = await _reservationService.Preview(parsedCheckInDate, parsedCheckOutDate, plan, stamps,manual);
                 }
                 catch (PricingUnavailable error) { return Content(error.Message, "text/plain"); }
                 var result = Partial("_AvailableRoomsPartial", availableRooms);

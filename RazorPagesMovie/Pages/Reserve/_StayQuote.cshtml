@@ -17,7 +17,7 @@
         });
         if(document.getElementById('saleStamp')?.value)return;
         window.bookingAdvance?.prepare({
-            request:{currency,source:!!document.getElementById('thirdPartyBooking')?.checked},
+            request:{currency,source:!!document.getElementById('thirdPartyBooking')?.checked && document.getElementById('guestPays')?.value!=='true'},
             total:nights>0 && cents.every(rate=>rate>0) ? cents.reduce((sum,rate)=>sum+rate,0)/100 : 0
         });
         output.textContent = !rooms.length || !(nights > 0) ? '' :

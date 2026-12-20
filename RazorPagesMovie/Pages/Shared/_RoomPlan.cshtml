@@ -1,6 +1,7 @@
 @model RazorPagesMovie.Services.RoomPlan
 @inject RazorPagesMovie.Data.RazorPagesMovieContext Db
 @{
+    var channels=await RazorPagesMovie.Services.SourcePricing.Labels(Db,Model.ReservationLookup.Select(x=>x.ReservationId));
     var overview = ViewContext.RouteData.Values["page"]?.ToString() == "/Homepage/Index";
     string Iso(DateTime date) => date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
     var count = Model.DateRange.Count;
@@ -97,7 +98,7 @@
         var label=$"{stay.Guest} · {duration} · {status} · {stay.CheckInDate:d MMM} – {stay.CheckOutDate:d MMM} · #{stay.ReservationId}";
         <a class="stay @tone @(stay.State==0 && stay.CheckInDate.Date==Model.Today ? "arriving" : "")" style="grid-column:@Span(stay.CheckInDate,stay.CheckOutDate)" href="/Billing?id=@stay.ReservationId"
            data-duration="@duration" data-state="@stay.State" data-guest="@stay.Guest" data-ref="@stay.ReservationId" data-status="@status" data-product="@product"
-           data-source="@(stay.IsThirdPartyBooking?"Partner":"Direct")" data-arrive="@stay.CheckInDate.ToString("d MMM yyyy")" data-leave="@stay.CheckOutDate.ToString("d MMM yyyy")"
+           data-source="@(channels.GetValueOrDefault(stay.ReservationId)??(stay.IsThirdPartyBooking?"Partner":"Direct"))" data-arrive="@stay.CheckInDate.ToString("d MMM yyyy")" data-leave="@stay.CheckOutDate.ToString("d MMM yyyy")"
            data-room="@room.RoomNo@(stay.Provisional?" (provisional)":"")" title="@label" aria-label="@label">
             <b>@stay.Guest</b><small>@duration · @(stay.Provisional?"Provisional · ":"")@(product ?? status)</small>
         </a>

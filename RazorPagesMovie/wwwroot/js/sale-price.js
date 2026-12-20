@@ -17,6 +17,8 @@ function update(){
  for(const id of ['priceValues','priceMode'])el(id).closest('label').hidden=method==='Complimentary';
  el('verified').closest('label').hidden=method!=='External';
  el('amountHint').textContent=({Rooms:'Comma-separated in room order',Nights:'Room 1 nights, then room 2 nights, separated by commas',Percent:'−10 for 10% off, 5 for 5% more',Change:'-10 to deduct 10, 5 to add 5'})[mode]||'Use a decimal point without thousands separators';
+ el('payerBox').hidden=!hasPartner();
+ if(!hasPartner())el('guestPays').value='false';
  el('channel').disabled=hasPartner();
  if(hasPartner())el('channel').value='DIRECT';
  el('externalBox').hidden=hasPartner()||el('channel').value==='DIRECT';
@@ -39,7 +41,7 @@ function contracts(){
 }
 window.saleInput=()=>({
  channel:el('channel').value,external:el('external').value.trim(),method:el('priceMethod').value,
- mode:el('priceMode').value,values:el('priceValues').value.trim(),reason:el('priceReason').value.trim(),verified:el('verified').checked
+ mode:el('priceMode').value,values:el('priceValues').value.trim(),reason:el('priceReason').value.trim(),verified:el('verified').checked,guestPays:el('guestPays').value==='true'
 });
 form.addEventListener('change',e=>{
  update();
@@ -71,7 +73,7 @@ el('previewSale').onclick=async()=>{
      const line=document.createElement('div');line.textContent=n.room+' · '+n.date+' · '+money(n.gross);details.append(line);
    }
    out.append(details);
-   window.bookingAdvance?.prepare({request:{currency,source:hasPartner()},total:r.total});
+   window.bookingAdvance?.prepare({request:{currency,source:hasPartner()&&el('guestPays').value!=='true'},total:r.total});
  }catch{if(current===revision)out.textContent='Price unavailable. Check availability and try again.';}
 };
 })();

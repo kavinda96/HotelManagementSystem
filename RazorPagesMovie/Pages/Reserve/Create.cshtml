@@ -241,6 +241,7 @@
                     type: 'GET',
                     data: {
                         checkInDate: checkInDate,
+                        manual: document.getElementById("priceMethod")?.value==="Negotiated",
                         planId: document.getElementById('planId')?.value,
                     ages: document.getElementById('ages')?.value,
                     party: document.querySelector('[name="Reservations.GuestCount"], #party')?.value,

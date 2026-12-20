@@ -35,14 +35,15 @@ public class BuilderModel(RazorPagesMovieContext db):PageModel
         var names=await RoomTypeNames.Load(db);
         var types=await db.AccommodationTypes.Where(t=>!t.Retired).OrderBy(t=>t.Code).ToListAsync();
         var plans=await new PlanPricing(db).Latest().Where(p=>!p.Closed).ToListAsync();
+        var hidden=(await new SourcePricing(db).Rules()).Where(x=>!x.Active && x.PartnerId.HasValue).Select(x=>x.PartnerId!.Value).ToArray();
         var agreements=await new TradeTerms(db).Current().ToListAsync();
-        agreements.RemoveAll(a=>db.Rights?.Has("price.contract")==false || !plans.Any(p=>p.Id==a.PlanId) || a.Ends<=ReservationBookingGuard.HotelToday(db));
+        agreements.RemoveAll(a=>hidden.Contains(a.HandlerId) || db.Rights?.Has("price.contract")==false || !plans.Any(p=>p.Id==a.PlanId) || a.Ends<=ReservationBookingGuard.HotelToday(db));
         DataJson=JsonSerializer.Serialize(new {
             types=types.Select(t=>new {id=t.Id,name=RoomTypeNames.Display(names,t.LegacyKey),adults=t.Adults,children=t.Children}),
             units=await db.AccommodationUnits.Where(u=>!u.Retired).OrderBy(u=>u.Number)
                 .Select(u=>new {type=u.TypeId,id=u.RoomId,name=u.Number}).ToArrayAsync(),
             plans=plans.Where(p=>!p.Terms.PartnerOnly || agreements.Any(a=>a.PlanId==p.Id)).Select(p=>new {restricted=p.Terms.PartnerOnly,id=p.Id,name=p.Code+" · "+p.Terms.Name,types=p.Terms.Types}),
-            sources=await db.ThirdPartyHandlers.AsNoTracking().OrderBy(h=>h.CompanyName)
+            sources=await db.ThirdPartyHandlers.AsNoTracking().Where(x=>!hidden.Contains(x.Id)).OrderBy(h=>h.CompanyName)
                 .Select(h=>new{id=h.Id,name=h.CompanyName}).ToArrayAsync(),
             agreements=agreements.Select(a=>new{id=a.Id,name=a.Code,source=a.HandlerId,plan=a.PlanId,start=a.Starts,end=a.Ends}),
             manager=db.CanManageProperty
@@ -97,9 +98,19 @@ public class BuilderModel(RazorPagesMovieContext db):PageModel
                     await new TentativeStays(db).Limit());
                 return new JsonResult(new {ticket.Id,ticket.ExpiresUtc,ticket.Quote,window});
             }
+            if(operation is "recommend" or "distribute")
+            {
+                var input=c.Request??throw new JsonException();
+                var options=(await DeskSearch.Load(db,input)).Recommend(budget,limit,distribute:operation=="distribute",cursor:c.Cursor);
+                var service=new SourcePricing(db);
+                if(input.Sale!=null && input.Sale.Method=="Standard" && input.Source==null &&
+                    (input.Sale.Channel!="DIRECT" || (await service.Rules()).Any(x=>x.Code=="DIRECT" && x.Adjustment!=0)))
+                {
+                    for(int i=0;i<options.Choices.Length;i++)options.Choices[i]=await service.Apply(options.Choices[i]);
+                }
+                return new JsonResult(options);
+            }
             object result=operation switch {
-                "distribute" => (await DeskSearch.Load(db,c.Request??throw new JsonException())).Recommend(budget,limit,distribute:true),
-                "recommend" => (await DeskSearch.Load(db,c.Request??throw new JsonException())).Recommend(budget,limit,cursor:c.Cursor),
                 "history" => await desk.Audit(c.Id==Guid.Empty?null:c.Id),
                 "tentative" => await desk.Execute(c.Id,operation,tentative:c.Tentative),
                 _ => await desk.Execute(c.Id,operation,c.Contact,advance:c.Advance)

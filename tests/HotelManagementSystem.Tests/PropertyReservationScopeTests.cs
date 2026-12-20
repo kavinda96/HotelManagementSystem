@@ -314,6 +314,9 @@ public sealed class PropertyReservationScopeTests
 
             await RequestAsync(member.Id, "/Reserve/Create", async (db, http, users) =>
             {
+                Assert.Empty(await SourcePricing.Labels(db,[otherStay.Id]));
+                await Assert.ThrowsAsync<PricingUnavailable>(()=>new SourcePricing(db).Review(
+                    new SaleInput(),handler.Id,"FOREIGN",null,"USD",[[new Night(firstRoom.Id,start,50,0,0,null,null,null)]]));
                 var guest = Guest("Rejected agency", start);
                 guest.ThirdPartyHandlerId = handler.Id;
                 var page = new CreateModel(db, new ReservationService(db), users)

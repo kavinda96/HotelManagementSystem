@@ -40,10 +40,12 @@ namespace RazorPagesMovie.Services
         }
 
 
-        public async Task<(List<Room> Rooms, List<LinkedOffer> Offers)> Preview(DateTime start, DateTime end, PlanQuote? plan = null, Dictionary<string,string>? stamps = null)
+        public async Task<(List<Room> Rooms, List<LinkedOffer> Offers)> Preview(DateTime start, DateTime end, PlanQuote? plan = null, Dictionary<string,string>? stamps = null,bool manual=false)
         {
             var rooms = await GetAvailableRooms(start, end);
             var tariffs = await new TypePricing(_dbContext).Current();
+            var unrated=manual && plan==null && await new SourcePricing(_dbContext).ManualTax()!=null
+                ? rooms.Where(r=>!string.IsNullOrEmpty(r.RoomType) && !tariffs.ContainsKey(r.RoomType)).ToArray():[];
             if (rooms.RemoveAll(r => !tariffs.ContainsKey(r.RoomType ?? "")) > 0 && stamps != null)
                 stamps["unconfigured"] = "true";
             if (plan != null) rooms.RemoveAll(r => !plan.Eligible.Contains(r.Id));
@@ -80,6 +82,11 @@ namespace RazorPagesMovie.Services
                 foreach (var offer in offers)
                     stamps[$"version-{offer.Product.Id}"] = string.Join(",",offer.Rooms.Order()
                         .Select(id => tariffs[map[id]!].Id.ToString("N")).Distinct());
+            }
+            foreach(var r in unrated){
+                if(stamps!=null) stamps[$"version-{r.Id}"]="historical";
+                r.QuotedUsd=r.QuotedLkr=0;
+                rooms.Add(r);
             }
             return (rooms, offers);
         }

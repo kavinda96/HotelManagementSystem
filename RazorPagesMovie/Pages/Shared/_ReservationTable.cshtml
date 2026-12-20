@@ -1,6 +1,7 @@
 @inject RazorPagesMovie.Data.RazorPagesMovieContext Db
 @model RazorPagesMovie.Pages.Shared.ReservationGridModel
 @{
+    var channels=await RazorPagesMovie.Services.SourcePricing.Labels(Db,Model.Reservations.Select(x=>x.Id));
     string DisplayValue(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
     bool Can(string path) => Db.CanVisit(path);
     string Link(int index, string? order=null)
@@ -31,7 +32,7 @@
     var status=item.Status switch {0=>"Booked",1=>"Checked in",2=>"Checked out",3=>"Finalized",_=>"Unknown"};
     var amount = item.DisplayAmount is decimal value ? $"{item.SelectedCurrency} {value:N2}" : "Unavailable";
     var nights=(item.ExpectedCheckOutDate.Date-item.CheckInDate.Date).Days;
-    var source=item.IsThirdPartyBooking ? item.ThirdPartyHandlerName ?? "Partner" : "Direct";
+    var source=channels.GetValueOrDefault(item.Id)??(item.IsThirdPartyBooking ? item.ThirdPartyHandlerName ?? "Partner" : "Direct");
     var edit=(item.Status==0 || item.Status==1 && Db.CanManageProperty) && !item.Linked && Can("/Reserve/Edit");
     var cancel=item.Status==0 && Can("/Reserve/Delete");
     var billing=Can("/Billing/Index");

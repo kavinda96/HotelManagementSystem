@@ -1064,6 +1064,41 @@ test('finance reconciles a drawer and rejects changed replay and property mismat
   await expect(page.locator('#invoice')).not.toContainText('Private shift note');
 });
 
+test('channel adjustment, confirmation, duplicate prevention and manual follow-up',async({page})=>{
+  test.setTimeout(90000);
+  const day=n=>new Date(Date.now()+n*86400000).toISOString().slice(0,10);
+  await login(page);
+  await page.goto('/Reserve/Agreements');
+  await page.locator('summary').filter({hasText:'Booking sources & partner profiles'}).click();
+  await page.locator('summary').filter({hasText:'Add source or partner settings'}).click();
+  const settings=page.locator('form').filter({has:page.locator('input[name=sourceKey]:not([readonly])')});
+  await settings.locator('[name=sourceKey]').fill('WEBTEST');
+  await settings.locator('[name=label]').fill('Test portal');
+  await settings.locator('[name=adjustment]').fill('10');
+  await settings.locator('[name=manual]').check();
+  await settings.getByRole('button').click();
+  await expect(page.locator('main')).toContainText('Source saved');
+  await fillReservation(page,'Channel guest',day(65),day(66),'VISIBLE-101');
+  const base=Number((await page.locator('#advanceTotal').innerText()).split('USD ')[1]);
+  expect(base).toBeGreaterThan(0);
+  await page.locator('#channel').selectOption('WEBTEST');
+  await page.locator('#external').fill('Ref-109');
+  await page.locator('#previewSale').click();
+  await expect(page.locator('#saleResult')).toContainText('Source rate USD '+(Math.round(base*110)/100).toFixed(2));
+  await submitToGrid(page);
+  await expect(page.locator('#reservationGrid')).toContainText('Test portal');
+  await fillReservation(page,'Duplicate guest',day(68),day(69),'VISIBLE-101');
+  await page.locator('#channel').selectOption('WEBTEST');
+  await page.locator('#external').fill(' ref-109 ');
+  await page.locator('#previewSale').click();
+  await expect(page.locator('#saleResult')).toContainText('already has a reservation');
+  await page.goto('/Reserve/Agreements');
+  await page.locator('summary').filter({hasText:'Manual channel updates'}).click();
+  await expect(page.locator('main')).toContainText('Test portal · Create');
+  await page.getByRole('button',{name:'Confirm manual update'}).first().click();
+  await expect(page.locator('main')).toContainText('Confirmed by');
+});
+
 // Only collect synthetic staff screens on the disposable scoped LocalDB host.
 if (process.env.KEEPER_VISUAL_REVIEW === '1') {
   test('capture granted Orchid pages in both themes', async ({ page }, info) => {

@@ -4,6 +4,13 @@
 <details class="card p-3 mb-3">
 <summary>Booking sources &amp; partner profiles</summary>
 <p>Adjustments apply to new quotes. A selected trade agreement replaces the source adjustment. Enable manual follow-up for channels you update yourself.</p>
+@if(Model.ConfigurePolicy){
+<form method="post" class="row g-2 align-items-end mb-3" asp-page-handler="Policy">
+<label class="col-md-5"><input type="checkbox" name="enabled" value="true" checked="@Model.ManualTax.HasValue"/> Allow authorised negotiated prices when no rate is published</label>
+<label class="col-md-4">Included tax % for unrated nights<input class="form-control" name="tax" value="@Model.ManualTax" type="number" min="0" max="100" step=".001" required/></label>
+<div class="col-md-3"><button class="btn btn-outline-primary">Save pricing policy</button></div>
+</form>
+}
 @foreach(var rule in Model.Channels.Append(new SourceRule("","",true,false,0))){
 var profile=rule.Profile==null?null:JsonSerializer.Deserialize<AgreementsModel.Profile>(rule.Profile);
 <details class="mb-2">
@@ -58,6 +65,18 @@ var sale=doc.RootElement.GetProperty("sale").Deserialize<SaleReview>()!;
 <summary>#@row.StayId · @sale.Label · @sale.Currency @sale.Final.Sum().ToString("N2") · @sale.Input.Method</summary>
 <p>@row.RecordedUtc.ToString("u") · @row.Actor · @row.ExternalRef · @sale.Input.Reason</p>
 <p>Original @sale.Original.Sum() · Source @sale.Basis.Sum() · Agreed @sale.Final.Sum() · Change @(sale.Final.Sum()-sale.Basis.Sum()) · Commission @sale.Commission</p>
+@foreach(var change in Model.Changes.Where(x=>x.StayId==row.StayId)){
+<p>@change.RecordedUtc.ToString("u") · @change.Actor · @change.OldPrice → @change.NewPrice · @change.Reason</p>
+}
+@if(Model.Open.TryGetValue(row.StayId,out var revision)){
+<form method="post" asp-page-handler="Amend" class="row g-2 my-2">
+<input type="hidden" name="stayId" value="@row.StayId"/><input type="hidden" name="revisionId" value="@revision"/>
+<label class="col-md-4">New stay total (@sale.Currency)<input class="form-control" type="number" step=".01" min=".01" name="newAmount" required/></label>
+<label class="col-md-5">Reason and reference<input class="form-control" name="reason" maxlength="250" required/></label>
+<div class="col-md-3 align-self-end"><button class="btn btn-outline-primary">Confirm price change</button></div>
+<small>Before check-in and before payments only. Allocated in proportion to existing room nights.</small>
+</form>
+}
 @for(int i=0;i<sale.Final.Length;i++){
 var n=doc.RootElement.GetProperty("nights")[i];
 <div>Room ID @n.GetProperty("RoomId") · @n.GetProperty("Date").GetDateTime().ToString("d MMM yyyy") · @sale.Basis[i] → @sale.Final[i]</div>
