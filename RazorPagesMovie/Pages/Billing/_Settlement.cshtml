@@ -68,9 +68,9 @@
     var warning=!desk.Standalone && desk.Day.Date!=ReservationBookingGuard.HotelToday(Db);
     var estimate=ViewData["BookingEstimate"] as decimal?;
     var posted=final || Model.CheckedOut;
-    var due=posted ? Model.Due : (estimate??0m)+Model.Charges-Model.Received;
+    var balance=posted ? Model.Due : (estimate??0m)+Model.Charges-Model.Received;
     var extras=Model.ExtrasPaid;
-    var label=final ? Model.Status : Model.CheckedOut ? (due==0?"Paid":due<0?"Credit":Model.Received>0?"Partly paid":"Unpaid") : "Draft";
+    var label=final ? Model.Status : Model.CheckedOut ? (balance==0?"Paid":balance<0?"Credit":Model.Received>0?"Partly paid":"Unpaid") : "Draft";
     var tone=label=="Paid" ? "paid" : posted ? "due" : "draft";
 }
 <section class="pay-strip" aria-label="Payments">
@@ -85,7 +85,7 @@
         @if(extras!=0){<span>Extras paid @extras.ToString("N2")</span>}
     }
     @if(posted || estimate.HasValue){
-        <strong>@(due<0?"Credit":posted?"Balance due":"Est. remaining") @Math.Abs(due).ToString("N2")</strong>
+        <strong>@(balance<0?"Credit":posted?"Balance due":"Est. remaining") @Math.Abs(balance).ToString("N2")</strong>
     }
     @if(Model.OnAccount>0){<span>On account @Model.OnAccount.ToString("N2")</span>}
     @if(Model.Lines.Count>0){<span>@string.Join(" + ",Model.Methods.Select(m=>m.Name))</span>}

@@ -1221,7 +1221,7 @@ public sealed class PropertyReservationScopeTests
                 Stamp(checkout,recoveryHotel);
                 await database.SaveChangesAsync();
                 Stamp(new Bill { InvoiceNo=checkout.Id,Category="1",ItemPrice=10,ItemQty=1,tranStatus=1 },recoveryHotel);
-                Stamp(new Bill { InvoiceNo=checkout.Id,Category="2",ItemPrice=5,ItemQty=1,tranStatus=1 },recoveryHotel);
+                Stamp(new Bill { InvoiceNo=checkout.Id,Category="2",BillingItem="Test tea",ItemPrice=5,ItemQty=1,tranStatus=1 },recoveryHotel);
                 Stamp(new Bill { InvoiceNo=checkout.Id,Category="1",ItemPrice=99,ItemQty=1,tranStatus=0 },recoveryHotel);
                 await database.SaveChangesAsync();
                 async Task<string?> FinalizeOnce()
@@ -1251,7 +1251,25 @@ public sealed class PropertyReservationScopeTests
                 await Send(deposit);
                 Assert.StartsWith("Already recorded",await Send(deposit));
                 Assert.Contains("11.00",await FinalizeOnce());
-                var balanceReceipt=Command("Deposit",(await Journal()).Last().Id,11);
+                await RequestAsync(operatorId,"/Billing/Index",async (db,http,_)=>{
+                    var desk=new FinancialDesk(db);
+                    await desk.LoadPayments(checkout.Id);
+                    var tea=await db.BillingTransactions.SingleAsync(b=>b.InvoiceNo==checkout.Id && b.Category=="2");
+                    var page=new RazorPagesMovie.Pages.Billing.IndexModel(db,new ReservationService(db),
+                        new BillingTransactionService(db),NullLogger<RazorPagesMovie.Pages.Billing.IndexModel>.Instance,
+                        null!,null!,null!) {
+                        PageContext=new PageContext {HttpContext=http,
+                            ViewData=new ViewDataDictionary(new EmptyModelMetadataProvider(),new ModelStateDictionary())},
+                        Reservation=checkout,
+                        Collection=new() { Tenant=tenant.Id,Hotel=recoveryHotel.Id,Token=Guid.NewGuid(),Version=desk.PaymentVersion,
+                            Currency="LKR",Method="Card",Expected=5,Day=desk.Day }
+                    };
+                    await page.OnPostAsync(0,0,tea.Id);
+                    await desk.LoadPayments(checkout.Id);
+                    Assert.Equal(5m,new PaymentStatement(desk,checkout,15m).ItemPaid(tea.Id));
+                });
+                Assert.Contains("6.00",await FinalizeOnce());
+                var balanceReceipt=Command("Deposit",(await Journal()).Last().Id,6);
                 balanceReceipt.Currency="LKR";
                 balanceReceipt.Tender="Card";
                 balanceReceipt.StayId=checkout.Id;
@@ -1269,7 +1287,7 @@ public sealed class PropertyReservationScopeTests
                 }
                 var settled=(await Journal()).Where(x=>x.StayId==checkout.Id).ToList();
                 Assert.Single(settled,x=>x.Kind=="Apply");
-                Assert.All(FinancialDesk.JournalReceipts(settled),r=>Assert.Equal("Payment",r.Label));
+                Assert.All(FinancialDesk.JournalReceipts(settled),r=>Assert.StartsWith("Payment",r.Label));
                 Assert.Equal(0m,JournalRules.Net(settled,"Deposit"));
                 Assert.Equal(0m,JournalRules.Net(settled,"Guest"));
                 await Assert.ThrowsAsync<FinanceError>(async ()=>{await Send(await Foreign("Pay",11));});
