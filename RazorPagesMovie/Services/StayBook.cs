@@ -117,6 +117,8 @@ public sealed class StayBook(RazorPagesMovieContext db)
         db.Revisions.Add(revision);
         await db.SaveChangesAsync();
         await new CommercialHistory(db).Append(revision, replacements);
+        if(action is "Create" or "NoShow" or "ChangeDeparture" or "CancelLine" or "Cancel" or "Reassign" or "InHouseUpgrade" or "InHouseTransfer" or "Edit" or "Move" or "CheckOut" or "Change departure")
+            await SourcePricing.Notify(db,$"{action} · reservation #{stay.Id}");
     }
 
     public async Task RecordCurrent(Reservations stay, string action)

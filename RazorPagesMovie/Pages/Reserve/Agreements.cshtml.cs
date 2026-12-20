@@ -12,6 +12,55 @@ namespace RazorPagesMovie.Pages.Reserve;
 [Authorize]
 public sealed class AgreementsModel(RazorPagesMovieContext db):PageModel
 {
+    public SourceRule[] Channels {get;private set;}=[];
+    public List<ChannelTask> Tasks {get;private set;}=[];
+    public record Profile(string? Contact,string? Category,string? Country,string? Registration,string? Currency,
+        string? Arrangement,decimal CreditLimit,int CreditDays,string? Frequency,decimal Fee,string? Notes);
+    public record PriceRow(int StayId,string SourceKey,string? ExternalRef,string Actor,DateTime RecordedUtc,string Document);
+    public List<PriceRow> Prices {get;private set;}=[];
+    public async Task<IActionResult> OnPostSourceAsync(string sourceKey,string label,bool active,bool manual,decimal adjustment,int? partnerId,Profile profile)
+    {
+        if(!db.RequiresPropertyScope || !db.CanManageProperty)return Forbid();
+        var (t,h)=DeskPolicy.Scope(db);
+        var code=sourceKey?.Trim().ToUpperInvariant()??"";
+        if(!ModelState.IsValid || !System.Text.RegularExpressions.Regex.IsMatch(code,"^[A-Z0-9_]{1,40}$") ||
+           string.IsNullOrWhiteSpace(label) || label.Length>80 || adjustment is <=-100 or >1000 ||
+           adjustment!=decimal.Round(adjustment,2) || code=="DIRECT" && (!active || manual || partnerId!=null) ||
+           profile.CreditLimit is <0 or >9999999999m || profile.CreditDays is <0 or >3650 || profile.Fee is <0 or >100 ||
+           JsonSerializer.Serialize(profile).Length>4000)
+            return BadRequest("Check code, name, credit and rate settings.");
+        await using var tx=await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+        var rules=await new SourcePricing(db).Rules();
+        if(rules.Any(r=>r.Code==code && r.PartnerId!=partnerId) || partnerId.HasValue &&
+            (!await db.ThirdPartyHandlers.AnyAsync(p=>p.Id==partnerId) || rules.Any(r=>r.PartnerId==partnerId && r.Code!=code)))
+            return BadRequest("Choose a unique code and an existing partner.");
+        var data=partnerId.HasValue?JsonSerializer.Serialize(profile):null;
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE dbo.SourceRules SET Label={label.Trim()},Active={active},Manual={manual},Adjustment={adjustment},
+                UpdatedBy={db.Actor},Profile={data}
+            WHERE TenantId={t} AND HotelId={h} AND Code={code};
+            IF @@ROWCOUNT=0 INSERT dbo.SourceRules(TenantId,HotelId,Code,Label,Active,Manual,Adjustment,PartnerId,Profile,UpdatedBy)
+                VALUES({t},{h},{code},{label.Trim()},{active},{manual},{adjustment},{partnerId},{data},{db.Actor});
+            """);
+        await tx.CommitAsync();
+        Notice="Source saved. Existing prices are unchanged.";
+        return RedirectToPage();
+    }
+
+    public async Task<IActionResult> OnPostTaskAsync(long taskId,string? assigned,string? notes,bool complete)
+    {
+        if(!db.RequiresPropertyScope || !db.CanManageProperty)return Forbid();
+        var (t,h)=DeskPolicy.Scope(db);
+        if(assigned?.Length>100 || notes?.Length>300)return BadRequest();
+        var count=await db.Database.ExecuteSqlInterpolatedAsync($"""
+            UPDATE dbo.ChannelUpdates SET Assigned={assigned},Notes={notes},
+              CompletedUtc=CASE WHEN {complete}=1 THEN SYSUTCDATETIME() END,
+              CompletedBy=CASE WHEN {complete}=1 THEN {db.Actor} END
+            WHERE TenantId={t} AND HotelId={h} AND Id={taskId} AND CompletedUtc IS NULL
+            """);
+        if(count!=1)return NotFound();
+        return RedirectToPage();
+    }
     public Dictionary<int,string> Sources {get;set;}=[];
     public Dictionary<Guid,string> Plans {get;set;}=[];
     public List<Agreement> Terms {get;set;}=[];
@@ -38,6 +87,15 @@ public sealed class AgreementsModel(RazorPagesMovieContext db):PageModel
         Ages=ages;
         Currency=currency??"USD";
         var (t,h)=DeskPolicy.Scope(db);
+        Channels=await new SourcePricing(db).Rules();
+        Tasks=await db.Database.SqlQuery<ChannelTask>($"""
+            SELECT Id,Label,EventName,CreatedUtc,Assigned,Notes,CompletedUtc,CompletedBy FROM dbo.ChannelUpdates
+            WHERE TenantId={t} AND HotelId={h}
+            """).OrderBy(x=>x.CompletedUtc!=null).ThenByDescending(x=>x.Id).Take(150).ToListAsync();
+        Prices=await db.Database.SqlQuery<PriceRow>($"""
+            SELECT StayId,SourceKey,ExternalRef,Actor,RecordedUtc,Document FROM dbo.SalePrices
+            WHERE TenantId={t} AND HotelId={h}
+            """).OrderByDescending(x=>x.RecordedUtc).Take(100).ToListAsync();
         Sources=await db.ThirdPartyHandlers.ToDictionaryAsync(x=>x.Id,x=>x.CompanyName??"");
         Plans=await new PlanPricing(db).Latest().Where(x=>!x.Closed).ToDictionaryAsync(x=>x.Id,x=>x.Code);
         Terms=await new TradeTerms(db).Current().OrderBy(x=>x.Code).ToListAsync();

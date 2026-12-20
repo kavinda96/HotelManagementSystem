@@ -11,7 +11,8 @@ public record DeskRequest(DateTime Arrival,DateTime Departure,int Adults,int[] A
     string Currency,DeskLine[] Lines,int Quantity=0,Guid? Preferred=null,Guid? Plan=null,
     string Rank="Price",string Access="",string Preference="",bool CommercialOnly=false,bool ComparePlans=false,string Meal="",
     int? Source=null,string Reference="",int? PreferredRoom=null,
-    [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] Guid? AgreementId=null)
+    [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] Guid? AgreementId=null,
+    [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] SaleInput? Sale=null)
 {
     public PartySlot[] Party()
     {
@@ -39,6 +40,8 @@ public record DeskQuote(DeskRequest Request,DeskOffer[] Lines)
     public decimal Total=>Lines.Sum(l=>l.Total);
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public Agreement? Terms {get;init;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public SaleReview? Pricing {get;init;}
 }
 public record Options(DeskQuote[] Choices,bool Incomplete,string? Next=null);
 
@@ -105,7 +108,7 @@ public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] p
         if(input.AgreementId.HasValue)
         {
             contract=await new TradeTerms(db).Current().SingleOrDefaultAsync(x=>x.Id==input.AgreementId.Value);
-            if(contract==null || input.Source!=contract.HandlerId || input.Arrival<contract.Starts ||
+            if(db.Rights?.Has("price.contract")==false || contract==null || input.Source!=contract.HandlerId || input.Arrival<contract.Starts ||
                 input.Departure>contract.Ends || input.Plan!=contract.PlanId || input.ComparePlans ||
                 !plans.Any(p=>p.Id==contract.PlanId) || string.IsNullOrWhiteSpace(input.Reference))
                 throw new PricingUnavailable("Review agreement, source, reference, stay dates and published plan.");

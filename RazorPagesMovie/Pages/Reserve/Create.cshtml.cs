@@ -114,11 +114,21 @@ namespace RazorPagesMovie.Pages.Reserve
         [BindProperty] public Guid? ReceiptHotel { get; set; }
         [BindProperty] public Guid? ReceiptTenant { get; set; }
 
-        public async Task<IActionResult> OnPostAsync()
+        public Task<IActionResult> OnPostAsync()=>Submit(false);
+        public async Task<IActionResult> OnPostPriceAsync()
+        {
+            if(!_context.RequiresPropertyScope)return Forbid();
+            ModelState.Clear();
+            var result=await Submit(true);
+            return result is JsonResult ? result : new JsonResult(new {error=ModelState.Values
+                .SelectMany(x=>x.Errors).FirstOrDefault()?.ErrorMessage??"Refresh availability and check your selection."});
+        }
+
+        private async Task<IActionResult> Submit(bool preview)
         {
             ThirdPartyHandlers = await _context.ThirdPartyHandlers.ToListAsync();
-            if (TakeAdvance && (Received is null or <=0 || PaymentReference?.Length>120)
-                || Received < 0 || ModelState[nameof(Received)]?.Errors.Count > 0)
+            if (!preview && (TakeAdvance && (Received is null or <=0 || PaymentReference?.Length>120)
+                || Received < 0 || ModelState[nameof(Received)]?.Errors.Count > 0))
                 ModelState.AddModelError("", "Check the advance amount.");
             var validDates = ReservationBookingGuard.TryReadDates(Request.Form["checkInDate"].ToString(),
                 Request.Form["checkOutDate"].ToString(), out var checkIn, out var checkOut);
@@ -224,6 +234,47 @@ namespace RazorPagesMovie.Pages.Reserve
                 }
 
 
+                SaleReview? sale=null;
+                var pricing=new SourcePricing(_context);
+                if(_context.RequiresPropertyScope)
+                {
+                    var f=Request.Form;
+                    if(Reservations.IsThirdPartyBooking!=Reservations.ThirdPartyHandlerId.HasValue)
+                        throw new PricingUnavailable("Choose a partner or clear third-party booking.");
+                    Agreement? agreement=null;
+                    if(!string.IsNullOrEmpty(f["contractId"]))
+                    {
+                        if(!Guid.TryParse(f["contractId"],out var key) || _context.Rights?.Has("price.contract")==false ||
+                           string.IsNullOrWhiteSpace(Reservations.BookingReference) || product!=null || planId.Length!=0 || rooms.Count!=1)
+                            throw new PricingUnavailable("Choose standard availability for one room, a partner and a reference before applying an agreement.");
+                        agreement=await new TradeTerms(_context).Current().SingleOrDefaultAsync(a=>a.Id==key);
+                        if(agreement==null || agreement.HandlerId!=Reservations.ThirdPartyHandlerId || agreement.Starts>checkIn || agreement.Ends<checkOut)
+                            throw new PricingUnavailable("Check agreement dates and partner.");
+                        var contract=await _reservationService.Plans.Resolve(agreement.PlanId.ToString(),Reservations.GuestCount,
+                            f["ages"],checkIn,checkOut,explain:true,agreement:agreement);
+                        if(contract==null || !contract.Eligible.Contains(rooms[0].Id))throw new PricingUnavailable("Room is outside this agreement.");
+                        quote=contract.Apply(quote,Reservations.SelectedCurrency!);
+                        await new DeskPolicy(_context).Quick(roomIds.ToList(),Reservations.GuestCount,quote.First().Plan,product);
+                    }
+                    var input=new SaleInput(f["channel"].FirstOrDefault()??"DIRECT",f["priceMethod"].FirstOrDefault()??"Standard",
+                        f["priceMode"].FirstOrDefault()??"Total",f["priceValues"].ToString(),f["priceReason"].ToString(),
+                        f["external"].ToString(),f["verified"]=="true");
+                    quote=quote.OrderBy(n=>n.RoomId).ThenBy(n=>n.Date).ToList();
+                    sale=await pricing.Review(input,Reservations.ThirdPartyHandlerId,Reservations.BookingReference,agreement,
+                        Reservations.SelectedCurrency!,quote.GroupBy(n=>n.RoomId).Select(x=>x.ToArray()).ToArray());
+                    quote=quote.Select((n,i)=>SourcePricing.Reprice(n,sale.Final[i])).ToList();
+                    var stamp=StaffStore.Digest(System.Text.Json.JsonSerializer.Serialize(new {sale,price=PlanQuote.Stamp(quote)}));
+                    if(preview)return new JsonResult(new {stamp,original=sale.Original.Sum(),basis=sale.Basis.Sum(),total=sale.Final.Sum(),
+                        lines=quote.Select(n=>new {room=rooms.First(r=>r.Id==n.RoomId).RoomNo,date=n.Date.ToString("yyyy-MM-dd"),n.Gross})});
+                    if((agreement!=null || input.Method!="Standard" || sale.Adjustment!=0 || input.Channel!="DIRECT") && f["saleStamp"]!=stamp)
+                        throw new PricingUnavailable("Preview the current accommodation price before confirming.");
+                    if(!await pricing.Permit(sale,new {stamp,Reservations.NIN}))
+                    {
+                        await transaction.CommitAsync();
+                        throw new PricingUnavailable("Discount sent for independent approval. Submit the same selection again after approval.");
+                    }
+                }
+                if(preview)return BadRequest();
                 var reservation = new Reservations
                 {
                     CustomerName = Reservations.CustomerName,
@@ -237,7 +288,7 @@ namespace RazorPagesMovie.Pages.Reserve
                     ExpectedCheckOutDate = checkOut,
                     IsThirdPartyBooking = Reservations.IsThirdPartyBooking,
                     ThirdPartyHandlerId = Reservations.ThirdPartyHandlerId,
-                    BookingReference = Reservations.BookingReference,
+                    BookingReference = Reservations.IsThirdPartyBooking?Reservations.BookingReference:sale?.Reference,
                     SelectedCurrency = Reservations.SelectedCurrency,
                     SelectedRooms = string.Join(",", roomIds),
                     SelectedRoomsNos = (product == null ? "" : product.Name + " · ") + string.Join(",", rooms.Select(r => r.RoomNo)),
@@ -246,6 +297,7 @@ namespace RazorPagesMovie.Pages.Reserve
                     UserId = user.SecondaryUserId.ToString()
                 };
                 await SaleWriter.Save(_context,reservation,roomIds.ToList(),holds.ToList(),product,quote);
+                if(sale!=null)await pricing.Record(reservation.Id,"Quick",sale,quote);
                 if (Received > 0)
                 {
                     if(Received>quote.Sum(n=>n.Gross) || PaymentReference?.Length>120)

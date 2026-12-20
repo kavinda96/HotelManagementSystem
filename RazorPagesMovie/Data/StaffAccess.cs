@@ -95,6 +95,7 @@ public sealed class StaffAuthorization : IPageFilter
             "/Reserve/Edit" when method is "OnPostReleaseLineAsync" or "OnPostOptimizeAsync" =>
                 db.RequiresPropertyScope && db.CanManageProperty && StaffPolicy.Allows(db.Access,page),
             "/Reserve/Edit" when method is "OnGetMoveAsync" or "OnPostMoveAsync" => db.RequiresPropertyScope && StaffPolicy.Allows(db.Access,page),
+            "/Reserve/Create" when method=="OnPostPriceAsync"=>db.RequiresPropertyScope && StaffPolicy.Allows(db.Access,page),
             "/Reserve/Create" when method is "OnPostHoldAsync" or "OnPostReleaseAsync" => true,
             "/Accommodation/Types" or "/Accommodation/Edit" or "/Accommodation/Create" or "/Accommodation/Units" or "/Accommodation/Facilities" or "/Occasions" or "/TypeRates"
                 => db.RequiresPropertyScope && db.CanManageProperty && (method == null && HttpMethods.IsGet(context.HttpContext.Request.Method) || method is "OnGet" or "OnGetAsync" or "OnPostAsync" or "OnPostRoomTypeAsync" or "OnPostPreviewAsync"),

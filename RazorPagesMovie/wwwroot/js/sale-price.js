@@ -1,0 +1,77 @@
+(()=>{
+'use strict';
+const el=id=>document.getElementById(id);
+const quick=!!el('previewSale'),partner=quick?el('Reservations_ThirdPartyHandlerId'):el('source');
+const form=quick?el('previewSale').form:el('editor');
+const hasPartner=()=>quick?el('thirdPartyBooking').checked:!!partner.value;
+let revision=0;
+function invalidate(){
+ if(!quick)return;
+ revision++;
+ el('saleStamp').value='';
+ el('saleResult').textContent='';
+}
+function update(){
+ const method=el('priceMethod').value,mode=el('priceMode').value;
+ el('priceException').hidden=method==='Standard';
+ for(const id of ['priceValues','priceMode'])el(id).closest('label').hidden=method==='Complimentary';
+ el('verified').closest('label').hidden=method!=='External';
+ el('amountHint').textContent=({Rooms:'Comma-separated in room order',Nights:'Room 1 nights, then room 2 nights, separated by commas',Percent:'−10 for 10% off, 5 for 5% more',Change:'-10 to deduct 10, 5 to add 5'})[mode]||'Use a decimal point without thousands separators';
+ el('channel').disabled=hasPartner();
+ if(hasPartner())el('channel').value='DIRECT';
+ el('externalBox').hidden=hasPartner()||el('channel').value==='DIRECT';
+ if(el('externalBox').hidden)el('external').value='';
+ if(!quick)return;
+ el('contractBox').hidden=!hasPartner();
+ if(!hasPartner()){
+   partner.value='';
+   el('Reservations_BookingReference').value='';
+ }
+}
+function contracts(){
+ const select=el('contractId'), matches=[];
+ for(const opt of [...select.options].slice(1)){
+   const d=opt.dataset;
+   opt.disabled=opt.hidden=!(hasPartner()&&d.partner===partner.value&&d.start<=el('checkInDate').value.slice(0,10)&&d.end>=el('checkOutDate').value.slice(0,10));
+   if(!opt.disabled)matches.push(opt.value);
+ }
+ select.value=matches.length===1?matches[0]:'';
+}
+window.saleInput=()=>({
+ channel:el('channel').value,external:el('external').value.trim(),method:el('priceMethod').value,
+ mode:el('priceMode').value,values:el('priceValues').value.trim(),reason:el('priceReason').value.trim(),verified:el('verified').checked
+});
+form.addEventListener('change',e=>{
+ update();
+ if(quick && [partner,el('thirdPartyBooking'),el('checkInDate'),el('checkOutDate')].includes(e.target))contracts();
+});
+update();
+if(!quick)return;
+contracts();
+form.addEventListener('input',e=>{
+ if(e.target.closest('#commercialPrice,#availableRooms,#thirdPartyFields')||['thirdPartyBooking','checkInDate','checkOutDate','Reservations_SelectedCurrency','Reservations_GuestCount','planId','ages'].includes(e.target.id))invalidate();
+});
+new MutationObserver(invalidate).observe(el('availableRooms'),{childList:true});
+el('previewSale').onclick=async()=>{
+ invalidate();
+ const current=revision,out=el('saleResult'),currency=el('Reservations_SelectedCurrency').value;
+ out.textContent='Checking price…';
+ try{
+   const data=new FormData(form);
+   const result=await fetch('?handler=Price',{method:'POST',body:data});
+   const r=await result.json();
+   if(current!==revision)return;
+   if(r.error){out.textContent=r.error;return;}
+   const money=n=>currency+' '+n.toFixed(2);
+   el('saleStamp').value=r.stamp;
+   out.textContent='Calculated '+money(r.original)+' · Source rate '+money(r.basis)+' · Agreed '+money(r.total);
+   const details=document.createElement('details'),title=document.createElement('summary');
+   title.textContent='Room nights';details.append(title);
+   for(const n of r.lines){
+     const line=document.createElement('div');line.textContent=n.room+' · '+n.date+' · '+money(n.gross);details.append(line);
+   }
+   out.append(details);
+   window.bookingAdvance?.prepare({request:{currency,source:hasPartner()},total:r.total});
+ }catch{if(current===revision)out.textContent='Price unavailable. Check availability and try again.';}
+};
+})();

@@ -15,6 +15,7 @@
             const price = r.dataset[currency.toLowerCase()] ?? form.elements.namedItem(key)?.value;
             return Math.round(Number(price) * 100);
         });
+        if(document.getElementById('saleStamp')?.value)return;
         window.bookingAdvance?.prepare({
             request:{currency,source:!!document.getElementById('thirdPartyBooking')?.checked},
             total:nights>0 && cents.every(rate=>rate>0) ? cents.reduce((sum,rate)=>sum+rate,0)/100 : 0

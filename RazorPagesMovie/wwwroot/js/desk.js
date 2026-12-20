@@ -71,7 +71,13 @@ function options(el,items,first){
 options($('preferred'),config.units,'Any');
 options($('source'),config.sources,'Direct');
 $('source').onchange=()=>{$('reference').disabled=!$('source').value;$('reference').value='';
- options($('agreement'),config.agreements.filter(a=>a.source===+$('source').value),'None');syncAgreement();};
+ const matches=config.agreements.filter(a=>a.source===+$('source').value&&a.start.slice(0,10)<=value(0)&&a.end.slice(0,10)>=value(1));
+ options($('agreement'),matches,'None');
+ if(matches.length===1)$('agreement').value=matches[0].id;
+ syncAgreement();};
+for(const date of [input(0),input(1)])date.addEventListener('change',()=>{
+ if($('source').value){const ref=$('reference').value;$('source').onchange();$('reference').value=ref;}
+});
 function agreement(){return config.agreements.find(a=>a.id===$('agreement').value);}
 function availablePlans(){
  const a=agreement();
@@ -182,7 +188,7 @@ $('manual').onclick=()=>{
 };
 $('add').onclick=()=>{reset();add();};
 function request(manual){
- return {agreementId:$('agreement').value||null,source:+$('source').value||null,reference:$('reference').value.trim(),preferredRoom:+$('preferred').value||null,arrival:value(0),departure:value(1),adults:+value(2),ages:ages(),infants:+value(4),currency:value(5),
+ return {sale:window.saleInput?.()??null,agreementId:$('agreement').value||null,source:+$('source').value||null,reference:$('reference').value.trim(),preferredRoom:+$('preferred').value||null,arrival:value(0),departure:value(1),adults:+value(2),ages:ages(),infants:+value(4),currency:value(5),
  quantity:manual?0:+value(6),preferred:value(7)||null,plan:value(8)||null,rank:value(9),access:value(10).trim(),preference:value(11).trim(),
  comparePlans:!manual&&$("allPlans").checked,meal:manual?"":$("meal").value.trim(),commercialOnly:$('commercial').checked,lines:manual?Array.from($('lines').children,b=>b.read()):[]};
 }
@@ -190,6 +196,7 @@ function render(parent,q){
  const el=node(parent,'article','','border rounded p-3 my-2 text-break');
  const money=n=>q.request.currency+' '+n.toFixed(2);
  node(el,'h3',q.lines.length+' room(s) · '+money(q.total),'h5');
+ if(q.pricing)node(el,'p',q.pricing.label+' · '+q.pricing.input.method+' · Calculated '+money(q.pricing.original.reduce((a,b)=>a+b,0))+' · Agreed '+money(q.total));
  if(q.terms)node(el,'p','Trade agreement · '+q.terms.code);
  if(q.request.preferredRoom&&!q.lines.some(l=>l.physical===q.request.preferredRoom))node(el,'p','Preferred room unavailable in this combination.');
  if(q.request.rank==='Nearby')node(el,'p',q.lines.some(l=>!l.zone)?'Some locations unknown.':new Set(q.lines.map(l=>l.zone)).size===1?'Same floor suggested.':'More than one floor or wing. Proximity is not guaranteed.');

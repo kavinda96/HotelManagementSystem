@@ -1,0 +1,54 @@
+@using RazorPagesMovie.Services
+@using Microsoft.EntityFrameworkCore
+@inject RazorPagesMovie.Data.RazorPagesMovieContext Db
+@model bool
+@{
+    var service=new SourcePricing(Db);
+    var sources=await service.Rules();
+}
+<div class="mt-3 mb-3" id="commercialPrice">
+<div class="row g-2">
+<label class="col-md-4">Reservation channel
+<select class="form-select" id="channel" name="channel">
+@foreach(var source in sources.Where(s=>s.Active && !s.PartnerId.HasValue)){
+<option value="@source.Code" data-percent="@source.Adjustment.ToString(System.Globalization.CultureInfo.InvariantCulture)">@source.Label@(source.Adjustment==0?"":$" ({source.Adjustment:+0.##;-0.##}%)")</option>
+}
+</select></label>
+<label class="col-md-4" id="externalBox" hidden>External reference<input class="form-control" id="external" name="external" maxlength="80"/></label>
+@if(Model){
+<label class="col-md-4" id="contractBox" hidden>Trade agreement
+<select id="contractId" name="contractId" class="form-select">
+<option value="">None</option>
+@if(Db.Rights?.Has("price.contract")!=false){
+var plans=new PlanPricing(Db).Latest().Where(p=>!p.Closed);
+foreach(var a in await new TradeTerms(Db).Current().Where(a=>plans.Any(p=>p.Id==a.PlanId)).ToListAsync()){
+<option value="@a.Id" data-partner="@a.HandlerId" data-start="@a.Starts.ToString("yyyy-MM-dd")" data-end="@a.Ends.ToString("yyyy-MM-dd")">@a.Code</option>
+}
+}
+</select></label>
+}
+<label class="col-md-4">Accommodation price
+<select class="form-select" id="priceMethod" name="priceMethod">
+<option value="Standard">Published or agreed partner rate</option>
+@if(service.Allowed("price.external")){<option value="External">External confirmed price</option>}
+@if(service.Allowed("price.negotiate")){<option value="Negotiated">Negotiated price</option>}
+@if(service.Allowed("price.free")){<option value="Complimentary">Complimentary</option>}
+</select></label>
+</div>
+<div id="priceException" hidden class="row g-2 mt-1">
+<label class="col-md-4">Enter as<select class="form-select" name="priceMode" id="priceMode">
+<option value="Total">Whole stay total</option><option value="Night">Per room per night</option>
+<option value="Rooms">One total per room</option><option value="Nights">Individual nights by room</option>
+<option value="Percent">Percentage change</option><option value="Change">Fixed amount change</option>
+</select></label>
+<label class="col-md-4">Amounts<input class="form-control" name="priceValues" id="priceValues" maxlength="32000"/><small id="amountHint"></small></label>
+<label class="col-md-4">Pricing reason<input class="form-control" name="priceReason" id="priceReason" maxlength="250"/></label>
+<label class="col-12"><input type="checkbox" name="verified" value="true" id="verified"/> I verified the amount against the external confirmation</label>
+</div>
+@if(Model){
+<input type="hidden" name="saleStamp" id="saleStamp"/>
+<button type="button" id="previewSale" class="btn btn-outline-primary mt-2">Preview accommodation price</button>
+<output id="saleResult" class="d-block text-break mt-2" aria-live="polite"></output>
+}
+</div>
+<script src="~/js/sale-price.js" asp-append-version="true" defer></script>

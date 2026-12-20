@@ -19,7 +19,7 @@ public sealed class HotelRights
 {
     public static readonly string[] Catalogue=("calendar availability reservations create edit move cancel holds groups guest.view guest.edit guest.merge " +
         "bill.view checkin checkout finalize charge void notes discount early dates receipts refund shifts expense finance.read finance.close finance.adjust " +
-        "housekeeping inspect inventory rates partners menu reports settings approve occupancy amend day").Split(' ');
+        "housekeeping inspect inventory rates partners menu reports settings approve occupancy amend day price.external price.negotiate price.increase price.free price.contract").Split(' ');
     public static readonly Dictionary<string,string[]> Templates=new()
     {
         ["Manager"]=Catalogue.Except(["settings","finance.adjust"]).ToArray(),
@@ -142,10 +142,11 @@ public sealed class HotelRights
                 "decide"=>Has("occupancy"),"hold" or "tentative" or "extend" or "release"=>Has("holds"),
                 "linked" or "quote" or "confirm" or "distribute" or "recommend" or "history"=>true,_=>false}),
             "/Reserve/Day"=>name=="OnPostNoShowAsync" && Has("cancel"),
+            "/Reserve/Create" when name=="OnPostPriceAsync"=>Has("create"),
             "/Reserve/Create" when name!="OnPostAsync"=>(name is "OnPostHoldAsync" or "OnPostReleaseAsync") && Has("holds"),
             "/Reserve/Care"=>name=="OnPostAsync",
             "/Reserve/Blocks"=>name is "OnPostBlockAsync" or "OnPostPickAsync",
-            "/Reserve/Agreements"=>name is "OnPostPublishAsync" or "OnPostRetireAsync",
+            "/Reserve/Agreements"=>name is "OnPostSourceAsync" or "OnPostTaskAsync" or "OnPostPublishAsync" or "OnPostRetireAsync",
             "/Reserve/Mixed"=>Has("holds") && name is "OnPostHoldAsync" or "OnPostCompleteAsync",
             "/Reserve/Tentative"=>name=="OnPostAsync" && (operation!="confirm" || Has("create")) && (operation!="limit" || Has("settings")),
             "/Accommodation/Types" or "/Accommodation/Create" or "/Accommodation/Edit" or "/Accommodation/Units" or "/Accommodation/Facilities" or "/TypeRates" or "/Occasions"

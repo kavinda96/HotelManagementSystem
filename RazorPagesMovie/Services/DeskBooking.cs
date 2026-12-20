@@ -27,7 +27,7 @@ public sealed class DeskBooking(RazorPagesMovieContext db)
     public async Task<Ticket> Quote(DeskRequest request)
     {
         var (t,h)=DeskPolicy.Scope(db);
-        var quote=(await DeskSearch.Load(db,request)).Build(request.Lines);
+        var quote=await new SourcePricing(db).Apply((await DeskSearch.Load(db,request)).Build(request.Lines));
         var id=Guid.NewGuid();
         var expires=DateTime.UtcNow.AddMinutes(15);
         await db.Database.ExecuteSqlInterpolatedAsync($"""
@@ -91,7 +91,7 @@ public sealed class DeskBooking(RazorPagesMovieContext db)
             throw new PricingUnavailable("A different authorised manager must review this request.");
         if (decision=="Approved")
         {
-            var reviewed=(await DeskSearch.Load(db,q.Request)).Build(q.Request.Lines,q.Lines);
+            var reviewed=await new SourcePricing(db).Apply((await DeskSearch.Load(db,q.Request)).Build(q.Request.Lines,q.Lines));
             if (JsonSerializer.Serialize(reviewed)!=JsonSerializer.Serialize(q)) throw Changed();
         }
         var previous=(await Audit(id)).Where(d=>d.LineId==line && d.RuleCode==rule).ToArray();
@@ -111,7 +111,7 @@ public sealed class DeskBooking(RazorPagesMovieContext db)
     {
         var (t,h)=DeskPolicy.Scope(db);
         if (q.Request.CommercialOnly) throw new PricingUnavailable("Obtain an availability-backed quote first.");
-        var check=(await DeskSearch.Load(db,q.Request,token)).Build(q.Request.Lines,q.Lines);
+        var check=await new SourcePricing(db).Apply((await DeskSearch.Load(db,q.Request,token)).Build(q.Request.Lines,q.Lines));
         if (JsonSerializer.Serialize(check)!=JsonSerializer.Serialize(q)) throw Changed();
         if (await ReservationBookingGuard.HasConflictAsync(db,q.Lines.Select(l=>l.Physical).ToList(),
             q.Request.Arrival,q.Request.Departure,claimed:token)) throw Changed();
@@ -255,10 +255,16 @@ public sealed class DeskBooking(RazorPagesMovieContext db)
             }
             else
             {
+                var pricing=new SourcePricing(db);
+                if(q.Pricing!=null && !await pricing.Permit(q.Pricing,new {id,hash}))
+                {
+                    await tx.CommitAsync();
+                    throw new PricingUnavailable("Independent discount approval requested. Confirm again after approval while the hold remains active.");
+                }
                 var holds=await new RoomHolds(db).Claim(token,rooms,r.Arrival,r.Departure)??throw Changed();
                 var user=await db.ApplicationUsers.SingleAsync(u=>u.Id==db.Actor);
                 var stay=new Reservations {CustomerName=contact!.Name,NIN=contact.Document,Address=contact.Address,
-                    IsThirdPartyBooking=r.Source.HasValue,ThirdPartyHandlerId=r.Source,BookingReference=r.Reference,
+                    IsThirdPartyBooking=r.Source.HasValue,ThirdPartyHandlerId=r.Source,BookingReference=r.Source!=null?r.Reference:q.Pricing?.Reference,
                     Country=contact.Country,Mobile=contact.Mobile,Email=contact.Email,GuestCount=r.Party().Length,
                     CheckInDate=r.Arrival,ExpectedCheckOutDate=r.Departure,SelectedCurrency=r.Currency,
                     SelectedRooms=string.Join(",",rooms),SelectedRoomsNos=string.Join(", ",q.Lines.Select(l=>
@@ -266,6 +272,7 @@ public sealed class DeskBooking(RazorPagesMovieContext db)
                 var nights=q.Lines.SelectMany(l=>l.Nights.Select(n=>n with {Allocation=new(id,l.LineId,l.Party,l.Version,
                     l.Input.Room.HasValue,l.Input.Beds,l.Input.Cots,r.Access)})).ToList();
                 await SaleWriter.Save(db,stay,rooms,holds,null,nights);
+                if(q.Pricing!=null)await pricing.Record(stay.Id,"Builder",q.Pricing,nights);
                 if(advance!=null)
                 {
                     if(advance.Amount>q.Total) throw new FinanceError("Advance exceeds the confirmed quote.");

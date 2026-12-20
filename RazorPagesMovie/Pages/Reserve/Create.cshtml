@@ -98,6 +98,7 @@
             <span asp-validation-for="Reservations.BookingReference" class="text-danger"></span>
         </div>
         </div>
+        @if(DeskDb.RequiresPropertyScope){<partial name="_SalePrice" model="true" />}
     </section>
     <section class="op-panel">
         <h2>Lead guest</h2>
