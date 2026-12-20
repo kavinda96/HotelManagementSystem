@@ -1269,6 +1269,7 @@ public sealed class PropertyReservationScopeTests
                 }
                 var settled=(await Journal()).Where(x=>x.StayId==checkout.Id).ToList();
                 Assert.Single(settled,x=>x.Kind=="Apply");
+                Assert.All(FinancialDesk.JournalReceipts(settled),r=>Assert.Equal("Payment",r.Label));
                 Assert.Equal(0m,JournalRules.Net(settled,"Deposit"));
                 Assert.Equal(0m,JournalRules.Net(settled,"Guest"));
                 await Assert.ThrowsAsync<FinanceError>(async ()=>{await Send(await Foreign("Pay",11));});
@@ -1363,7 +1364,7 @@ public sealed class PropertyReservationScopeTests
                     await book.Read();
                     Assert.True(book.IsPaused);
                     await book.LoadPayments(standalone.Id);
-                    var payment=Command("RefundDeposit",book.PaymentVersion,20);
+                    var payment=Command("Refund",book.PaymentVersion,20);
                     payment.Original=Assert.Single(book.Receipts).Id;
                     payment.Currency="LKR";
                     payment.HotelId=first.Id;

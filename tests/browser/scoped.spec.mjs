@@ -265,6 +265,12 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await page.reload();
   await expect(page.locator('#folio [data-payment-lines] tbody tr')).toHaveCount(3);
   await expect(payments).toContainText('Balance due 0.00');
+  for(const panel of ['#folio','#invoice']) {
+    const receipts=page.locator(panel+' [data-payment-lines] tbody tr');
+    await expect(receipts.first()).toContainText('Advance');
+    await expect(receipts.last()).toContainText('Payment');
+    await expect(receipts.last()).toContainText('Cash');
+  }
 
   // Simulate a lost response after the scoped manager's transaction committed.
   let attempts = 0;

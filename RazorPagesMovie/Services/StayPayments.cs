@@ -51,7 +51,9 @@ public sealed partial class FinancialDesk
                 amount=-Net([row],"Deposit");
             if(amount==0) continue;
             yield return new StayReceipt {Id=row.Id, Original=row.Original, RecordedUtc=row.RecordedUtc,
-                Kind=row.Kind, Tender=tender?.Account??"Credit", Currency=row.Currency,
+                Kind=row.Kind=="Deposit" && row.Statistics!=null &&
+                    System.Text.Json.JsonSerializer.Deserialize<StayReference>(row.Statistics)?.CheckoutPayment==true
+                    ? "Pay" : row.Kind, Tender=tender?.Account??"Credit", Currency=row.Currency,
                 Amount=amount, Actor=row.Actor, Memo=row.Memo};
         }
     }
@@ -132,13 +134,14 @@ public sealed partial class FinancialDesk
                 Require(cmd.Amount<=stay.TotalFinalAmount-paid,"Payment exceeds the remaining balance.");
             }
         }
+        var receiptKind=cmd.Kind=="Deposit" && stay.status==ReservationLifecycle.CheckedOut ? "Pay" : cmd.Kind;
         var signed=refund?-cmd.Amount:cmd.Amount;
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT dbo.StayReceipts(TenantId,HotelId,StayId,RequestId,Fingerprint,BusinessDate,Actor,Kind,Original,Currency,Tender,Amount,Memo)
             VALUES({db.ActiveTenantId},{db.ActiveHotelId},{stay.Id},{cmd.RequestId},{cmd.Hash(db.Actor)},
-              {ReservationBookingGuard.HotelToday(db)},{db.Actor},{cmd.Kind},{cmd.Original},{cmd.Currency},{cmd.Tender},{signed},{cmd.Memo})
+              {ReservationBookingGuard.HotelToday(db)},{db.Actor},{receiptKind},{cmd.Original},{cmd.Currency},{cmd.Tender},{signed},{cmd.Memo})
             """);
-        return refund?"Refund recorded.":cmd.Kind=="Deposit"?"Advance recorded.":"Payment recorded.";
+        return refund?"Refund recorded.":receiptKind=="Deposit"?"Advance recorded.":"Payment recorded.";
     }
 
     private const string PendingPayment="Pending independent approval. Repeat the same details after approval within 30 minutes.";

@@ -49,7 +49,7 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
         return state.SingleOrDefault() is "Open" or "Resume";
     }
 
-    public sealed record StayReference(int? PartnerId);
+    public sealed record StayReference(int? PartnerId, bool CheckoutPayment=false);
 
     public long Version => Rows.LastOrDefault()?.Id ?? 0;
     internal bool NeedsRate(string? currency) => !Standalone && currency!=Base && Exchange==0;
@@ -306,7 +306,8 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
                 var stay=await db.Reservations.SingleOrDefaultAsync(r=>r.Id==cmd.StayId);
                 if(stay==null || (stay.SelectedCurrency!=cmd.Currency && cmd.Kind!="RefundDeposit")) throw new FinanceError("Verify reservation and currency.");
                 if(cmd.Kind is "Pay" or "Deposit" or "Refund" or "RefundDeposit" or "Collect" or "InvoiceAR" or "Transfer" or "Apply")
-                    stats=new StayReference(stay.IsThirdPartyBooking ? stay.ThirdPartyHandlerId : null);
+                    stats=new StayReference(stay.IsThirdPartyBooking ? stay.ThirdPartyHandlerId : null,
+                        cmd.Kind=="Deposit" && stay.status==ReservationLifecycle.CheckedOut);
                 var history=currencyRows.Where(x=>x.StayId==cmd.StayId).ToList();
                 Require(cmd.Kind is "MoveDeposit" or "RefundDeposit" or "Reverse" || stay.validity==1,"Inactive reservation.");
                 if(cmd.Kind=="Deposit")
@@ -381,7 +382,7 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
             await Write(new(){Kind="ReceiveDeposit",RequestId=Guid.NewGuid(),StayId=cmd.ReplacementStayId,
                 Currency=cmd.Currency,Original=source,Memo=$"From reservation #{cmd.StayId}"},rate,incoming);
         }
-        return $"{cmd.Kind} recorded for {Day:yyyy-MM-dd}.";
+        return $"{(stats is StayReference { CheckoutPayment:true } ? "Payment" : cmd.Kind)} recorded for {Day:yyyy-MM-dd}.";
     }
 
     private static Posting[] Revenue(decimal rate,decimal gross,decimal tax,decimal extras,decimal meals=0,decimal drinks=0)
