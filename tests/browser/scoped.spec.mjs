@@ -122,6 +122,10 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await quick.getByText('Resume booking').click();
   await expect(recovery.locator('#availableRooms')).toContainText('VISIBLE-101');
   await expect(recovery.locator('#holdToken')).toHaveValue(await page.locator('#holdToken').inputValue());
+  await expect(recovery.locator('#advanceTotal')).toContainText('USD 11.00');
+  await recovery.locator('#takeAdvance').check();
+  await recovery.locator('#advanceAmount').fill('4');
+  await expect(recovery.locator('#advanceBalance')).toContainText('USD 7.00');
   await recovery.close();
   await page.locator('#holdRooms').click();
   await expect(page.locator('#holdStatus')).toContainText('Hold released');
