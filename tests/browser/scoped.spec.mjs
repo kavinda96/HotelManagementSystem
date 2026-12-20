@@ -241,8 +241,39 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await sections.getByText('Folio', { exact: true }).click();
   await page.locator('[data-bs-target="#foodDrawer"]').click();
   await expect(page.locator('#foodDrawer')).toBeVisible();
+  await expect(page.locator('#foodDrawer [data-pay-choice]')).toHaveValue('room');
   await page.locator('#foodDrawer .btn-close').click();
   await expect(page.locator('#foodDrawer')).toBeHidden();
+  const extraForm=page.locator('#additionalChargesForm');
+  for (const [item,amount,choice] of [['Laundry','2','now'],['Taxi','3','room']]){
+    await page.locator('[data-bs-target="#additionalChargesModal"]').click();
+    await extraForm.locator('[name=item]').fill(item);
+    await extraForm.locator('[name=amount]').fill(amount);
+    await extraForm.locator('[data-pay-choice]').selectOption(choice);
+    if(choice==='now'){
+      await extraForm.locator('[name="Collection.Method"]').selectOption('Card');
+      const [target,data]=await extraForm.evaluate(f=>[f.action,Object.fromEntries(new FormData(f))]);
+      const wrong=await page.request.post(target,{form:{...data,'Collection.Expected':'0.01'}});
+      expect((await wrong.json()).success).toBe(false);
+      const posted=await page.request.post(target,{form:data});
+      expect((await posted.json()).success).toBe(true);
+      const replay=await page.request.post(target,{form:data});
+      expect((await replay.json()).success).toBe(false);
+      await page.reload();
+    }else{
+      page.once('dialog',dialog=>dialog.accept());
+      await extraForm.locator('#saveAdditionalCharges').click();
+    }
+    await expect(page.locator('#invoiceTable tbody tr').filter({hasText:item})).toHaveCount(1);
+  }
+  const taxi=page.locator('#invoiceTable tbody tr').filter({hasText:'Taxi'});
+  await taxi.locator('.item-collect summary').click();
+  await taxi.locator('[name="Collection.Method"]').selectOption('Bank');
+  await taxi.getByRole('button',{name:'Record payment'}).click();
+  await page.getByRole('button',{name:'Yes, proceed!',exact:true}).click();
+  await expect(taxi).toContainText('Paid USD 3.00');
+  await expect(payments).toContainText('Extras paid 5.00');
+  await expect(page.locator('#history [data-payment-lines] tbody')).toContainText('Bank transfer');
   await expect(page.locator('#loadingOverlay')).toBeHidden();
   await page.locator('#checkOutBtn').click();
   await page.getByRole('button', { name: 'Yes, proceed!', exact: true }).click();
@@ -263,7 +294,7 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   const [payUrl,payForm]=await takeMoney('Receive payment','9.50','Private receipt note');
   await page.request.post(payUrl,{form:payForm});
   await page.reload();
-  await expect(page.locator('#folio [data-payment-lines] tbody tr')).toHaveCount(3);
+  await expect(page.locator('#folio [data-payment-lines] tbody tr')).toHaveCount(5);
   await expect(payments).toContainText('Balance due 0.00');
   for(const panel of ['#folio','#invoice']) {
     const receipts=page.locator(panel+' [data-payment-lines] tbody tr');
@@ -288,20 +319,22 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await expect(page.getByText('Finalized Invoice', { exact: true }).first()).toBeVisible();
   await expect(page.locator('#finalizeBillBtn')).toBeDisabled();
   await expect(page.locator('#invoiceTable tr').filter({ hasText: 'Checkout:Charges for' })).toHaveCount(1);
-  await expect(page.locator('#invoiceTable tr').filter({ hasText: 'Grand Total' })).toContainText('14.00');
+  await expect(page.locator('#invoiceTable tr').filter({ hasText: 'Grand Total' })).toContainText('19.00');
   await sections.getByText('Invoice', { exact: true }).click();
   await expect(page.locator('#invoice')).toBeVisible();
   await expect(page.locator('.inv-ref h3')).toHaveText('Invoice');
   await expect(page.locator('.inv-stay')).toContainText('Stay dates');
-  await expect(page.locator('[data-invoice-lines] tfoot')).toContainText('14.00');
+  await expect(page.locator('[data-invoice-lines] tfoot')).toContainText('19.00');
   await expect(page.locator('#invoice')).not.toContainText('Manager early arrival');
   await expect(page.locator('#invoice form, #sendBillButton, #foodDrawer')).toHaveCount(0);
   await expect(page.locator('#invoice [data-payment-lines]')).toContainText('USD 0.00');
   await expect(page.locator('#folio [data-payment-lines] tfoot')).toContainText('Paid');
+  await page.getByRole('button',{name:'Payment options'}).click();
+  await page.getByRole('button',{name:'Refund payment',exact:true}).click();
   await takeMoney('Refund R','1.00','Private refund note');
   for(const view of ['#folio','#invoice']) {
     const table=page.locator(view+' [data-payment-lines]');
-    await expect(table.locator('tbody tr')).toHaveCount(4);
+    await expect(table.locator('tbody tr')).toHaveCount(6);
     await expect(table.locator('tfoot')).toContainText('USD 1.00');
     await expect(table.locator('tbody')).toContainText('Refund');
   }
@@ -726,6 +759,8 @@ test('compare four adults, customise, hold and confirm two rooms',async({page})=
   const history=page.locator('details').filter({hasText:'Reservation history'}).first();
   await expect(page.locator('#folio [data-payment-lines] tbody')).toContainText('USD 10.00');
   await expect(page.locator('#invoice [data-payment-lines] tbody')).toContainText('Card');
+  await page.getByRole('button',{name:'Payment options'}).click();
+  await page.getByRole('button',{name:'Refund payment',exact:true}).click();
   const credit=page.locator('section[aria-label="Payments"] details').filter({hasText:'Refund R'}).first();
   await credit.locator('summary').click();
   await credit.locator('[name="Entry.Amount"]').fill('10');

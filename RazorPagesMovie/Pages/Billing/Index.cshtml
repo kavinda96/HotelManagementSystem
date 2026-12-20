@@ -71,6 +71,7 @@ else
         }
         @if (Model.Payments is { } statement)
         {
+            ViewData["BookingEstimate"]=canSeeRates && !stay.IsThirdPartyBooking ? Model.BookingValue : null;
             <partial name="_Settlement" model="statement" />
         }
         <nav class="fo-nav" aria-label="Reservation sections">
@@ -151,14 +152,32 @@ else
                                 <tbody>
                                 @foreach (var line in posted) {
                                     var systemLine = line.Category == "3" && string.IsNullOrEmpty(line.BillingItem);
+                                    var itemPaid=Model.Payments?.ItemPaid(line.Id)??0m;
+                                    var outstanding=(line.ItemPrice*line.ItemQty??0m)-itemPaid;
                                     <tr>
                                         <td>@line.createdDate?.ToString("d MMM yy")</td>
-                                        <td><strong>@line.BillingItem</strong> @line.Description</td>
+                                        <td><strong>@line.BillingItem</strong> @line.Description
+                                            @if(itemPaid>0){<small class="d-block">Item #@line.Id · Paid @currency @itemPaid.ToString("N2")</small>}
+                                            @if(live && !systemLine && outstanding>0 && (line.Category is "1" or "2" or "3" or "4" or "5")
+                                                && Model.Payments is { } itemStatement && itemStatement.Desk.CanTakePayments()
+                                                && Db.Rights?.Money("Deposit")!=false && (Db.CanManageProperty || Db.Access.HasFlag(StaffAccess.Cashier)))
+                                            {
+                                                <details class="item-collect">
+                                                    <summary>Pay item · @outstanding.ToString("N2")</summary>
+                                                    <form method="post" asp-page="./Index" data-confirm="Record payment for this item?">
+                                                        <input name="Reservation.Id" type="hidden" value="@stay.Id"/>
+                                                        <input name="collectLine" type="hidden" value="@line.Id"/>
+                                                        <partial name="_ItemPayment" model="itemStatement" view-data='new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["ItemBalance"]=outstanding }'/>
+                                                        <button type="submit" data-await-confirm disabled class="btn btn-primary">Record payment</button>
+                                                    </form>
+                                                </details>
+                                            }
+                                        </td>
                                         <td>@line.ItemQty</td>
                                         <td>@line.ItemPrice?.ToString("N2")</td>
                                         <td>@((line.ItemPrice * line.ItemQty)?.ToString("N2"))</td>
                                         <td>
-                                            @if (canVoid && !systemLine && ReservationLifecycle.CanChangeBill(stay)) {
+                                            @if (itemPaid==0 && canVoid && !systemLine && ReservationLifecycle.CanChangeBill(stay)) {
                                                 <form method="post" asp-page-handler="Deleteddd" data-confirm="Remove this transaction from the folio?">
                                                     <input type="hidden" name="id" value="@line.Id"/>
                                                     <button class="btn btn-sm btn-outline-danger">Remove</button>
@@ -207,6 +226,13 @@ else
                     <h2>Reservation history</h2>
                     @if (Model.HistoryRows.Count == 0) { <p>No recorded revisions.</p> }
                     <partial name="_History" model="Model"/>
+                    @if(Model.Payments is { } paymentLog){
+                        <h3>Extra charges</h3>
+                        @foreach(var charge in Model.BillingTransactions.Where(x=>!string.IsNullOrEmpty(x.BillingItem) && x.ItemPrice.HasValue)){
+                            <p>#@charge.Id · @charge.BillingItem · @currency @((charge.ItemPrice*charge.ItemQty)?.ToString("N2")) @(charge.tranStatus==2?"· Voided":"")</p>
+                        }
+                        <partial name="_PaymentHistory" model="paymentLog"/>
+                    }
                 </section>
                 <section id="invoice" data-panel>
                     <partial name="_Invoice" model="Model"/>
@@ -222,7 +248,7 @@ else
                 </section>
             </div>
             <aside>
-                <h2>Financial summary</h2>
+                <h2>Bill summary</h2>
                 @if(Model.Payments?.Desk.Standalone==false && Db.CanVisit("/Finance"))
                 {
                     <a class="fo-link" asp-page="/Finance" asp-route-stay="@stay.Id">Accounting journal →</a>

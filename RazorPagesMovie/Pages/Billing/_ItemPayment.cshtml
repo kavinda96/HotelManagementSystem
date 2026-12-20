@@ -1,0 +1,60 @@
+@using RazorPagesMovie.Data
+@model RazorPagesMovie.Services.PaymentStatement
+@using RazorPagesMovie.Services
+@inject RazorPagesMovie.Data.RazorPagesMovieContext Db
+@{
+    var desk=Model.Desk;
+    var currency=Model.Stay.SelectedCurrency!;
+    var rate=desk.NeedsRate(currency);
+    var shift=!desk.Standalone && !desk.ShiftOpen(currency);
+    var existing=ViewData["ItemBalance"] is decimal;
+    var expected=existing ? ((decimal)ViewData["ItemBalance"]!).ToString("0.00",System.Globalization.CultureInfo.InvariantCulture) : "";
+}
+@if((Db.CanManageProperty || Db.Access.HasFlag(StaffAccess.Cashier)) && Db.Rights?.Money("Deposit")!=false)
+{
+    @if(rate && !desk.MaySetRate || shift && !desk.MayOpenShift)
+    {
+        <small>Ask a cashier to check the shift and exchange rate before taking payment.</small>
+    }
+    else
+    {
+        <div class="item-payment" data-item-payment>
+            @if(!existing){
+                <label>Payment
+                    <select class="form-select" data-pay-choice>
+                        <option value="room">Charge to room</option>
+                        <option value="now">Paid now</option>
+                    </select>
+                </label>
+            }
+            <fieldset disabled="@(!existing)" hidden="@(!existing)">
+                <input type="hidden" name="Collection.Token" value="@Guid.NewGuid()"/>
+                <input type="hidden" name="Collection.Tenant" value="@Db.ActiveTenantId"/>
+                <input type="hidden" name="Collection.Hotel" value="@Db.ActiveHotelId"/>
+                <input type="hidden" name="Collection.Version" value="@desk.PaymentVersion"/>
+                <input type="hidden" name="Collection.Currency" value="@currency"/>
+                <input type="hidden" name="Collection.Expected" value="@expected"/>
+                @if(!desk.Standalone){
+                    <input type="hidden" name="Collection.Day" value="@desk.Day.ToString("yyyy-MM-dd")"/>
+                    <small>Accounting date · @desk.Day.ToString("dd MMM yyyy")</small>
+                    @if(desk.Day.Date!=ReservationBookingGuard.HotelToday(Db)){
+                        <p role="note">Accounting date differs from hotel date. Verify before recording payment.</p>
+                    }
+                }
+                <label>Method
+                    <select name="Collection.Method" required class="form-select">
+                        <option value="">Choose method</option>
+                        <option>Cash</option><option>Card</option><option value="Bank">Bank transfer</option>
+                    </select>
+                </label>
+                @if(rate){
+                    <label>Daily rate · @desk.Base per 1 @currency<input type="number" name="Collection.Rate" required min="0.000001" step="0.000001" class="form-control"/></label>
+                }
+                @if(shift){
+                    <label><input name="Collection.StartShift" type="checkbox" value="true" required/> Open my @currency shift with zero cash</label>
+                }
+                <strong>Received · @currency <output>@expected</output></strong>
+            </fieldset>
+        </div>
+    }
+}

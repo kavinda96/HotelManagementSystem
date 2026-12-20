@@ -22,6 +22,7 @@
             </label>
             <label>Quantity<input asp-for="NewTransaction.ItemQty" class="form-control" type="number" value="1" min="1" max="1000" required/></label>
             <label>Description<textarea asp-for="NewTransaction.Description" maxlength="1000" class="form-control"></textarea></label>
+            @if(Model.Payments is { } money){<partial name="_ItemPayment" model="money"/>}
             <button id="submitBtn" class="btn btn-primary" disabled>Add transaction</button>
         </form>
     </div>
@@ -42,6 +43,7 @@
             <label>Unit price · @Model.Reservation.SelectedCurrency<input type="number" class="form-control" name="amount" min="0" max="100000000" step="0.01" required/></label>
             <label>Quantity<input type="number" class="form-control" name="qty" min="1" max="1000" value="1" required/></label>
             <label>Description<textarea name="description" class="form-control" maxlength="1000"></textarea></label>
+            @if(Model.Payments is { } extraMoney){<partial name="_ItemPayment" model="extraMoney"/>}
             <button class="btn btn-primary" id="saveAdditionalCharges">Save charge</button>
         </form>
     </div>

@@ -18,7 +18,11 @@ public sealed class StayReceipt
     public DateTime RecordedUtc {get;set;}
     public string Memo {get;set;}="";
     public string Actor {get;set;}="";
-    public string Label => Kind switch {
+    // Reserved reference on immutable receipts. Never parse free-form guest text.
+    internal const string ExtraPrefix="KEEPER/extra/v1/";
+    public int? ChargeId => Kind is "Deposit" or "Pay" && Memo?.StartsWith(ExtraPrefix,StringComparison.Ordinal)==true
+        && int.TryParse(Memo[ExtraPrefix.Length..],out var id) && id>0 ? id : null;
+    public string Label => ChargeId.HasValue ? $"Payment · item #{ChargeId}" : Kind switch {
         "Deposit"=>"Advance", "RefundDeposit" or "Refund"=>"Refund", "Reverse"=>"Reversal",
         "ReceiveDeposit"=>"Advance transferred in", "MoveDeposit"=>"Advance transferred out",
         "OpeningLine"=>"Opening credit", _=>"Payment"
@@ -170,6 +174,13 @@ public sealed record PaymentStatement(FinancialDesk Desk, Reservations Stay, dec
         Desk.Receipts.Select(r=>($"R{r.Id}",r))
         .Concat(FinancialDesk.JournalReceipts(Desk.Rows.Where(r=>r.StayId==Stay.Id)).Select(r=>($"J{r.Id}",r)))
         .OrderBy(x=>x.r.RecordedUtc).ToArray();
+    public decimal ItemPaid(int id)
+    {
+        var receipts=Lines.Where(x=>x.Row.ChargeId==id && x.Row.Currency==Stay.SelectedCurrency).ToList();
+        return receipts.Sum(x=>x.Row.Amount)+Lines.Where(x=>x.Row.Original.HasValue &&
+            receipts.Any(r=>r.Number[0]==x.Number[0] && r.Row.Id==x.Row.Original)).Sum(x=>x.Row.Amount);
+    }
+    public decimal ExtrasPaid => Lines.Where(x=>x.Row.ChargeId.HasValue).Select(x=>x.Row.ChargeId!.Value).Distinct().Sum(ItemPaid);
     public decimal Received => Lines.Where(x=>x.Row.Currency==Stay.SelectedCurrency).Sum(x=>x.Row.Amount);
     public decimal OnAccount => History.SelectMany(x=>x.Read()).Where(x=>x.Account.StartsWith("AR|")).Sum(x=>x.Amount);
     public decimal Due => Final && Tracked
@@ -178,3 +189,7 @@ public sealed record PaymentStatement(FinancialDesk Desk, Reservations Stay, dec
     public string Status => !Final ? "Draft" : Due<0 ? "Credit" : Due==0 ? OnAccount>0 ? "On account" : "Paid"
         : Received>0 ? "Partly paid" : "Unpaid";
 }
+
+public sealed record PaymentAction(PaymentStatement Statement,
+    (string Kind,string Label,string Window,long? Source,string? Tender,decimal Limit) Option,
+    bool Shift,bool NeedsRate,bool Warning);

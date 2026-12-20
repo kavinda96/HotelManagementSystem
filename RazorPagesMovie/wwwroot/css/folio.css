@@ -122,3 +122,32 @@
     .fo-paper .table-responsive { overflow:visible; }
     .fo-paper [data-payment-lines] { font-size:9pt; }
 }
+
+/* Keep routine settlement on a single line. Only open forms need extra height. */
+.pay-strip,.pay-tools { display:flex; align-items:center; flex-wrap:wrap; gap:.7rem 1rem; }
+.pay-strip { margin:1rem 0; padding:.55rem .85rem; border:1px solid var(--edge); border-radius:.85rem; font-size:.925rem; font-variant-numeric:tabular-nums; }
+.pay-tools { margin-inline-start:auto; gap:.45rem; max-width:100%; }
+.pay-state,.pay-warning,.pay-tools .pay-more,.pay-strip .pay-action>summary,.pay-popup button { border:0; padding:.45rem .8rem; border-radius:.6rem; font-weight:600; }
+.pay-state.draft,.pay-tools .pay-more {background:#eee6ff;color:#512c88}
+.pay-state.paid {background:#d2f5eb;color:#005448}
+.pay-state.due,.pay-warning {background:#ffe7d5;color:#8b310a}
+.pay-tools .pay-more {font-size:1.25rem;line-height:1.25}
+.pay-strip .pay-action {margin:0;padding:0;border:0;max-width:100%}
+.pay-strip .pay-action>summary {background:#6635ad;color:white;min-height:2.5rem;list-style:none;display:flex;align-items:center;flex-wrap:wrap}
+.pay-strip:has(.pay-tools > details[open]) .pay-tools {width:100%;align-items:start}
+.pay-tools > details[open] {flex:1 1 22rem}
+.pay-popup[popover] {background:Canvas;color:CanvasText;border:1px solid var(--edge);padding:1.25rem;max-width:100vw;width:25rem;box-sizing:border-box;inset:0 0 0 auto;height:100dvh;max-height:100dvh;margin:0;overflow:auto}
+.pay-popup::backdrop {background:#21143e55}
+.pay-popup a,.pay-popup button {display:block;padding:.75rem;margin-bottom:.5rem;font-weight:600}
+.pay-popup button {background:#6635ad;color:white}
+.pay-popup .pay-action {margin-bottom:.7rem}
+.pay-strip form label,.pay-strip form input,.item-payment select {max-width:100%;min-width:0}
+.item-payment fieldset:not([hidden]) {display:grid;gap:.5rem;padding:.6rem 0}
+.item-collect {white-space:normal;max-width:18rem}
+.item-collect summary {font-size:.875rem}
+@media(max-width:700px){
+    .pay-strip {gap:.5rem;font-size:.875rem}
+    .pay-tools {width:100%;justify-content:space-between}
+    .pay-tools summary,.pay-tools button {min-height:44px}
+}
+@media print { .pay-strip,.pay-popup[popover] {display:none!important} }

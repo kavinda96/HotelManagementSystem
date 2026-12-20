@@ -27,6 +27,7 @@
         if (event.ctrlKey || event.metaKey || event.shiftKey) return;
         event.preventDefault();
         history.replaceState(null,'',link.hash);
+        if(link.hasAttribute('data-go-payments')) byId('pay-options')?.hidePopover?.();
         switchSection();
         if (link.hasAttribute('data-go-payments')) {
             const heading = byId('folio').querySelector('[data-payment-heading]');
@@ -148,6 +149,22 @@
         finally { button.disabled = false; }
     });
 
+    for (const choice of document.querySelectorAll('[data-pay-choice]')) {
+        const form=choice.form;
+        const fields=choice.closest('[data-item-payment]').querySelector('fieldset');
+        function refreshPayment(){
+            fields.disabled=fields.hidden=choice.value!=='now';
+            const price=Number(form.querySelector('#itemPrice,[name=amount]').value);
+            const qty=Number(form.querySelector('[name="NewTransaction.ItemQty"],[name=qty]').value);
+            const amount=(Math.round(price*100)*qty/100).toFixed(2);
+            fields.querySelector('output').textContent=amount;
+            fields.querySelector('[name="Collection.Expected"]').value=amount;
+        }
+        form.addEventListener('input',refreshPayment);
+        form.addEventListener('change',refreshPayment);
+        form.addEventListener('submit',refreshPayment,true);
+        refreshPayment();
+    }
     const foodForm = byId('billingForm');
     if (foodForm) {
         const category = byId('billingCategory');
@@ -187,6 +204,7 @@
                 resetItem();
                 (item.isFood ? food : beverage).value = item.id;
                 price.value = item.price;
+                price.dispatchEvent(new Event('input',{bubbles:true}));
                 submit.disabled = false;
             }
         });
@@ -203,7 +221,7 @@
         event.stopImmediatePropagation();
         const form = event.currentTarget;
         const button = byId('saveAdditionalCharges');
-        if (button.disabled || !confirm('Post this charge to the guest folio?')) return;
+        if (button.disabled || !confirm(form.querySelector('[data-pay-choice]')?.value==='now'?'Record this charge and payment together?':'Post this charge to the guest folio?')) return;
         button.disabled = true;
         try {
             const result = await send('AddAdditionalCharges',new FormData(form));

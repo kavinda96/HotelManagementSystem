@@ -134,7 +134,31 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
         await Record(receipt,true);
     }
 
-    private async Task<string> Record(MoneyRequest cmd,bool newBooking=false)
+    internal async Task CollectItem(Reservations stay,Bill line,MoneyRequest cmd)
+    {
+        Require(db.RequiresPropertyScope && (db.CanManageProperty || db.Access.HasFlag(StaffAccess.Cashier))
+            && db.Database.CurrentTransaction!=null && stay.validity==1 &&
+            stay.status is ReservationLifecycle.CheckedIn or ReservationLifecycle.CheckedOut,
+            "An authorised cashier and an active stay are required.");
+        Require(line.Id>0 && line.InvoiceNo==stay.Id && line.tranStatus==1 && line.Category is "1" or "2" or "3" or "4" or "5"
+            && !string.IsNullOrWhiteSpace(line.BillingItem) && cmd.Currency==stay.SelectedCurrency,
+            "Check the item and currency.");
+        await LockMode(false);
+        await LoadPayments(stay.Id);
+        Require(cmd.Version==PaymentVersion && (Standalone ? cmd.ExpectedDay==null : cmd.ExpectedDay==Day),
+            "Payments changed. Refresh the bill before collecting money.");
+        var statement=new PaymentStatement(this,stay,0m);
+        var amount=(line.ItemPrice*line.ItemQty??0m)-statement.ItemPaid(line.Id);
+        Require(amount>0 && amount==cmd.Amount && Round(amount)==amount,
+            "Amount changed or already paid. Check the folio.");
+        cmd.Kind="Deposit";
+        cmd.StayId=stay.Id;
+        cmd.Memo=StayReceipt.ExtraPrefix+line.Id;
+        var result=await Record(cmd,itemPayment:true);
+        Require(!result.StartsWith("Already recorded",StringComparison.Ordinal),"Payment already recorded. Refresh the bill.");
+    }
+
+    private async Task<string> Record(MoneyRequest cmd,bool newBooking=false,bool itemPayment=false)
     {
         if(cmd.Kind is "Open" or "Pause" or "Resume")
         {
@@ -143,6 +167,8 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
             await LockMode(true);
         }
         await Read(true,cmd);
+        Require(itemPayment || cmd.Memo?.Trim().StartsWith(StayReceipt.ExtraPrefix,StringComparison.Ordinal)!=true,
+            "Reserved payment reference.");
         Require(!string.IsNullOrWhiteSpace(cmd.Memo),"Enter a reason or reference.");
         Require(cmd.HotelId==db.ActiveHotelId && cmd.TenantId==db.ActiveTenantId,"Property changed. Reload finance.");
         Require(cmd.RequestId!=Guid.Empty,"Reload this form.");

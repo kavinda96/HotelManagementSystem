@@ -190,11 +190,47 @@ namespace RazorPagesMovie.Pages.Billing
         }
 
 
-        public async Task<IActionResult> OnPostAsync(int foodId, int beverageId)
+        [BindProperty] public ItemCollection Collection {get;set;}=new();
+        public sealed class ItemCollection
+        {
+            public string? Method {get;set;}
+            public Guid Token {get;set;}
+            public Guid? Tenant {get;set;}
+            public Guid? Hotel {get;set;}
+            public long Version {get;set;}
+            public string Currency {get;set;}="";
+            public decimal Expected {get;set;}
+            public DateTime? Day {get;set;}
+            public bool StartShift {get;set;}
+            public decimal Rate {get;set;}
+        }
+
+        private async Task<string?> SaveItem(Reservations stay,Bill line,bool existing=false)
+        {
+            if(!existing) _context.BillingTransactions.Add(line);
+            if(string.IsNullOrEmpty(Collection.Method))
+                return existing ? "Choose a payment method." : null;
+            if(ModelState.Any(x=>x.Key.StartsWith("Collection.",StringComparison.OrdinalIgnoreCase) && x.Value?.Errors.Count>0))
+                return "Check the payment details.";
+            if(!existing) await _context.SaveChangesAsync();
+            await new FinancialDesk(_context).CollectItem(stay,line,new MoneyRequest {
+                TenantId=Collection.Tenant,HotelId=Collection.Hotel,RequestId=Collection.Token,
+                Version=Collection.Version,Currency=Collection.Currency,Tender=Collection.Method,
+                Amount=Collection.Expected,ExpectedDay=Collection.Day,Rate=Collection.Rate,StartShift=Collection.StartShift
+            });
+            return null;
+        }
+
+        public async Task<IActionResult> OnPostAsync(int foodId, int beverageId,int? collectLine=null)
         {
             var id = Reservation?.Id ?? 0;
             var error = await UpdateBillAsync(id, async reservation =>
             {
+                if(collectLine.HasValue)
+                {
+                    var line=await _context.BillingTransactions.SingleOrDefaultAsync(x=>x.Id==collectLine && x.InvoiceNo==id);
+                    return line==null ? "Charge unavailable." : await SaveItem(reservation,line,true);
+                }
                 var category = NewTransaction?.Category;
                 if (category is not ("1" or "2") || NewTransaction?.ItemQty is not (>= 1 and <= 1000) ||
                     NewTransaction.Description?.Length > 1000)
@@ -207,13 +243,12 @@ namespace RazorPagesMovie.Pages.Billing
                 if (item == null)
                     return "Select an available menu item from the search results.";
 
-                _context.BillingTransactions.Add(new Bill
+                return await SaveItem(reservation,new Bill
                 {
                     InvoiceNo = id, Category = category, BillingItem = item.FoodName,
                     ItemPrice = reservation.SelectedCurrency == "USD" ? item.PriceUSD : item.Price,
                     ItemQty = NewTransaction.ItemQty, Description = NewTransaction.Description
                 });
-                return null;
             });
             return BackToBill(id, error);
         }
@@ -226,14 +261,14 @@ namespace RazorPagesMovie.Pages.Billing
                 amount < 0 || amount > 100000000 || qty is < 1 or > 1000)
                 return new JsonResult(new { success = false, error = "Enter a valid item, price and quantity." });
 
-            var error = await UpdateBillAsync(id, _ =>
+            var error = await UpdateBillAsync(id, reservation =>
             {
-                _context.BillingTransactions.Add(new Bill
+                return SaveItem(reservation,new Bill
                 {
                     InvoiceNo = id, Category = category, BillingItem = item.Trim(),
                     ItemPrice = amount, ItemQty = qty, Description = description
                 });
-                return Task.FromResult<string?>(null);
+
             });
             return new JsonResult(new { success = error == null, error });
         }
@@ -246,12 +281,19 @@ namespace RazorPagesMovie.Pages.Billing
                 return NotFound();
 
             var reservationId = (int)invoice.Value;
-            var error = await UpdateBillAsync(reservationId, async _ =>
+            var error = await UpdateBillAsync(reservationId, async stay =>
             {
                 var entry = await _context.BillingTransactions.SingleOrDefaultAsync(row => row.Id == id);
                 if (entry == null || entry.InvoiceNo != reservationId || entry.tranStatus != 1 ||
                     (entry.Category == "3" && string.IsNullOrEmpty(entry.BillingItem)))
                     return "This transaction cannot be voided.";
+                if(_context.RequiresPropertyScope)
+                {
+                    var desk=new FinancialDesk(_context);
+                    await desk.LoadPayments(stay.Id);
+                    if(new PaymentStatement(desk,stay,0m).ItemPaid(id)!=0)
+                        return "Refund this item before removing the charge.";
+                }
                 if(_context.Staff is { } store && !await store.Permit("void",0,"",
                     $"Void charge #{id} · stay #{reservationId}",new {id,reservationId,entry.ItemQty,entry.ItemPrice}))
                     return "Review required";
@@ -317,6 +359,7 @@ namespace RazorPagesMovie.Pages.Billing
                 await transaction.CommitAsync();
                 return null;
             }
+            catch (FinanceError ex) { return ex.Message; }
             catch (Exception ex) when (ReservationBookingGuard.IsConcurrencyConflict(ex))
             {
                 return "Another request changed the bill. Refresh and try again.";

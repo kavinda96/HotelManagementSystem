@@ -46,7 +46,9 @@
             <tbody>
                 @foreach (var line in Model.PostedLines.Where(t=>t.ItemPrice.HasValue && t.ItemQty.HasValue)) {
                     <tr>
-                        <td>@line.BillingItem @line.Description</td>
+                        <td>@line.BillingItem @line.Description
+                            @if(Model.Payments?.ItemPaid(line.Id)>0){<small> · Item #@line.Id</small>}
+                        </td>
                         <td>@line.ItemQty</td>
                         <td>@line.ItemPrice?.ToString("N2")</td>
                         <td>@((line.ItemPrice * line.ItemQty)?.ToString("N2"))</td>
