@@ -452,7 +452,7 @@ public sealed class PropertyReservationScopeTests
                 Assert.NotNull(await new ReservationLifecycle(db).ApplyAsync(ownFinalized.Id, ReservationAction.Finalize));
                 await db.Database.ExecuteSqlInterpolatedAsync($"""
                     INSERT dbo.StayReceipts(TenantId,HotelId,StayId,RequestId,Fingerprint,BusinessDate,Actor,Kind,Currency,Tender,Amount,Memo)
-                    VALUES({db.ActiveTenantId},{db.ActiveHotelId},{ownFinalized.Id},{Guid.NewGuid()},{new string('a',64)},
+                    VALUES({tenant.Id},{first.Id},{ownFinalized.Id},{Guid.NewGuid()},{new string('a',64)},
                         {start},{member.Id},'Deposit','USD','Cash',50,'Scoped receipt')
                     """);
                 Assert.Null(await new ReservationLifecycle(db).ApplyAsync(ownFinalized.Id, ReservationAction.Finalize));
@@ -1380,7 +1380,7 @@ public sealed class PropertyReservationScopeTests
                     payment.RequestId=Guid.NewGuid();
                     await Assert.ThrowsAsync<FinanceError>(()=>book.Execute(payment)); // stale version
                     await book.LoadPayments(standalone.Id);
-                    var original=book.Receipts.Single(x=>x.Amount>0);
+                    Assert.Single(book.Receipts,x=>x.Amount>0);
                     payment.Version=book.PaymentVersion;
                     payment.Amount=21;
                     await Assert.ThrowsAsync<FinanceError>(()=>book.Execute(payment));
