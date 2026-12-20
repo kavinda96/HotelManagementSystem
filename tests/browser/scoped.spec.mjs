@@ -677,6 +677,28 @@ test('type preview without allocation, revised prices and a same-type move', asy
   await expect(page.locator('main')).toContainText('Policy 2');
 });
 
+test('shared booking fields use the same labels',async({page})=>{
+  await login(page);
+  const fields=[
+    ['checkInDate','d0'],['checkOutDate','d1'],['planId','d8'],
+    ['Reservations_SelectedCurrency','d5'],['Reservations_ThirdPartyHandlerId','source'],
+    ['Reservations_BookingReference','reference'],['Reservations_CustomerName','leadName'],
+    ['Reservations_NIN','leadDocument'],['Reservations_Country','leadCountry'],
+    ['Reservations_Address','leadAddress'],['Reservations_Mobile','leadMobile'],['Reservations_Email','leadEmail']
+  ];
+  async function labels(path,index){
+    await page.goto('/Reserve/'+path);
+    return page.evaluate(ids=>ids.map(id=>{
+      const label=document.getElementById(id)?.labels?.[0];
+      if(!label) throw Error('Missing label for '+id);
+      return [...label.childNodes].filter(n=>n.nodeType===Node.TEXT_NODE).map(n=>n.textContent.trim()).join('');
+    }),fields.map(row=>row[index]));
+  }
+  const quick=await labels('Create',0);
+  expect(quick.every(Boolean)).toBeTruthy();
+  expect(await labels('Builder',1)).toEqual(quick);
+});
+
 test('tentative rooms remain protected until release',async({page})=>{
   const day=n=>new Date(Date.now()+n*86400000).toISOString().slice(0,10);
   await login(page);
@@ -1172,6 +1194,23 @@ test('finance reconciles a drawer and rejects changed replay and property mismat
   await page.locator('#reservationGrid tr').filter({hasText:'Quick Shift'}).getByRole('link',{name:'Billing'}).click();
   for(const view of ['#folio','#invoice'])
     await expect(page.locator(view+' [data-payment-lines] tbody')).toContainText('LKR 10.00');
+  await expect(page.locator('#invoice')).not.toContainText('Private shift note');
+  const dueText=await page.locator('.pay-strip strong').filter({hasText:'Est. remaining'}).innerText();
+  const remainder=Number(dueText.replace(/[^0-9.]/g,''));
+  expect(remainder).toBeGreaterThan(0);
+  const full=page.locator('.pay-strip details').filter({hasText:'Record advance'}).first();
+  await full.locator('summary').click();
+  await full.locator('[name="Entry.Amount"]').fill(remainder.toFixed(2));
+  await full.getByRole('button').click();
+  await page.getByRole('button',{name:'Yes, proceed!',exact:true}).click();
+  await expect(page.locator('#invoice')).toContainText('Paid in full for current booking');
+  await page.getByRole('navigation',{name:'Reservation sections'}).getByText('Receipt',{exact:true}).click();
+  await expect(page.locator('#invoice [data-payment-lines] tbody tr')).toHaveCount(2);
+  await page.evaluate(()=>{ window.print=()=>document.body.dataset.printed='yes'; });
+  await page.locator('#printInvoice').click();
+  await expect(page.locator('body')).toHaveAttribute('data-printed','yes');
+  await page.emulateMedia({media:'print'});
+  await expect(page.locator('#invoice .fo-paper')).toBeVisible();
   await expect(page.locator('#invoice')).not.toContainText('Private shift note');
 });
 
