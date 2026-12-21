@@ -12,8 +12,8 @@
     @if(PropertyClock.Rights?.Owner==true && PropertyClock.Staff is {} store){
         var policy=store.State.Terms;
         var mail=Model.MailDraft??store.State.Mail;
-        var history=Context.Request.Query["tab"]=="history" && Model.MailError==null;
-        var emailTab=history || Context.Request.Query["tab"]=="email" || Model.MailError!=null;
+        var history=Model.Request.Query["tab"]=="history" && Model.MailError==null;
+        var emailTab=history || Model.Request.Query["tab"]=="email" || Model.MailError!=null;
         <nav class="nav nav-tabs mb-3" aria-label="Settings sections">
           <a class="nav-link @(!emailTab?"active":"")" aria-current="@(!emailTab?"page":null)" asp-page="/PropertySettings">General</a>
           <a class="nav-link @(emailTab?"active":"")" aria-current="@(emailTab?"page":null)" asp-page="/PropertySettings" asp-route-tab="email">Email</a>
