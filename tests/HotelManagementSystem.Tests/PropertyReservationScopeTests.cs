@@ -1527,6 +1527,8 @@ public sealed class PropertyReservationScopeTests
                     await desk.Execute(refund);
                     await desk.LoadPayments(newBooking.Id);
                     Assert.Equal(20m,desk.Receipts.Sum(x=>x.Amount));
+                    await desk.LoadPayments(oldBooking.Id);
+                    Assert.Equal(0m,desk.Receipts.Sum(x=>x.Amount));
                 });
             }
 

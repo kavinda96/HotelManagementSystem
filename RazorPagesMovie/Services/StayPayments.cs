@@ -172,9 +172,18 @@ public sealed partial class FinancialDesk
         }
         var receiptKind=cmd.Kind=="Deposit" && stay.status==ReservationLifecycle.CheckedOut ? "Pay" : cmd.Kind;
         var signed=refund?-cmd.Amount:cmd.Amount;
+        // The immutable receipt FK keeps refunds on the physical original.
+        // EffectiveStayReceipts allocates those refunds to the replacement.
+        var origin=stay.Id;
+        if(refund && same.Any(r=>r.Id==cmd.Original && r.Kind=="ReceiveDeposit"))
+            origin=await db.Database.SqlQuery<int>($"""
+                SELECT SourceStay AS [Value] FROM dbo.AdvanceAssignments
+                WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId}
+                  AND TargetStay={stay.Id} AND ReceiptId={cmd.Original}
+                """).SingleAsync();
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT dbo.StayReceipts(TenantId,HotelId,StayId,RequestId,Fingerprint,BusinessDate,Actor,Kind,Original,Currency,Tender,Amount,Memo)
-            VALUES({db.ActiveTenantId},{db.ActiveHotelId},{stay.Id},{cmd.RequestId},{cmd.Hash(db.Actor)},
+            VALUES({db.ActiveTenantId},{db.ActiveHotelId},{origin},{cmd.RequestId},{cmd.Hash(db.Actor)},
               {ReservationBookingGuard.HotelToday(db)},{db.Actor},{receiptKind},{cmd.Original},{cmd.Currency},{cmd.Tender},{signed},{cmd.Memo})
             """);
         ActivityCommit.Add(db,ActivityCommit.Money(receiptKind),$"Reservation #{stay.Id} · Entry {cmd.RequestId:N}");
