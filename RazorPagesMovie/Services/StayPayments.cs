@@ -64,7 +64,7 @@ public sealed partial class FinancialDesk
         }
     }
 
-    internal async Task ReassignReceipt(int id,int target,long source,long version,Guid request)
+    public async Task ReassignReceipt(int id,int target,long source,long version,Guid request)
     {
         Require(db.RequiresPropertyScope && (db.Rights is {} rights ?
             rights.Has("approve") && rights.Money("MoveDeposit") : db.CanManageProperty),"Transfer approval required.");

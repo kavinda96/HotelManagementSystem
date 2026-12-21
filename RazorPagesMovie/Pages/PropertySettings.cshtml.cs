@@ -22,7 +22,7 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
     }
 
     [TempData] public string? PolicyNotice {get;set;}
-    public async Task<IActionResult> OnPostAsync(int id, string? value, GuestTerms? terms, Guid? property, long? revision)
+    public async Task<IActionResult> OnPostAsync(int id, string? value, GuestTerms? terms=null, Guid? property=null, long? revision=null)
     {
         if (!database.CanManageProperty) return Forbid();
         if(id==-1)

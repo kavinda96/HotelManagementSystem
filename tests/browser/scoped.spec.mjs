@@ -1456,6 +1456,20 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await guest.locator('#login-submit').click();
     await authenticate(guest,true);
     expect(prepaidId).toMatch(/^\d+$/);
+    await page.goto('/PropertySettings');
+    const policy=page.locator('details').filter({hasText:'Cancellation, no-shows'});
+    await policy.locator('summary').click();
+    await policy.locator('[name="terms.Cancellation"]').fill('20');
+    await policy.locator('[name="terms.Welcome"]').fill('Welcome {guest} to booking {number}');
+    await policy.getByRole('button',{name:'Save guest settings'}).click();
+    await expect(page.locator('main')).toContainText('Guest settings saved.');
+    for(const kind of ['confirmation','arrival','receipt']){
+      await page.goto('/Billing?id='+prepaidId+'&document='+kind);
+      await expect(page.locator('article')).toContainText('Reservation #'+prepaidId);
+      if(kind==='confirmation') await expect(page.locator('article')).toContainText('Welcome Quick Shift');
+      await expect(page.locator('article')).not.toContainText('Private shift note');
+      await expect(page.getByRole('button',{name:'Send email',exact:true})).toHaveCount(0);
+    }
     const review='/Reserve/Delete?id='+prepaidId;
     await guest.goto(review);
     const request=guest.locator('form:has([name=decision])');
@@ -1471,9 +1485,16 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     }else await page.goto('/Reserve/Delete?view=pending');
     await page.getByRole('row').filter({hasText:'Quick Shift'}).getByRole('link',{name:'Review'}).click();
     await expect(page.locator('main')).toContainText('Guest requested cancellation');
-    await page.locator('form:has([name=decision]) [name=reason]').fill('Verified with guest');
+    const reviewForm=page.locator('form:has([name=decision])');
+    const advance=Number(await reviewForm.locator('[name=paid]').inputValue());
+    expect(advance).toBeGreaterThan(0);
+    expect(Number(await reviewForm.locator('[name=fee]').inputValue())).toBeCloseTo(advance*.2,2);
+    await reviewForm.locator('[name=reason]').fill('Verified with guest');
     await page.getByRole('button',{name:'Approve and release rooms'}).click();
     await expect(page).toHaveURL(/Billing/i);
+    await page.goto('/Billing?id='+prepaidId+'&document=cancel');
+    await expect(page.locator('article')).toContainText('Estimated refund remaining');
+    expect((await page.request.get('/Billing?id='+prepaidId+'&document=confirmation')).status()).toBe(404);
     await page.goto('/Reserve/Delete?view=cancelled');
     await expect(page.getByRole('row').filter({hasText:'Quick Shift'})).toHaveCount(1);
     expect((await guest.request.get('/Staff?audit=true',{maxRedirects:0})).status()).toBe(403);

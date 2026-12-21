@@ -23,6 +23,20 @@ namespace HotelManagementSystem.Tests;
 
 public sealed class PropertyReservationScopeTests
 {
+    [Fact]
+    public void ReleaseTermsCapFeesAndRespectGracePeriod()
+    {
+        var policy=new GuestTerms(20,100,500,5,2);
+        var day=new DateTime(2026,12,23);
+        Assert.Equal(0m,policy.Quote(false,day.AddDays(2),day,100,"USD").Fee);
+        var late=policy.Quote(false,day,day,100,"USD");
+        Assert.Equal(20m,late.Fee);
+        Assert.Equal(55m,late.Refundable(75));
+        Assert.Equal(0m,policy.Quote(true,day,day,100,"USD").Refundable(100));
+        Assert.Equal(3m,new GuestTerms(FixedUsd:5).Quote(false,day,day,3,"USD").Fee);
+        Assert.Equal(0m,new GuestTerms().Quote(false,day,day,35,"USD").Fee);
+    }
+
     [Phase05LocalDbFact]
     public Task ReservationHandlersKeepReadsAndWritesWithinVerifiedMembership() =>
         VerifyScopeAsync(legacySchema: false);
@@ -82,7 +96,7 @@ public sealed class PropertyReservationScopeTests
                 var finance = migrator.GenerateScript("20261217090000_ShortHolds",
                     "20261222090000_SourcePricing", MigrationsSqlGenerationOptions.NoTransactions);
                 foreach (var batch in System.Text.RegularExpressions.Regex.Split(finance, @"(?m)^GO\s*$"))
-                    if (batch.Contains("CREATE TABLE dbo.SourceRules") || batch.Contains("CREATE TABLE dbo.StayReceipts") || batch.Contains("CREATE TRIGGER dbo.ReceiptImmutable") || batch.Contains("CREATE TABLE dbo.FinancialJournal") || batch.Contains("CREATE TRIGGER dbo.FinanceImmutable"))
+                    if (batch.Contains("CREATE TABLE dbo.AdvanceAssignments") || batch.Contains("CREATE VIEW dbo.EffectiveStayReceipts") || batch.Contains("CREATE TABLE dbo.SourceRules") || batch.Contains("CREATE TABLE dbo.StayReceipts") || batch.Contains("CREATE TRIGGER dbo.ReceiptImmutable") || batch.Contains("CREATE TABLE dbo.FinancialJournal") || batch.Contains("CREATE TRIGGER dbo.FinanceImmutable"))
                         await database.Database.ExecuteSqlRawAsync(batch);
             }
             else
@@ -1468,6 +1482,47 @@ public sealed class PropertyReservationScopeTests
                     Assert.Empty(otherDesk.Receipts);
                 });
                 Assert.DoesNotContain(await Journal(),x=>x.Kind is "Pause" or "Resume");
+                var oldBooking=Guest("Transfer source",DateTime.UtcNow.Date.AddDays(60));
+                var newBooking=Guest("Transfer target",DateTime.UtcNow.Date.AddDays(63));
+                oldBooking.validity=newBooking.validity=1;
+                oldBooking.status=newBooking.status=ReservationLifecycle.Booked;
+                Stamp(oldBooking,first);
+                Stamp(newBooking,first);
+                await database.SaveChangesAsync();
+                await RequestAsync(managerId,"/Finance",async (db,_,_)=>
+                {
+                    var people=new GuestDirectory(db);
+                    var guestId=(await people.Save(new GuestDirectory.Card {FullName="Transfer Person",Contact="move@example.invalid"},true))!.Value;
+                    Assert.True(await people.Register(guestId,1,oldBooking.Id,1));
+                    var desk=new FinancialDesk(db);
+                    await desk.LoadPayments(oldBooking.Id);
+                    var cmd=Command("Deposit",desk.PaymentVersion,30);
+                    cmd.HotelId=first.Id;
+                    cmd.StayId=oldBooking.Id;
+                    await desk.Execute(cmd);
+                    await desk.LoadPayments(oldBooking.Id);
+                    var receipt=Assert.Single(desk.Receipts);
+                    var version=desk.PaymentVersion;
+                    var cancelled=await db.Reservations.SingleAsync(x=>x.Id==oldBooking.Id);
+                    cancelled.validity=2;
+                    await db.SaveChangesAsync();
+                    Task Move()=>desk.ReassignReceipt(oldBooking.Id,newBooking.Id,receipt.Id,version,Guid.NewGuid());
+                    await Assert.ThrowsAsync<FinanceError>(Move);
+                    Assert.True(await people.Register(guestId,1,newBooking.Id,1));
+                    await Move();
+                    await Assert.ThrowsAsync<FinanceError>(Move);
+                    await desk.LoadPayments(oldBooking.Id);
+                    Assert.Equal(0m,desk.Receipts.Sum(x=>x.Amount));
+                    await desk.LoadPayments(newBooking.Id);
+                    Assert.Equal(30m,desk.Receipts.Sum(x=>x.Amount));
+                    var refund=Command("RefundDeposit",desk.PaymentVersion,10);
+                    refund.HotelId=first.Id;
+                    refund.StayId=newBooking.Id;
+                    refund.Original=receipt.Id;
+                    await desk.Execute(refund);
+                    await desk.LoadPayments(newBooking.Id);
+                    Assert.Equal(20m,desk.Receipts.Sum(x=>x.Amount));
+                });
             }
 
             database.Add(new HotelMembership

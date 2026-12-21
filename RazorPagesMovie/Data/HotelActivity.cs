@@ -119,7 +119,7 @@ public sealed class HotelActivity
                     "issues"=>a.Status>=400 || a.Action is "handler.denied" or "exception",
                     "writes"=>a.Action=="response" && a.Verb=="POST",
                     "all"=>true,
-                    _=>a.Action is "committed" or "response" or "exception" or "handler.denied"
+                    _=>a.Action is "committed" or "guest.mail" or "response" or "exception" or "handler.denied"
                 };
                 if(!match || !$"{a.Description} {a.Reference} {a.Role} {a.Page} {a.Handler} {a.RecordId} {a.Action} {a.Resource} {a.Correlation} {a.Actor}".Contains(Search,StringComparison.OrdinalIgnoreCase))continue;
                 Rows.Enqueue((line,a));

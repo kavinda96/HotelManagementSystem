@@ -54,6 +54,18 @@
             </nav>
         }
     }
+    @if(Model.Messages.Count>0){
+        <details class="guest-queue">
+            <summary>Guest messages · @(Model.Messages.Count>50?"50+":Model.Messages.Count.ToString())</summary>
+            <p>Tomorrow’s arrivals and today’s checkouts. Preview each message before sending. This list includes stays already contacted.</p>
+            @foreach(var message in Model.Messages.Take(50)){
+                <a asp-page="/Billing/Index" asp-route-id="@message.Id" asp-route-document="@(message.Arrival?"arrival":"checkout")">
+                    <span>#@message.Id · @message.Guest</span><strong>@(message.Arrival?"Arrival reminder":"Checkout confirmation") →</strong>
+                </a>
+            }
+            @if(Model.Messages.Count>50){<a asp-page="/Reserve/Index">Open Reservations for more stays</a>}
+        </details>
+    }
     <div class="orchid-overview" hidden>
         <div class="orchid-week"><partial name="_RoomPlan" model="plan" /></div>
         <aside data-desk="@System.Text.Json.JsonSerializer.Serialize(desk, System.Text.Json.JsonSerializerOptions.Web)" aria-label="Today's operations"></aside>

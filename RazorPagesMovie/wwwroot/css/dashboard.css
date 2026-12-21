@@ -1,3 +1,7 @@
+.guest-queue {margin-bottom:.8rem;padding:.6rem 1rem;border:1px solid var(--line,#ddd6ef);border-radius:.85rem;background:var(--surface,transparent);color:var(--ink,inherit)}
+.guest-queue summary {font-size:.92rem;font-weight:600;cursor:pointer}
+.guest-queue p {font-size:.85rem;margin:.65rem 0}
+.guest-queue a {display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap;padding:.5rem 0;border-top:1px solid var(--line,#ddd6ef)}
 .desk-notices {
     display:flex; align-items:center; flex-wrap:wrap; gap:.45rem;
     margin:0 0 1rem; padding:.45rem .7rem; border-radius:.9rem;
