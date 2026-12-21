@@ -1,6 +1,12 @@
 (() => {
     const root = document.querySelector('[data-folio]');
     if (!root) return;
+    for (const toggle of root.querySelectorAll('[data-split]')) {
+        const group=toggle.closest('form').querySelector('fieldset');
+        const sync=()=>{ group.hidden=group.disabled=!toggle.checked; };
+        toggle.addEventListener('change',sync);
+        sync();
+    }
     const { id, currency, state } = root.dataset;
     const byId = key => document.getElementById(key);
     const token = root.querySelector('[name=__RequestVerificationToken]').value;

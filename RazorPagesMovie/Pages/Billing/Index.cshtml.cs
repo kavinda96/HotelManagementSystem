@@ -79,8 +79,21 @@ namespace RazorPagesMovie.Pages.Billing
 
         public bool Manager => _context.CanManageProperty;
 
-        public async Task<IActionResult> OnGetAsync(int? id)
+        public List<FinancialDesk.Balance>? Balances {get;private set;}
+        public int? NextBalance {get;private set;}
+        public StayReceipt? SingleReceipt {get;private set;}
+        public string? ReceiptNumber {get;private set;}
+
+        public async Task<IActionResult> OnGetAsync(int? id, bool balances=false, int before=int.MaxValue, string? payment=null)
         {
+            if(balances)
+            {
+                var desk=new FinancialDesk(_context);
+                if(!desk.CanTakePayments() || !StaffPolicy.Billing(_context.Access,"OnGetAsync")) return Forbid();
+                Balances=await desk.Outstanding(before);
+                NextBalance=desk.NextBalance;
+                return Page();
+            }
             if (_context.RequiresPropertyScope && !id.HasValue)
                 return NotFound();
 
@@ -155,6 +168,15 @@ namespace RazorPagesMovie.Pages.Billing
                     var desk=new FinancialDesk(_context);
                     await desk.LoadPayments(Reservation.Id);
                     Payments=new PaymentStatement(desk, Reservation, FolioTotal);
+                }
+                if(payment!=null)
+                {
+                    if(Payments==null) return NotFound();
+                    SingleReceipt=Payments.Lines.Where(x=>x.Number==payment && x.Row.Tender is "Cash" or "Card" or "Bank")
+                        .Select(x=>x.Row).SingleOrDefault();
+                    if(SingleReceipt==null) return NotFound();
+                    ReceiptNumber=payment;
+                    return Page();
                 }
                 NewTransaction = new Bill { Id = id.Value };
 

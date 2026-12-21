@@ -66,11 +66,11 @@
     var refunds=options.Where(o=>o.Kind.StartsWith("Refund")).ToList();
     var primary=options.Except(refunds).ToList();
     var warning=!desk.Standalone && desk.Day.Date!=ReservationBookingGuard.HotelToday(Db);
-    var estimate=ViewData["BookingEstimate"] as decimal?;
+    var estimate=stay.validity==2 ? 0m : ViewData["BookingEstimate"] as decimal?;
     var posted=final || Model.CheckedOut;
     var balance=posted ? Model.Due : (estimate??0m)+Model.Charges-Model.Received;
     var extras=Model.ExtrasPaid;
-    var label=final ? Model.Status : Model.CheckedOut ? (balance==0?"Paid":balance<0?"Credit":Model.Received>0?"Partly paid":"Unpaid") : "Draft";
+    var label=stay.validity==2 ? "Cancelled" : final ? Model.Status : Model.CheckedOut ? (balance==0?"Paid":balance<0?"Credit":Model.Received>0?"Partly paid":"Unpaid") : "Draft";
     var tone=label=="Paid" ? "paid" : posted ? "due" : "draft";
 }
 <section class="pay-strip" aria-label="Payments">
@@ -96,6 +96,7 @@
         <button type="button" class="pay-more" popovertarget="pay-options" aria-label="Payment options">⋯</button>
         <div class="pay-popup" id="pay-options" popover>
             <a href="#folio" data-go-payments>Payment history</a>
+            @if(desk.CanTakePayments()){<a asp-page="/Billing/Index" asp-route-balances="true">Outstanding balances</a>}
             @if(refunds.Count>0){
                 <button type="button" popovertarget="pay-refunds">Refund payment</button>
             }
@@ -107,12 +108,15 @@
     @if(refunds.Count>0){
         <div class="pay-popup" id="pay-refunds" popover>
             <button type="button" class="float-end" popovertarget="pay-refunds" popovertargetaction="hide" aria-label="Close refunds">×</button>
-            <h3>Refund payment</h3>
+            <h3>Refund or correct payment</h3>
             <p>Choose the original receipt. Amounts show the refundable balance.</p>
             @foreach(var option in refunds){
                 <partial name="_PaymentAction" model="@(new PaymentAction(Model,option,shift,needsRate,warning))"/>
             }
         </div>
+    }
+    @if(stay.validity==2 && Model.Received>0){
+        <small role="status">Cancelled with payments. Review payment history and refund the eligible amount from Payment options. No automatic refund was made.</small>
     }
     <partial name="_AccountingDay" model="desk"/>
     @if(blocked){

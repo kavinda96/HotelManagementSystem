@@ -11,6 +11,10 @@
         var row=item.Row;
         <tr><td>@ReservationBookingGuard.HotelLocalTime(DateTime.SpecifyKind(row.RecordedUtc,DateTimeKind.Utc),Db.HotelTimeZoneId).ToString("dd MMM yyyy HH:mm")</td>
             <td>@row.Label · @item.Number
+            @if(ViewData["InvoicePaper"] is not true && row.Tender is "Cash" or "Card" or "Bank"){
+                <a asp-page="/Billing/Index" asp-route-id="@Model.Stay.Id" asp-route-payment="@item.Number"
+                   aria-label="Print receipt @item.Number">Print</a>
+            }
             @if(row.Original.HasValue && row.Kind is "Refund" or "RefundDeposit" or "Reverse"){
                 <small>for @(item.Number[0])@row.Original</small>
             }

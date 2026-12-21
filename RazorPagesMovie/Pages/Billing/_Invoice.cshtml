@@ -1,6 +1,7 @@
 @model RazorPagesMovie.Pages.Billing.IndexModel
 @inject IHotelInfoService HotelInfoService
 @{
+    ViewData["InvoicePaper"]=true;
     var stay = Model.Reservation;
     var final = stay.status == RazorPagesMovie.Services.ReservationLifecycle.Finalized;
     var receipt=ViewData["IsReceipt"] is true;

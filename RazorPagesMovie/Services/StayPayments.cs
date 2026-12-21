@@ -22,7 +22,9 @@ public sealed class StayReceipt
     internal const string ExtraPrefix="KEEPER/extra/v1/";
     public int? ChargeId => Kind is "Deposit" or "Pay" && Memo?.StartsWith(ExtraPrefix,StringComparison.Ordinal)==true
         && int.TryParse(Memo[ExtraPrefix.Length..],out var id) && id>0 ? id : null;
-    public string Label => ChargeId.HasValue ? $"Payment · item #{ChargeId}" : Kind switch {
+    internal const string Correction="Correction · ";
+    public string Label => Kind is "Refund" or "RefundDeposit" && Memo?.StartsWith(Correction,StringComparison.Ordinal)==true
+        ? "Payment correction" : ChargeId.HasValue ? $"Payment · item #{ChargeId}" : Kind switch {
         "Deposit"=>"Advance", "RefundDeposit" or "Refund"=>"Refund", "Reverse"=>"Reversal",
         "ReceiveDeposit"=>"Advance transferred in", "MoveDeposit"=>"Advance transferred out",
         "OpeningLine"=>"Opening credit", _=>"Payment"
@@ -147,6 +149,90 @@ public sealed partial class FinancialDesk
             """);
         return refund?"Refund recorded.":receiptKind=="Deposit"?"Advance recorded.":"Payment recorded.";
     }
+
+    // A single settlement can have up to three tenders. Reuse the normal
+    // posting rules and locks, including the stay balance check for every leg.
+    internal async Task<string> Split(MoneyRequest cmd, string? second, decimal amount2, string? third, decimal amount3)
+    {
+        Require(StaffPolicy.Allows(db.Access,"/Finance") && cmd.Kind is "Deposit" or "Pay" &&
+            cmd.StayId>0 && cmd.Original==null && cmd.RequestId!=Guid.Empty,"Check the reservation and payment.");
+        var parts=new List<(string Method,decimal Amount)> { (cmd.Tender,cmd.Amount-amount2-amount3) };
+        if(amount2!=0) parts.Add((second??"",amount2));
+        if(amount3!=0) parts.Add((third??"",amount3));
+        Require(cmd.Amount<=999999999 && parts.All(p=>p.Method is "Cash" or "Card" or "Bank" &&
+            p.Amount>0 && Round(p.Amount)==p.Amount) && parts.Select(p=>p.Method).Distinct().Count()==parts.Count,
+            "Use different methods. Additional amounts must leave a positive amount for the first method.");
+        var split=string.Join("+",parts.Select(p=>FormattableString.Invariant($"{p.Method}{p.Amount:F2}")));
+        // Include the complete split in the first receipt fingerprint for replay checks.
+        var memo=$"Split {split} · {cmd.Memo}";
+        Require(memo.Length<=200,"Shorten the payment reference.");
+        cmd.Memo=memo;
+        await using var tx=await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+        cmd.Amount=parts[0].Amount;
+        var result=await Record(cmd);
+        if(result.StartsWith("Already recorded",StringComparison.Ordinal)) return result;
+        foreach(var part in parts.Skip(1))
+        {
+            await LoadPayments(cmd.StayId!.Value);
+            var next=new MoneyRequest { TenantId=cmd.TenantId,HotelId=cmd.HotelId,RequestId=Guid.NewGuid(),
+                StayId=cmd.StayId,Kind=cmd.Kind,Version=PaymentVersion,ExpectedDay=cmd.ExpectedDay,
+                Currency=cmd.Currency,Window=cmd.Window,Amount=part.Amount,Tender=part.Method,Memo=memo };
+            await Record(next);
+        }
+        await tx.CommitAsync();
+        return "Split payment recorded.";
+    }
+
+    private sealed class ReceiptSum
+    {
+        public int StayId {get;set;}
+        public string Currency {get;set;}="";
+        public decimal Total {get;set;}
+    }
+
+    public sealed record Balance(int Id,string Guest,string Currency,string Reason,decimal Amount);
+    internal async Task<List<Balance>> Outstanding(int before)
+    {
+        if(!CanTakePayments() || db.ActiveTenantId==null || db.ActiveHotelId==null)
+            throw new UnauthorizedAccessException();
+        var stays=await db.Reservations.AsNoTracking().Where(s=>s.Id<before &&
+            (s.validity==2 || s.validity==1 && (s.status==2 || s.status==3)))
+            .OrderByDescending(s=>s.Id).Take(100).ToListAsync();
+        var result=new List<Balance>();
+        if(stays.Count==0) return result;
+        NextBalance=stays.Count==100 ? stays.Last().Id : null;
+        var ids=stays.Select(s=>s.Id).ToArray();
+        var posted=await db.BillingTransactions.AsNoTracking()
+            .Where(b=>b.tranStatus==1 && ids.Contains((int)b.InvoiceNo!))
+            .GroupBy(b=>b.InvoiceNo).Select(g=>new { Id=g.Key, Total=g.Sum(b=>b.ItemPrice*b.ItemQty)??0m }).ToListAsync();
+        var journal=(await db.Database.SqlQuery<JournalRow>($"""
+            SELECT Id,RequestId,Fingerprint,BusinessDate,RecordedUtc,Actor,Kind,StayId,Original,Currency,Rate,Memo,[Statistics],Entries
+            FROM dbo.FinancialJournal WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId}
+            """).Where(r=>ids.Contains(r.StayId!.Value)).ToListAsync()).ToLookup(r=>r.StayId);
+        var sums=(await db.Database.SqlQuery<ReceiptSum>($"""
+            SELECT StayId,Currency,SUM(Amount) AS Total FROM dbo.StayReceipts
+            WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId} GROUP BY StayId,Currency
+            """).Where(r=>ids.Contains(r.StayId)).ToListAsync()).ToLookup(r=>r.StayId);
+        foreach(var stay in stays)
+        {
+            var snapshot=new FinancialDesk(db) { Rows=journal[stay.Id].ToList(),
+                Receipts=sums[stay.Id].Select(s=>new StayReceipt { Currency=s.Currency, Amount=s.Total }).ToList() };
+            var charges=stay.status==3 ? stay.TotalFinalAmount : posted.FirstOrDefault(p=>p.Id==stay.Id)?.Total??0m;
+            var bill=new PaymentStatement(snapshot,stay,charges);
+            void Add(string reason,decimal amount,string currency) {
+                if(amount!=0) result.Add(new(stay.Id,stay.CustomerName,currency,reason,amount));
+            }
+            if(stay.validity==2) {
+                foreach(var group in bill.Lines.GroupBy(x=>x.Row.Currency))
+                    Add("Cancelled · review refund",-group.Sum(x=>x.Row.Amount),group.Key);
+                continue;
+            }
+            Add(bill.Due<0?"Credit":bill.Received>0?"Partly paid":"Unpaid",bill.Due,stay.SelectedCurrency??"");
+            Add("On account",bill.OnAccount,stay.SelectedCurrency??"");
+        }
+        return result;
+    }
+    internal int? NextBalance {get;private set;}
 
     private const string PendingPayment="Pending independent approval. Repeat the same details after approval within 30 minutes.";
     private async Task<bool> ApproveMoney(MoneyRequest cmd)

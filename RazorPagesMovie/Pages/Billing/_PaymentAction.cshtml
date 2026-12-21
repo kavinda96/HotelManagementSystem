@@ -54,8 +54,28 @@
                 <input type="hidden" name="Entry.Tender" value="@option.Tender"/>
             }
             @if(refund){
-                <label>Reason<input name="Entry.Memo" required maxlength="200" class="form-control"/></label>
+                <label><input type="checkbox" name="correction" value="true"/> Correct a recording mistake</label>
+                <small class="w-100">For a correction, reverse the incorrect amount here and record the correct payment separately. No money is sent.</small>
+                <label>Reason<input name="Entry.Memo" required maxlength="180" class="form-control"/></label>
             }else if(!opening){
+                @if(option.Kind is "Deposit" or "Pay"){
+                    <label><input type="checkbox" data-split/> Split payment</label>
+                    <fieldset class="w-100" hidden disabled>
+                        <p>Enter the total above. The first method covers what remains after these amounts.</p>
+                        <div class="d-flex flex-wrap gap-2">
+                            @foreach(var part in new[]{"second","third"}){
+                                <label>@(part=="second"?"Second":"Third") method
+                                    <select class="form-select" name="@(part)Method">
+                                        <option selected="@(part=="second")">Card</option>
+                                        <option selected="@(part=="third")" value="Bank">Bank transfer</option>
+                                        <option>Cash</option>
+                                    </select>
+                                </label>
+                                <label>Amount (@currency)<input class="form-control" type="number" name="@(part)Amount" min="0" step="0.01" placeholder="0.00"/></label>
+                            }
+                        </div>
+                    </fieldset>
+                }
                 <label>Reference (optional)<input name="Entry.Memo" maxlength="150" placeholder="No card details" class="form-control"/></label>
             }else{
                 <input type="hidden" name="Entry.Memo" value="Billing · @option.Label · #@stay.Id"/>

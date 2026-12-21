@@ -4,8 +4,32 @@
 @using RazorPagesMovie.Data
 @inject RazorPagesMovieContext Db
 @{ ViewData["Title"] = "Billing"; }
-<link rel="stylesheet" href="~/css/folio.css" asp-append-version="true" />
-@if (Model.Reservation is not { } stay)
+@if(Model.SingleReceipt==null){<link rel="stylesheet" href="~/css/folio.css" asp-append-version="true" />}
+@if(Model.Balances is { } balances)
+{
+    <h1>Outstanding balances</h1>
+    <p>Checked-out and finalized bills, plus cancelled stays with money to review. Negative amounts are credits.</p>
+    <div class="table-responsive">
+    <table class="table align-middle">
+        <thead><tr><th>Reservation</th><th>Guest</th><th>Status</th><th class="text-end">Balance</th></tr></thead>
+        <tbody>
+        @foreach(var entry in balances){
+            <tr><td><a asp-page="/Billing/Index" asp-route-id="@entry.Id">Billing #@entry.Id</a></td>
+                <td>@entry.Guest</td><td>@entry.Reason</td><td class="text-end">@entry.Currency @entry.Amount.ToString("N2")</td></tr>
+        }
+        @if(!balances.Any()){<tr><td colspan="4">No open balances in this group of reservations.</td></tr>}
+        </tbody>
+    </table>
+    </div>
+    <a asp-page="/Reserve/Index">Reservations</a>
+    @if(Model.NextBalance is int next){<a asp-route-balances="true" asp-route-before="@next">Review older reservations →</a>}
+}
+else if(Model.SingleReceipt is { } receiptRow)
+{
+    Layout=null;
+    <partial name="_SingleReceipt" model="Model"/>
+}
+else if (Model.Reservation is not { } stay)
 {
     <p>No reservation data available.</p>
 }
@@ -18,7 +42,7 @@ else
     ViewData["IsReceipt"]=receipt;
     var live = active && stay.status == ReservationLifecycle.CheckedIn;
     var canCharge = live || (active && stay.status == ReservationLifecycle.CheckedOut);
-    var status = stay.status switch { 0 => "Booked", 1 => "In-house", 2 => "Checked out", 3 => "Finalized Invoice", _ => "Unknown" };
+    var status = stay.validity==2 ? "Cancelled" : stay.status switch { 0 => "Booked", 1 => "In-house", 2 => "Checked out", 3 => "Finalized Invoice", _ => "Unknown" };
     var currency = stay.SelectedCurrency;
     var posted = Model.PostedLines;
     var total = Model.PostedTotal;
@@ -290,7 +314,7 @@ else
     @if (canCharge) { <partial name="_ChargeDrawers" model="Model"/> }
 }
 @section Scripts {
-    @if (Model.Reservation != null) {
+    @if (Model.Reservation != null && Model.SingleReceipt==null) {
         <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js"></script>
         <script src="https://cdnjs.cloudflare.com/ajax/libs/jspdf-autotable/3.5.25/jspdf.plugin.autotable.min.js"></script>
         <script src="~/js/folio.js" asp-append-version="true" defer></script>

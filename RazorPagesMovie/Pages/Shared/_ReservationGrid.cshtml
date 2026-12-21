@@ -18,6 +18,9 @@
 <section class="kg" data-grid="@(Model.FinalizedOnly ? "finalized" : "reservations")" data-owner="@owner">
     <header>
         <h1>@Model.PageTitle</h1>
+        @if(Scope.CanVisit("/Billing/Index") && new RazorPagesMovie.Services.FinancialDesk(Scope).CanTakePayments()){
+            <a asp-page="/Billing/Index" asp-route-balances="true">Outstanding balances</a>
+        }
         @if(!Model.FinalizedOnly && Scope.CanVisit("/Reserve/Create")){
             <partial name="_NewReservation"/>
         }

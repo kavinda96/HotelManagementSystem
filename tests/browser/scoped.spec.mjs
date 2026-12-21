@@ -370,6 +370,9 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await page.getByRole('button',{name:'Payment options'}).click();
   await page.getByRole('button',{name:'Refund payment',exact:true}).click();
   await takeMoney('Refund R','1.00','Private refund note');
+  const outstanding=await page.request.get('/Billing?balances=true');
+  expect(outstanding.ok()).toBeTruthy();
+  expect(await outstanding.text()).toContain('USD 1.00');
   for(const view of ['#folio','#invoice']) {
     const table=page.locator(view+' [data-payment-lines]');
     await expect(table.locator('tbody tr')).toHaveCount(8);
@@ -824,10 +827,11 @@ test('compare four adults, customise, hold and confirm two rooms',async({page})=
   const credit=page.locator('section[aria-label="Payments"] details').filter({hasText:'Refund R'}).first();
   await credit.locator('summary').click();
   await credit.locator('[name="Entry.Amount"]').fill('10');
-  await credit.locator('[name="Entry.Memo"]').fill('Return test advance');
+  await credit.locator('[name="correction"]').check();
+  await credit.locator('[name="Entry.Memo"]').fill('Duplicate advance entry');
   await credit.getByRole('button').click();
   await page.getByRole('button',{name:'Yes, proceed!',exact:true}).click();
-  await expect(page.locator('#folio [data-payment-lines] tbody')).toContainText('Refund');
+  await expect(page.locator('#folio [data-payment-lines] tbody')).toContainText('Payment correction');
   await expect(history).toContainText('Exact · Room 007');
   await expect(history).toContainText('Type booking · Room 008');
   await expect(history).toContainText('UTC+05:30');
@@ -1201,11 +1205,21 @@ test('finance reconciles a drawer and rejects changed replay and property mismat
   const full=page.locator('.pay-strip details').filter({hasText:'Record advance'}).first();
   await full.locator('summary').click();
   await full.locator('[name="Entry.Amount"]').fill(remainder.toFixed(2));
+  await full.locator('[data-split]').check();
+  await full.locator('[name=secondAmount]').fill('0.01');
+  await full.locator('[name=thirdAmount]').fill('0.02');
   await full.getByRole('button').click();
   await page.getByRole('button',{name:'Yes, proceed!',exact:true}).click();
   await expect(page.locator('#invoice')).toContainText('Paid in full for current booking');
   await page.getByRole('navigation',{name:'Reservation sections'}).getByText('Receipt',{exact:true}).click();
-  await expect(page.locator('#invoice [data-payment-lines] tbody tr')).toHaveCount(2);
+  await expect(page.locator('#invoice [data-payment-lines] tbody tr')).toHaveCount(4);
+  await expect(page.locator('#invoice [data-payment-lines] tbody')).toContainText('Bank transfer');
+  const single=await page.locator('#folio a[aria-label^="Print receipt"]').first().getAttribute('href');
+  const proof=await page.request.get(single);
+  expect(proof.ok()).toBeTruthy();
+  expect(await proof.text()).toContain('LKR 10.00');
+  expect(await proof.text()).not.toContain('Private shift note');
+  expect((await page.request.get(single.replace(/payment=[RJ]\d+/,'payment=R999999999'))).status()).toBe(404);
   await page.evaluate(()=>{ window.print=()=>document.body.dataset.printed='yes'; });
   await page.locator('#printInvoice').click();
   await expect(page.locator('body')).toHaveAttribute('data-printed','yes');

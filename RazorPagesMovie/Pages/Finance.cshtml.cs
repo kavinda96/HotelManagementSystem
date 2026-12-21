@@ -40,7 +40,9 @@ public sealed class FinanceModel(RazorPagesMovieContext db, IConfiguration confi
         Entry=new(){TenantId=db.ActiveTenantId,HotelId=db.ActiveHotelId,Version=Book.Version,RequestId=Guid.NewGuid(),StayId=stay,Currency=Book.Base};
         return Page();
     }
-    public async Task<IActionResult> OnPostAsync(int? billingStay=null,bool autoClose=false)
+    public async Task<IActionResult> OnPostAsync(int? billingStay=null,bool autoClose=false,
+        string? secondMethod=null, decimal? secondAmount=null, string? thirdMethod=null, decimal? thirdAmount=null,
+        bool correction=false)
     {
         if(!db.RequiresPropertyScope || !StaffPolicy.Allows(db.Access,"/Finance")) return Forbid();
         if(autoClose)
@@ -85,7 +87,21 @@ public sealed class FinanceModel(RazorPagesMovieContext db, IConfiguration confi
             if(!CanOpen) return Forbid();
         }
         if(!ModelState.IsValid) return BadRequest("Check dates, amounts and required fields.");
-        try { Notice=await Book.Execute(Entry,allowOpening:CanOpen); }
+        if(correction)
+        {
+            if(!billingStay.HasValue || Entry.Kind is not ("Refund" or "RefundDeposit") ||
+                Entry.Original==null || string.IsNullOrWhiteSpace(Entry.Memo) || Entry.Memo.Length>180)
+                return BadRequest("Select a receipt and enter a correction reason.");
+            Entry.Memo=StayReceipt.Correction+Entry.Memo.Trim();
+        }
+        else if(Entry.Memo?.TrimStart().StartsWith(StayReceipt.Correction,StringComparison.Ordinal)==true)
+            return BadRequest("Use the correction option.");
+        var split=secondAmount.GetValueOrDefault()!=0 || thirdAmount.GetValueOrDefault()!=0;
+        if(split && (!billingStay.HasValue || Entry.Kind is not ("Deposit" or "Pay") ||
+            secondAmount is <0 or >999999999 || thirdAmount is <0 or >999999999 || Entry.Amount<=0))
+            return BadRequest("Check split amounts.");
+        try { Notice=split ? await Book.Split(Entry,secondMethod,secondAmount??0,thirdMethod,thirdAmount??0)
+                           : await Book.Execute(Entry,allowOpening:CanOpen); }
         catch(FinanceError e){Notice=e.Message;}
         catch(PricingUnavailable e){Notice=e.Message;}
         catch(Exception e) when(ReservationBookingGuard.IsConcurrencyConflict(e))
