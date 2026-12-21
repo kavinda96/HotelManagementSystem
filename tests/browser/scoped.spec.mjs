@@ -1369,6 +1369,14 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-File',
       fileURLToPath(new URL('./enable-owner.ps1',import.meta.url)),process.env.KEEPER_ACCESS_FIXTURE]);
     await page.goto('/Staff');
+    const accessTabs=page.getByRole('navigation',{name:'Access sections'});
+    const openSection=async name=>{
+      await accessTabs.getByRole('link',{name,exact:true}).click();
+      await expect(accessTabs.locator('[aria-current]')).toHaveText([name]);
+      await expect(page.locator('.staff-box')).toHaveCount(1);
+    };
+    await expect(accessTabs.locator('[aria-current]')).toHaveText(['Staff directory']);
+    for(const name of ['Roles','Approvals','Access history','Invitations']) await openSection(name);
     const email='cleaner@example.invalid';
     const invite=page.locator('form').filter({has:page.getByRole('button',{name:'Invite staff'})});
     await invite.locator('[name=email]').fill(email);
@@ -1395,7 +1403,7 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await expect(guest).toHaveURL(/Account\/Login/);
     await join(code);
     await expect(guest).toHaveURL(/\/Join$/);
-    await page.reload();
+    await openSection('Staff directory');
     const employee=page.locator('[data-person="cleaner@example.invalid"]');
     await employee.locator('summary').first().click();
     await employee.locator('[name=mfa]').uncheck();
@@ -1433,6 +1441,7 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
       await expect(page.getByRole('heading',{name:title,exact:true})).toBeVisible();
     }
     await page.goto('/Staff');
+    await openSection('Invitations');
     await invite.locator('[name=email]').fill('desk1@staff.invalid');
     await invite.locator('[name=role]').selectOption({label:'Receptionist'});
     await invite.locator('[name=reason]').fill('Local desk login');

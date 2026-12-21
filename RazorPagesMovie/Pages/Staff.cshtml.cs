@@ -60,7 +60,10 @@ public sealed class StaffModel(RazorPagesMovieContext db,EmailService mail,IHost
             Notice="Saved.";
         }
         catch(AccessConflict e){Notice=e.Message;}
-        return RedirectToPage();
+        var tab=Request.Query["handler"].ToString() switch {
+            "Invite"=>"invites","Role"=>"roles","Review"=>"reviews",_=>"people"
+        };
+        return RedirectToPage(new {tab});
     }
     public Task<IActionResult> OnPostReviewAsync(string key,string reason,bool accept)=>
         Change(()=>Store.Review(key,reason,accept),true);

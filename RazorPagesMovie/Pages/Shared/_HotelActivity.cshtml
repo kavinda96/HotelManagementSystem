@@ -3,9 +3,7 @@
     var log=Model.Activity!;
     var day=log.Day.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
 }
-<div class="staff-top"><div><small>Administration</small><h1>Audit log</h1></div>
-<a asp-page="/Staff">Users &amp; access</a></div>
-<section class="staff-box">
+<section class="staff-box"><h2>Audit log</h2>
 <form method="get" class="audit-filter">
 <input type="hidden" name="audit" value="true">
 <label>Date · UTC<input class="form-control" type="date" name="day" value="@day"></label>
