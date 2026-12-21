@@ -16,6 +16,8 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
 
     public List<MailJob> Deliveries {get;private set;}=[];
     public Dictionary<string,string> MailActors {get;private set;}=new();
+    public HotelMail? MailDraft {get;private set;}
+    public string? MailError {get;private set;}
     public bool MailLive {get;private set;}
     public async Task<IActionResult> OnGetAsync()
     {
@@ -50,16 +52,36 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
             if(revision!=store.Version)return StatusCode(409,"Settings changed. Refresh and review.");
             if(mailAction=="save" && delivery!=null){
                 var old=store.State.Mail;
-                if(!delivery.Enabled && string.IsNullOrWhiteSpace(delivery.Host)){
+                async Task<IActionResult> InvalidMail(string message){
+                    await transaction.RollbackAsync();
+                    await transaction.DisposeAsync();
+                    delivery.Password="";
+                    ModelState.Remove("delivery.Password");
+                    MailDraft=delivery;
+                    MailError=message;
+                    return await OnGetAsync();
+                }
+                delivery.Host=delivery.Host?.Trim().ToLowerInvariant()??"";
+                delivery.Sender=delivery.Sender?.Trim()??"";
+                delivery.Automatic??=[];
+                if(!delivery.Enabled && (delivery.Host=="" || delivery.Sender=="")){
                     old.Enabled=false;
                 }else{
-                    ModelState.Remove("delivery.Password");
-                    if(!ModelState.IsValid || !HotelMail.Allowed(HttpContext.RequestServices.GetRequiredService<IConfiguration>(),delivery.Host)
-                        || delivery.Port is not (587 or 2525) || !HotelMail.Address(delivery.Sender) || delivery.Signature?.Length>400
-                        || delivery.Automatic.Any(k=>!HotelMail.Choices.ContainsKey(k)))return BadRequest("Check sender, approved SMTP host, port and signature.");
+                    if(!HotelMail.Allowed(HttpContext.RequestServices.GetRequiredService<IConfiguration>(),delivery.Host))
+                        return await InvalidMail("SMTP server is missing or unapproved. For Gmail enter smtp.gmail.com.");
+                    if(delivery.Port is not (587 or 2525) || ModelState["delivery.Port"]?.Errors.Count>0)
+                        return await InvalidMail("Use STARTTLS port 587 for Gmail or 2525 for a supported provider.");
+                    if(!HotelMail.Address(delivery.Sender))
+                        return await InvalidMail("Enter the full sender email address for the SMTP account.");
+                    if(delivery.Signature?.Length>400)
+                        return await InvalidMail("Shorten the email signature to 400 characters or fewer.");
+                    if(delivery.Automatic.Any(k=>string.IsNullOrEmpty(k) || !HotelMail.Choices.ContainsKey(k)) || ModelState["delivery.Enabled"]?.Errors.Count>0)
+                        return await InvalidMail("Review the email switch and automatic delivery options.");
+                    if(delivery.Host=="smtp.gmail.com" && delivery.Password!=null)
+                        delivery.Password=string.Concat(delivery.Password.Where(c=>!char.IsWhiteSpace(c)));
                     if(string.IsNullOrWhiteSpace(delivery.Password)){
                         if(old.Host!=delivery.Host || old.Port!=delivery.Port || old.Sender!=delivery.Sender || string.IsNullOrEmpty(old.Password))
-                            return BadRequest("Enter an app password for this SMTP account.");
+                            return await InvalidMail("Enter an app password for this SMTP account.");
                         delivery.Password=old.Password;
                     }else delivery.Password=queue.Secret(database,delivery).Protect(delivery.Password);
                     store.State.Mail=delivery;

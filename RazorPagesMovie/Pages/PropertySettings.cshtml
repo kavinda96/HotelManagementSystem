@@ -11,9 +11,10 @@
     </header>
     @if(PropertyClock.Rights?.Owner==true && PropertyClock.Staff is {} store){
         var policy=store.State.Terms;
-        var mail=store.State.Mail;
-        <details class="op-panel mb-3">
-          <summary>Email configuration · @(mail.Enabled?"Enabled":"Off")</summary>
+        var mail=Model.MailDraft??store.State.Mail;
+        <details class="op-panel mb-3" open="@(Model.MailError!=null)">
+          <summary>Email configuration · @(store.State.Mail.Enabled?"Enabled":"Off")</summary>
+          @if(Model.MailError!=null){<p class="alert alert-warning" role="alert">@Model.MailError Re-enter any new app password before saving.</p>}
           @if(!Model.MailLive){<p role="status">Sending is disabled on this server. No emails will be queued.</p>}
           <form method="post">
             <input type="hidden" name="id" value="-2"/>
@@ -21,7 +22,7 @@
             <input type="hidden" name="revision" value="@store.Version"/>
             <label><input type="checkbox" name="delivery.Enabled" value="true" checked="@mail.Enabled"/> Enable email for this hotel</label>
             <div class="row g-2 my-2">
-              <label class="col-md-5">SMTP server<input class="form-control" name="delivery.Host" value="@mail.Host" placeholder="smtp.gmail.com"/></label>
+              <label class="col-md-5">SMTP server<input class="form-control" name="delivery.Host" value="@(string.IsNullOrEmpty(mail.Host)?"smtp.gmail.com":mail.Host)"/></label>
               <label class="col-md-2">STARTTLS port<input class="form-control" name="delivery.Port" value="@mail.Port" type="number"/></label>
               <label class="col-md-5">Sender email<input class="form-control" name="delivery.Sender" type="email" value="@mail.Sender"/></label>
               <label class="col-md-5">App password<input class="form-control" name="delivery.Password" type="password" autocomplete="new-password" placeholder="Leave blank to keep saved password"/></label>
@@ -36,7 +37,7 @@
             </div>
             <button name="mailAction" value="save" class="btn btn-primary">Save email settings</button>
           </form>
-          @if(mail.Enabled && Model.MailLive){
+          @if(store.State.Mail.Enabled && Model.MailLive && Model.MailError==null){
             <form method="post" class="mt-2">
               <input type="hidden" name="id" value="-2"/><input type="hidden" name="property" value="@PropertyClock.ActiveHotelId"/>
               <input type="hidden" name="revision" value="@store.Version"/>
