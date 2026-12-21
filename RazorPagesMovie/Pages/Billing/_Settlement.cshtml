@@ -68,14 +68,14 @@
     var warning=!desk.Standalone && desk.Day.Date!=ReservationBookingGuard.HotelToday(Db);
     var estimate=stay.validity==2 ? 0m : ViewData["BookingEstimate"] as decimal?;
     var posted=final || Model.CheckedOut;
-    var balance=posted ? Model.Due : (estimate??0m)+Model.Charges-Model.Received;
+    var balance=stay.validity==2 ? -Model.Received : posted ? Model.Due : (estimate??0m)+Model.Charges-Model.Received;
     var extras=Model.ExtrasPaid;
     var label=stay.validity==2 ? "Cancelled" : final ? Model.Status : Model.CheckedOut ? (balance==0?"Paid":balance<0?"Credit":Model.Received>0?"Partly paid":"Unpaid") : "Draft";
     var tone=label=="Paid" ? "paid" : posted ? "due" : "draft";
 }
 <section class="pay-strip" aria-label="Payments">
     <span class="pay-state @tone">@label · @currency</span>
-    @if(!posted && estimate.HasValue){<span>Booking @estimate.Value.ToString("N2")</span>}
+    @if(stay.validity!=2 && !posted && estimate.HasValue){<span>Booking @estimate.Value.ToString("N2")</span>}
     @if(posted || Model.Charges!=0 || !estimate.HasValue){
         <span>@(posted?"Total charges":"Posted so far") @Model.Charges.ToString("N2")</span>
     }

@@ -329,6 +329,12 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   const settlement=payments.locator('details').filter({hasText:'Receive payment'}).first();
   await expect(settlement.locator('summary')).toHaveCSS('color','rgb(255, 255, 255)');
   await expect(settlement.locator('[name="Entry.Amount"]')).toHaveValue('9.50');
+  // The first part fits, the second exceeds the outstanding amount. Neither may persist.
+  const [splitUrl,splitForm]=await settlement.locator('form').evaluate(el=>[el.action,Object.fromEntries(new FormData(el))]);
+  const over=await page.request.post(splitUrl,{form:{...splitForm,'Entry.Amount':'10.00',secondAmount:'1.00',secondMethod:'Card'}});
+  expect(await over.text()).toContain('Payment exceeds the remaining balance');
+  await page.reload();
+  await expect(settlement.locator('[name="Entry.Amount"]')).toHaveValue('9.50');
   const [payUrl,payForm]=await takeMoney('Receive payment','9.50','Private receipt note');
   await page.request.post(payUrl,{form:payForm});
   await page.reload();
@@ -1208,9 +1214,15 @@ test('finance reconciles a drawer and rejects changed replay and property mismat
   await full.locator('[data-split]').check();
   await full.locator('[name=secondAmount]').fill('0.01');
   await full.locator('[name=thirdAmount]').fill('0.02');
+  const [partsUrl,parts]=await full.locator('form').evaluate(el=>[el.action,Object.fromEntries(new FormData(el))]);
   await full.getByRole('button').click();
   await page.getByRole('button',{name:'Yes, proceed!',exact:true}).click();
   await expect(page.locator('#invoice')).toContainText('Paid in full for current booking');
+  const replay=await page.request.post(partsUrl,{form:parts});
+  expect(await replay.text()).toContain('Already recorded');
+  const tampered=await page.request.post(partsUrl,{form:{...parts,secondAmount:'0.02',thirdAmount:'0.01'}});
+  expect(await tampered.text()).toContain('Request reused with different details');
+  await page.reload();
   await page.getByRole('navigation',{name:'Reservation sections'}).getByText('Receipt',{exact:true}).click();
   await expect(page.locator('#invoice [data-payment-lines] tbody tr')).toHaveCount(4);
   await expect(page.locator('#invoice [data-payment-lines] tbody')).toContainText('Bank transfer');

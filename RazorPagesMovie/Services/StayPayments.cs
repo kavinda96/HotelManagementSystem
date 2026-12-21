@@ -202,8 +202,9 @@ public sealed partial class FinancialDesk
         if(stays.Count==0) return result;
         NextBalance=stays.Count==100 ? stays.Last().Id : null;
         var ids=stays.Select(s=>s.Id).ToArray();
+        var invoiceIds=ids.Select(id=>(long?)id).ToArray();
         var posted=await db.BillingTransactions.AsNoTracking()
-            .Where(b=>b.tranStatus==1 && ids.Contains((int)b.InvoiceNo!))
+            .Where(b=>b.tranStatus==1 && invoiceIds.Contains(b.InvoiceNo))
             .GroupBy(b=>b.InvoiceNo).Select(g=>new { Id=g.Key, Total=g.Sum(b=>b.ItemPrice*b.ItemQty)??0m }).ToListAsync();
         var journal=(await db.Database.SqlQuery<JournalRow>($"""
             SELECT Id,RequestId,Fingerprint,BusinessDate,RecordedUtc,Actor,Kind,StayId,Original,Currency,Rate,Memo,[Statistics],Entries
