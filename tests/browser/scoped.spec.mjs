@@ -1218,10 +1218,10 @@ test('finance reconciles a drawer and rejects changed replay and property mismat
   await full.getByRole('button').click();
   await page.getByRole('button',{name:'Yes, proceed!',exact:true}).click();
   await expect(page.locator('#invoice')).toContainText('Paid in full for current booking');
-  const replay=await page.request.post(partsUrl,{form:parts});
-  expect(await replay.text()).toContain('Already recorded');
-  const tampered=await page.request.post(partsUrl,{form:{...parts,secondAmount:'0.02',thirdAmount:'0.01'}});
-  expect(await tampered.text()).toContain('Request reused with different details');
+  const splitReplay=await page.request.post(partsUrl,{form:parts});
+  expect(await splitReplay.text()).toContain('Already recorded');
+  const changedSplit=await page.request.post(partsUrl,{form:{...parts,secondAmount:'0.02',thirdAmount:'0.01'}});
+  expect(await changedSplit.text()).toContain('Request reused with different details');
   await page.reload();
   await page.getByRole('navigation',{name:'Reservation sections'}).getByText('Receipt',{exact:true}).click();
   await expect(page.locator('#invoice [data-payment-lines] tbody tr')).toHaveCount(4);
