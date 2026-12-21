@@ -50,10 +50,24 @@ public sealed partial class StaffStore(RazorPagesMovieContext db)
         await Audit(action,subject,reason);
         Version++;
     }
-    public Task Audit(string action,string subject,string reason)=>db.Database.ExecuteSqlInterpolatedAsync($"""
+    public async Task Audit(string action,string subject,string reason)
+    {
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
         INSERT dbo.StaffHistory(TenantId,HotelId,Actor,EventName,Subject,Reason)
         VALUES({T},{H},{db.Actor},{action},{subject},{reason})
         """);
+        var title=action switch {
+            "Assign"=>"Staff access updated","Suspend"=>"Staff access suspended","Recover"=>"Password reset requested",
+            "Revoke sessions"=>"Sessions revoked","Activated"=>"Staff account activated",
+            "Cancellation request"=>"Cancellation requested","Cancellation reject"=>"Cancellation declined",
+            "Cancellation release"=>"Reservation cancelled","No-show request"=>"No-show requested",
+            "No-show reject"=>"No-show declined","No-show release"=>"No-show confirmed",
+            "Release superseded"=>"Release request cleared","Role saved" or "Signed in" or "Signed out" or "Invitation cancelled"=>action,
+            _ when action.StartsWith("Invited ")=>"Staff invitation created",_=>"Access activity recorded"
+        };
+        ActivityCommit.Add(db,title,int.TryParse(subject,out var id)?$"Reservation #{id}":
+            Guid.TryParse(subject,out var key)?$"Reference {key:D}":"");
+    }
     public Task<List<StaffEvent>> History()=>db.Database.SqlQuery<StaffEvent>($"""
         SELECT TOP 100 AtUtc,Actor,EventName,Subject,Reason FROM dbo.StaffHistory
         WHERE TenantId={T} AND HotelId={H} ORDER BY Id DESC

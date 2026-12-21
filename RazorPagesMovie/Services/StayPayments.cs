@@ -147,6 +147,7 @@ public sealed partial class FinancialDesk
             VALUES({db.ActiveTenantId},{db.ActiveHotelId},{stay.Id},{cmd.RequestId},{cmd.Hash(db.Actor)},
               {ReservationBookingGuard.HotelToday(db)},{db.Actor},{receiptKind},{cmd.Original},{cmd.Currency},{cmd.Tender},{signed},{cmd.Memo})
             """);
+        ActivityCommit.Add(db,ActivityCommit.Money(receiptKind),$"Reservation #{stay.Id} · Entry {cmd.RequestId:N}");
         return refund?"Refund recorded.":receiptKind=="Deposit"?"Advance recorded.":"Payment recorded.";
     }
 

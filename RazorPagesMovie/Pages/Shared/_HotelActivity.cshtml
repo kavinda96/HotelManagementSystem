@@ -6,29 +6,34 @@
 <section class="staff-box"><h2>Audit log</h2>
 <form method="get" class="audit-filter">
 <input type="hidden" name="audit" value="true">
-<label>Date · UTC<input class="form-control" type="date" name="day" value="@day"></label>
+<label>Hotel date<input class="form-control" type="date" name="day" value="@day"></label>
 <label>User<select class="form-select" name="person"><option value="">All users</option>
 @foreach(var person in Model.People.OrderBy(x=>x.Value)){
 <option value="@person.Key" selected="@(log.Person==person.Key)">@person.Value</option>
 }</select></label>
 <label>Activity<select class="form-select" name="kind">
-@foreach(var kind in new[]{("","Requests"),("writes","Form submissions"),("issues","Errors and denials"),("changes","Database changes"),("all","All events")}){
+@foreach(var kind in new[]{("","Activity"),("confirmed","Confirmed changes"),("writes","Form submissions"),("issues","Errors and denials"),("changes","Database changes"),("all","All events")}){
 <option value="@kind.Item1" selected="@(log.Kind==kind.Item1)">@kind.Item2</option>
 }</select></label>
-<label>Search<input class="form-control" name="find" maxlength="100" value="@log.Search" placeholder="Page, action or ID"></label>
+<label>Search<input class="form-control" name="find" maxlength="100" value="@log.Search" placeholder="Action or reference"></label>
 <button class="btn btn-primary">Filter</button>
 </form>
 @if(log.Warning!=null){<p role="alert">@log.Warning</p>}
-<p>Current hotel · This server · Newest first. HTTP status describes the request. Pending changes may roll back.</p>
+<p>@log.Zone.Id · Newest first · Submitted requests may still need approval. Use Confirmed changes to see saved activity.</p>
 <div class="staff-scroll"><table aria-label="Hotel activity">
-<thead><tr><th>Time · UTC</th><th>User / role</th><th>Page / action</th><th>Event</th><th>Details</th></tr></thead><tbody>
+<thead><tr><th>Time</th><th>User / role</th><th>Action</th><th>Reference</th><th>Details</th></tr></thead><tbody>
 @foreach(var row in log.Rows.Reverse()){
     var a=row.Item;
-    <tr><td>@a.Utc.UtcDateTime.ToString("HH:mm:ss")</td>
+    <tr><td>@TimeZoneInfo.ConvertTime(a.Utc,log.Zone).ToString("h:mm:ss tt")</td>
     <td>@(a.Actor==null?"Unattributed":Model.People.GetValueOrDefault(a.Actor,a.Actor))<small>@a.Role</small></td>
-    <td>@a.Verb @a.Page <small>@a.Handler @if(a.RecordId!=null){<span> · #@a.RecordId</span>}</small></td>
-    <td><span class="staff-role">@a.Action @a.Status</span></td>
+    <td>@a.Description
+        @if(a.Action=="committed"){<small>Confirmed</small>}
+        @if(a.Status>=400){<small>HTTP @a.Status</small>}
+    </td>
+    <td>@a.Reference</td>
     <td><details><summary>Inspect</summary>
+    <p>@a.Verb @a.Page · @a.Handler · @a.Action @a.Status</p>
+    <p>@a.Utc.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss") UTC</p>
     <p>User ID · @(a.Actor??"Unavailable")</p>
     @if(a.Resource!=null){<p>@a.Resource</p>}
     <a asp-page="/Staff" asp-route-audit="true" asp-route-day="@day" asp-route-kind="all" asp-route-find="@a.Correlation">Trace request</a>

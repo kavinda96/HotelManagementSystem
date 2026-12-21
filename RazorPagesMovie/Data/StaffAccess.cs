@@ -66,8 +66,12 @@ public sealed class StaffAuthorization : IPageFilter
         var page = context.ActionDescriptor.ViewEnginePath;
         var audit = services.GetRequiredService<SecurityAudit>();
         audit.Handler = method;
-        if (context.HandlerArguments.TryGetValue("id",out var targetId) && targetId is int numberId && numberId>0)
-            audit.RecordId = numberId;
+        foreach(var keyName in new[]{"reservationId","ReservationId","sid","stayId","id","room"})
+            if (context.HandlerArguments.TryGetValue(keyName,out var targetId) && targetId is int numberId && numberId>0)
+            {
+                audit.RecordId = numberId;
+                break;
+            }
         if(db.Rights is { } rights && string.IsNullOrEmpty(context.ActionDescriptor.AreaName))
         {
             var op=context.HandlerArguments.TryGetValue(page=="/Reserve/Tentative"?"action":"operation",out var operation)?operation as string:null;

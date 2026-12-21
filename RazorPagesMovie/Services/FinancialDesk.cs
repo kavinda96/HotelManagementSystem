@@ -116,6 +116,8 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
             VALUES ({db.ActiveTenantId},{db.ActiveHotelId},{cmd.RequestId},{cmd.Hash(db.Actor)},{Day},{db.Actor},
                 {cmd.Kind},{cmd.StayId},{cmd.Original},{cmd.Currency},{fx},{memo},{statistics},{json})
             """);
+        ActivityCommit.Add(db,ActivityCommit.Money(cmd.Kind),
+            (cmd.StayId>0?$"Reservation #{cmd.StayId} · ":"")+$"Entry {cmd.RequestId:N}");
     }
 
     public async Task<string> Execute(MoneyRequest cmd, bool allowOpening=false)

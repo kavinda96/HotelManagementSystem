@@ -16,7 +16,16 @@ public sealed class SecurityAudit(IWebHostEnvironment environment, IHttpContextA
     public string? Handler { get; set; }
     public int? RecordId { get; set; }
 
-    public void Record(RazorPagesMovieContext db, string action, string? resource = null, int? status = null)
+    private readonly List<(Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry Entry, EntityState State)> saving=new();
+    public void Publish(RazorPagesMovieContext db,string title,string reference)
+    {
+        // A logging failure after commit must not tell staff to repeat a completed operation.
+        try { Record(db,"committed",reference,title:title); }
+        catch(Exception e) when(e is IOException or UnauthorizedAccessException)
+        { Console.Error.WriteLine("Committed activity could not be written to the audit file."); }
+    }
+
+    public void Record(RazorPagesMovieContext db, string action, string? resource = null, int? status = null, string? title = null)
     {
         var http = accessor.HttpContext;
         var now = DateTimeOffset.UtcNow;
@@ -24,7 +33,7 @@ public sealed class SecurityAudit(IWebHostEnvironment environment, IHttpContextA
             HotelRights.Templates.ContainsKey(rights.Profile.Role) ? rights.Profile.Role : "Custom" : null;
         var line = JsonSerializer.Serialize(new
         {
-            utc = now, correlation, role, handler = Handler, recordId = RecordId, actor = http?.User.FindFirstValue(ClaimTypes.NameIdentifier),
+            utc = now, correlation, title, role, handler = Handler, recordId = RecordId, actor = http?.User.FindFirstValue(ClaimTypes.NameIdentifier) ?? (string.IsNullOrEmpty(db.Actor)?null:db.Actor),
             tenant = db.ActiveTenantId, hotel = db.ActiveHotelId,
             page = http?.GetRouteValue("page"), verb = http?.Request.Method, action, resource, status
         });
@@ -38,9 +47,11 @@ public sealed class SecurityAudit(IWebHostEnvironment environment, IHttpContextA
     private void Changes(DbContext? context)
     {
         if (context is not RazorPagesMovieContext db) return;
+        saving.Clear();
         foreach (var entry in db.ChangeTracker.Entries().Where(e =>
             e.State is EntityState.Added or EntityState.Modified or EntityState.Deleted))
         {
+            saving.Add((entry,entry.State));
             var key = entry.Metadata.FindPrimaryKey()?.Properties;
             var id = key?.Count == 1 && key[0].Name == "Id" && !entry.Property("Id").IsTemporary
                 ? entry.Property("Id").CurrentValue : null;
@@ -61,7 +72,18 @@ public sealed class SecurityAudit(IWebHostEnvironment environment, IHttpContextA
 
     public override int SavedChanges(SaveChangesCompletedEventData data, int result)
     {
-        if (data.Context is RazorPagesMovieContext db) Record(db, "save.completed", $"entries/{result}");
+        if (data.Context is RazorPagesMovieContext db)
+        {
+            Record(db, "save.completed", $"entries/{result}");
+            if(result>0 && db.ActiveHotelId!=null)
+                foreach(var (entry,state) in saving)
+                {
+                    var (title,reference)=ActivityCommit.Describe(entry,state,Handler);
+                    if(db.Database.CurrentTransaction!=null)ActivityCommit.Add(db,title,reference);
+                    else Publish(db,title,reference);
+                }
+            saving.Clear();
+        }
         return result;
     }
 

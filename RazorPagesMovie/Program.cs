@@ -46,9 +46,10 @@ builder.Services.Configure<SecurityStampValidatorOptions>(o =>
 // Add DbContext with SQL Server configuration
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<SecurityAudit>();
+builder.Services.AddScoped<ActivityCommit>();
 builder.Services.AddScoped<AccommodationCatalogue>();
 builder.Services.AddDbContext<RazorPagesMovieContext>((services, options) =>
-    options.AddInterceptors(services.GetRequiredService<SecurityAudit>()).UseSqlServer(
+    options.AddInterceptors(services.GetRequiredService<SecurityAudit>(), services.GetRequiredService<ActivityCommit>()).UseSqlServer(
         builder.Configuration.GetConnectionString("RazorPagesMovieContext")
         ?? throw new InvalidOperationException("Connection string 'RazorPagesMovieContext' not found.")));
 

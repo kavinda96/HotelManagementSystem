@@ -1476,9 +1476,15 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await page.getByRole('link',{name:'Audit log',exact:true}).click();
     const activity=page.getByRole('table',{name:'Hotel activity'});
     await expect(activity).toContainText('desk1@staff.invalid');
+    await page.locator('select[name=kind]').selectOption('confirmed');
+    await page.locator('input[name=find]').fill('Reservation #'+prepaidId);
+    await page.getByRole('button',{name:'Filter',exact:true}).click();
+    for(const label of ['Reservation created','Advance received','Cancellation requested','Reservation cancelled'])
+      await expect(activity.getByRole('row').filter({hasText:label}).first()).toContainText('Reservation #'+prepaidId);
     await page.locator('select[name=kind]').selectOption('issues');
     await page.locator('input[name=find]').fill('/Reserve/Delete');
     await page.getByRole('button',{name:'Filter',exact:true}).click();
+    await expect(activity).toContainText('Access denied');
     await expect(activity).toContainText('403');
     await expect(activity).toContainText('Receptionist');
     await expect(activity).not.toContainText('Guest requested cancellation');
