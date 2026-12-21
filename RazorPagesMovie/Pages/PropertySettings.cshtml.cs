@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Authorization;
+using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
@@ -13,18 +14,59 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
     private static readonly string[] Keys = ["HOTELNAME", "PHONE", "EMAIL", "ADDRESS1", "ADDRESS2"];
     public List<SysPara> Settings { get; private set; } = [];
 
+    public List<MailJob> Deliveries {get;private set;}=[];
+    public bool MailLive {get;private set;}
     public async Task<IActionResult> OnGetAsync()
     {
         if (!database.CanManageProperty) return Forbid();
+        if(database.Rights?.Owner==true){
+            try{
+                var queue=HttpContext.RequestServices.GetRequiredService<MailQueue>();
+                MailLive=queue.Live;
+                Deliveries=queue.History(database);
+            }catch(Exception){ PolicyNotice="Mail history unavailable. Check delivery storage and protection keys."; }
+        }
         Settings = await database.SysPara.AsNoTracking().Where(row => Keys.Contains(row.Key))
             .OrderBy(row => row.Key).ToListAsync();
         return Page();
     }
 
     [TempData] public string? PolicyNotice {get;set;}
-    public async Task<IActionResult> OnPostAsync(int id, string? value, GuestTerms? terms=null, Guid? property=null, long? revision=null)
+    public async Task<IActionResult> OnPostAsync(int id, string? value, GuestTerms? terms=null, Guid? property=null, long? revision=null,string? mailAction=null,HotelMail? delivery=null,Guid? retry=null)
     {
         if (!database.CanManageProperty) return Forbid();
+        if(id==-2){
+            if(database.Staff is not {} store || database.Rights?.Owner!=true || property!=database.ActiveHotelId)return Forbid();
+            var queue=HttpContext.RequestServices.GetRequiredService<MailQueue>();
+            await using var transaction=await database.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+            await store.Load(true);
+            if(!await store.Owner(database.Actor) || !await store.Member(database.Actor))return Forbid();
+            if(revision!=store.Version)return StatusCode(409,"Settings changed. Refresh and review.");
+            if(mailAction=="save" && delivery!=null){
+                var old=store.State.Mail;
+                if(!delivery.Enabled && string.IsNullOrWhiteSpace(delivery.Host)){
+                    old.Enabled=false;
+                }else{
+                    ModelState.Remove("delivery.Password");
+                    if(!ModelState.IsValid || !HotelMail.Allowed(HttpContext.RequestServices.GetRequiredService<IConfiguration>(),delivery.Host)
+                        || delivery.Port is not (587 or 2525) || !HotelMail.Address(delivery.Sender) || delivery.Signature?.Length>400
+                        || delivery.Automatic.Any(k=>!HotelMail.Choices.ContainsKey(k)))return BadRequest("Check sender, approved SMTP host, port and signature.");
+                    if(string.IsNullOrWhiteSpace(delivery.Password)){
+                        if(old.Host!=delivery.Host || old.Port!=delivery.Port || old.Sender!=delivery.Sender || string.IsNullOrEmpty(old.Password))
+                            return BadRequest("Enter an app password for this SMTP account.");
+                        delivery.Password=old.Password;
+                    }else delivery.Password=queue.Secret(database,delivery).Protect(delivery.Password);
+                    store.State.Mail=delivery;
+                }
+                await store.Save("Hotel email settings changed",property.ToString()!,"Email configuration",false);
+                PolicyNotice="Email settings saved.";
+            }else if(mailAction=="test" || mailAction=="retry" && retry.HasValue){
+                var ok=mailAction=="test"?queue.TryAdd(database,new("test",0,database.Actor),Guid.NewGuid().ToString()):queue.Retry(database,retry!.Value);
+                PolicyNotice=ok?"Queued. Refresh delivery history shortly.":"Not queued. Check email settings and delivery history.";
+            }else return BadRequest();
+            await transaction.CommitAsync();
+            return RedirectToPage();
+        }
         if(id==-1)
         {
             if(database.Staff is not {} staff || database.Rights?.Owner!=true || property!=database.ActiveHotelId)return Forbid();

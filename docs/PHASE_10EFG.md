@@ -10,9 +10,15 @@ Open Billing and record the actual refund against the original payment. For repl
 
 ## Communications
 
-For a finalized active stay with matching charges, open Billing → Invoice → Email invoice. Review the itemized email body and recipient before sending. The server rebuilds the invoice and checks the preview on submission. Use Print / Save PDF separately for a PDF copy.
+## Optional hotel mail
 
-Use Billing → Guest documents to preview, print or save a PDF. The dashboard lists tomorrow’s arrivals and today's checkouts, up to 50 entries. This is a manual review list and includes previously contacted stays. Confirm the address and check the audit log before sending. No scheduled or bulk send runs. For mail, explicitly enable EmailSettings:Enabled and configure hotel SMTP with authenticated STARTTLS. Acceptance by the server does not guarantee delivery. No recipient, message body or password is written to activity details.
+In Property settings owners can enable email, set a sender, app password, signature and individual automatic triggers. Use authenticated STARTTLS (587 or 2525), Gmail, Office365 or Brevo SMTP or configure additional trusted EmailSettings:AllowedHosts (comma separated). Server EmailSettings:Enabled must explicitly be true. Leave off in test environments. Test sends go to the configured sender. Invitations require the invitation trigger. Guest copies are HTML plus plain text, invoices include a Windows Arial PDF. Staff can still print without email.
+
+The scoped app must be running for background mail and tomorrow reminders. Keep App_Data/delivery and ASP.NET Data Protection keys private, persistent and backed up on the same Windows host. Jobs are isolated by database and property. Keep separate storage per deployment. No automatic retry after uncertain acceptance. Review the latest 100 attempts, check the SMTP provider and retry in history. Reissue invitations separately. Expired jobs older than 24 hours are skipped. Storage errors are logged separately, so check logs after disk failures. No historical event backfill. 
+
+For a finalized active stay with matching charges, open Billing → Invoice → Email invoice. Review the itemized email body and recipient before sending. The server rebuilds the invoice and checks the preview on submission. A PDF copy is attached.
+
+Use Billing → Guest documents to preview, print or save a PDF. The dashboard lists tomorrow’s arrivals and today's checkouts, up to 50 entries. This is a manual review list and includes previously contacted stays. Confirm the address and check the audit log before sending. This dashboard list is independent of optional automatic reminders. For mail, explicitly enable EmailSettings:Enabled and configure hotel SMTP with authenticated STARTTLS. Acceptance by the server does not guarantee delivery. No recipient, message body or password is written to activity details.
 
 ## Review
 

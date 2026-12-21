@@ -140,12 +140,13 @@ public sealed class StaffModel(RazorPagesMovieContext db,EmailService mail,IHost
             if(email.EndsWith("@staff.invalid",StringComparison.OrdinalIgnoreCase))
                 Notice="Give "+email+" this private code for /Join within 24 hours. Open a private window on a shared device. Code: "+code;
             else if(env.IsDevelopment() && !config.GetValue<bool>("EmailSettings:Enabled"))Notice="Development activation code · "+code;
-            else if(config.GetValue("EmailSettings:Enabled",true))
+            else if(Store.State.Mail.Enabled && Store.State.Mail.Automatic.Contains("invite"))
             {
-                await mail.SendEmailAsync(email,"KEEPER staff invitation","Open /Join on your hotel's KEEPER site within 24 hours. Activation code: "+code);
-                Notice="Delivery requested. Resend if the message does not arrive.";
+                var queued=HttpContext.RequestServices.GetRequiredService<MailQueue>().TryAdd(db,new("invite",0,db.Actor,Code:code,Auto:true),Guid.NewGuid().ToString());
+                Notice=queued?"Invitation queued. Check email delivery history.":"Invitation saved. Mail unavailable. Reissue the invitation.";
             }
-            else Notice="Mail disabled. Configure delivery and resend.";
+            else if(env.IsDevelopment()) Notice="Development activation code · "+code;
+            else Notice="Mail disabled. Configure staff invitation delivery and resend.";
         }
         return result;
     }

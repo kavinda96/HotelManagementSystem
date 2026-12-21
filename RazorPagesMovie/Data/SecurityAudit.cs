@@ -19,6 +19,10 @@ public sealed class SecurityAudit(IWebHostEnvironment environment, IHttpContextA
     private readonly List<(Microsoft.EntityFrameworkCore.ChangeTracking.EntityEntry Entry, EntityState State)> saving=new();
     public void Publish(RazorPagesMovieContext db,string title,string reference)
     {
+        try {
+            if(db.Staff?.State.Mail is {Enabled:true} && accessor.HttpContext is {} request)
+                request.RequestServices.GetService<MailQueue>()?.Committed(db,title,reference,correlation);
+        } catch(Exception ex){ Console.Error.WriteLine("Mail enqueue unavailable: "+ex.GetType().Name); }
         // A logging failure after commit must not tell staff to repeat a completed operation.
         try { Record(db,"committed",reference,title:title); }
         catch(Exception e) when(e is IOException or UnauthorizedAccessException)

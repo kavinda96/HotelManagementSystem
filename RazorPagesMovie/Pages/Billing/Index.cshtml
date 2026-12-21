@@ -20,10 +20,12 @@
     @if(Model.CanDeliver){
         <form method="post" asp-page-handler="GuestMail" asp-route-id="@Model.Reservation.Id">
         <input type="hidden" name="document" value="@letter.Kind"/>
+        <input type="hidden" name="requestId" value="@Guid.NewGuid()"/>
+        @if(letter.Kind=="invoice"){<p>Includes an itemized PDF invoice.</p>}
         <input type="hidden" name="stamp" value="@letter.Stamp"/>
         <input type="hidden" name="property" value="@Db.ActiveHotelId"/>
         <p>Recipient · @letter.Address</p><button type="submit">Send email</button></form>
-    }else{<p>Email unavailable. Check the guest address and hotel email settings.</p>}
+    }else{<p>Email unavailable. Check the guest address and Property settings → Email configuration.</p>}
     </nav></body></html>
     return;
 }

@@ -15,12 +15,12 @@ public partial class IndexModel
     }
     public Letter? Document {get;private set;}
     public bool CanDocument=>_context.RequiresPropertyScope && (_context.Rights?.Has("guest.view")??_context.CanManageProperty);
-    public bool CanDeliver=>_emailService.GuestDelivery && HttpContext.RequestServices.GetRequiredService<IConfiguration>().GetValue<bool>("EmailSettings:Enabled")
+    public bool CanDeliver=>_context.Staff?.State.Mail.Enabled==true && _emailService.GuestDelivery && HttpContext.RequestServices.GetRequiredService<IConfiguration>().GetValue<bool>("EmailSettings:Enabled")
         && System.Net.Mail.MailAddress.TryCreate(Document?.Address,out var address) && address.Address==Document!.Address;
     public bool MayTransfer=>_context.RequiresPropertyScope && (_context.Rights is {} r
         ? r.Has("approve") && r.Money("MoveDeposit") : _context.CanManageProperty);
 
-    private async Task<Letter?> Compose(string kind,Reservations stay,PaymentStatement bill)
+    internal async Task<Letter?> Compose(string kind,Reservations stay,PaymentStatement bill)
     {
         var rules=_context.Staff?.State.Terms??new GuestTerms();
         var release=_context.Staff?.State.ReleaseQuotes.GetValueOrDefault(stay.Id);
@@ -29,6 +29,7 @@ public partial class IndexModel
             "confirmation" when stay.validity==1 && stay.status==0=>"Booking confirmation",
             "arrival" when stay.validity==1 && stay.status==0 && stay.CheckInDate.Date>=ReservationBookingGuard.HotelToday(_context)=>"Arrival reminder",
             "checkout" when stay.validity==1 && stay.status is 2 or 3=>"Checkout confirmation",
+            "refund" when bill.Lines.Any(x=>x.Row.Amount<0)=>"Refund receipt",
             "receipt" when bill.Lines.Count>0=>"Payment receipt",
             "cancel" when stay.validity==2=>release?.Missed==true?"No-show statement":"Cancellation confirmation",
             _=>null
@@ -40,6 +41,7 @@ public partial class IndexModel
             "confirmation"=>rules.Welcome??"Your stay is confirmed.",
             "arrival"=>rules.Reminder??"We look forward to welcoming you on {arrival}.",
             "checkout"=>rules.Departure??"Thank you for staying with us.",
+            "refund"=>"Your refund is recorded. Here is your payment history.",
             "receipt"=>"Here is your payment history.",
             _=>release?.Missed==true?"We recorded a missed arrival.":"Your reservation has been cancelled."
         };
@@ -59,7 +61,7 @@ public partial class IndexModel
                 lines.Add($"{item.BillingItem} {item.Description} · {item.ItemQty} × {item.ItemPrice:N2} = {item.ItemPrice*item.ItemQty:N2}".Trim());
             lines.Add($"Total: {stay.SelectedCurrency} {stay.TotalFinalAmount:N2}");
         }
-        if(kind is "invoice" or "receipt" or "cancel" or "checkout"){
+        if(kind is "refund" or "invoice" or "receipt" or "cancel" or "checkout"){
             lines.Add("");
             foreach(var (number,row) in bill.Lines)
                 lines.Add($"{number} · {row.Label} · {PaymentStatement.Method(row.Tender)} · {row.Currency} {row.Amount:N2}");
@@ -103,23 +105,18 @@ public partial class IndexModel
         return RedirectToPage(new{id});
     }
 
-    public async Task<IActionResult> OnPostGuestMailAsync(int id,Guid property,string document,string stamp)
+    public async Task<IActionResult> OnPostGuestMailAsync(int id,Guid property,string document,string stamp,Guid requestId)
     {
-        if(!CanDocument || property!=_context.ActiveHotelId || !ModelState.IsValid)return StatusCode(403);
+        if(requestId==Guid.Empty || !CanDocument || property!=_context.ActiveHotelId || !ModelState.IsValid)return StatusCode(403);
         var stay=await _context.Reservations.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==id);
         if(stay==null)return NotFound();
         var desk=new FinancialDesk(_context);
         await desk.LoadPayments(id);
         Document=await Compose(document,stay,new PaymentStatement(desk,stay,0));
         if(Document==null || Document.Stamp!=stamp || !CanDeliver)return StatusCode(409,"Refresh the preview and check the recipient and email settings.");
-        try {
-            await _emailService.DeliverGuestAsync(Document.Address,document=="invoice"?Document.Title:$"{Document.Title} #{id}",Document.Body);
-            TempData["SettlementNotice"]="Guest message accepted by the mail server.";
-            HttpContext.RequestServices.GetRequiredService<SecurityAudit>().Record(_context,"guest.mail",$"Reservation #{id}",title:Document.Title+" sent to mail server");
-        }
-        catch(Exception ex) when(ex is InvalidOperationException or FormatException or ArgumentException or System.Net.Mail.SmtpException){
-            TempData["SettlementNotice"]="Delivery unconfirmed. Check the hotel mail settings before retrying.";
-        }
+        var queue=HttpContext.RequestServices.GetRequiredService<MailQueue>();
+        TempData["SettlementNotice"]=queue.TryAdd(_context,new MailJob(document,id,_context.Actor,Stamp:stamp),requestId.ToString("N"))
+            ?"Email queued. See delivery history in Property settings.":"Email was not queued again. Check delivery history before retrying.";
         return RedirectToPage(new{id});
     }
 }

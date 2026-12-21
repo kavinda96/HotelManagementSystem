@@ -62,6 +62,9 @@ if (useScopedReservations && builder.Configuration.GetValue("Finance:NightAudit"
 builder.Services.AddScoped<BillingTransactionService>();
 builder.Services.AddSingleton<PaginationService>();
 builder.Services.AddScoped<EmailService>();
+builder.Services.AddSingleton<MailQueue>();
+if(useScopedReservations && builder.Configuration.GetValue<bool>("EmailSettings:Enabled"))
+    builder.Services.AddHostedService<MailWorker>();
 
 builder.Services.AddScoped<IHotelInfoService, HotelInfoService>();
 

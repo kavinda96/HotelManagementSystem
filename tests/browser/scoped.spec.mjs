@@ -1464,6 +1464,13 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await authenticate(guest,true);
     expect(prepaidId).toMatch(/^\d+$/);
     await page.goto('/PropertySettings');
+    const emailSettings=page.locator('details').filter({hasText:'Email configuration ·'});
+    await emailSettings.locator('summary').click();
+    await expect(emailSettings).toContainText('Sending is disabled');
+    await expect(emailSettings.locator('[name="delivery.Password"]')).toHaveValue('');
+    await expect(emailSettings.locator('[name="delivery.Automatic"]')).toHaveCount(7);
+    await page.getByText('Email delivery history',{exact:true}).click();
+    await expect(page.getByText('No email activity yet.')).toBeVisible();
     const policy=page.locator('details').filter({hasText:'Cancellation, no-shows'});
     await policy.locator('summary').click();
     await policy.locator('[name="terms.Cancellation"]').fill('20');
