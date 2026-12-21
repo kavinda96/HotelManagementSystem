@@ -64,6 +64,10 @@ public sealed class StaffAuthorization : IPageFilter
         var db = services.GetRequiredService<RazorPagesMovieContext>();
         var method = context.HandlerMethod?.MethodInfo.Name;
         var page = context.ActionDescriptor.ViewEnginePath;
+        var audit = services.GetRequiredService<SecurityAudit>();
+        audit.Handler = method;
+        if (context.HandlerArguments.TryGetValue("id",out var targetId) && targetId is int numberId && numberId>0)
+            audit.RecordId = numberId;
         if(db.Rights is { } rights && string.IsNullOrEmpty(context.ActionDescriptor.AreaName))
         {
             var op=context.HandlerArguments.TryGetValue(page=="/Reserve/Tentative"?"action":"operation",out var operation)?operation as string:null;

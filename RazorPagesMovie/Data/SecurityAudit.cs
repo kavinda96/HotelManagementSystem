@@ -13,13 +13,18 @@ public sealed class SecurityAudit(IWebHostEnvironment environment, IHttpContextA
     private readonly string directory = Path.Combine(environment.ContentRootPath, "App_Data", "audit");
     private readonly string correlation = Guid.NewGuid().ToString("N");
 
+    public string? Handler { get; set; }
+    public int? RecordId { get; set; }
+
     public void Record(RazorPagesMovieContext db, string action, string? resource = null, int? status = null)
     {
         var http = accessor.HttpContext;
         var now = DateTimeOffset.UtcNow;
+        var role = db.Rights is {} rights ? rights.Owner ? "Owner" :
+            HotelRights.Templates.ContainsKey(rights.Profile.Role) ? rights.Profile.Role : "Custom" : null;
         var line = JsonSerializer.Serialize(new
         {
-            utc = now, correlation, actor = http?.User.FindFirstValue(ClaimTypes.NameIdentifier),
+            utc = now, correlation, role, handler = Handler, recordId = RecordId, actor = http?.User.FindFirstValue(ClaimTypes.NameIdentifier),
             tenant = db.ActiveTenantId, hotel = db.ActiveHotelId,
             page = http?.GetRouteValue("page"), verb = http?.Request.Method, action, resource, status
         });

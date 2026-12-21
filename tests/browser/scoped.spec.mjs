@@ -1462,6 +1462,20 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await expect(page).toHaveURL(/Billing/i);
     await page.goto('/Reserve/Delete?view=cancelled');
     await expect(page.getByRole('row').filter({hasText:'Quick Shift'})).toHaveCount(1);
+    expect((await guest.request.get('/Staff?audit=true',{maxRedirects:0})).status()).toBe(403);
+    await page.goto('/Staff');
+    await page.getByRole('link',{name:'Audit log',exact:true}).click();
+    const activity=page.getByRole('table',{name:'Hotel activity'});
+    await expect(activity).toContainText('desk1@staff.invalid');
+    await page.locator('select[name=kind]').selectOption('issues');
+    await page.locator('input[name=find]').fill('/Reserve/Delete');
+    await page.getByRole('button',{name:'Filter',exact:true}).click();
+    await expect(activity).toContainText('403');
+    await expect(activity).toContainText('Receptionist');
+    await expect(activity).not.toContainText('Guest requested cancellation');
+    await activity.locator('summary').first().click();
+    await activity.getByText('Trace request').first().click();
+    await expect(activity).toContainText('OnPostAsync');
     await guest.close();
   });
 }

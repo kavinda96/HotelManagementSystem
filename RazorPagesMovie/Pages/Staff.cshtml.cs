@@ -20,14 +20,24 @@ public sealed class StaffModel(RazorPagesMovieContext db,EmailService mail,IHost
     public Dictionary<int,string> Rooms {get;}=new();
     public IEnumerable<string> Roles=>HotelRights.Templates.Keys.Concat(Store.State.Roles.Keys);
     [TempData] public string? Notice{get;set;}
+    public HotelActivity? Activity {get;private set;}
     public async Task OnGetAsync()
     {
-        if(!Owner)return;
+        bool auditView=Request.Query["audit"]=="true";
+        if(!Owner){
+            if(auditView)Response.StatusCode=403;
+            return;
+        }
         foreach(var u in await (from m in db.Set<HotelMembership>() join user in db.Users on m.UserId equals user.Id
             where m.TenantId==db.ActiveTenantId && m.HotelId==Hotel && m.IsActive select new{user.Id,user.Email}).ToListAsync())
         {
             People[u.Id]=u.Email??u.Id;
             if(await Store.Owner(u.Id))Owners.Add(u.Id);
+        }
+        if(auditView){
+            Activity=new();
+            await Activity.Read(env,db,Request);
+            return;
         }
         foreach(var r in await db.Room.AsNoTracking().ToListAsync()) Rooms[r.Id]=$"{r.RoomNo}";
         Devices.AddRange(await Store.Sessions());

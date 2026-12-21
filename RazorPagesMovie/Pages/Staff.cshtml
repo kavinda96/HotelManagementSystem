@@ -6,10 +6,27 @@
     var now=DateTime.UtcNow;
 }
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true">
+<link rel="stylesheet" href="~/css/staff.css" asp-append-version="true">
 <section class="staff">
-<h1>Users &amp; access</h1>
+@if(Model.Activity!=null){
+    <partial name="_HotelActivity" model="Model"/>
+}else{
+<div class="staff-top">
+<div><small>Administration</small>
+<h1>Users &amp; access</h1></div>
+@if(Model.Owner){<a class="btn btn-outline-primary" asp-page="/Staff" asp-route-audit="true">Audit log</a>}
+</div>
+<nav class="staff-links" aria-label="Access sections">
+@if(Model.Owner){
+<a href="#people">Staff directory <b>@Model.People.Count</b></a>
+<a href="#invites">Invitations <b>@directory.Invites.Values.Count(i=>i.Until>now)</b></a>
+<a href="#roles">Roles</a>
+}
+<a href="#reviews">Approvals</a>
+@if(Model.Owner){<a href="#activity">Access history</a>}
+</nav>
 @if(Model.Notice!=null){<p class="alert alert-info" role="status">@Model.Notice</p>}
-<h2>Approvals</h2>
+<section class="staff-box" id="reviews"><h2>Approvals</h2>
 @if(Model.Owner || Model.Store.State.Releases.Count>0){
     <a asp-page="/Reserve/Delete" asp-route-view="pending">Reservation approvals (@directory.Releases.Count)</a>
 }
@@ -23,16 +40,20 @@
 <button class="btn btn-outline-danger" name="accept" value="false">Decline</button>
 </form>
 }
+</section>
 @if(Model.Owner){
-<h2>Staff directory</h2>
-<label>Find staff<input type="search" class="form-control" id="staff-search"></label>
+<section class="staff-box" id="people">
+<div class="staff-top"><h2>Staff directory</h2>
+<label>Find staff<input type="search" class="form-control" id="staff-search" placeholder="Search by email"></label></div>
 @foreach(var (id,email) in Model.People){
     var profile=directory.Profiles.GetValueOrDefault(id);
     var p=profile??new StaffProfile("",[],[],Rooms:[]);
     var owner=Model.Owners.Contains(id);
     var effective=await Model.Store.Resolve(id);
     <details class="op-panel" data-person="@email">
-    <summary>@email · @(owner?"Owner":profile==null?"Inactive":p.Role) · @(effective?.Actions.Count??0) actions now</summary>
+    <summary><span class="person-name">@email</span>
+    <span class="staff-role">@(owner?"Owner":profile==null?"Inactive":p.Role)</span>
+    <small>@(effective?.Actions.Count??0) permissions now</small></summary>
     <p>@string.Join(" · ",effective?.Actions.OrderBy(x=>x)??Enumerable.Empty<string>())</p>
     @if(!owner){
     <form method="post" asp-page-handler="Person">
@@ -76,7 +97,7 @@
     @foreach(var session in Model.Devices.Where(s=>s.UserId==id)){<p>Last seen @session.Seen UTC · @(session.Revoked?"Revoked":"Recorded")</p>}
     </details>
 }
-<h2>Invitations</h2>
+</section><section class="staff-box" id="invites"><h2>Invitations</h2>
 <p>For setup without email, use a unique login such as <strong>bluesky.desk1@@staff.invalid</strong>.
 Give the employee the login and one-time code privately. They open <a asp-page="/Join">/Join</a> signed out and set their own password.
 These logins cannot receive email resets.</p>
@@ -94,7 +115,7 @@ These logins cannot receive email resets.</p>
 <button class="btn btn-primary">Resend</button><button name="cancel" value="true" class="btn btn-outline-danger">Cancel invitation</button>
 </form>
 }
-<h2>Role designer</h2>
+</section><section class="staff-box" id="roles"><h2>Role designer</h2>
 <p>Save with a new name to copy a role. Updating a custom role signs out its members.</p>
 @foreach(var role in Model.Roles){
     var template=HotelRights.Templates.ContainsKey(role);
@@ -109,13 +130,15 @@ These logins cannot receive email resets.</p>
     <button class="btn btn-primary">Save custom role</button>
     </form></details>
 }
-<h2>Recent activity · UTC</h2>
-@foreach(var item in Model.History){<p>@item.AtUtc · @Model.People.GetValueOrDefault(item.Actor,item.Actor) · @item.EventName · @Model.People.GetValueOrDefault(item.Subject,item.Subject) · @item.Reason</p>}
+</section><section class="staff-box" id="activity"><h2>Access history</h2>
+<p>Last 100 staff events · UTC</p>
+<div class="staff-scroll"><table><thead><tr><th>Time</th><th>User</th><th>Action</th><th>Subject</th><th>Reason</th></tr></thead><tbody>
+@foreach(var item in Model.History){<tr><td>@item.AtUtc.ToString("dd MMM yy HH:mm")</td><td>@Model.People.GetValueOrDefault(item.Actor,item.Actor)</td><td>@item.EventName</td><td>@Model.People.GetValueOrDefault(item.Subject,item.Subject)</td><td>@item.Reason</td></tr>}
+</tbody></table></div></section>
+}
 }
 </section>
-<style>
-.staff{overflow-wrap:anywhere}.staff .op-panel,.staff h2,.staff details{margin-block:1rem}.staff label,.staff button{margin:.4rem}.staff summary{cursor:pointer;font-weight:600}.staff-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(12rem,100%),1fr));align-items:center}.staff input[type=checkbox]{accent-color:#7040b4}
-</style>
+
 <script>
 document.querySelector('#staff-search')?.addEventListener('input',e=>document.querySelectorAll('[data-person]').forEach(row=>row.hidden=!row.dataset.person.toLowerCase().includes(e.target.value.toLowerCase())));
 </script>
