@@ -25,6 +25,7 @@ public partial class IndexModel
         var rules=_context.Staff?.State.Terms??new GuestTerms();
         var release=_context.Staff?.State.ReleaseQuotes.GetValueOrDefault(stay.Id);
         var title=kind switch {
+            "invoice" when stay.validity==1 && stay.status==ReservationLifecycle.Finalized=>$"Invoice #{stay.CheckInDate:yyyyMMdd}-{stay.Id}",
             "confirmation" when stay.validity==1 && stay.status==0=>"Booking confirmation",
             "arrival" when stay.validity==1 && stay.status==0 && stay.CheckInDate.Date>=ReservationBookingGuard.HotelToday(_context)=>"Arrival reminder",
             "checkout" when stay.validity==1 && stay.status is 2 or 3=>"Checkout confirmation",
@@ -35,6 +36,7 @@ public partial class IndexModel
         if(title==null)return null;
         var hotel=await _hotelInfoService.GetHotelNameAsync();
         var message=kind switch {
+            "invoice"=>"Thank you for staying with us. Here is your finalized invoice.",
             "confirmation"=>rules.Welcome??"Your stay is confirmed.",
             "arrival"=>rules.Reminder??"We look forward to welcoming you on {arrival}.",
             "checkout"=>rules.Departure??"Thank you for staying with us.",
@@ -45,12 +47,28 @@ public partial class IndexModel
             .Replace("{departure}",stay.ExpectedCheckOutDate.ToString("dd MMM yyyy")).Replace("{guest}",stay.CustomerName);
         var lines=new List<string>{hotel,$"{title} · Reservation #{stay.Id}","",stay.CustomerName,
             $"Stay: {stay.CheckInDate:dd MMM yyyy} – {stay.ExpectedCheckOutDate:dd MMM yyyy}","",Expand(message)};
-        if(kind is "receipt" or "cancel" or "checkout"){
+        if(kind=="invoice"){
+            var items=_billingTransactionService.GetBillingTransactionsByReservationId(stay.Id)
+                .Where(x=>x.tranStatus==1 && x.ItemPrice.HasValue && x.ItemQty.HasValue)
+                .OrderBy(x=>x.createdDate).ThenBy(x=>x.Id).ToList();
+            if(items.Sum(x=>x.ItemPrice*x.ItemQty)!=stay.TotalFinalAmount)return null;
+            lines.Add($"{await _hotelInfoService.GetHotelAddressline1Async()} {await _hotelInfoService.GetHotelAddressline2Async()}");
+            lines.Add($"{await _hotelInfoService.GetHotelContactAsync()} · {await _hotelInfoService.GetHotelEmailAsync()}");
+            lines.Add($"\nCharges ({stay.SelectedCurrency})");
+            foreach(var item in items)
+                lines.Add($"{item.BillingItem} {item.Description} · {item.ItemQty} × {item.ItemPrice:N2} = {item.ItemPrice*item.ItemQty:N2}".Trim());
+            lines.Add($"Total: {stay.SelectedCurrency} {stay.TotalFinalAmount:N2}");
+        }
+        if(kind is "invoice" or "receipt" or "cancel" or "checkout"){
             lines.Add("");
             foreach(var (number,row) in bill.Lines)
                 lines.Add($"{number} · {row.Label} · {PaymentStatement.Method(row.Tender)} · {row.Currency} {row.Amount:N2}");
             foreach(var group in bill.Lines.GroupBy(x=>x.Row.Currency))
                 lines.Add($"Net paid: {group.Key} {group.Sum(x=>x.Row.Amount):N2}");
+            if(kind=="invoice"){
+                var balance=stay.TotalFinalAmount-bill.Received;
+                lines.Add($"{(balance<0?"Credit":"Balance due")}: {stay.SelectedCurrency} {Math.Abs(balance):N2}");
+            }
             if(kind=="cancel" && release!=null)
                 lines.Add($"Estimated refund remaining: {release.Currency} {release.Refundable(bill.Received):N2} (estimated fee {release.Fee:N2}). Only refunds listed above have been recorded.");
         }
@@ -95,7 +113,7 @@ public partial class IndexModel
         Document=await Compose(document,stay,new PaymentStatement(desk,stay,0));
         if(Document==null || Document.Stamp!=stamp || !CanDeliver)return StatusCode(409,"Refresh the preview and check the recipient and email settings.");
         try {
-            await _emailService.DeliverGuestAsync(Document.Address,$"{Document.Title} #{id}",Document.Body);
+            await _emailService.DeliverGuestAsync(Document.Address,document=="invoice"?Document.Title:$"{Document.Title} #{id}",Document.Body);
             TempData["SettlementNotice"]="Guest message accepted by the mail server.";
             HttpContext.RequestServices.GetRequiredService<SecurityAudit>().Record(_context,"guest.mail",$"Reservation #{id}",title:Document.Title+" sent to mail server");
         }

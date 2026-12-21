@@ -321,11 +321,14 @@ else
                     @if (receipt || (active && stay.status==2) || (final && total == grand)) {
                         <div class="fo-buttons">
                             <button type="button" id="printInvoice" class="btn btn-primary">@(receipt?"Print receipt / Save PDF":"Print / Save PDF")</button>
+                            @if (!receipt && final && active && Model.CanDocument) {
+                                <a class="btn btn-outline-primary" asp-page="/Billing/Index" asp-route-id="@stay.Id" asp-route-document="invoice">Email invoice</a>
+                            }
                             @if (!receipt && canEmail) {
                                 <button type="button" class="btn btn-outline-primary" id="sendBillButton">Email invoice</button>
                             }
                         </div>
-                        @if (final && !canEmail) { <p>Email delivery is unavailable for this property or staff role.</p> }
+                        @if (final && !canEmail && !Model.CanDocument) { <p>Email delivery is unavailable for this property or staff role.</p> }
                     }
                 </section>
             </div>

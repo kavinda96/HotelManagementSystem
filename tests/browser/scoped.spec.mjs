@@ -372,6 +372,13 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await expect(page.locator('[data-invoice-lines] tfoot')).toContainText('22.00');
   await expect(page.locator('#invoice')).not.toContainText('Manager early arrival');
   await expect(page.locator('#invoice form, #sendBillButton, #foodDrawer')).toHaveCount(0);
+  const invoicePreview=await page.request.get(new URL(await page.locator('#invoice').getByRole('link',{name:'Email invoice'}).getAttribute('href'),page.url()).href);
+  expect(invoicePreview.ok()).toBeTruthy();
+  const mail=await invoicePreview.text();
+  expect(mail).toContain('Total: USD 22.00');
+  expect(mail).toContain('Balance due: USD 0.00');
+  expect(mail).not.toContain('Manager early arrival');
+  expect(mail).not.toContain('Send email');
   await expect(page.locator('#invoice [data-payment-lines]')).toContainText('USD 0.00');
   await expect(page.locator('#folio [data-payment-lines] tfoot')).toContainText('Paid');
   await page.getByRole('button',{name:'Payment options'}).click();
@@ -1463,6 +1470,7 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await policy.locator('[name="terms.Welcome"]').fill('Welcome {guest} to booking {number}');
     await policy.getByRole('button',{name:'Save guest settings'}).click();
     await expect(page.locator('main')).toContainText('Guest settings saved.');
+    expect((await page.request.get('/Billing?id='+prepaidId+'&document=invoice')).status()).toBe(404);
     for(const kind of ['confirmation','arrival','receipt']){
       await page.goto('/Billing?id='+prepaidId+'&document='+kind);
       await expect(page.locator('article')).toContainText('Reservation #'+prepaidId);

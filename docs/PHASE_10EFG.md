@@ -10,6 +10,8 @@ Open Billing and record the actual refund against the original payment. For repl
 
 ## Communications
 
+For a finalized active stay with matching charges, open Billing → Invoice → Email invoice. Review the itemized email body and recipient before sending. The server rebuilds the invoice and checks the preview on submission. Use Print / Save PDF separately for a PDF copy.
+
 Use Billing → Guest documents to preview, print or save a PDF. The dashboard lists tomorrow’s arrivals and today's checkouts, up to 50 entries. This is a manual review list and includes previously contacted stays. Confirm the address and check the audit log before sending. No scheduled or bulk send runs. For mail, explicitly enable EmailSettings:Enabled and configure hotel SMTP with authenticated STARTTLS. Acceptance by the server does not guarantee delivery. No recipient, message body or password is written to activity details.
 
 ## Review
