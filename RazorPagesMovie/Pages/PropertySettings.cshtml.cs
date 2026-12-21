@@ -26,6 +26,7 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
             try{
                 var queue=HttpContext.RequestServices.GetRequiredService<MailQueue>();
                 MailLive=queue.Live;
+                if(Request.Query["tab"]!="history")return Page();
                 Deliveries=queue.History(database);
                 var ids=Deliveries.Select(j=>j.Actor).Distinct().ToArray();
                 MailActors=await (from u in database.Users
@@ -93,7 +94,7 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
                 PolicyNotice=ok?"Queued. Refresh delivery history shortly.":"Not queued. Check email settings and delivery history.";
             }else return BadRequest();
             await transaction.CommitAsync();
-            return RedirectToPage();
+            return RedirectToPage(new {tab=mailAction=="save"?"email":"history"});
         }
         if(id==-1)
         {

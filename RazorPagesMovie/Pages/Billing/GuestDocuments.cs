@@ -10,6 +10,10 @@ public partial class IndexModel
 {
     public sealed record Letter(string Kind,string Title,string Hotel,string Body,string Address)
     {
+        public string? Guest {get;init;}
+        public DateTime Arrival {get;init;}
+        public DateTime Departure {get;init;}
+        public string[] Content {get;init;}=[];
         public string Stamp=>Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
             System.Text.Encoding.UTF8.GetBytes(Kind+"|"+Address+"|"+Title+"|"+Body)));
     }
@@ -38,12 +42,12 @@ public partial class IndexModel
         var hotel=await _hotelInfoService.GetHotelNameAsync();
         var message=kind switch {
             "invoice"=>"Thank you for staying with us. Here is your finalized invoice.",
-            "confirmation"=>rules.Welcome??"Your stay is confirmed.",
-            "arrival"=>rules.Reminder??"We look forward to welcoming you on {arrival}.",
-            "checkout"=>rules.Departure??"Thank you for staying with us.",
-            "refund"=>"Your refund is recorded. Here is your payment history.",
-            "receipt"=>"Here is your payment history.",
-            _=>release?.Missed==true?"We recorded a missed arrival.":"Your reservation has been cancelled."
+            "confirmation"=>rules.Welcome??"We’ve reserved your stay. Keep your reservation number handy for check-in. If your plans change, contact reception so we can help.",
+            "arrival"=>rules.Reminder??"We look forward to welcoming you on {arrival}. Please bring a photo ID and let reception know if you expect to arrive late.",
+            "checkout"=>rules.Departure??"Thank you for staying with us. We hope you enjoyed your visit and wish you a safe journey home.",
+            "refund"=>"We’ve recorded your refund. Check the amount and payment method below. Your bank may take additional time to show the credit.",
+            "receipt"=>"Thank you for your payment. Keep this receipt with your booking confirmation. Your payment history is shown below.",
+            _=>release?.Missed==true?"We marked this reservation as a missed arrival. If this looks incorrect, please contact reception with your booking number.":"Your reservation has been cancelled. Any recorded refunds appear below. Please contact us if you’d like to arrange another stay."
         };
         string Expand(string text)=>text.Replace("{number}",stay.Id.ToString()).Replace("{arrival}",stay.CheckInDate.ToString("dd MMM yyyy"))
             .Replace("{departure}",stay.ExpectedCheckOutDate.ToString("dd MMM yyyy")).Replace("{guest}",stay.CustomerName);
@@ -76,7 +80,7 @@ public partial class IndexModel
         }
         lines.Add("");
         lines.Add(Expand(rules.Footer??"Please contact reception with any questions."));
-        return new(kind,title,hotel,string.Join("\n",lines),stay.Email?.Trim()??"");
+        return new(kind,title,hotel,string.Join("\n",lines),stay.Email?.Trim()??""){Guest=stay.CustomerName,Arrival=stay.CheckInDate,Departure=stay.ExpectedCheckOutDate,Content=lines.Skip(6).ToArray()};
     }
 
     public async Task<IActionResult> OnPostReassignAsync(int id,int target,Guid property,long version,Guid token,long? source,decimal amount=0)

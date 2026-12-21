@@ -114,7 +114,7 @@ public sealed class StaffModel(RazorPagesMovieContext db,EmailService mail,IHost
         });
         if(recovery is { } reset && Notice=="Saved.")
         {
-            await mail.SendEmailAsync(reset.Email,"KEEPER password reset","Open /Join on your hotel's KEEPER site. Enter your email and this password recovery code: "+reset.Token);
+            await mail.SendEmailAsync(reset.Email,"KEEPER password reset",RazorPagesMovie.Services.HotelEmail.Render(new("recovery","Password recovery","KEEPER","Open /Join on your hotel’s KEEPER site and enter your email with this private code: "+reset.Token,reset.Email),0,null));
             Notice="Recovery email requested. Check delivery.";
         }
         return result;

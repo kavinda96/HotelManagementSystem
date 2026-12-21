@@ -85,7 +85,7 @@ public sealed class MailWorker(IServiceScopeFactory scopes,MailQueue queue,IConf
 
     static async Task<BillingPage.Letter?> Prepare(RazorPagesMovieContext db,IServiceProvider services,MailJob job){
         var hotel=await services.GetRequiredService<IHotelInfoService>().GetHotelNameAsync();
-        if(job.Kind=="test")return new("test","Email configuration test",hotel,"Your KEEPER mail connection works.",db.Staff!.State.Mail.Sender);
+        if(job.Kind=="test")return new("test","Email configuration test",hotel,"Your hotel can send email from KEEPER. Check the sender name and signature below before turning on automatic guest messages.",db.Staff!.State.Mail.Sender);
         if(job.Kind=="invite"){
             if(job.Code==null || !Guid.TryParse(job.Code.Split('.')[2],out var id) ||
                 !db.Staff!.State.Invites.TryGetValue(id,out var invitation) || invitation.Until<=DateTime.UtcNow)return null;
@@ -104,8 +104,7 @@ public sealed class MailWorker(IServiceScopeFactory scopes,MailQueue queue,IConf
         var mail=new MailMessage(new MailAddress(cfg.Sender,letter.Hotel),new MailAddress(letter.Address)){
             Subject=letter.Title+(stay>0 && letter.Kind!="invoice"?" · Reservation #"+stay:""),SubjectEncoding=Encoding.UTF8};
         var body=letter.Body+(string.IsNullOrWhiteSpace(cfg.Signature)?"":"\n\n"+cfg.Signature);
-        var html="<div style='font:16px/1.6 Arial;color:#262040;max-width:640px;margin:auto;border-top:5px solid #6938ad;padding:24px'><h2>"+
-            WebUtility.HtmlEncode(letter.Title)+"</h2>"+WebUtility.HtmlEncode(body).Replace("\n","<br>")+"</div>";
+        var html=HotelEmail.Render(letter,stay,cfg.Signature);
         mail.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(body,Encoding.UTF8,"text/plain"));
         mail.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(html,Encoding.UTF8,"text/html"));
         if(letter.Kind=="invoice")mail.Attachments.Add(new Attachment(new MemoryStream(InvoicePdf(body)), $"Invoice-{stay}.pdf","application/pdf"));

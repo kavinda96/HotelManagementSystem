@@ -1464,8 +1464,9 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await authenticate(guest,true);
     expect(prepaidId).toMatch(/^\d+$/);
     await page.goto('/PropertySettings');
-    const emailSettings=page.locator('details').filter({hasText:'Email configuration ·'});
-    await emailSettings.locator('summary').click();
+    const settingsNav=page.getByRole('navigation',{name:'Settings sections'});
+    await settingsNav.getByRole('link',{name:'Email',exact:true}).click();
+    const emailSettings=page.locator('#email-configuration');
     await expect(emailSettings).toContainText('Sending is disabled');
     await expect(emailSettings.locator('[name="delivery.Password"]')).toHaveValue('');
     await expect(emailSettings.locator('[name="delivery.Automatic"]')).toHaveCount(7);
@@ -1478,7 +1479,6 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await emailSettings.locator('[name="delivery.Password"]').fill('test test test test');
     await emailSettings.getByRole('button',{name:'Save email settings'}).click();
     await expect(page.locator('main')).toContainText('Email settings saved.');
-    await emailSettings.locator('summary').click();
     await expect(emailSettings.locator('[name="delivery.Automatic"]:checked')).toHaveCount(0);
     await expect(emailSettings.locator('[name="delivery.Host"]')).toHaveValue('smtp.gmail.com');
     await emailSettings.locator('[name="delivery.Enabled"]').uncheck();
@@ -1487,12 +1487,13 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await emailSettings.locator('[value="invoice"]').check();
     await emailSettings.getByRole('button',{name:'Save email settings'}).click();
     await expect(page.locator('main')).toContainText('Email settings saved.');
-    await emailSettings.locator('summary').click();
     await expect(emailSettings.locator('[name="delivery.Password"]')).toHaveValue('');
     await expect(emailSettings.locator('[value="invoice"]')).toBeChecked();
     await expect(emailSettings.locator('[name="delivery.Enabled"]')).not.toBeChecked();
-    await page.getByText('Email delivery history',{exact:true}).click();
+    await page.getByRole('link',{name:'Delivery history',exact:true}).click();
+    await expect(emailSettings).toHaveCount(0);
     await expect(page.getByText('No email activity yet.')).toBeVisible();
+    await settingsNav.getByRole('link',{name:'General'}).click();
     const policy=page.locator('details').filter({hasText:'Cancellation, no-shows'});
     await policy.locator('summary').click();
     await policy.locator('[name="terms.Cancellation"]').fill('20');

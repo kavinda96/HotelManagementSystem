@@ -15,6 +15,30 @@ public class HotelMailTests
         Assert.Equal("refund",MailQueue.EventKind("Advance refunded"));
     }
 
+    [Theory]
+    [InlineData("confirmation","Your stay is confirmed")]
+    [InlineData("arrival","welcome you")]
+    [InlineData("receipt","Payment received")]
+    [InlineData("refund","Refund recorded")]
+    [InlineData("checkout","Thank you for staying")]
+    [InlineData("invoice","PDF attached")]
+    [InlineData("cancel","Cancellation confirmed")]
+    [InlineData("invite","Welcome to the team")]
+    [InlineData("recovery","Reset your password")]
+    [InlineData("test","Email is connected")]
+    public void MessagesUseSafeOccasionLayout(string kind,string headline){
+        var guest=kind is not ("invite" or "recovery" or "test");
+        var letter=new Letter(kind,"Demo","Hotel <test>","Code: <test>","a@example.invalid"){
+            Guest=guest?"Guest <test>":null,Content=["Total: USD 30","<test>"]
+        };
+        var html=HotelEmail.Render(letter,guest?42:0,"<test>");
+        Assert.Contains(headline,html);
+        Assert.DoesNotContain("<test>",html);
+        Assert.Contains("&lt;test&gt;",html);
+        if(guest)Assert.Contains("#42",html);
+        if(kind=="cancel")Assert.Contains("We missed you",HotelEmail.Render(letter with{Title="No-show statement"},42,null));
+    }
+
     [Fact]
     public void InvoiceHasEncodedHtmlAndPdf(){
         if(!OperatingSystem.IsWindows())return;
