@@ -7,6 +7,7 @@ import { fillReservation } from './booking.mjs';
 test.use({ actionTimeout: 15000, navigationTimeout: 15000 });
 
 // The grid is server-rendered. Wait for the saved list, independent of slow page assets.
+let prepaidId;
 async function submitToGrid(page) {
   await page.getByRole('button', { name: 'Create', exact: true }).click({ noWaitAfter: true });
   await expect(page.locator('#reservationGrid')).toBeVisible({ timeout: 30_000 });
@@ -1218,6 +1219,7 @@ test('finance reconciles a drawer and rejects changed replay and property mismat
   await full.getByRole('button').click();
   await page.getByRole('button',{name:'Yes, proceed!',exact:true}).click();
   await expect(page.locator('#invoice')).toContainText('Paid in full for current booking');
+  prepaidId=new URL(page.url()).searchParams.get('id');
   const splitReplay=await page.request.post(partsUrl,{form:parts});
   expect(await splitReplay.text()).toContain('Already recorded');
   const changedSplit=await page.request.post(partsUrl,{form:{...parts,secondAmount:'0.02',thirdAmount:'0.01'}});
@@ -1429,6 +1431,26 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await guest.context().clearCookies();
     await join(desk);
     await expect(guest).toHaveURL(/Identity\/Account\/Login/);
+    await guest.locator('#Input_Email').fill('desk1@staff.invalid');
+    await guest.locator('#Input_Password').fill(process.env.HOTEL_BROWSER_STAFF_PASSWORD);
+    await guest.locator('#login-submit').click();
+    await authenticate(guest,true);
+    expect(prepaidId).toMatch(/^\d+$/);
+    const review='/Reserve/Delete?id='+prepaidId;
+    await guest.goto(review);
+    const request=guest.locator('form:has([name=decision])');
+    await request.locator('[name=reason]').fill('Guest requested cancellation');
+    const fields=await request.evaluate(el=>Object.fromEntries(new FormData(el)));
+    expect((await guest.request.post(review,{form:{...fields,decision:'release'},maxRedirects:0})).status()).toBe(403);
+    await request.getByRole('button',{name:'Request approval'}).click();
+    await page.goto('/Reserve/Delete?view=pending');
+    await page.getByRole('row').filter({hasText:'Quick Shift'}).getByRole('link',{name:'Review'}).click();
+    await expect(page.locator('main')).toContainText('Guest requested cancellation');
+    await page.locator('form:has([name=decision]) [name=reason]').fill('Verified with guest');
+    await page.getByRole('button',{name:'Approve and release rooms'}).click();
+    await expect(page).toHaveURL(/Billing/i);
+    await page.goto('/Reserve/Delete?view=cancelled');
+    await expect(page.getByRole('row').filter({hasText:'Quick Shift'})).toHaveCount(1);
     await guest.close();
   });
 }
