@@ -29,7 +29,7 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
     public static bool CanChangeBill(Reservations reservation) =>
         reservation.validity == 1 && reservation.status is Booked or CheckedIn or CheckedOut;
 
-    public async Task<string?> ApplyAsync(int id, ReservationAction action, int approvedNights = 0, decimal approvedCharge = 0)
+    public async Task<string?> ApplyAsync(int id, ReservationAction action, int approvedNights = 0, decimal approvedCharge = 0, Func<Task>? review = null)
     {
         try
         {
@@ -63,6 +63,7 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
                     .Where(room => room.ResevationId == id && room.Status == 1).ToListAsync();
                 if (action == ReservationAction.Cancel)
                 {
+                    if(review!=null) await review();
                     reservation.validity = 2;
                     foreach (var assignment in assignments)
                         assignment.Status = 2;

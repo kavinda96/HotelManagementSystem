@@ -32,6 +32,13 @@
         care = Can("/Reserve/Care") ? Url.Page("/Reserve/Care") : null,
         date = plan.Today.ToString("ddd, dd MMM yyyy")
     };
+    @if(Scope.RequiresPropertyScope && Can("/Reserve/Delete")){
+        var pendingCount=Scope.Staff?.State.Releases.Count??0;
+        var today=RazorPagesMovie.Services.ReservationBookingGuard.HotelToday(Scope);
+        var overdueCount=await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.CountAsync(Scope.Reservations,s=>s.validity==1 && s.status==0 && s.CheckInDate<today);
+        @if(pendingCount>0){<a class="btn btn-outline-primary" asp-page="/Reserve/Delete" asp-route-view="pending">Pending approvals · @pendingCount</a>}
+        @if(overdueCount>0){<a class="btn btn-outline-primary" asp-page="/Reserve/Delete" asp-route-view="late">Overdue arrivals · @overdueCount</a>}
+    }
     <div class="orchid-overview" hidden>
         <div class="orchid-week"><partial name="_RoomPlan" model="plan" /></div>
         <aside data-desk="@System.Text.Json.JsonSerializer.Serialize(desk, System.Text.Json.JsonSerializerOptions.Web)" aria-label="Today's operations"></aside>

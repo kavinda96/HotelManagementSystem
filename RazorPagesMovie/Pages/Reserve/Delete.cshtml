@@ -1,99 +1,71 @@
-﻿@page
+@page
 @model RazorPagesMovie.Pages.Reserve.DeleteModel
-
+@inject RazorPagesMovie.Data.RazorPagesMovieContext Db
 @{
-    ViewData["Title"] = "Delete";
+    var title=Model.ViewName switch {"late"=>"Overdue arrivals","pending"=>"Pending approval","missed"=>"No-shows","cancelled"=>"Cancelled",_=>Model.Missed?"Mark no-show":"Cancel reservation"};
+    ViewData["Title"]=title;
 }
-
-<h1>Delete</h1>
-
-<h3>Are you sure you want to delete this?</h3>
-<div>
-    <h4>Reservations</h4>
-    <hr />
-    <dl class="row">
-        <dt class="col-sm-2">
-            @Html.DisplayNameFor(model => model.Reservations.CustomerName)
-        </dt>
-        <dd class="col-sm-10">
-            @Html.DisplayFor(model => model.Reservations.CustomerName)
-        </dd>
-        <dt class="col-sm-2">
-            @Html.DisplayNameFor(model => model.Reservations.NIN)
-        </dt>
-        <dd class="col-sm-10">
-            @Html.DisplayFor(model => model.Reservations.NIN)
-        </dd>
-        <dt class="col-sm-2">
-            @Html.DisplayNameFor(model => model.Reservations.Address)
-        </dt>
-        <dd class="col-sm-10">
-            @Html.DisplayFor(model => model.Reservations.Address)
-        </dd>
-        <dt class="col-sm-2">
-            @Html.DisplayNameFor(model => model.Reservations.Country)
-        </dt>
-        <dd class="col-sm-10">
-            @Html.DisplayFor(model => model.Reservations.Country)
-        </dd>
-        <dt class="col-sm-2">
-            @Html.DisplayNameFor(model => model.Reservations.Mobile)
-        </dt>
-        <dd class="col-sm-10">
-            @Html.DisplayFor(model => model.Reservations.Mobile)
-        </dd>
-        <dt class="col-sm-2">
-            @Html.DisplayNameFor(model => model.Reservations.CheckInDate)
-        </dt>
-        <dd class="col-sm-10">
-            @Html.DisplayFor(model => model.Reservations.CheckInDate)
-        </dd>
-        <dt class="col-sm-2">
-            @Html.DisplayNameFor(model => model.Reservations.ExpectedCheckOutDate)
-        </dt>
-        <dd class="col-sm-10">
-            @Html.DisplayFor(model => model.Reservations.ExpectedCheckOutDate)
-        </dd>
-        <dt class="col-sm-2">
-            @Html.DisplayNameFor(model => model.Reservations.GuestCount)
-        </dt>
-        <dd class="col-sm-10">
-            @Html.DisplayFor(model => model.Reservations.GuestCount)
-        </dd>
-        <dt class="col-sm-2">
-            @Html.DisplayNameFor(model => model.Reservations.RealCheckOutDate)
-        </dt>
-        <dd class="col-sm-10">
-            @Html.DisplayFor(model => model.Reservations.RealCheckOutDate)
-        </dd>
-    </dl>
-    
-    <form method="post" id="DeleteReservation">
-        <input type="hidden" asp-for="Reservations.Id" />
-        <input type="submit" value="Delete" class="btn btn-danger" /> |
-        <a asp-page="./Index">Back to List</a>
+<h1>@title</h1>
+@if(Db.RequiresPropertyScope){<partial name="_ReleaseTabs"/>}
+@if(Model.ViewName is {} view){
+    var offset=(int)ViewData["Offset"]!;
+    var search=Context.Request.Query["query"].ToString();
+    <form method="get" class="d-flex gap-2 my-3">
+        <input type="hidden" name="view" value="@view"/>
+        <input class="form-control" name="query" value="@search" aria-label="Find reservation" placeholder="Guest, reservation number or booking reference"/>
+        <button class="btn btn-primary">Search</button>
     </form>
-</div>
-
-
-        <script>
-
-    $("#DeleteReservation").submit(function (event) {
-        event.preventDefault(); // Prevent default form submission
-
-        Swal.fire({
-            title: 'Are you sure?',
-            text: "Do you want to Delete the Reservation",
-            icon: 'warning',
-            showCancelButton: true,
-            confirmButtonColor: '#3085d6',
-            cancelButtonColor: '#d33',
-            confirmButtonText: 'Yes, proceed!'
-        }).then((result) => {
-            if (result.isConfirmed) {
-                // Submit the form manually
-                $(this).unbind('submit').submit();
-            }
-        });
-    });
-        </script>
+    <div class="table-responsive"><table class="table align-middle">
+    <thead><tr><th>Reservation</th><th>Guest</th><th>Stay</th><th>Reference</th><th>Actions</th></tr></thead>
+    <tbody>
+    @foreach(var s in Model.Rows.Take(50)){
+        <tr><td>#@s.Id</td><td>@s.CustomerName</td><td>@s.CheckInDate.ToString("dd MMM yyyy") – @s.ExpectedCheckOutDate.ToString("dd MMM yyyy")</td><td>@s.BookingReference</td>
+        <td>
+        @if(view is "pending" or "late"){
+            <a asp-page="./Delete" asp-route-id="@s.Id" asp-route-missed="@(view=="late")">Review</a>
+        }
+        @if(view=="late" && Db.CanVisit("/Reserve/Edit")){
+            <a asp-page="./Edit" asp-route-id="@s.Id">Reschedule</a>
+        }
+        @if(Db.CanVisit("/Billing/Index")){
+            <a asp-page="/Billing/Index" asp-route-id="@s.Id">@(view=="late"?"Late check-in":"Billing")</a>
+        }
+        </td></tr>
+    }
+    @if(!Model.Rows.Any()){<tr><td colspan="5">No matching reservations.</td></tr>}
+    </tbody></table></div>
+    @if(offset>=50){<a asp-route-view="@view" asp-route-query="@search" asp-route-offset="@(offset-50)">Previous</a>}
+    @if(Model.Rows.Count>50){<a asp-route-view="@view" asp-route-query="@search" asp-route-offset="@(offset+50)">Next</a>}
+}else{
+    var stay=Model.Reservations;
+    var pending=Model.Pending;
+    <h2>#@stay.Id · @stay.CustomerName</h2>
+    <p>@stay.CheckInDate.ToString("dd MMM yyyy") – @stay.ExpectedCheckOutDate.ToString("dd MMM yyyy") · @stay.BookingReference</p>
+    @if(Model.Payments is {} bill){
+        <p>Net received · @stay.SelectedCurrency @bill.Received.ToString("N2")</p>
+    }
+    @if(pending!=null){
+        <p role="status">Pending approval · @pending.RequestedUtc.ToString("u") · @pending.Reason</p>
+    }else if(Db.RequiresPropertyScope && stay.CheckInDate<Model.Today){
+        <a asp-page="./Delete" asp-route-id="@stay.Id" asp-route-missed="@(!Model.Missed)">@(Model.Missed?"Switch to cancellation":"Switch to no-show")</a>
+    }
+    <p>Approval releases all rooms. Payments stay on the booking for separate review in Billing.</p>
+    @if(pending==null || Model.Manager && pending.Actor!=Db.Actor){
+        <form method="post" asp-route-id="@stay.Id">
+        <input type="hidden" name="hotel" value="@Db.ActiveHotelId"/>
+        <input type="hidden" name="revision" value="@Model.Revision"/>
+        <input type="hidden" name="missed" value="@Model.Missed.ToString()"/>
+        <input type="hidden" name="key" value="@pending?.Key"/>
+        @if(Db.RequiresPropertyScope){
+            <label class="w-100">Reason (omit guest and card details)<input name="reason" maxlength="250" required class="form-control mb-3"/></label>
+        }
+        @if(Model.Manager || !Db.RequiresPropertyScope){
+            <button class="btn btn-danger" name="decision" value="release">@(pending!=null?"Approve and release rooms":title)</button>
+            @if(pending!=null){<button class="btn btn-outline-primary" name="decision" value="reject">Decline</button>}
+        }else{
+            <button class="btn btn-primary" name="decision" value="request">Request approval</button>
+        }
+        <a asp-page="./Index">Keep reservation</a>
+        </form>
+    }
+}

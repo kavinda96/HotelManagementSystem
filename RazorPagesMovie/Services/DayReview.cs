@@ -94,7 +94,7 @@ public sealed class DayReview(RazorPagesMovieContext db)
         return result;
     }
 
-    public async Task<string?> NoShow(int id,long revision)
+    public async Task<string?> NoShow(int id,long revision,Func<Task>? review=null)
     {
         Authorize();
         try
@@ -114,6 +114,7 @@ public sealed class DayReview(RazorPagesMovieContext db)
                 accepted.Status!=ReservationLifecycle.Booked || accepted.Validity!=1 ||
                 !rooms.Select(x=>x.RoomId).Order().SequenceEqual(accepted.Nights.Select(x=>x.RoomId).Distinct().Order()))
                 return "Reconcile the accepted stay before release.";
+            if(review!=null) await review();
             stay.validity=2;
             foreach(var room in rooms) room.Status=2;
             await new StayBook(db).SaveRecord(stay,"NoShow",accepted.Nights);

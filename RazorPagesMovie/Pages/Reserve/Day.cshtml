@@ -25,13 +25,7 @@
 <td>@row.Warning
 @if(row.Overdue && row.Warning==null){
 <details><summary>Overdue arrival</summary>
-<form method="post" asp-page-handler="NoShow">
-<input type="hidden" asp-for="BusinessDate" asp-format="{0:yyyy-MM-dd}" id="date-@row.Id"/>
-<input type="hidden" name="id" value="@row.Id"/>
-<input type="hidden" name="revision" value="@row.Revision"/>
-<label><input type="checkbox" name="confirmed" value="true" required /> Release all rooms for #@row.Id without posting a fee</label>
-<button class="btn btn-outline-danger">Mark no-show</button>
-</form></details>
+<a asp-page="./Delete" asp-route-id="@row.Id" asp-route-missed="true">Review no-show</a></details>
 }
 </td></tr>
 }

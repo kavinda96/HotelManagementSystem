@@ -24,7 +24,6 @@ public sealed class DayModel(RazorPagesMovieContext db):PageModel
     {
         if(!db.RequiresPropertyScope || !db.CanManageProperty) return Forbid();
         if(!ModelState.IsValid || !confirmed) return BadRequest();
-        Notice=await new DayReview(db).NoShow(id,revision) ?? $"Recorded no-show for #{id}. All rooms released.";
-        return RedirectToPage(new {BusinessDate=BusinessDate?.ToString("yyyy-MM-dd")});
+        return RedirectToPage("./Delete",new {id,missed=true});
     }
 }

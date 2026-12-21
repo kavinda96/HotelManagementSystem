@@ -11,6 +11,12 @@ public sealed class PropertyReservationScopeMiddleware(RequestDelegate next, boo
         var page = http.GetRouteValue("page") as string;
         var area = http.GetRouteValue("area") as string;
         var identity = area == "Identity";
+        if(scoped && string.IsNullOrEmpty(area) && page=="/Join" && http.User.Identity?.IsAuthenticated==true && HttpMethods.IsGet(http.Request.Method))
+        {
+            http.Response.ContentType="text/plain; charset=utf-8";
+            await http.Response.WriteAsync("You are signed in. Sign out or open a private browser window to activate a different staff account.");
+            return;
+        }
         if(scoped && string.IsNullOrEmpty(area) && page=="/Join" && http.User.Identity?.IsAuthenticated!=true)
         {
             await next(http);

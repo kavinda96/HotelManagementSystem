@@ -5,12 +5,14 @@ public record StaffProfile(string Role,string[] Allow,string[] Deny,DateTime? Un
     decimal Discount=0,decimal Refund=0,decimal Expense=0,string Currency="LKR",int[]? Rooms=null);
 public record Invitation(string Email,string Role,string Digest,DateTime Until);
 public record Decision(string Actor,string Action,string Summary,DateTime Until,string? Reviewer=null);
+public record ReleaseRequest(Guid Key,string Actor,string Reason,bool Missed,long Revision,DateTime Arrival,DateTime Departure,DateTime RequestedUtc,long Epoch);
 public sealed class StaffDirectory
 {
     public Dictionary<string,string[]> Roles {get;set;}=new();
     public Dictionary<string,StaffProfile> Profiles {get;set;}=new();
     public Dictionary<Guid,Invitation> Invites {get;set;}=new();
     public Dictionary<string,Decision> Decisions {get;set;}=new();
+    public Dictionary<int,ReleaseRequest> Releases {get;set;}=new();
     public long Epoch {get;set;}
     public string[]? Role(string name)=>HotelRights.Templates.GetValueOrDefault(name)??Roles.GetValueOrDefault(name);
 }
@@ -63,7 +65,7 @@ public sealed class HotelRights
         "/Reserve/Mixed"=>Has("create") && Has("holds"),
         "/Reserve/Edit"=>Has("edit") || Has("move"),
         "/Reserve/Amend"=>Has("amend"),
-        "/Reserve/Delete"=>Has("cancel"),
+        "/Reserve/Delete"=>Has("cancel") || Has("reservations") && Has("edit"),
         "/Reserve/Tentative" or "/Reserve/Holds"=>Has("holds"),
         "/Reserve/Day"=>Has("day"),
         "/Reserve/Blocks"=>Has("groups"),
@@ -98,6 +100,7 @@ public sealed class HotelRights
             "/Reserve/Builder" when Has("occupancy")=>StaffAccess.Manager,
             "/Reserve/Builder" when Money("Deposit")=>StaffAccess.Desk|StaffAccess.Cashier,
             "/Reserve/Blocks" or "/Reserve/Agreements" or "/Reserve/Day" or "/Reserve/Amend"=>StaffAccess.Manager,
+            "/Reserve/Delete" when Has("cancel") && Has("approve")=>StaffAccess.Manager,
             _ when StaffPolicy.Allows(StaffAccess.Desk,path)=>StaffAccess.Desk,
             _=>StaffAccess.Manager
         };

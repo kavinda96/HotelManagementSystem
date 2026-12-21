@@ -10,6 +10,9 @@
 <h1>Users &amp; access</h1>
 @if(Model.Notice!=null){<p class="alert alert-info" role="status">@Model.Notice</p>}
 <h2>Approvals</h2>
+@if(Model.Owner || Model.Store.State.Releases.Count>0){
+    <a asp-page="/Reserve/Delete" asp-route-view="pending">Reservation approvals (@directory.Releases.Count)</a>
+}
 <p>Requests expire in 30 minutes. After approval, the requester repeats the same action.</p>
 @foreach(var pair in directory.Decisions.Where(x=>x.Value.Until>now && x.Value.Reviewer==null && x.Value.Actor!=Model.Actor)){
 <form method="post" asp-page-handler="Review" class="op-panel">
