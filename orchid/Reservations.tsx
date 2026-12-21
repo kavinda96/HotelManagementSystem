@@ -40,7 +40,8 @@ const bookingPages = new Set(["/Reserve/Create", "/Reserve/Builder", "/Reserve/M
 
 function Views({ model }: { model: Workspace }) {
   const lists = [grid, "/Reserve/Holds", "/Reserve/Tentative", final];
-  const list = lists.includes(model.route);
+  const review = model.route === "/Reserve/Delete";
+  const list = review || lists.includes(model.route);
   if (!list && !bookingPages.has(model.route)) return null;
   const links = model.sections.flatMap(section => section.links);
   const labels: Record<string, string> = {
@@ -50,11 +51,16 @@ function Views({ model }: { model: Workspace }) {
   const views = links.filter(link => lists.includes(link.page));
   views.sort((a,b) => lists.indexOf(a.page) - lists.indexOf(b.page) ||
     Number(!!a.filter) - Number(!!b.filter));
+  const selected = new URLSearchParams(location.search).get("view");
+  for (const a of document.querySelectorAll<HTMLAnchorElement>("[data-release-tabs] a[data-review]")) {
+    views.push({ page: "/Reserve/Delete", label: a.textContent ?? "", href: a.href,
+      filter: "", current: review && selected === a.dataset.review });
+  }
   const destinations = list ? views : model.booking?.links ?? [];
   if (!destinations.length) return null;
   return <nav className="rs-views" aria-label={list ? "Reservation views" : "Booking methods"}>
     {destinations.map(link => {
-      const active = list ? (link.page === grid ? link.current : link.page === model.route) : new URL(link.href).pathname === location.pathname;
+      const active = list ? (link.page === "/Reserve/Delete" ? link.current : link.page === grid ? !review && link.current : link.page === model.route) : new URL(link.href).pathname === location.pathname;
       return <a key={link.href} href={link.href} aria-current={active ? "page" : undefined}>
         {list ? (link.page === final ? "Finalized" : link.page !== grid ? link.label : labels[link.filter] ?? link.label) : link.label}
       </a>;

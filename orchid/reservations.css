@@ -98,7 +98,8 @@
   .orchid-reservations :is(.input-validation-error,.form-control.input-validation-error) { border-color: var(--rs-danger); }
   .orchid-reservations :focus-visible { outline: 3px solid var(--action); outline-offset: 2px; }
   .rs-views,.rs-path,.rs-status,.rs-deadlines { display: flex; gap: 6px; align-items: center; flex-wrap: wrap; }
-  .rs-views { border-bottom: 1px solid var(--rs-line); margin-bottom: 14px; }
+  main.orchid-reservations:has(.rs-views) [data-release-tabs] { display: none !important; }
+  .rs-views { flex-wrap: nowrap; overflow-x: auto; white-space: nowrap; border-bottom: 1px solid var(--rs-line); margin-bottom: 14px; }
   .orchid-reservations .rs-views a:not(.btn) {
     color: var(--rs-muted); font-size: .9rem; text-decoration: none;
     padding: 11px 13px; border-bottom: 3px solid transparent;

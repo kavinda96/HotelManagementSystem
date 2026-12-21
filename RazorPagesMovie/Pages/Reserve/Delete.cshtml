@@ -6,7 +6,7 @@
     ViewData["Title"]=title;
 }
 <h1>@title</h1>
-@if(Db.RequiresPropertyScope){<partial name="_ReleaseTabs"/>}
+
 @if(Model.ViewName is {} view){
     var offset=(int)ViewData["Offset"]!;
     var search=Request.Query["query"].ToString();

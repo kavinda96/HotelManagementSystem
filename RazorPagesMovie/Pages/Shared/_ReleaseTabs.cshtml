@@ -1,9 +1,9 @@
 @{
     var current=Context.Request.Query["view"].ToString();
 }
-<nav class="d-flex flex-wrap gap-2 my-2" aria-label="Reservation review">
+<nav data-release-tabs class="d-flex flex-wrap gap-2 my-2" aria-label="Reservation review">
 <a class="btn btn-outline-primary" asp-page="/Reserve/Index">All reservations</a>
 @foreach(var item in new[]{("late","Overdue arrivals"),("pending","Pending approval"),("cancelled","Cancelled"),("missed","No-shows")}){
-    <a class="btn @(current==item.Item1?"btn-primary":"btn-outline-primary")" asp-page="/Reserve/Delete" asp-route-view="@item.Item1">@item.Item2</a>
+    <a data-review="@item.Item1" class="btn @(current==item.Item1?"btn-primary":"btn-outline-primary")" asp-page="/Reserve/Delete" asp-route-view="@item.Item1">@item.Item2</a>
 }
 </nav>

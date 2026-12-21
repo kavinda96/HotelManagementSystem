@@ -59,9 +59,6 @@
             <button type="submit">Filter</button>
         </details>
     </form>
-    @if(Scope.RequiresPropertyScope && Scope.CanVisit("/Reserve/Delete")){
-        <partial name="_ReleaseTabs" />
-    }
     <div data-results>
         <partial name="_ReservationTable" model="Model"/>
     </div>

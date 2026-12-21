@@ -173,6 +173,12 @@
                 <a asp-area="" asp-page="/Reserve/Holds" id="myHolds" hidden="@(left.Length == 0)"
                    data-durations="@string.Join(",", left)">Resume holds <span>(@left.Length)</span></a>
             }
+            @if (signedIn && HoldContext.RequiresPropertyScope &&
+                (orchidPage is "/Reserve/Index" or "/Reserve/Delete" or "/Reserve/Holds" or "/Reserve/Tentative" or "/Finalized/Index") &&
+                HoldContext.CanVisit("/Reserve/Delete"))
+            {
+                <partial name="_ReleaseTabs" />
+            }
             @RenderBody()
         </main>
     </div>

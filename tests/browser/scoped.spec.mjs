@@ -1419,6 +1419,13 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     expect((await guest.request.get('/Reserve/Care',{maxRedirects:0})).status()).toBe(403);
     for (const [view,title] of Object.entries({late:'Overdue arrivals',pending:'Pending approval',missed:'No-shows',cancelled:'Cancelled'})) {
       await page.goto('/Reserve/Delete?view='+view);
+      if (process.env.Orchid__Shell === 'true') {
+        const tabs=page.getByRole('navigation',{name:'Reservation views',exact:true});
+        await expect(tabs.locator('[aria-current=page]')).toHaveText([title]);
+        await expect(tabs.getByRole('link',{name:'All stays',exact:true})).toHaveCount(1);
+        await expect(page.locator('[data-release-tabs]')).toBeHidden();
+        expect(await tabs.evaluate(nav=>new Set([...nav.children].map(a=>a.offsetTop)).size)).toBe(1);
+      }
       await expect(page.getByRole('heading',{name:title,exact:true})).toBeVisible();
     }
     await page.goto('/Staff');
