@@ -4,7 +4,7 @@ using RazorPagesMovie.Data;
 namespace RazorPagesMovie.Migrations;
 
 [DbContext(typeof(RazorPagesMovieContext))]
-[Migration("20261222000100_AdvanceAssignments")]
+[Migration("20261223090000_AdvanceAssignments")]
 public sealed class AdvanceAssignments : Migration
 {
     protected override void Up(MigrationBuilder migrationBuilder)

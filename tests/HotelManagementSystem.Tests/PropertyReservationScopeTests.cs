@@ -94,7 +94,7 @@ public sealed class PropertyReservationScopeTests
                 foreach (var batch in System.Text.RegularExpressions.Regex.Split(foundation, @"(?m)^GO\s*$"))
                     if (batch.Contains("CREATE TABLE dbo.CommercialBookings")) await database.Database.ExecuteSqlRawAsync(batch);
                 var finance = migrator.GenerateScript("20261217090000_ShortHolds",
-                    "20261222090000_SourcePricing", MigrationsSqlGenerationOptions.NoTransactions);
+                    "20261223090000_AdvanceAssignments", MigrationsSqlGenerationOptions.NoTransactions);
                 foreach (var batch in System.Text.RegularExpressions.Regex.Split(finance, @"(?m)^GO\s*$"))
                     if (batch.Contains("CREATE TABLE dbo.AdvanceAssignments") || batch.Contains("CREATE VIEW dbo.EffectiveStayReceipts") || batch.Contains("CREATE TABLE dbo.SourceRules") || batch.Contains("CREATE TABLE dbo.StayReceipts") || batch.Contains("CREATE TRIGGER dbo.ReceiptImmutable") || batch.Contains("CREATE TABLE dbo.FinancialJournal") || batch.Contains("CREATE TRIGGER dbo.FinanceImmutable"))
                         await database.Database.ExecuteSqlRawAsync(batch);
@@ -1495,7 +1495,12 @@ public sealed class PropertyReservationScopeTests
                     var guestId=(await people.Save(new GuestDirectory.Card {FullName="Transfer Person",Contact="move@example.invalid"},true))!.Value;
                     Assert.True(await people.Register(guestId,1,oldBooking.Id,1));
                     var desk=new FinancialDesk(db);
+                    await desk.Read();
+                    var pauseForTransfer=Command("Pause",desk.Version,0);
+                    pauseForTransfer.HotelId=first.Id;
+                    await desk.Execute(pauseForTransfer);
                     await desk.LoadPayments(oldBooking.Id);
+                    Assert.True(desk.Standalone);
                     var cmd=Command("Deposit",desk.PaymentVersion,30);
                     cmd.HotelId=first.Id;
                     cmd.StayId=oldBooking.Id;
