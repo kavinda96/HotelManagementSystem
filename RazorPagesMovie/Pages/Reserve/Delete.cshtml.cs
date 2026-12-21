@@ -75,7 +75,7 @@ public class DeleteModel(RazorPagesMovieContext db):PageModel
         if(!ModelState.IsValid || hotel==null || hotel!=db.ActiveHotelId ||
            string.IsNullOrWhiteSpace(reason) || reason.Length>250 ||
            decision is not ("request" or "release" or "reject"))return BadRequest("Check property, reason and action.");
-        if(!Manager && (decision!="request" || db.Staff==null))return Forbid();
+        if(!Manager && (decision!="request" || db.Staff==null))return StatusCode(403);
         var staff=db.Staff??new StaffStore(db);
         var stayId=id.Value;
         async Task Review()

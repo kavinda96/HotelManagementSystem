@@ -59,7 +59,18 @@
         @if(Db.RequiresPropertyScope){
             <label class="w-100">Reason (omit guest and card details)<input name="reason" maxlength="250" required class="form-control mb-3"/></label>
         }
-        @if(Model.Manager || !Db.RequiresPropertyScope){
+        @if(!Db.RequiresPropertyScope){
+            <button class="btn btn-danger" id="legacy-delete">Delete</button>
+            <script>
+            const legacyForm = document.getElementById('legacy-delete').form;
+            legacyForm.addEventListener('submit', async event => {
+                event.preventDefault();
+                const result = await Swal.fire({ title: 'Cancel this reservation?', icon: 'warning',
+                    showCancelButton: true, confirmButtonText: 'Yes, proceed!' });
+                if (result.isConfirmed) legacyForm.submit();
+            });
+            </script>
+        }else if(Model.Manager){
             <button class="btn btn-danger" name="decision" value="release">@(pending!=null?"Approve and release rooms":title)</button>
             @if(pending!=null){<button class="btn btn-outline-primary" name="decision" value="reject">Decline</button>}
         }else{

@@ -122,6 +122,13 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
                             AddBill(id, $"Manager early arrival: {arrival:yyyy-MM-dd} to {today:yyyy-MM-dd}");
                         }
                         reservation.status = CheckedIn;
+                        // A late arrival supersedes a pending no-show or cancellation.
+                        if (context.Staff is {} staff)
+                        {
+                            await staff.Load(true);
+                            if (staff.State.Releases.Remove(id))
+                                await staff.Save("Release superseded", id.ToString(), "Guest checked in", false);
+                        }
                         AddBill(id, $"Check In : Date: {reservation.CheckInDate:yyyy-MM-dd}");
                     }
                     else
