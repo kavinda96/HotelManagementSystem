@@ -37,6 +37,7 @@ public sealed class StaffModel(RazorPagesMovieContext db,EmailService mail,IHost
         if(auditView){
             Activity=new();
             await Activity.Read(env,db,Request);
+            await Activity.ResolveReceipts(db);
             return;
         }
         foreach(var r in await db.Room.AsNoTracking().ToListAsync()) Rooms[r.Id]=$"{r.RoomNo}";

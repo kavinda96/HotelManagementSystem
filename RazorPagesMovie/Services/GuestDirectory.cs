@@ -67,6 +67,11 @@ public sealed class GuestDirectory(RazorPagesMovieContext db)
             INSERT dbo.GuestEvents(TenantId,HotelId,GuestId,EventName,Actor,ReservationId,Slot,TargetId)
             VALUES({t},{h},{id},{action},{db.Actor},{stay},{slot},{target})
             """);
+        ActivityCommit.Add(db,action switch {
+            "Create"=>"Guest profile created","Correct"=>"Guest profile updated","Unlink"=>"Guest unlinked",
+            "Register"=>"Guest registered","Merge"=>"Guest profiles merged","ReceiveMerge"=>"Profile merge received",
+            _=>"Guest directory updated"
+        },$"Guest {id:D}"+(stay.HasValue?$" · Reservation #{stay}":"")+(target.HasValue?$" · Guest {target:D}":""));
     }
     public async Task<List<Card>> Matches(Card input)
     {

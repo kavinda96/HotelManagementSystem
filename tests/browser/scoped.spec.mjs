@@ -1481,6 +1481,13 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await page.getByRole('button',{name:'Filter',exact:true}).click();
     for(const label of ['Reservation created','Advance received','Cancellation requested','Reservation cancelled'])
       await expect(activity.getByRole('row').filter({hasText:label}).first()).toContainText('Reservation #'+prepaidId);
+    await expect(activity.getByRole('row').filter({hasText:'Advance received'}).first()).toContainText(/Receipt R\d+|Journal J\d+/);
+    for(const action of ['Guest profile created','Marked clean','Inspection completed']){
+      await page.locator('input[name=find]').fill(action);
+      await page.getByRole('button',{name:'Filter',exact:true}).click();
+      await expect(activity).toContainText(action);
+      await expect(activity).not.toContainText('Visitor Example');
+    }
     await page.locator('select[name=kind]').selectOption('issues');
     await page.locator('input[name=find]').fill('/Reserve/Delete');
     await page.getByRole('button',{name:'Filter',exact:true}).click();

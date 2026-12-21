@@ -63,6 +63,9 @@ public sealed class ActivityCommit(SecurityAudit audit) : DbTransactionIntercept
         };
         var reference=stay>0 ? $"Reservation #{stay}" : "";
         if(id>0 && type!="Reservations")reference+=(reference.Length>0?" · ":"")+ $"{noun} #{id}";
+        if(id==0 && entry.Metadata.FindProperty("Id")!=null && entry.Property("Id").CurrentValue is Guid guid)
+            reference+=(reference.Length>0?" · ":"")+$"{noun} {guid:D}";
+        if(reference.Length==0 && Number("RoomId")>0)reference=$"Room ID #{Number("RoomId")}";
         var title=noun+(state==EntityState.Added?" created":state==EntityState.Deleted?" removed":" updated");
         if(type=="Reservations" && state==EntityState.Modified)
             title=handler switch {

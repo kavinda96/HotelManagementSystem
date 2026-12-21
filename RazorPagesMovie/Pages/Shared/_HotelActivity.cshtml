@@ -25,12 +25,12 @@
 @foreach(var row in log.Rows.Reverse()){
     var a=row.Item;
     <tr><td>@TimeZoneInfo.ConvertTime(a.Utc,log.Zone).ToString("h:mm:ss tt")</td>
-    <td>@(a.Actor==null?"Unattributed":Model.People.GetValueOrDefault(a.Actor,a.Actor))<small>@a.Role</small></td>
+    <td>@(a.Actor switch { null=>"Unattributed","system:night-audit"=>"Automatic night audit",_=>Model.People.GetValueOrDefault(a.Actor,a.Actor) })<small>@a.Role</small></td>
     <td>@a.Description
         @if(a.Action=="committed"){<small>Confirmed</small>}
         @if(a.Status>=400){<small>HTTP @a.Status</small>}
     </td>
-    <td>@a.Reference</td>
+    <td>@log.DisplayReference(a)</td>
     <td><details><summary>Inspect</summary>
     <p>@a.Verb @a.Page · @a.Handler · @a.Action @a.Status</p>
     <p>@a.Utc.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss") UTC</p>

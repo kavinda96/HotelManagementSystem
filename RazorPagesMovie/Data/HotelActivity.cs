@@ -1,4 +1,5 @@
 using System.Text.Json;
+using Microsoft.EntityFrameworkCore;
 namespace RazorPagesMovie.Data;
 
 public sealed record ActivityLine(DateTimeOffset Utc, Guid? Tenant, Guid? Hotel, string? Actor,
@@ -46,6 +47,35 @@ public sealed class HotelActivity
     public string Kind {get; private set;}="";
     public string? Warning {get; private set;}
     public Queue<(int Line,ActivityLine Item)> Rows {get;}=new();
+    public sealed record ReceiptRef(Guid RequestId,string Label);
+    private readonly Dictionary<Guid,string> receipts=new();
+    private static Guid? Entry(ActivityLine a) =>
+        a.Action=="committed" && a.Resource?.Split("Entry ").LastOrDefault() is string tail &&
+        Guid.TryParseExact(tail,"N",out var id) ? id : null;
+
+    public string DisplayReference(ActivityLine a)
+    {
+        if(Entry(a) is not Guid id)return a.Reference;
+        return a.Reference.Replace($"Entry {id:N}",receipts.GetValueOrDefault(id,$"Entry {id.ToString("N")[..8]}"));
+    }
+
+    // Resolve only the visible page. No additional lookups in the payment write path.
+    public async Task ResolveReceipts(RazorPagesMovieContext db)
+    {
+        var ids=Rows.Select(r=>Entry(r.Item)).OfType<Guid>().Distinct().ToArray();
+        if(ids.Length==0 || db.Rights?.Owner!=true)return;
+        var list=JsonSerializer.Serialize(ids);
+        var matches=await db.Database.SqlQuery<ReceiptRef>($"""
+            SELECT RequestId, CONCAT('Receipt R',Id) AS Label FROM dbo.StayReceipts
+            WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId}
+              AND RequestId IN (SELECT [value] FROM OPENJSON({list}))
+            UNION ALL
+            SELECT RequestId, CONCAT('Journal J',Id) AS Label FROM dbo.FinancialJournal
+            WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId}
+              AND RequestId IN (SELECT [value] FROM OPENJSON({list}))
+            """).ToListAsync();
+        foreach(var match in matches)receipts[match.RequestId]=match.Label;
+    }
     public bool More {get;private set;}
     private static readonly JsonSerializerOptions Options=new(JsonSerializerDefaults.Web);
 
