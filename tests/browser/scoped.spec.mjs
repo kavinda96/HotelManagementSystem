@@ -378,8 +378,10 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await page.getByRole('button',{name:'Refund payment',exact:true}).click();
   await takeMoney('Refund R','1.00','Private refund note');
   const balanceLink=page.locator('.keeper-menu [data-section="Finance"] a[data-filter="balances"]');
-  await expect(balanceLink).toHaveAttribute('href',/\/Billing(?:\/Index)?\?balances=true$/i);
-  const outstanding=await page.request.get(await balanceLink.getAttribute('href'));
+  await expect(balanceLink).toHaveCount(2); // desktop and mobile
+  for (const link of await balanceLink.all())
+    await expect(link).toHaveAttribute('href',/\/Billing(?:\/Index)?\?balances=true$/i);
+  const outstanding=await page.request.get(await balanceLink.first().getAttribute('href'));
   expect(outstanding.ok()).toBeTruthy();
   expect(await outstanding.text()).toContain('USD 1.00');
   for(const view of ['#folio','#invoice']) {
