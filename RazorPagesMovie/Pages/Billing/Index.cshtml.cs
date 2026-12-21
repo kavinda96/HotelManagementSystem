@@ -12,7 +12,7 @@ using System.Linq;
 namespace RazorPagesMovie.Pages.Billing
 {
     [Authorize]
-    public class IndexModel : PageModel
+    public partial class IndexModel : PageModel
     {
         private readonly ReservationService _reservationService;
         private readonly BillingTransactionService _billingTransactionService;
@@ -84,7 +84,7 @@ namespace RazorPagesMovie.Pages.Billing
         public StayReceipt? SingleReceipt {get;private set;}
         public string? ReceiptNumber {get;private set;}
 
-        public async Task<IActionResult> OnGetAsync(int? id, bool balances=false, int before=int.MaxValue, string? payment=null)
+        public async Task<IActionResult> OnGetAsync(int? id, bool balances=false, int before=int.MaxValue, string? payment=null,string? document=null)
         {
             if(balances)
             {
@@ -168,6 +168,12 @@ namespace RazorPagesMovie.Pages.Billing
                     var desk=new FinancialDesk(_context);
                     await desk.LoadPayments(Reservation.Id);
                     Payments=new PaymentStatement(desk, Reservation, FolioTotal);
+                }
+                if(document!=null){
+                    if(!CanDocument || payment!=null || Payments==null)return StatusCode(403);
+                    Document=await Compose(document,Reservation,Payments);
+                    if(Document==null)return NotFound();
+                    return Page();
                 }
                 if(payment!=null)
                 {

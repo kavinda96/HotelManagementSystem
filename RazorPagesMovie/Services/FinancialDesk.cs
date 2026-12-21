@@ -223,7 +223,7 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
         {
             var outstanding=await db.Database.SqlQuery<int>($"""
                 SELECT COUNT(*) AS [Value] FROM (
-                  SELECT p.StayId,p.Currency FROM dbo.StayReceipts p
+                  SELECT p.StayId,p.Currency FROM dbo.EffectiveStayReceipts p
                   JOIN dbo.Reservations r ON r.TenantId=p.TenantId AND r.HotelId=p.HotelId AND r.Id=p.StayId
                   WHERE p.TenantId={db.ActiveTenantId} AND p.HotelId={db.ActiveHotelId} AND r.status<>3
                   GROUP BY p.StayId,p.Currency HAVING SUM(p.Amount)<>0

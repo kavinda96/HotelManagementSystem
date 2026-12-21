@@ -1,0 +1,107 @@
+using Microsoft.AspNetCore.Mvc;
+using Microsoft.EntityFrameworkCore;
+using RazorPagesMovie.Data;
+using RazorPagesMovie.Models;
+using RazorPagesMovie.Services;
+
+namespace RazorPagesMovie.Pages.Billing;
+
+public partial class IndexModel
+{
+    public sealed record Letter(string Kind,string Title,string Hotel,string Body,string Address)
+    {
+        public string Stamp=>Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
+            System.Text.Encoding.UTF8.GetBytes(Kind+"|"+Address+"|"+Title+"|"+Body)));
+    }
+    public Letter? Document {get;private set;}
+    public bool CanDocument=>_context.RequiresPropertyScope && (_context.Rights?.Has("guest.view")??_context.CanManageProperty);
+    public bool CanDeliver=>_emailService.GuestDelivery && HttpContext.RequestServices.GetRequiredService<IConfiguration>().GetValue<bool>("EmailSettings:Enabled")
+        && System.Net.Mail.MailAddress.TryCreate(Document?.Address,out var address) && address.Address==Document!.Address;
+    public bool MayTransfer=>_context.RequiresPropertyScope && (_context.Rights is {} r
+        ? r.Has("approve") && r.Money("MoveDeposit") : _context.CanManageProperty);
+
+    private async Task<Letter?> Compose(string kind,Reservations stay,PaymentStatement bill)
+    {
+        var rules=_context.Staff?.State.Terms??new GuestTerms();
+        var release=_context.Staff?.State.ReleaseQuotes.GetValueOrDefault(stay.Id);
+        var title=kind switch {
+            "confirmation" when stay.validity==1 && stay.status==0=>"Booking confirmation",
+            "arrival" when stay.validity==1 && stay.status==0 && stay.CheckInDate.Date>=ReservationBookingGuard.HotelToday(_context)=>"Arrival reminder",
+            "checkout" when stay.validity==1 && stay.status is 2 or 3=>"Checkout confirmation",
+            "receipt" when bill.Lines.Count>0=>"Payment receipt",
+            "cancel" when stay.validity==2=>release?.Missed==true?"No-show statement":"Cancellation confirmation",
+            _=>null
+        };
+        if(title==null)return null;
+        var hotel=await _hotelInfoService.GetHotelNameAsync();
+        var message=kind switch {
+            "confirmation"=>rules.Welcome??"Your stay is confirmed.",
+            "arrival"=>rules.Reminder??"We look forward to welcoming you on {arrival}.",
+            "checkout"=>rules.Departure??"Thank you for staying with us.",
+            "receipt"=>"Here is your payment history.",
+            _=>release?.Missed==true?"We recorded a missed arrival.":"Your reservation has been cancelled."
+        };
+        string Expand(string text)=>text.Replace("{number}",stay.Id.ToString()).Replace("{arrival}",stay.CheckInDate.ToString("dd MMM yyyy"))
+            .Replace("{departure}",stay.ExpectedCheckOutDate.ToString("dd MMM yyyy")).Replace("{guest}",stay.CustomerName);
+        var lines=new List<string>{hotel,$"{title} · Reservation #{stay.Id}","",stay.CustomerName,
+            $"Stay: {stay.CheckInDate:dd MMM yyyy} – {stay.ExpectedCheckOutDate:dd MMM yyyy}","",Expand(message)};
+        if(kind is "receipt" or "cancel" or "checkout"){
+            lines.Add("");
+            foreach(var (number,row) in bill.Lines)
+                lines.Add($"{number} · {row.Label} · {PaymentStatement.Method(row.Tender)} · {row.Currency} {row.Amount:N2}");
+            foreach(var group in bill.Lines.GroupBy(x=>x.Row.Currency))
+                lines.Add($"Net paid: {group.Key} {group.Sum(x=>x.Row.Amount):N2}");
+            if(kind=="cancel" && release!=null)
+                lines.Add($"Estimated refund remaining: {release.Currency} {release.Refundable(bill.Received):N2} (estimated fee {release.Fee:N2}). Only refunds listed above have been recorded.");
+        }
+        lines.Add("");
+        lines.Add(Expand(rules.Footer??"Please contact reception with any questions."));
+        return new(kind,title,hotel,string.Join("\n",lines),stay.Email?.Trim()??"");
+    }
+
+    public async Task<IActionResult> OnPostReassignAsync(int id,int target,Guid property,long version,Guid token,long? source,decimal amount=0)
+    {
+        if(!MayTransfer || property!=_context.ActiveHotelId || token==Guid.Empty || !ModelState.IsValid || id==target)return StatusCode(403);
+        try {
+            var desk=new FinancialDesk(_context);
+            await desk.LoadPayments(id);
+            var stay=await _context.Reservations.AsNoTracking().SingleOrDefaultAsync(s=>s.Id==id && s.validity==2 && s.status==0);
+            if(stay==null || stay.SelectedCurrency==null)return BadRequest();
+            if(desk.Standalone){
+                if(source==null)return BadRequest();
+                await desk.ReassignReceipt(id,target,source.Value,version,token);
+                TempData["SettlementNotice"]=$"Advance transferred to reservation #{target}.";
+            }else{
+                if(source!=null || amount<=0 || desk.NeedsRate(stay.SelectedCurrency))return BadRequest("Review the amount and daily rate.");
+                TempData["SettlementNotice"]=await desk.Execute(new MoneyRequest{
+                    Kind="MoveDeposit",StayId=id,ReplacementStayId=target,RequestId=token,Version=version,
+                    HotelId=property,TenantId=_context.ActiveTenantId,Currency=stay.SelectedCurrency,
+                    Amount=amount,ExpectedDay=desk.Day,Memo="Approved replacement booking"});
+            }
+        }catch(FinanceError ex){TempData["SettlementNotice"]=ex.Message;}
+        catch(Exception ex) when(ReservationBookingGuard.IsConcurrencyConflict(ex)){
+            TempData["SettlementNotice"]="Transfer changed. Review both bookings before retrying.";
+        }
+        return RedirectToPage(new{id});
+    }
+
+    public async Task<IActionResult> OnPostGuestMailAsync(int id,Guid property,string document,string stamp)
+    {
+        if(!CanDocument || property!=_context.ActiveHotelId || !ModelState.IsValid)return StatusCode(403);
+        var stay=await _context.Reservations.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==id);
+        if(stay==null)return NotFound();
+        var desk=new FinancialDesk(_context);
+        await desk.LoadPayments(id);
+        Document=await Compose(document,stay,new PaymentStatement(desk,stay,0));
+        if(Document==null || Document.Stamp!=stamp || !CanDeliver)return StatusCode(409,"Refresh the preview and check the recipient and email settings.");
+        try {
+            await _emailService.DeliverGuestAsync(Document.Address,$"{Document.Title} #{id}",Document.Body);
+            TempData["SettlementNotice"]="Guest message accepted by the mail server.";
+            HttpContext.RequestServices.GetRequiredService<SecurityAudit>().Record(_context,"guest.mail",$"Reservation #{id}",title:Document.Title+" sent to mail server");
+        }
+        catch(Exception ex) when(ex is InvalidOperationException or FormatException or ArgumentException or System.Net.Mail.SmtpException){
+            TempData["SettlementNotice"]="Delivery unconfirmed. Check the hotel mail settings before retrying.";
+        }
+        return RedirectToPage(new{id});
+    }
+}

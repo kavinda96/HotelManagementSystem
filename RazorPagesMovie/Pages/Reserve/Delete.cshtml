@@ -44,6 +44,10 @@
     @if(Model.Payments is {} bill){
         <p>Net received · @stay.SelectedCurrency @bill.Received.ToString("N2")</p>
     }
+    @if(Model.Quote is {} quote){
+        <p>Suggested fee <strong>@quote.Currency @quote.Fee.ToString("N2")</strong> · Suggested refund <strong>@quote.Currency @quote.Refundable(quote.Paid).ToString("N2")</strong></p>
+        <small>Review the terms agreed with the guest. Release does not move money or post income.</small>
+    }
     @if(pending!=null){
         <p role="status">Pending approval · @pending.RequestedUtc.ToString("u") · @pending.Reason</p>
     }else if(Db.RequiresPropertyScope && stay.CheckInDate<Model.Today){
@@ -52,6 +56,8 @@
     <p>Approval releases all rooms. Payments stay on the booking for separate review in Billing.</p>
     @if(pending==null || Model.Manager && pending.Actor!=Db.Actor){
         <form method="post" asp-route-id="@stay.Id">
+        <input type="hidden" name="fee" value="@Model.Quote?.Fee"/>
+        <input type="hidden" name="paid" value="@Model.Quote?.Paid"/>
         <input type="hidden" name="hotel" value="@Db.ActiveHotelId"/>
         <input type="hidden" name="revision" value="@Model.Revision"/>
         <input type="hidden" name="missed" value="@Model.Missed.ToString()"/>

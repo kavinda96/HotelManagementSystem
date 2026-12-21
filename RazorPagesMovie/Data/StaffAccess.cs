@@ -43,6 +43,7 @@ public static class StaffPolicy
 
     public static bool Billing(StaffAccess access, string? method) => method switch
     {
+        "OnPostGuestMailAsync" or "OnPostReassignAsync" or
         "OnGetAsync" or "OnGetNotesAsync" or "OnGetFoodItems" or "OnGetBeverageItems" or
         "OnPostAsync" or "OnPostAddAdditionalChargesAsync" or "OnPostAddNoteAsync" or
         "OnPostCheckInAsync" or "OnPostCheckOutAsync" or "OnPostBillFinalizedAsync"

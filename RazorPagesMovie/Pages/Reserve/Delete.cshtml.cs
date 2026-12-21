@@ -19,6 +19,7 @@ public class DeleteModel(RazorPagesMovieContext db):PageModel
     public ReleaseRequest? Pending {get;private set;}
     public bool Missed {get;private set;}
     public long Revision {get;private set;}
+    public ReleaseQuote? Quote {get;private set;}
     public PaymentStatement? Payments {get;private set;}
     public DateTime Today=>ReservationBookingGuard.HotelToday(db);
 
@@ -59,12 +60,13 @@ public class DeleteModel(RazorPagesMovieContext db):PageModel
             var desk=new FinancialDesk(db);
             await desk.LoadPayments(stay.Id);
             Payments=new PaymentStatement(desk,stay,0);
+            Quote=(db.Staff?.State.Terms??new GuestTerms()).Quote(Missed,stay.CheckInDate,Today,Payments.Received,stay.SelectedCurrency??"");
         }
         return Page();
     }
 
     public async Task<IActionResult> OnPostAsync(int? id,string? reason=null,string? decision=null,
-        Guid? key=null,long revision=0,bool missed=false,Guid? hotel=null)
+        Guid? key=null,long revision=0,bool missed=false,Guid? hotel=null,decimal? fee=null,decimal? paid=null)
     {
         if(id==null)return NotFound();
         if(!db.RequiresPropertyScope){
@@ -107,6 +109,14 @@ public class DeleteModel(RazorPagesMovieContext db):PageModel
                 staff.State.Releases.Remove(stayId);
             }
             else Check(decision=="release");
+            if(decision=="release" && db.Staff!=null && db.CanVisit("/Billing/Index")){
+                var desk=new FinancialDesk(db);
+                await desk.LoadPayments(stay.Id);
+                var net=new PaymentStatement(desk,stay,0).Received;
+                var quote=staff.State.Terms.Quote(missed,stay.CheckInDate,Today,net,stay.SelectedCurrency??"");
+                Check(fee==quote.Fee && paid==net,"Payments or fee changed. Refresh and review.");
+                staff.State.ReleaseQuotes[stay.Id]=quote;
+            }
             var action=(missed?"No-show ":"Cancellation ")+decision;
             if(db.Staff!=null)await staff.Save(action,stayId.ToString(),reason,false);
             else await staff.Audit(action,stayId.ToString(),reason);

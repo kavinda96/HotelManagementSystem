@@ -12,6 +12,8 @@ public sealed class StaffDirectory
     public Dictionary<string,StaffProfile> Profiles {get;set;}=new();
     public Dictionary<Guid,Invitation> Invites {get;set;}=new();
     public Dictionary<string,Decision> Decisions {get;set;}=new();
+    public GuestTerms Terms {get;set;}=new();
+    public Dictionary<int,ReleaseQuote> ReleaseQuotes {get;set;}=new();
     public Dictionary<int,ReleaseRequest> Releases {get;set;}=new();
     public long Epoch {get;set;}
     public string[]? Role(string name)=>HotelRights.Templates.GetValueOrDefault(name)??Roles.GetValueOrDefault(name);
@@ -123,6 +125,8 @@ public sealed class HotelRights
                 "OnPostReviewAsync"=>Has("approve"),
                 "OnPostInviteAsync" or "OnPostPersonAsync" or "OnPostRoleAsync"=>Owner,_=>false},
             "/Billing/Index"=>name switch {
+                "OnPostGuestMailAsync"=>Has("guest.view") && Has("bill.view"),
+                "OnPostReassignAsync"=>Has("finance.adjust") && Has("approve"),
                 "OnPostCheckInAsync"=>Has("checkin"),
                 "OnPostCheckOutAsync"=>Has("checkout"),
                 "OnPostBillFinalizedAsync"=>Has("finalize"),

@@ -8,6 +8,31 @@
     <header class="op-head">
         <div><span>Administration</span><h1>Property settings</h1></div>
     </header>
+    @if(PropertyClock.Rights?.Owner==true && PropertyClock.Staff is {} store){
+        var policy=store.State.Terms;
+        @if(Model.PolicyNotice!=null){<p role="status">@Model.PolicyNotice</p>}
+        <details class="op-panel mb-3">
+        <summary>Cancellation, no-shows &amp; guest messages</summary>
+        <form method="post">
+        <input type="hidden" name="id" value="-1"/>
+        <input type="hidden" name="property" value="@PropertyClock.ActiveHotelId"/>
+        <input type="hidden" name="revision" value="@store.Version"/>
+        <p>Fees apply to the advance held at release. A nonzero percentage takes priority over the fixed fee. Set all amounts to zero for free cancellation and no-shows. Charges never exceed the available advance.</p>
+        <div class="row g-2">
+        @foreach(var field in new[]{("Cancellation","Cancellation %",policy.Cancellation),("NoShow","No-show %",policy.NoShow),("FixedLkr","Fixed fee · LKR",policy.FixedLkr),("FixedUsd","Fixed fee · USD",policy.FixedUsd),("FreeDays","Free cancellation at least this many days before arrival (0 disables)",(decimal)policy.FreeDays)}){
+            <label class="col-md-4">@field.Item2<input class="form-control" type="number" name="terms.@field.Item1" value="@field.Item3.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="0" step="@(field.Item1=="FreeDays"?"1":"0.01")" required/></label>
+        }
+        </div>
+        <h3 class="mt-3">Guest messages</h3>
+        <p>Leave blank for default wording. Use {guest}, {arrival}, {departure} and {number}. Preview in Billing before sending.</p>
+        <div class="row g-2">
+        @foreach(var field in new[]{("Welcome","Booking confirmation",policy.Welcome),("Reminder","Arrival reminder",policy.Reminder),("Departure","Checkout message",policy.Departure),("Footer","Footer on all documents",policy.Footer)}){
+            <label class="col-md-6">@field.Item2<textarea class="form-control" name="terms.@field.Item1" maxlength="400">@field.Item3</textarea></label>
+        }
+        </div>
+        <button class="btn btn-primary mt-3">Save guest settings</button>
+        </form></details>
+    }
     <section class="card p-3 mb-3">
         <h2 class="h5">Hotel time · @PropertyClock.HotelTimeZoneId</h2>
         <p class="mb-0">@HotelClock.Display(DateTime.UtcNow, PropertyClock.HotelTimeZoneId) at page load</p>

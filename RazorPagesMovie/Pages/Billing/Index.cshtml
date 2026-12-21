@@ -4,6 +4,29 @@
 @using RazorPagesMovie.Data
 @inject RazorPagesMovieContext Db
 @{ ViewData["Title"] = "Billing"; }
+@if(Model.Document is {} letter){
+    Layout=null;
+    <!DOCTYPE html>
+    <html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
+    <title>@letter.Title · @letter.Hotel</title>
+    <style>
+    body{font:16px/1.6 system-ui;color:#252039;margin:3rem auto;padding:0 1rem;max-width:44rem}
+    article{border-top:4px solid #6938ad;white-space:pre-wrap;padding:2rem 0;overflow-wrap:anywhere}
+    button,a{padding:.65rem 1rem;font:inherit;border-radius:.6rem;cursor:pointer}button{background:#6938ad;color:white;border:0}
+    @@media print{nav{display:none}body{margin:0}}
+    </style></head><body>
+    <article>@letter.Body</article>
+    <nav><button onclick="window.print()">Print / Save PDF</button><a asp-page="/Billing/Index" asp-route-id="@Model.Reservation.Id">Back to billing</a>
+    @if(Model.CanDeliver){
+        <form method="post" asp-page-handler="GuestMail" asp-route-id="@Model.Reservation.Id">
+        <input type="hidden" name="document" value="@letter.Kind"/>
+        <input type="hidden" name="stamp" value="@letter.Stamp"/>
+        <input type="hidden" name="property" value="@Db.ActiveHotelId"/>
+        <p>Recipient · @letter.Address</p><button type="submit">Send email</button></form>
+    }else{<p>Email unavailable. Check the guest address and hotel email settings.</p>}
+    </nav></body></html>
+    return;
+}
 @if(Model.SingleReceipt==null){<link rel="stylesheet" href="~/css/folio.css" asp-append-version="true" />}
 @if(Model.Balances is { } balances)
 {
@@ -99,6 +122,39 @@ else
         {
             ViewData["BookingEstimate"]=canSeeRates && !stay.IsThirdPartyBooking ? Model.BookingValue : null;
             <partial name="_Settlement" model="statement" />
+            @if(Model.CanDocument){
+                <details class="op-panel my-2">
+                <summary>Guest documents</summary>
+                <div class="d-flex flex-wrap gap-2 py-2">
+                @foreach(var doc in new[]{("confirmation","Booking confirmation",active && stay.status==0),
+                    ("arrival","Arrival reminder",active && stay.status==0 && stay.CheckInDate.Date>=ReservationBookingGuard.HotelToday(Db)),
+                    ("receipt","Payment receipt",statement.Lines.Count>0),
+                    ("checkout","Checkout confirmation",active && stay.status>=2),
+                    ("cancel","Cancellation / no-show receipt",stay.validity==2)}.Where(d=>d.Item3)){
+                    <a class="btn btn-outline-primary" asp-page="/Billing/Index" asp-route-id="@stay.Id" asp-route-document="@doc.Item1">@doc.Item2</a>
+                }
+                </div></details>
+            }
+            @if(stay.validity==2 && Model.MayTransfer && statement.Received>0){
+                <details class="op-panel my-2"><summary>Transfer advance</summary>
+                <p>Use an active replacement in @currency with the same registered lead guest. No cash changes hands.</p>
+                <form method="post" asp-page-handler="Reassign" asp-route-id="@stay.Id" class="d-flex flex-wrap gap-2 align-items-end">
+                <input type="hidden" name="property" value="@Db.ActiveHotelId"/>
+                <input type="hidden" name="version" value="@statement.Desk.PaymentVersion"/>
+                <input type="hidden" name="token" value="@Guid.NewGuid()"/>
+                <label>Replacement reservation #<input class="form-control" type="number" min="1" name="target" required/></label>
+                @if(statement.Desk.Standalone){
+                    <label>Whole advance<select class="form-select" name="source" required>
+                    <option value="">Choose receipt</option>
+                    @foreach(var r in statement.Desk.Receipts.Where(r=>r.Kind=="Deposit" && r.ChargeId==null && !statement.Desk.Receipts.Any(x=>x.Original==r.Id))){
+                        <option value="@r.Id">R@r.Id · @r.Amount.ToString("N2")</option>
+                    }</select></label>
+                }else{
+                    <label>Amount<input class="form-control" type="number" step=".01" min=".01" name="amount" required/></label>
+                }
+                <button class="btn btn-primary">Transfer advance</button>
+                </form></details>
+            }
         }
         <nav class="fo-nav" aria-label="Reservation sections">
             <a href="#overview">Overview</a><a href="#folio">Folio</a><a href="#guest">Guest details</a>

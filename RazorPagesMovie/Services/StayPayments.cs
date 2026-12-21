@@ -37,12 +37,12 @@ public sealed partial class FinancialDesk
     public bool Standalone => Base=="" || IsPaused;
     public long PaymentVersion => Standalone ? ReceiptVersion(Receipts) : Version;
     // Separate version namespaces so a stale form cannot cross an accounting mode change.
-    private static long ReceiptVersion(IEnumerable<StayReceipt> list) => -1-list.Select(x=>x.Id).DefaultIfEmpty().Max();
+    private static long ReceiptVersion(IEnumerable<StayReceipt> list) => -1-list.Select(x=>x.Id).DefaultIfEmpty().Max()-list.Count(x=>x.Kind is "MoveDeposit" or "ReceiveDeposit");
 
     private async Task<List<StayReceipt>> LoadReceipts(int id, Guid token) =>
         await db.Database.SqlQuery<StayReceipt>($"""
             SELECT Id,Original,RequestId,Fingerprint,Currency,Tender,Kind,Amount,RecordedUtc,Memo,Actor
-            FROM dbo.StayReceipts WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId}
+            FROM dbo.EffectiveStayReceipts WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId}
               AND (StayId={id} OR RequestId={token}) ORDER BY Id
             """).ToListAsync();
 
@@ -62,6 +62,36 @@ public sealed partial class FinancialDesk
                     ? "Pay" : row.Kind, Tender=tender?.Account??"Credit", Currency=row.Currency,
                 Amount=amount, Actor=row.Actor, Memo=row.Memo};
         }
+    }
+
+    internal async Task ReassignReceipt(int id,int target,long source,long version,Guid request)
+    {
+        Require(db.RequiresPropertyScope && (db.Rights is {} rights ?
+            rights.Has("approve") && rights.Money("MoveDeposit") : db.CanManageProperty),"Transfer approval required.");
+        await using var tx=await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+        await Read(true,invoiceStay:id);
+        var receipts=await LoadReceipts(id,Guid.Empty);
+        Require(Standalone && version==ReceiptVersion(receipts),"Payments changed. Review the advance again.");
+        var original=receipts.SingleOrDefault(x=>x.Id==source);
+        Require(original is {Kind:"Deposit",ChargeId:null,Amount:>0} && !receipts.Any(x=>x.Original==source),
+            "Choose an untouched advance. Split or previously transferred receipts are not eligible.");
+        var currency=original!.Currency;
+        Require(id!=target && await db.Reservations.AnyAsync(x=>x.Id==id && x.validity==2 && x.status==0 && x.SelectedCurrency==currency)
+            && await db.Reservations.AnyAsync(x=>x.Id==target && x.validity==1 && x.status==0 && x.SelectedCurrency==currency),
+            "Use a cancelled stay and an active replacement in the same currency.");
+        var matched=await db.Database.SqlQuery<int>($"""
+            SELECT COUNT(*) AS [Value] FROM dbo.GuestRegistration a JOIN dbo.GuestRegistration b
+            ON a.TenantId=b.TenantId AND a.HotelId=b.HotelId AND a.GuestId=b.GuestId
+            WHERE a.TenantId={db.ActiveTenantId} AND a.HotelId={db.ActiveHotelId}
+            AND a.ReservationId={id} AND b.ReservationId={target} AND a.Slot=1 AND b.Slot=1
+            """).SingleAsync();
+        Require(matched==1,"Register the same lead guest on both reservations first.");
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT dbo.AdvanceAssignments(TenantId,HotelId,ReceiptId,SourceStay,TargetStay,Actor,RequestId)
+            VALUES({db.ActiveTenantId},{db.ActiveHotelId},{source},{id},{target},{db.Actor},{request})
+            """);
+        ActivityCommit.Add(db,"Advance transferred",$"Reservation #{id} to #{target} · Receipt R{source}");
+        await tx.CommitAsync();
     }
 
     public async Task LoadPayments(int id)
@@ -117,7 +147,7 @@ public sealed partial class FinancialDesk
         if(refund)
         {
             var source=same.SingleOrDefault(x=>x.Id==cmd.Original);
-            Require(source!=null && source.Kind==(cmd.Kind=="Refund"?"Pay":"Deposit")
+            Require(source!=null && (cmd.Kind=="Refund"?source.Kind=="Pay":source.Kind is "Deposit" or "ReceiveDeposit")
                 && source.Tender==cmd.Tender && cmd.Amount<=source.Amount+same.Where(x=>x.Original==source.Id).Sum(x=>x.Amount),
                 "Check the original receipt, payment method and refundable amount.");
             if(!await ApproveMoney(cmd)) return PendingPayment;
@@ -212,7 +242,7 @@ public sealed partial class FinancialDesk
             FROM dbo.FinancialJournal WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId}
             """).Where(r=>ids.Contains(r.StayId!.Value)).ToListAsync()).ToLookup(r=>r.StayId);
         var sums=(await db.Database.SqlQuery<ReceiptSum>($"""
-            SELECT StayId,Currency,SUM(Amount) AS Total FROM dbo.StayReceipts
+            SELECT StayId,Currency,SUM(Amount) AS Total FROM dbo.EffectiveStayReceipts
             WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId} GROUP BY StayId,Currency
             """).Where(r=>ids.Contains(r.StayId)).ToListAsync()).ToLookup(r=>r.StayId);
         foreach(var stay in stays)
@@ -259,7 +289,7 @@ public sealed record PaymentStatement(FinancialDesk Desk, Reservations Stay, dec
     public bool Final => Stay.status==ReservationLifecycle.Finalized;
     public bool Tracked => History.Any(r=>r.Kind is "Invoice" or "OpeningLine");
     public IReadOnlyList<(string Number,StayReceipt Row)> Lines {get;}=
-        Desk.Receipts.Select(r=>($"R{r.Id}",r))
+        Desk.Receipts.Select(r=>(r.Id<0?$"Transfer R{-r.Id}":$"R{r.Id}",r))
         .Concat(FinancialDesk.JournalReceipts(Desk.Rows.Where(r=>r.StayId==Stay.Id)).Select(r=>($"J{r.Id}",r)))
         .OrderBy(x=>x.r.RecordedUtc).ToArray();
     public decimal ItemPaid(int id)

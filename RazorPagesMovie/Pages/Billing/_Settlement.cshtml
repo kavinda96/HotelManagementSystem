@@ -27,7 +27,7 @@
         foreach(var receipt in desk.Receipts.Where(x=>x.Currency==currency && x.Amount>0))
         {
             var limit=receipt.Amount+desk.Receipts.Where(x=>x.Original==receipt.Id).Sum(x=>x.Amount);
-            if(limit>0) options.Add((receipt.Kind=="Deposit"?"RefundDeposit":"Refund",
+            if(limit>0) options.Add((receipt.Kind is "Deposit" or "ReceiveDeposit"?"RefundDeposit":"Refund",
                 $"Refund R{receipt.Id} · {receipt.Tender}","Guest",receipt.Id,receipt.Tender,limit));
         }
     }
@@ -114,6 +114,9 @@
                 <partial name="_PaymentAction" model="@(new PaymentAction(Model,option,shift,needsRate,warning))"/>
             }
         </div>
+    }
+    @if(stay.validity==2 && Db.Staff?.State.ReleaseQuotes.GetValueOrDefault(stay.Id) is {} quote){
+        <small>@(quote.Missed?"No-show":"Cancellation") · Suggested fee @currency @quote.Fee.ToString("N2") · Remaining suggested refund @currency @quote.Refundable(Model.Received).ToString("N2")</small>
     }
     @if(stay.validity==2 && Model.Received>0){
         <small role="status">Cancelled with payments. Review payment history and refund the eligible amount from Payment options. No automatic refund was made.</small>
