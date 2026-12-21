@@ -45,6 +45,49 @@ public sealed class PropertyReservationScopeTests
     public Task LegacyScopeFiltersMismatchedLedgerBeforeEnforcement() =>
         VerifyScopeAsync(legacySchema: true);
 
+    private static async Task VerifyMailIsolation(RazorPagesMovieContext database,Guid tenant,Guid first,string connection)
+    {
+        var hotel=new Hotel{TenantId=tenant,Code="mail",Name="Mail test",TimeZoneId="UTC"};
+        database.Add(hotel);
+        await database.SaveChangesAsync();
+        var app=Microsoft.AspNetCore.Builder.WebApplication.CreateBuilder();
+        var temp=Directory.CreateTempSubdirectory();
+        app.Environment.ContentRootPath=temp.FullName;
+        var settings=new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>{{"EmailSettings:Enabled","true"}}).Build();
+        var queue=new MailQueue(app.Environment,new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider(),settings,NullLogger<MailQueue>.Instance);
+        var services=new ServiceCollection();
+        services.AddDbContext<RazorPagesMovieContext>(options=>options.UseSqlServer(connection));
+        services.AddScoped<IHotelInfoService>(sp=>new HotelInfoService(sp.GetRequiredService<RazorPagesMovieContext>(),settings));
+        await using var provider=services.BuildServiceProvider();
+        await using var own=provider.CreateAsyncScope();
+        var db=own.ServiceProvider.GetRequiredService<RazorPagesMovieContext>();
+        await db.BindJobAsync(tenant,hotel.Id,default);
+        db.Actor="test";
+        db.Staff=new StaffStore(db);
+        try{
+            Assert.False(queue.TryAdd(db,new("test",0,"test"),"off"));
+            await using(var tx=await db.Database.BeginTransactionAsync()){
+                await db.Staff.Load(true);
+                db.Staff.State.Mail=new HotelMail{Enabled=true,Host="blocked.invalid",Sender="sender@example.invalid"};
+                await db.Staff.Save("Mail test","test","Synthetic isolated delivery",false);
+                await tx.CommitAsync();
+            }
+            Assert.True(queue.TryAdd(db,new("test",0,"test"),"one"));
+            Assert.False(queue.TryAdd(db,new("test",0,"test"),"one"));
+            var worker=new MailWorker(provider.GetRequiredService<IServiceScopeFactory>(),queue,settings,NullLogger<MailWorker>.Instance);
+            await worker.RunHotel(tenant,hotel.Id,default);
+            var failed=Assert.Single(queue.History(db));
+            Assert.Equal("Failed",failed.State);
+            Assert.True(queue.Retry(db,failed.Id));
+            Assert.False(queue.Retry(db,failed.Id));
+            await using var other=provider.CreateAsyncScope();
+            var different=other.ServiceProvider.GetRequiredService<RazorPagesMovieContext>();
+            await different.BindJobAsync(tenant,first,default);
+            Assert.Empty(queue.History(different));
+            Assert.False(queue.Retry(different,failed.Id));
+        }finally{temp.Delete(true);}
+    }
+
     private static async Task VerifyScopeAsync(bool legacySchema)
     {
         var connection = new SqlConnectionStringBuilder(
@@ -113,6 +156,7 @@ public sealed class PropertyReservationScopeTests
             database.AddRange(
                 new HotelMembership { UserId = member.Id, TenantId = tenant.Id, HotelId = first.Id, IsActive = true },
                 new HotelMembership { UserId = outsider.Id, TenantId = tenant.Id, HotelId = other.Id, IsActive = false });
+            if(!legacySchema)await VerifyMailIsolation(database,tenant.Id,first.Id,connection.ConnectionString);
             var firstRoom = new Room { RoomType = "Test", PriceUSD = 50, RoomNo = "101", BedsCount = 1, IsAvailable = 1 };
             var otherRoom = new Room { RoomNo = "101", BedsCount = 1, IsAvailable = 1 };
             var otherStay = Guest("Other property guest", start);

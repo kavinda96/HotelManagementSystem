@@ -28,7 +28,7 @@ public sealed class MailWorker(IServiceScopeFactory scopes,MailQueue queue,IConf
         }
     }
 
-    async Task RunHotel(Guid tenant,Guid hotel,CancellationToken stop){
+    internal async Task RunHotel(Guid tenant,Guid hotel,CancellationToken stop){
         await using var scope=scopes.CreateAsyncScope();
         var services=scope.ServiceProvider;
         var db=services.GetRequiredService<RazorPagesMovieContext>();

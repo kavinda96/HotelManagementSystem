@@ -1469,6 +1469,16 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await expect(emailSettings).toContainText('Sending is disabled');
     await expect(emailSettings.locator('[name="delivery.Password"]')).toHaveValue('');
     await expect(emailSettings.locator('[name="delivery.Automatic"]')).toHaveCount(7);
+    await emailSettings.locator('[name="delivery.Host"]').fill('smtp.gmail.com');
+    await emailSettings.locator('[name="delivery.Sender"]').fill('hotel@example.invalid');
+    await emailSettings.locator('[name="delivery.Password"]').fill('synthetic-test-secret');
+    await emailSettings.locator('[value="invoice"]').check();
+    await emailSettings.getByRole('button',{name:'Save email settings'}).click();
+    await expect(page.locator('main')).toContainText('Email settings saved.');
+    await emailSettings.locator('summary').click();
+    await expect(emailSettings.locator('[name="delivery.Password"]')).toHaveValue('');
+    await expect(emailSettings.locator('[value="invoice"]')).toBeChecked();
+    await expect(emailSettings.locator('[name="delivery.Enabled"]')).not.toBeChecked();
     await page.getByText('Email delivery history',{exact:true}).click();
     await expect(page.getByText('No email activity yet.')).toBeVisible();
     const policy=page.locator('details').filter({hasText:'Cancellation, no-shows'});

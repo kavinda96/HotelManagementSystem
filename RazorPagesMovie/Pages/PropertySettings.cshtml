@@ -54,7 +54,7 @@
               <tbody>
               @foreach(var job in Model.Deliveries){
                 <tr><td>@job.Updated.ToString("dd MMM yyyy HH:mm")</td><td>@HotelMail.Choices.GetValueOrDefault(job.Kind,job.Kind)</td>
-                <td>@(job.Stay>0?"#"+job.Stay:"—")</td><td>@job.Actor @(job.Auto?"· Auto":"") @job.RequestedBy</td><td>@job.State</td>
+                <td>@(job.Stay>0?"#"+job.Stay:"—")</td><td>@Model.MailActors.GetValueOrDefault(job.Actor,job.Actor) @(job.Auto?"· Auto":"") @job.RequestedBy</td><td>@job.State</td>
                 <td>@if(Model.MailLive && mail.Enabled && job.Kind!="invite" && job.State is ("Failed" or "Unconfirmed")){
                     <form method="post"><input type="hidden" name="id" value="-2"/><input type="hidden" name="property" value="@PropertyClock.ActiveHotelId"/>
                     <input type="hidden" name="revision" value="@store.Version"/><input type="hidden" name="retry" value="@job.Id"/>

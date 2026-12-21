@@ -15,6 +15,7 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
     public List<SysPara> Settings { get; private set; } = [];
 
     public List<MailJob> Deliveries {get;private set;}=[];
+    public Dictionary<string,string> MailActors {get;private set;}=new();
     public bool MailLive {get;private set;}
     public async Task<IActionResult> OnGetAsync()
     {
@@ -24,6 +25,11 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
                 var queue=HttpContext.RequestServices.GetRequiredService<MailQueue>();
                 MailLive=queue.Live;
                 Deliveries=queue.History(database);
+                var ids=Deliveries.Select(j=>j.Actor).Distinct().ToArray();
+                MailActors=await (from u in database.Users
+                    join m in database.Set<HotelMembership>() on u.Id equals m.UserId
+                    where ids.Contains(u.Id) && m.TenantId==database.ActiveTenantId && m.HotelId==database.ActiveHotelId
+                    select new{u.Id,u.Email}).ToDictionaryAsync(u=>u.Id,u=>u.Email??u.Id);
             }catch(Exception){ PolicyNotice="Mail history unavailable. Check delivery storage and protection keys."; }
         }
         Settings = await database.SysPara.AsNoTracking().Where(row => Keys.Contains(row.Key))
