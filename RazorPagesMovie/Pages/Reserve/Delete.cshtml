@@ -9,7 +9,7 @@
 @if(Db.RequiresPropertyScope){<partial name="_ReleaseTabs"/>}
 @if(Model.ViewName is {} view){
     var offset=(int)ViewData["Offset"]!;
-    var search=Context.Request.Query["query"].ToString();
+    var search=Request.Query["query"].ToString();
     <form method="get" class="d-flex gap-2 my-3">
         <input type="hidden" name="view" value="@view"/>
         <input class="form-control" name="query" value="@search" aria-label="Find reservation" placeholder="Guest, reservation number or booking reference"/>

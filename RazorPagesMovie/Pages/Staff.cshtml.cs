@@ -123,7 +123,9 @@ public sealed class StaffModel(RazorPagesMovieContext db,EmailService mail,IHost
         });
         if(code!=null && Notice=="Saved.")
         {
-            if(env.IsDevelopment() && !config.GetValue<bool>("EmailSettings:Enabled"))Notice="Development activation code · "+code;
+            if(email.EndsWith("@staff.invalid",StringComparison.OrdinalIgnoreCase))
+                Notice="Give "+email+" this private code for /Join within 24 hours. Open a private window on a shared device. Code: "+code;
+            else if(env.IsDevelopment() && !config.GetValue<bool>("EmailSettings:Enabled"))Notice="Development activation code · "+code;
             else if(config.GetValue("EmailSettings:Enabled",true))
             {
                 await mail.SendEmailAsync(email,"KEEPER staff invitation","Open /Join on your hotel's KEEPER site within 24 hours. Activation code: "+code);

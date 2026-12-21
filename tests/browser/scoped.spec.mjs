@@ -1415,6 +1415,20 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await employee.getByRole('button',{name:'Suspend'}).click();
     await expect(page.locator('.staff [role=status]')).toHaveText('Saved.');
     expect((await guest.request.get('/Reserve/Care',{maxRedirects:0})).status()).toBe(403);
+    for (const [view,title] of Object.entries({late:'Overdue arrivals',pending:'Pending approval',missed:'No-shows',cancelled:'Cancelled'})) {
+      await page.goto('/Reserve/Delete?view='+view);
+      await expect(page.getByRole('heading',{name:title,exact:true})).toBeVisible();
+    }
+    await page.goto('/Staff');
+    await invite.locator('[name=email]').fill('desk1@staff.invalid');
+    await invite.locator('[name=role]').selectOption({label:'Receptionist'});
+    await invite.locator('[name=reason]').fill('Local desk login');
+    await invite.getByRole('button').click();
+    await expect(page.locator('.staff [role=status]')).toContainText('private code');
+    const desk=await token();
+    await guest.context().clearCookies();
+    await join(desk);
+    await expect(guest).toHaveURL(/Identity\/Account\/Login/);
     await guest.close();
   });
 }
