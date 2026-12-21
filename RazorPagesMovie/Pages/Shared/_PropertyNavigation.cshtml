@@ -27,6 +27,7 @@
         ("Sales & partners","/Reserve/Agreements","Trade agreements",null,true),
         ("Food & beverage","/FoodData/Index","Foods",null,false),
         ("Food & beverage","/BeverageData/Index","Beverages",null,false),
+        ("Finance","/Billing/Index","Outstanding balances","balances",true),
         ("Finance","/Finance","Cashier and accounts",null,true),
         ("Finance","/Transactions","Transactions by type",null,true),
         ("Reports","/Reports","Management overview",null,true),
@@ -42,8 +43,11 @@
         ("Settings","/PropertySettings","Property settings",null,true)
     };
     if(current=="/Inventory" && Context.Request.Query["maintenance"]=="true") filter="maintenance";
-    var visible=items.Where(i=>(!i.Scoped || Db.RequiresPropertyScope) && Db.CanVisit(i.Page)).ToList();
+    if(current=="/Billing/Index" && Context.Request.Query["balances"]=="true") filter="balances";
+    var visible=items.Where(i=>(!i.Scoped || Db.RequiresPropertyScope) && Db.CanVisit(i.Page) &&
+        (i.Filter!="balances" || new RazorPagesMovie.Services.FinancialDesk(Db).CanTakePayments())).ToList();
     var highlight=current switch {
+        "/Billing/Index" when filter=="balances"=>current,
         "/Reserve/Builder" or "/Reserve/Mixed" or "/Reserve/Create" or "/Reserve/Edit" or "/Reserve/Details" or "/Reserve/Amend" or "/Reserve/Delete" or "/Billing/Index"=>"/Reserve/Index",
         "/Accommodation/Edit" or "/Accommodation/Create"=>"/Accommodation/Units",
         _ when current.StartsWith("/ThirdParty/")=>"/ThirdParty/Index",
