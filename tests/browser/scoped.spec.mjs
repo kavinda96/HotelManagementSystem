@@ -1463,7 +1463,12 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     const fields=await request.evaluate(el=>Object.fromEntries(new FormData(el)));
     expect((await guest.request.post(review,{form:{...fields,decision:'release'},maxRedirects:0})).status()).toBe(403);
     await request.getByRole('button',{name:'Request approval'}).click();
-    await page.goto('/Reserve/Delete?view=pending');
+    if(process.env.Orchid__Shell==='true'){
+      await page.goto('/Homepage');
+      const notices=page.getByRole('navigation',{name:'Needs attention'});
+      await expect(notices.locator('[data-queue="pending"] b')).toHaveText(/^[1-9]\d*$/);
+      await notices.getByRole('link',{name:/Pending approvals/}).click();
+    }else await page.goto('/Reserve/Delete?view=pending');
     await page.getByRole('row').filter({hasText:'Quick Shift'}).getByRole('link',{name:'Review'}).click();
     await expect(page.locator('main')).toContainText('Guest requested cancellation');
     await page.locator('form:has([name=decision]) [name=reason]').fill('Verified with guest');

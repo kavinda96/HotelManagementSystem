@@ -36,8 +36,23 @@
         var pendingCount=Scope.Staff?.State.Releases.Count??0;
         var today=RazorPagesMovie.Services.ReservationBookingGuard.HotelToday(Scope);
         var overdueCount=await Microsoft.EntityFrameworkCore.EntityFrameworkQueryableExtensions.CountAsync(Scope.Reservations,s=>s.validity==1 && s.status==0 && s.CheckInDate<today);
-        @if(pendingCount>0){<a class="btn btn-outline-primary" asp-page="/Reserve/Delete" asp-route-view="pending">Pending approvals · @pendingCount</a>}
-        @if(overdueCount>0){<a class="btn btn-outline-primary" asp-page="/Reserve/Delete" asp-route-view="late">Overdue arrivals · @overdueCount</a>}
+        var notices = new[] {
+            (View:"late", Label:"Overdue arrivals", Count:overdueCount, Icon:"M12 7v5l3 2 M21 12a9 9 0 1 1-18 0 9 9 0 1 1 18 0"),
+            (View:"pending", Label:"Pending approvals", Count:pendingCount, Icon:"M8 5H5v16h14V5h-3 M9 3h6v4H9z M8 14l3 3 5-6")
+        };
+        @if(notices.Any(n=>n.Count>0)){
+            <nav class="desk-notices" aria-label="Needs attention">
+                <strong>Needs attention</strong>
+                @foreach(var notice in notices.Where(n=>n.Count>0)){
+                    <a asp-page="/Reserve/Delete" asp-route-view="@notice.View" data-queue="@notice.View">
+                        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="@notice.Icon"/></svg>
+                        <span>@notice.Label</span>
+                        <b>@notice.Count</b>
+                        <svg aria-hidden="true" viewBox="0 0 24 24"><path d="m9 6 6 6-6 6"/></svg>
+                    </a>
+                }
+            </nav>
+        }
     }
     <div class="orchid-overview" hidden>
         <div class="orchid-week"><partial name="_RoomPlan" model="plan" /></div>
