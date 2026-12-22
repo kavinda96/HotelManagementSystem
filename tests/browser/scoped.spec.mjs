@@ -384,8 +384,14 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   const invoicePreview=await page.request.get(new URL(await page.locator('#invoice').getByRole('link',{name:'Email invoice'}).getAttribute('href'),page.url()).href);
   expect(invoicePreview.ok()).toBeTruthy();
   const mail=await invoicePreview.text();
-  expect(mail).toContain('Total: USD 22.00');
-  expect(mail).toContain('Balance due: USD 0.00');
+  const preview=await page.evaluate(html=>{
+    const doc=new DOMParser().parseFromString(html,'text/html');
+    return [...doc.querySelectorAll('article tfoot tr')].map(row=>[...row.cells].map(c=>c.textContent));
+  },mail);
+  expect(preview).toContainEqual(['Total · USD','22.00']);
+  expect(preview).toContainEqual(['Balance due · Paid','USD 0.00']);
+  expect(mail).toContain('Payment history');
+  expect(mail).toContain('Terms and conditions');
   expect(mail).not.toContain('Manager early arrival');
   expect(mail).not.toContain('Send email');
   await expect(page.locator('#invoice [data-payment-lines]')).toContainText('USD 0.00');

@@ -4,7 +4,8 @@
     ViewData["InvoicePaper"]=true;
     var stay = Model.Reservation;
     var final = stay.status == RazorPagesMovie.Services.ReservationLifecycle.Finalized;
-    var receipt=ViewData["IsReceipt"] is true;
+    var single=Model.SingleReceipt;
+    var receipt=single!=null || ViewData["IsReceipt"] is true;
     var hotel = await HotelInfoService.GetHotelNameAsync();
     var phone = await HotelInfoService.GetHotelContactAsync();
     var address1 = await HotelInfoService.GetHotelAddressline1Async();
@@ -20,8 +21,9 @@
             <p>@email</p>
         </div>
         <div class="inv-ref">
-            <h3>@(receipt ? "Payment receipt" : final ? "Invoice" : "Draft invoice")</h3>
-            @if(receipt){<strong>Reservation #@stay.Id</strong>}
+            <h3>@(single!=null ? single.Label+" receipt" : receipt ? "Payment receipt" : final ? "Invoice" : "Draft invoice")</h3>
+            @if(single!=null){<strong>@Model.ReceiptNumber</strong><p>Reservation #@stay.Id</p>}
+            else if(receipt){<strong>Reservation #@stay.Id</strong>}
             else {<strong>#@stay.CheckInDate.ToString("yyyyMMdd")-@stay.Id</strong>}
             @if (!final && !receipt) {
                 <p class="inv-draft">@(stay.status==2?"Guest bill · before finalization":"Draft · posted charges only")</p>
@@ -43,7 +45,23 @@
             <p>Rooms · @stay.SelectedRoomsNos</p>
         </div>
     </div>
-    @if(receipt && Model.Payments is { } paid)
+    @if(single!=null){
+        <h3>Payment history</h3>
+        <div class="fo-scroll">
+        <table data-payment-lines>
+            <thead><tr><th>Date</th><th>Receipt</th><th>Method</th><th>Amount</th></tr></thead>
+            <tbody><tr><td>@ViewData["ReceiptTime"]</td>
+                <td>@single.Label · @Model.ReceiptNumber
+                    @if(single.Original.HasValue && single.Amount<0){<small>Original receipt @(Model.ReceiptNumber![0])@single.Original</small>}
+                </td>
+                <td>@RazorPagesMovie.Services.PaymentStatement.Method(single.Tender)</td>
+                <td>@single.Currency @single.Amount.ToString("N2")</td>
+            </tr></tbody>
+            <tfoot><tr><th colspan="3">@(single.Amount<0?"Refunded":"Received")</th><td>@single.Currency @Math.Abs(single.Amount).ToString("N2")</td></tr></tfoot>
+        </table>
+        </div>
+    }
+    else if(receipt && Model.Payments is { } paid)
     {
         <partial name="_PaymentHistory" model="paid" />
         @if(!stay.IsThirdPartyBooking && Model.BookingValue is decimal value)
@@ -84,10 +102,7 @@
     <div data-invoice-terms>
         <h3>Terms and conditions</h3>
         
-        <p>Check-in time is at 2:00 PM and check-out time is at 11:00 AM.</p>
-        <p>Guests are responsible for any damages to the property.</p>
-        <p>Please present your ID upon check-in.</p>
-        <p>Management reserves the right to refuse service.</p>
+        @foreach(var term in RazorPagesMovie.Services.GuestPaper.Terms){<p>@term</p>}
     </div>
     <p class="inv-thanks">Thank you for staying with us.</p>
 </article>

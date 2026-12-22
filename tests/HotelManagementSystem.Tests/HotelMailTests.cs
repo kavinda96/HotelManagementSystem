@@ -43,6 +43,15 @@ public class HotelMailTests
     public void InvoiceHasEncodedHtmlAndPdf(){
         if(!OperatingSystem.IsWindows())return;
         var letter=new Letter("invoice","Invoice #123","Demo","<script>guest</script>\nTotal: USD 50","guest@example.invalid");
+        var paper=new GuestPaper("Demo","Invoice","#123","Street","<script>guest</script>","Stay","101","Footer"){Currency="USD",Total="50.00"};
+        for(int i=0;i<90;i++)paper.Charges.Add(["Room "+i,"1","0.50","0.50"]);
+        paper.Charges.Add(["Meal","1","5.00","5.00"]);
+        paper.Payments.Add(["20 Dec","Advance · R1","Cash","USD 51.00"]);
+        paper.Payments.Add(["21 Dec","Refund · R2 for R1","Cash","USD -1.00"]);
+        paper.Totals.Add(["Balance due · Paid","USD 0.00"]);
+        letter=letter with { Paper=paper };
+        Assert.Contains("Refund · R2 for R1",System.Net.WebUtility.HtmlDecode(paper.Html()));
+        Assert.Contains("Balance due · Paid",System.Net.WebUtility.HtmlDecode(paper.Html()));
         using var message=MailWorker.Build(new HotelMail{Sender="hotel@example.invalid"},letter,123);
         Assert.Equal(2,message.AlternateViews.Count);
         using var reader=new StreamReader(message.AlternateViews[1].ContentStream);

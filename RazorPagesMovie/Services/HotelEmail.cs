@@ -9,6 +9,7 @@ public static class HotelEmail
     static string Safe(string? value)=>WebUtility.HtmlEncode(value??"").Replace("\n","<br>");
     public static string Render(Letter letter,int stay,string? signature)
     {
+        if(letter.Paper is {} paper)return paper.Html(signature);
         var (category,headline,hint,color)=letter.Kind switch {
             "confirmation"=>("Reservation","Your stay is confirmed","Your dates and reservation number are inside.","#6542bf"),
             "arrival"=>("Before you arrive","We’re ready to welcome you","A few details for a smooth check-in.","#246391"),

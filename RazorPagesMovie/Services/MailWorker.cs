@@ -5,8 +5,6 @@ using RazorPagesMovie.Models;
 using System.Net.Mail;
 using System.Net;
 using System.Text;
-using PdfSharp.Drawing;
-using PdfSharp.Pdf;
 using BillingPage=RazorPagesMovie.Pages.Billing.IndexModel;
 
 namespace RazorPagesMovie.Services;
@@ -107,42 +105,13 @@ public sealed class MailWorker(IServiceScopeFactory scopes,MailQueue queue,IConf
         var html=HotelEmail.Render(letter,stay,cfg.Signature);
         mail.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(body,Encoding.UTF8,"text/plain"));
         mail.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(html,Encoding.UTF8,"text/html"));
-        if(letter.Kind=="invoice")mail.Attachments.Add(new Attachment(new MemoryStream(InvoicePdf(body)), $"Invoice-{stay}.pdf","application/pdf"));
+        if(letter.Paper is {} paper){
+            _=Fonts.Value;
+            var filename=letter.Kind=="invoice"?"Invoice":letter.Kind=="refund"?"Refund":"Receipt";
+            mail.Attachments.Add(new Attachment(new MemoryStream(paper.Pdf()), $"{filename}-{stay}.pdf","application/pdf"));
+        }
         return mail;
     }
 
     static readonly Lazy<bool> Fonts=new(()=>{PdfSharp.Fonts.GlobalFontSettings.UseWindowsFontsUnderWindows=true;return true;});
-    static byte[] InvoicePdf(string body){
-        _=Fonts.Value;
-        using var pdf=new PdfDocument();
-        var font=new XFont("Arial",11);
-        var heading=new XFont("Arial",17,XFontStyleEx.Bold);
-        XGraphics? g=null;
-        double y=0;
-        void Next(){
-            g?.Dispose();
-            var page=pdf.AddPage();
-            page.Size=PdfSharp.PageSize.A4;
-            g=XGraphics.FromPdfPage(page);
-            g.DrawString("INVOICE",heading,XBrushes.Indigo,42,52);
-            g.DrawString(pdf.PageCount.ToString(),font,XBrushes.Gray,528,52);
-            y=84;
-        }
-        Next();
-        foreach(var line in body.Split('\n')){
-            var part="";
-            foreach(var element in line.EnumerateRunes()){
-                if(g!.MeasureString(part+element.ToString(),font).Width>506){
-                    g.DrawString(part,font,XBrushes.Black,42,y);y+=17;if(y>790)Next();part="";
-                }
-                part+=element.ToString();
-            }
-            if(part.Length>0)g!.DrawString(part,font,XBrushes.Black,42,y);
-            y+=17;if(y>790)Next();
-        }
-        g!.Dispose();
-        using var buffer=new MemoryStream();
-        pdf.Save(buffer,false);
-        return buffer.ToArray();
-    }
 }

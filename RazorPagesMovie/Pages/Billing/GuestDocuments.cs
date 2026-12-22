@@ -10,12 +10,13 @@ public partial class IndexModel
 {
     public sealed record Letter(string Kind,string Title,string Hotel,string Body,string Address)
     {
+        public GuestPaper? Paper {get;init;}
         public string? Guest {get;init;}
         public DateTime Arrival {get;init;}
         public DateTime Departure {get;init;}
         public string[] Content {get;init;}=[];
         public string Stamp=>Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(
-            System.Text.Encoding.UTF8.GetBytes(Kind+"|"+Address+"|"+Title+"|"+Body)));
+            System.Text.Encoding.UTF8.GetBytes(Kind+"|"+Address+"|"+Title+"|"+Body+Paper?.Html())));
     }
     public Letter? Document {get;private set;}
     public bool CanDocument=>_context.RequiresPropertyScope && (_context.Rights?.Has("guest.view")??_context.CanManageProperty);
@@ -53,6 +54,32 @@ public partial class IndexModel
             .Replace("{departure}",stay.ExpectedCheckOutDate.ToString("dd MMM yyyy")).Replace("{guest}",stay.CustomerName);
         var lines=new List<string>{hotel,$"{title} · Reservation #{stay.Id}","",stay.CustomerName,
             $"Stay: {stay.CheckInDate:dd MMM yyyy} – {stay.ExpectedCheckOutDate:dd MMM yyyy}","",Expand(message)};
+        GuestPaper? paper=null;
+        if(kind is "invoice" or "receipt" or "refund"){
+            var invoice=kind=="invoice";
+            var guest=$"{stay.CustomerName}\n{stay.GuestCount} {(stay.GuestCount==1?"guest":"guests")}";
+            if(invoice && stay.IsThirdPartyBooking){
+                var partner=await _context.ThirdPartyHandlers.Where(x=>x.Id==stay.ThirdPartyHandlerId).Select(x=>x.CompanyName).FirstOrDefaultAsync();
+                guest+=$"\n{partner} · {stay.BookingReference}";
+            }
+            var contact=$"{await _hotelInfoService.GetHotelAddressline1Async()} {await _hotelInfoService.GetHotelAddressline2Async()}\n{await _hotelInfoService.GetHotelContactAsync()}\n{await _hotelInfoService.GetHotelEmailAsync()}";
+            paper=new GuestPaper(hotel,invoice?"Invoice":title,invoice?$"#{stay.CheckInDate:yyyyMMdd}-{stay.Id}":$"Reservation #{stay.Id}",
+                contact,guest,$"{stay.CheckInDate:d MMM yyyy} – {stay.ExpectedCheckOutDate:d MMM yyyy}",
+                $"Rooms · {stay.SelectedRoomsNos}",Expand(rules.Footer??"")){
+                Currency=stay.SelectedCurrency??"",Total=invoice?stay.TotalFinalAmount.ToString("N2"):""
+            };
+            foreach(var (number,row) in bill.Lines){
+                var time=ReservationBookingGuard.HotelLocalTime(DateTime.SpecifyKind(row.RecordedUtc,DateTimeKind.Utc),_context.HotelTimeZoneId);
+                var original=row.Original.HasValue && row.Kind is "Refund" or "RefundDeposit" or "Reverse"?$" for {number[0]}{row.Original}":"";
+                paper.Payments.Add([time.ToString("dd MMM yyyy HH:mm"),$"{row.Label} · {number}{original}",PaymentStatement.Method(row.Tender),$"{row.Currency} {row.Amount:N2}"]);
+            }
+            paper.Totals.Add([$"Net paid · {stay.SelectedCurrency}",bill.Received.ToString("N2")]);
+            if(bill.OnAccount>0)paper.Totals.Add(["On account",$"{stay.SelectedCurrency} {bill.OnAccount:N2}"]);
+            if(bill.Final){
+                bill=new PaymentStatement(bill.Desk,stay,stay.TotalFinalAmount);
+                paper.Totals.Add([$"{(bill.Due<0?"Credit":"Balance due")} · {bill.Status}",$"{stay.SelectedCurrency} {Math.Abs(bill.Due):N2}"]);
+            }
+        }
         if(kind=="invoice"){
             var items=_billingTransactionService.GetBillingTransactionsByReservationId(stay.Id)
                 .Where(x=>x.tranStatus==1 && x.ItemPrice.HasValue && x.ItemQty.HasValue)
@@ -61,8 +88,12 @@ public partial class IndexModel
             lines.Add($"{await _hotelInfoService.GetHotelAddressline1Async()} {await _hotelInfoService.GetHotelAddressline2Async()}");
             lines.Add($"{await _hotelInfoService.GetHotelContactAsync()} · {await _hotelInfoService.GetHotelEmailAsync()}");
             lines.Add($"\nCharges ({stay.SelectedCurrency})");
-            foreach(var item in items)
+            foreach(var item in items){
+                var label=$"{item.BillingItem} {item.Description}".Trim();
+                if(bill.ItemPaid(item.Id)>0)label+=$" · Item #{item.Id}";
+                paper!.Charges.Add([label,$"{item.ItemQty}",$"{item.ItemPrice:N2}",$"{item.ItemPrice*item.ItemQty:N2}"]);
                 lines.Add($"{item.BillingItem} {item.Description} · {item.ItemQty} × {item.ItemPrice:N2} = {item.ItemPrice*item.ItemQty:N2}".Trim());
+            }
             lines.Add($"Total: {stay.SelectedCurrency} {stay.TotalFinalAmount:N2}");
         }
         if(kind is "refund" or "invoice" or "receipt" or "cancel" or "checkout"){
@@ -72,7 +103,7 @@ public partial class IndexModel
             foreach(var group in bill.Lines.GroupBy(x=>x.Row.Currency))
                 lines.Add($"Net paid: {group.Key} {group.Sum(x=>x.Row.Amount):N2}");
             if(kind=="invoice"){
-                var balance=stay.TotalFinalAmount-bill.Received;
+                var balance=bill.Due;
                 lines.Add($"{(balance<0?"Credit":"Balance due")}: {stay.SelectedCurrency} {Math.Abs(balance):N2}");
             }
             if(kind=="cancel" && release!=null)
@@ -80,7 +111,7 @@ public partial class IndexModel
         }
         lines.Add("");
         lines.Add(Expand(rules.Footer??"Please contact reception with any questions."));
-        return new(kind,title,hotel,string.Join("\n",lines),stay.Email?.Trim()??""){Guest=stay.CustomerName,Arrival=stay.CheckInDate,Departure=stay.ExpectedCheckOutDate,Content=lines.Skip(6).ToArray()};
+        return new(kind,title,hotel,string.Join("\n",lines),stay.Email?.Trim()??""){Paper=paper,Guest=stay.CustomerName,Arrival=stay.CheckInDate,Departure=stay.ExpectedCheckOutDate,Content=lines.Skip(6).ToArray()};
     }
 
     public async Task<IActionResult> OnPostReassignAsync(int id,int target,Guid property,long version,Guid token,long? source,decimal amount=0)

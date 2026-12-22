@@ -10,18 +10,22 @@
     <html lang="en"><head><meta charset="utf-8"/><meta name="viewport" content="width=device-width, initial-scale=1"/>
     <title>@letter.Title · @letter.Hotel</title>
     <style>
-    body{font:16px/1.6 system-ui;color:#252039;margin:3rem auto;padding:0 1rem;max-width:44rem}
-    article{border-top:4px solid #6938ad;white-space:pre-wrap;padding:2rem 0;overflow-wrap:anywhere}
+    body{font:16px/1.6 system-ui;color:#252039;margin:3rem auto;padding:0 1rem;max-width:47rem}
+    article:not([style]){border-top:4px solid #6938ad;white-space:pre-wrap;padding:2rem 0;overflow-wrap:anywhere}
     button,a{padding:.65rem 1rem;font:inherit;border-radius:.6rem;cursor:pointer}button{background:#6938ad;color:white;border:0}
     @@media print{nav{display:none}body{margin:0}}
     </style></head><body>
-    <article>@letter.Body</article>
+    @if(letter.Paper is {} paper){
+        @Html.Raw(paper.Html())
+    }else{
+        <article>@letter.Body</article>
+    }
     <nav><button onclick="window.print()">Print / Save PDF</button><a asp-page="/Billing/Index" asp-route-id="@Model.Reservation.Id">Back to billing</a>
     @if(Model.CanDeliver){
         <form method="post" asp-page-handler="GuestMail" asp-route-id="@Model.Reservation.Id">
         <input type="hidden" name="document" value="@letter.Kind"/>
         <input type="hidden" name="requestId" value="@Guid.NewGuid()"/>
-        @if(letter.Kind=="invoice"){<p>Includes an itemized PDF invoice.</p>}
+        @if(letter.Paper!=null){<p>Includes a PDF copy of this document.</p>}
         <input type="hidden" name="stamp" value="@letter.Stamp"/>
         <input type="hidden" name="property" value="@Db.ActiveHotelId"/>
         <p>Recipient · @letter.Address</p><button type="submit">Send email</button></form>
