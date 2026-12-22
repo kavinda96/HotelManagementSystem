@@ -164,7 +164,7 @@ run(async()=>{
   key=newKey();hotel=await api('availability/search');
   set('#hotel',hotel.hotel);document.title=hotel.hotel+' · Book your stay';
   set('#help','Reservations · '+hotel.contact);
-  if(preview)set('header small','LOCAL TEST · SAMPLE DATA ONLY');
+  if(preview)set('header small',root.dataset.email==='yes'?'LOCAL · EMAIL DELIVERY ON':'LOCAL · EMAIL PREVIEW ONLY');
   if(!hotel.types.length)throw new RangeError('No accommodation is available online. Please contact the hotel.');
   const a=$('#arrival'),d=$('#departure');
   a.min=plus(hotel.today,hotel.noticeDays);a.max=plus(hotel.today,hotel.leadDays);

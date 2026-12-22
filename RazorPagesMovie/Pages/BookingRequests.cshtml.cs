@@ -21,6 +21,7 @@ public sealed partial class BookingRequestsModel(RazorPagesMovieContext db,Direc
             0,db.Staff?.State.Mail.Signature);
     }
     public bool CanSimulate => Can("review") && Can("policy") && LocalSimulator.Allowed(HttpContext);
+    public bool BookingEmailEnabled=>HttpContext.RequestServices.GetRequiredService<MailQueue>().CustomerEnabled(db.Staff?.State.Mail);
     public bool Customer { get; private set; }
     public sealed record GuestInput(Selection? Stay,Visitor? Guest,int Version=0);
     public async Task<IActionResult> OnPostCustomerAsync(string op,[FromBody] GuestInput? input)
@@ -35,7 +36,7 @@ public sealed partial class BookingRequestsModel(RazorPagesMovieContext db,Direc
             await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
             await desk.Lock();
             var digest=DirectRecord.Hash($"customer:{db.ActiveTenantId}:{db.ActiveHotelId}:{db.Actor}:{key}");
-            var result=await desk.Public(new Command(op,digest,input.Stay,input.Guest,input.Version),simulation:true);
+            var result=await desk.Public(new Command(op,digest,input.Stay,input.Guest,input.Version),simulation:true,customer:true);
             await tx.CommitAsync();
             return new JsonResult(result.Data,Contract.Json){StatusCode=result.Status};
         }

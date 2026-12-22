@@ -10,6 +10,7 @@ namespace RazorPagesMovie.Data;
 public sealed class HotelMail
 {
     public bool Enabled {get;set;}
+    public bool CustomerBookings {get;set;}
     public string Host {get;set;}="";
     public int Port {get;set;}=587;
     public string Sender {get;set;}="";
@@ -43,6 +44,10 @@ public sealed record MailJob(string Kind,int Stay,string Actor,string? Stamp=nul
 public sealed class MailQueue(IWebHostEnvironment env,IDataProtectionProvider protection,IConfiguration config,ILogger<MailQueue> log)
 {
     public bool Live=>config.GetValue<bool>("EmailSettings:Enabled");
+    public bool CustomerOnly=>!Live && env.IsDevelopment() && config.GetValue<bool>("Direct:Simulator")
+        && config.GetValue<bool>("Direct:CustomerMail") && !config.GetValue<bool>("Direct:Dispatcher");
+    public bool CustomerEnabled(HotelMail? mail)=>CustomerOnly && mail is {Enabled:true,CustomerBookings:true};
+    const string CustomerPrefix="guest:";
     static string Hash(string value)=>Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(value)));
     static string Key(RazorPagesMovieContext db){
         var c=db.Database.GetDbConnection();
@@ -70,11 +75,13 @@ public sealed class MailQueue(IWebHostEnvironment env,IDataProtectionProvider pr
         }catch(Exception ex){log.LogError("Mail enqueue failed ({Type})",ex.GetType().Name);return false;}
     }
 
-    internal async Task<Guid> EnqueueDirect(RazorPagesMovieContext db,RazorPagesMovie.Services.DirectMail letter,int version)
+    internal async Task<Guid> EnqueueDirect(RazorPagesMovieContext db,RazorPagesMovie.Services.DirectMail letter,int version,bool customer=false)
     {
-        var job=new MailJob("direct",0,db.Actor){Direct=letter};
+        if(customer && !CustomerEnabled(db.Staff?.State.Mail))throw new InvalidOperationException();
+        var job=new MailJob(customer?"customer":"direct",0,db.Actor){Direct=letter};
         var payload=Box(db).Protect(JsonSerializer.Serialize(job));
         var key=Hash($"direct/{letter.Ref}/{version}/{letter.Title}/{letter.To}");
+        if(customer)key=CustomerPrefix+key[CustomerPrefix.Length..];
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT dbo.EmailDeliveries(TenantId,HotelId,EventKey,JobId,Updated,State,Payload)
             VALUES({db.ActiveTenantId},{db.ActiveHotelId},{key},{job.Id},{job.Updated},{job.State},{payload})
@@ -129,11 +136,13 @@ public sealed class MailQueue(IWebHostEnvironment env,IDataProtectionProvider pr
     internal sealed record Delivery(string EventKey,string Payload);
     internal List<Delivery> Pending(RazorPagesMovieContext db)
     {
-        Import(db);
+        if(!CustomerOnly)Import(db);
         var stale=DateTime.UtcNow.AddMinutes(-5);
+        var customerOnly=CustomerOnly;
         return db.Database.SqlQuery<Delivery>($"""
             SELECT TOP (100) EventKey,Payload FROM dbo.EmailDeliveries
             WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId}
+            AND CASE WHEN EventKey LIKE N'guest:%' THEN 1 ELSE 0 END={customerOnly}
             AND (State=N'Queued' OR (State=N'Sending' AND Updated<{stale})) ORDER BY Updated
             """).ToList();
     }
@@ -179,7 +188,7 @@ public sealed class MailQueue(IWebHostEnvironment env,IDataProtectionProvider pr
             """).SingleOrDefault();
         if(row==null)return false;
         var job=Read(db,row);
-        if(job.Id!=id || job.State is not ("Failed" or "Unconfirmed") || job.Kind=="invite")return false;
+        if(job.Kind=="customer" || job.Id!=id || job.State is not ("Failed" or "Unconfirmed") || job.Kind=="invite")return false;
         return TryAdd(db,new(job.Kind,job.Stay,db.Actor,job.Stamp,Auto:job.Auto){RequestedBy="Retry",Direct=job.Direct},id.ToString());
     }
 }

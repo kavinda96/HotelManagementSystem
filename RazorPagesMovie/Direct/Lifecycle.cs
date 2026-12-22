@@ -23,7 +23,7 @@ public sealed partial class DirectDesk
         g.Phone.All(c=>char.IsAsciiDigit(c)||"+ -()".Contains(c)) && g.Phone.Count(char.IsAsciiDigit) is >=6 and <=15 &&
         g.Notes is {Length:<=500} && !g.Name.Any(char.IsControl);
 
-    internal async Task<Reply> Public(Command cmd,bool simulation=false)
+    internal async Task<Reply> Public(Command cmd,bool simulation=false,bool customer=false)
     {
         if(!Contract.ValidKey(cmd.Key)||!Contract.Routes.Contains(cmd.Operation))return new(400,"Invalid request");
         var p=await Policy();
@@ -134,6 +134,7 @@ public sealed partial class DirectDesk
             AND Status IN ('Confirmed','PendingApproval','AwaitingAdvancePayment','Offered')
             """).ToListAsync();
         Require(!prior.Any(x=>Json(JsonSerializer.Deserialize<DirectRecord>(x)!.Current.Stay)==Json(r.Current.Stay)));
+        r.CustomerMail=simulation && customer && mail.CustomerEnabled(db.Staff?.State.Mail);
         r.SubmittedQuote=r.Current;r.Guest=guest;r.Submitted=now;r.Verification=null;
         if(p.Mode=="Instant")await ConvertStay(r,offerNow,null);
         else await Review(r,offerNow,p.Mode is "Advance" or "Full");

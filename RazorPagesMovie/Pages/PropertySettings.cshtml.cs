@@ -18,6 +18,7 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
     public Dictionary<string,string> MailActors {get;private set;}=new();
     public HotelMail? MailDraft {get;private set;}
     public string? MailError {get;private set;}
+    public bool CustomerOnly {get;private set;}
     public bool MailLive {get;private set;}
     public async Task<IActionResult> OnGetAsync()
     {
@@ -26,6 +27,7 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
             try{
                 var queue=HttpContext.RequestServices.GetRequiredService<MailQueue>();
                 MailLive=queue.Live;
+                CustomerOnly=queue.CustomerOnly;
                 if(Request.Query["tab"]!="history")return Page();
                 Deliveries=queue.History(database);
                 var ids=Deliveries.Select(j=>j.Actor).Distinct().ToArray();
@@ -65,8 +67,10 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
                 delivery.Host=delivery.Host?.Trim().ToLowerInvariant()??"";
                 delivery.Sender=delivery.Sender?.Trim()??"";
                 delivery.Automatic??=[];
+                delivery.CustomerBookings &= delivery.Enabled;
                 if(!delivery.Enabled && (delivery.Host=="" || delivery.Sender=="")){
                     old.Enabled=false;
+                    old.CustomerBookings=false;
                 }else{
                     if(!HotelMail.Allowed(HttpContext.RequestServices.GetRequiredService<IConfiguration>(),delivery.Host))
                         return await InvalidMail("SMTP server is missing or unapproved. For Gmail enter smtp.gmail.com.");

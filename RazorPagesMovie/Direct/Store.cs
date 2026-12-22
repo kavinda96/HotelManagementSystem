@@ -97,6 +97,13 @@ public sealed partial class DirectDesk(RazorPagesMovieContext db,MailQueue mail)
         if(r.State=="AwaitingAdvancePayment")body+=$"Required: {o.Stay.Currency} {r.Due:N2} by {r.Deadline:u}\n";
         if(r.State=="Offered")body+=$"Offer {r.Version} · respond before {r.Deadline:u}\n{o.Policy.Cancellation}\n";
         body+=$"\n{o.Policy.Instructions}\nKind regards,\n{hotel}\n{p.Contact}";
+        if(r.Simulation && r.CustomerMail && mail.CustomerEnabled(db.Staff?.State.Mail))
+        {
+            if(recipient!=null)body+=$"\n\nGuest: {r.Guest!.Name}\nEmail: {r.Guest.Email}\nPhone: {r.Guest.Phone}";
+            var delivery=await mail.EnqueueDirect(db,new(action+" – "+hotel,to,body,r.Ref),r.Version,customer:true);
+            await Log(r,action,action=="Message from reservations"?text:"",delivery);
+            return;
+        }
         if(r.Simulation)
         {
             await Log(r,"Preview · "+action,$"To: {to}\nSubject: {action} – {hotel}\n\n{body}");

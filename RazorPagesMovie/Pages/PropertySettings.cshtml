@@ -31,7 +31,8 @@
           <section class="op-panel mb-3" id="email-configuration">
           <h2>Email configuration · @(store.State.Mail.Enabled?"Enabled":"Off")</h2>
           @if(Model.MailError!=null){<p class="alert alert-warning" role="alert">@Model.MailError Re-enter any new app password before saving.</p>}
-          @if(!Model.MailLive){<p role="status">Sending is disabled on this server. No emails will be queued.</p>}
+          @if(Model.CustomerOnly){<p role="status">Only customer booking page emails can be sent in this session. Other hotel emails are paused.</p>}
+          else if(!Model.MailLive){<p role="status">Sending is disabled on this server. No emails will be queued.</p>}
           <form method="post">
             <input type="hidden" name="id" value="-2"/>
             <input type="hidden" name="property" value="@PropertyClock.ActiveHotelId"/>
@@ -45,6 +46,10 @@
               <label class="col-md-7">Email signature<textarea class="form-control" name="delivery.Signature" maxlength="400">@mail.Signature</textarea></label>
             </div>
             <p>Use an approved SMTP server and port 587 or 2525. Save your settings before sending a test.</p>
+            <h3>Customer booking page</h3>
+            <label><input type="checkbox" name="delivery.CustomerBookings" value="true" checked="@mail.CustomerBookings"/> Send booking request emails</label>
+            <p>Applies to new requests on the local customer page. The reservations address in Direct booking policy receives the request. Guests receive an acknowledgement and updates at the email they enter. Enable email for this hotel above and save. The synthetic simulator stays preview-only.</p>
+            @if(!Model.CustomerOnly){<p>Start the local booking launcher to use this setting.</p>}
             <h3>Send automatically</h3>
             <div class="row g-2 mb-3">
               @foreach(var item in HotelMail.Choices){
@@ -71,9 +76,9 @@
               <thead><tr><th>Updated</th><th>Message</th><th>Booking</th><th>Requested by</th><th>Status</th><th></th></tr></thead>
               <tbody>
               @foreach(var job in Model.Deliveries){
-                <tr><td>@job.Updated.ToString("dd MMM yyyy HH:mm")</td><td>@HotelMail.Choices.GetValueOrDefault(job.Kind,job.Kind)</td>
-                <td>@(job.Stay>0?"#"+job.Stay:"—")</td><td>@Model.MailActors.GetValueOrDefault(job.Actor,job.Actor) @(job.Auto?"· Auto":"") @job.RequestedBy</td><td>@job.State</td>
-                <td>@if(Model.MailLive && mail.Enabled && job.Kind!="invite" && job.State is ("Failed" or "Unconfirmed")){
+                <tr><td>@job.Updated.ToString("dd MMM yyyy HH:mm")</td><td>@(job.Kind=="customer"?"Customer booking":HotelMail.Choices.GetValueOrDefault(job.Kind,job.Kind))</td>
+                <td>@(job.Direct?.Ref ?? (job.Stay>0?"#"+job.Stay:"—"))</td><td>@Model.MailActors.GetValueOrDefault(job.Actor,job.Actor) @(job.Auto?"· Auto":"") @job.RequestedBy</td><td>@job.State</td>
+                <td>@if(Model.MailLive && mail.Enabled && job.Kind is not ("invite" or "customer") && job.State is ("Failed" or "Unconfirmed")){
                     <form method="post"><input type="hidden" name="id" value="-2"/><input type="hidden" name="property" value="@PropertyClock.ActiveHotelId"/>
                     <input type="hidden" name="revision" value="@store.Version"/><input type="hidden" name="retry" value="@job.Id"/>
                     <button class="btn btn-outline-primary" name="mailAction" value="retry">Retry</button></form>

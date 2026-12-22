@@ -146,6 +146,34 @@ public class DirectTests
             Assert.All(events,e=>Assert.Null(e.Delivery));
             Assert.Equal(404,(await d.Public(new("booking-requests/retrieve",key))).Status);
         },rollback:true);
+        // Exercise delivery routing without starting any SMTP worker.
+        env.EnvironmentName="Development";
+        var local=new MailQueue(env,new EphemeralDataProtectionProvider(),new ConfigurationBuilder()
+            .AddInMemoryCollection(new Dictionary<string,string?>{{"Direct:Simulator","true"},{"Direct:CustomerMail","true"}}).Build(),NullLogger<MailQueue>.Instance);
+        await using(var db=new RazorPagesMovieContext(options))
+        {
+            await db.BindJobAsync(property.TenantId,property.Id,default);
+            db.Actor=actor;db.Access=StaffAccess.Desk;
+            db.Staff=new StaffStore(db);
+            db.Staff.State.Mail.Enabled=true;
+            db.Rights=new HotelRights(new StaffDirectory(),new StaffProfile("Receptionist",[],[]),true,DateTime.UtcNow,10);
+            await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+            var desk=new DirectDesk(db,local);
+            await desk.Lock();
+            Assert.False(local.CustomerEnabled(db.Staff.State.Mail));
+            db.Staff.State.Mail.CustomerBookings=true;
+            var key=DirectRecord.Hash("customer-page");
+            await desk.Public(new("quotes",key,stay),simulation:true,customer:true);
+            var cmd=new Command("booking-requests",key,Guest:new("Guest","sample@example.invalid","0000000000"));
+            await desk.Public(cmd,simulation:true,customer:true);
+            await desk.Public(cmd,simulation:true,customer:true);
+            var letters=local.Pending(db).Select(row=>local.Read(db,row)).ToArray();
+            Assert.Equal(2,letters.Length);
+            Assert.Contains(letters,x=>x.Direct?.To=="sample@example.invalid");
+            Assert.Contains(letters,x=>x.Direct?.To==policy.Contact);
+            Assert.DoesNotContain(queue.Pending(db),row=>row.EventKey.StartsWith("guest:"));
+            await tx.RollbackAsync();
+        }
         var a=await Submit("first@example.invalid");
         var b=await Submit("second@example.invalid");
         await Assert.ThrowsAsync<UnauthorizedAccessException>(()=>Run(d=>d.Act(a.Ref,a.Version,"confirm",null),authorized:false));

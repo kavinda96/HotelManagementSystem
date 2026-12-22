@@ -36,8 +36,8 @@ public sealed class MailWorker(IServiceScopeFactory scopes,MailQueue queue,IConf
         db.Staff=new StaffStore(db);
         await db.Staff.Load();
         var cfg=db.Staff.State.Mail;
-        if(!cfg.Enabled)return;
-        if(cfg.Automatic.Contains("arrival")){
+        if(!cfg.Enabled && !queue.CustomerOnly)return;
+        if(!queue.CustomerOnly && cfg.Automatic.Contains("arrival")){
             var tomorrow=ReservationBookingGuard.HotelToday(db).Date.AddDays(1);
             var arrivals=await db.Reservations.AsNoTracking().Where(x=>x.validity==1 && x.status==0 &&
                 x.CheckInDate>=tomorrow && x.CheckInDate<tomorrow.AddDays(1) && x.Email!=null).Select(x=>x.Id).ToListAsync(stop);
@@ -48,11 +48,15 @@ public sealed class MailWorker(IServiceScopeFactory scopes,MailQueue queue,IConf
             try{
                 var path=row;
                 var job=queue.Read(db,path);
+                if((job.Kind=="customer")!=queue.CustomerOnly)continue;
                 if(job.State=="Sending" && job.Updated<DateTime.UtcNow.AddMinutes(-5))
                     queue.Write(db,path,job with{State="Unconfirmed",Updated=DateTime.UtcNow,Code=null});
                 if(job.State!="Queued")continue;
                 await db.Staff.Load();
                 cfg=db.Staff.State.Mail;
+                if(queue.CustomerOnly && !queue.CustomerEnabled(cfg)){
+                    queue.Write(db,path,job with{State="Skipped",Updated=DateTime.UtcNow});continue;
+                }
                 if(!cfg.Enabled)return;
                 var sending=false;
                 try{
@@ -83,7 +87,7 @@ public sealed class MailWorker(IServiceScopeFactory scopes,MailQueue queue,IConf
 
     static async Task<BillingPage.Letter?> Prepare(RazorPagesMovieContext db,IServiceProvider services,MailJob job){
         var hotel=await services.GetRequiredService<IHotelInfoService>().GetHotelNameAsync();
-        if(job.Kind=="direct" && job.Direct is {} direct)
+        if((job.Kind is "direct" or "customer") && job.Direct is {} direct)
             return new("direct",direct.Title,hotel,direct.Text,direct.To);
         if(job.Kind=="test")return new("test","Email configuration test",hotel,"Your hotel can send email from KEEPER. Check the sender name and signature below before turning on automatic guest messages.",db.Staff!.State.Mail.Sender);
         if(job.Kind=="invite"){

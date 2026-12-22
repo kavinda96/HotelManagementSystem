@@ -1602,7 +1602,10 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await expect(emailSettings.locator('[name="delivery.Password"]')).toHaveValue('');
     await expect(emailSettings.locator('[name="delivery.Automatic"]')).toHaveCount(7);
     await expect(emailSettings.locator('[name="delivery.Host"]')).toHaveValue('smtp.gmail.com');
+    const bookingMail=emailSettings.getByLabel('Send booking request emails');
+    await expect(bookingMail).not.toBeChecked();
     await emailSettings.locator('[name="delivery.Enabled"]').check();
+    await bookingMail.check();
     await emailSettings.getByRole('button',{name:'Save email settings'}).click();
     await expect(emailSettings.getByRole('alert')).toContainText('full sender email');
     await emailSettings.locator('[name="delivery.Host"]').fill(' SMTP.GMAIL.COM ');
@@ -1610,6 +1613,7 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await emailSettings.locator('[name="delivery.Password"]').fill('test test test test');
     await emailSettings.getByRole('button',{name:'Save email settings'}).click();
     await expect(page.locator('main')).toContainText('Email settings saved.');
+    await expect(bookingMail).toBeChecked();
     await expect(emailSettings.locator('[name="delivery.Automatic"]:checked')).toHaveCount(0);
     await expect(emailSettings.locator('[name="delivery.Host"]')).toHaveValue('smtp.gmail.com');
     await emailSettings.locator('[name="delivery.Enabled"]').uncheck();
@@ -1621,6 +1625,7 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await expect(emailSettings.locator('[name="delivery.Password"]')).toHaveValue('');
     await expect(emailSettings.locator('[value="invoice"]')).toBeChecked();
     await expect(emailSettings.locator('[name="delivery.Enabled"]')).not.toBeChecked();
+    await expect(bookingMail).not.toBeChecked();
     await page.getByRole('link',{name:'Delivery history',exact:true}).click();
     await expect(emailSettings).toHaveCount(0);
     await expect(page.getByText('No email activity yet.')).toBeVisible();

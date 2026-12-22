@@ -4,7 +4,7 @@
         Layout=null;
         <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
         <title>Book your stay</title><link rel="stylesheet" href="/guest/booking.css" asp-append-version="true"></head>
-        <body>@Html.AntiForgeryToken()<main id="booking" data-preview="true"></main>
+        <body>@Html.AntiForgeryToken()<main id="booking" data-preview="true" data-email="@(Model.BookingEmailEnabled?"yes":"no")"></main>
         <script type="module" src="/guest/booking.js" asp-append-version="true"></script></body></html>
         return;
     }
@@ -29,7 +29,7 @@ else{<span class="kg-badge">@(Model.Policy.Enabled?"Policy enabled":"Direct book
 @if(Model.ShowSimulator){
     <partial name="_BookingSimulator" model="Model"/>
 }else if(Model.Selected is {} r){
-    @if(r.Simulation){<p class="panel">Local simulation · Emails are previews only. Confirming creates a reservation in this database.</p>}
+    @if(r.Simulation){<p class="panel">Local booking · @(r.CustomerMail && Model.BookingEmailEnabled?"Email delivery enabled.":"Emails are previews only.") Confirming creates a reservation in this database.</p>}
     var o=r.Current;
     <article class="panel">
     <small>@r.Ref · @r.Label() · @r.Payment() at conversion</small>

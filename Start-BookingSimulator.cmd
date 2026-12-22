@@ -2,7 +2,7 @@
 setlocal
 cd /d "%~dp0" || exit /b 1
 echo KEEPER - LOCAL TEST ONLY. Confirmed stays and payments persist in HotelBlueSkyDev.
-echo Stop the existing Blue Sky app first. No SMTP or public API is started.
+echo Stop the existing Blue Sky app first. Customer booking email follows the hotel Email settings switch.
 powershell.exe -NoProfile -Command "if ((Get-Process RazorPagesMovie -ErrorAction SilentlyContinue) -or (Get-NetTCPConnection -LocalPort 7218 -State Listen -ErrorAction SilentlyContinue)) {exit 1}"
 if errorlevel 1 exit /b 1
 set "DOTNET_ENVIRONMENT=Development"
@@ -11,6 +11,7 @@ set "ConnectionStrings__RazorPagesMovieContext=Server=(localdb)\MSSQLLocalDB;Dat
 set "EmailSettings__Enabled=false"
 set "Direct__Dispatcher=false"
 set "Direct__Simulator=true"
+set "Direct__CustomerMail=true"
 set "Finance__NightAudit=false"
 set "Finance__AllowOpening=false"
 set "Finance__BlueSkyLocal=false"
