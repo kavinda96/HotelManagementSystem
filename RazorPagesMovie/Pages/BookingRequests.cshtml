@@ -93,7 +93,7 @@ else{<span class="kg-badge">@(Model.Policy.Enabled?"Policy enabled":"Direct book
     @if(Model.Can("policy")){<partial name="_DirectPolicy" model="Model"/>}
     <form method="get" class="kg-tools">
     <input type="search" name="search" placeholder="Guest, email or request reference" aria-label="Search requests" value="@q["search"]">
-    <select aria-label="Status" name="status"><option value="">All statuses</option>@foreach(var s in states){<option selected="@(q["status"]==s)">@s</option>}</select>
+    <select aria-label="Status" name="status"><option value="">All statuses</option>@foreach(var s in states){<option value="@s" selected="@(q["status"]==s)">@(s=="PendingApproval"?"Pending approval":s=="AwaitingAdvancePayment"?"Awaiting payment":s=="Offered"?"Offer sent":s)</option>}</select>
     <label>From (UTC)<input type="date" name="from" value="@q["from"]"></label><label>To<input type="date" name="to" value="@q["to"]"></label>
     <button>Search</button><a asp-page="/BookingRequests">Reset</a>
     </form>

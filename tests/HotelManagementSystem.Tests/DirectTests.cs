@@ -178,6 +178,27 @@ public class DirectTests
             await d.Expire(pending);
             Assert.Equal("Expired",(await d.Find(pending.Ref))!.State);
         });
+        // Reception and online approval contend for the same two units.
+        stay=stay with {Arrival=day.AddDays(3),Departure=day.AddDays(4)};
+        var competing=await Submit("competition@example.invalid");
+        await using(var reception=new RazorPagesMovieContext(options))
+        {
+            await reception.BindJobAsync(property.TenantId,property.Id,default);
+            reception.Access=StaffAccess.Desk;
+            reception.Actor=actor;
+            reception.Staff=new StaffStore(reception);
+            var desk=new DeskBooking(reception);
+            var ticketAtDesk=await desk.Quote(competing.Current.Quote.Request with {Sale=new SaleInput()});
+            async Task<bool> Reception()
+            {
+                try { return (await desk.Execute(ticketAtDesk.Id,"hold")).State=="Held"; }
+                catch(PricingUnavailable){return false;}
+            }
+            var results=await Task.WhenAll(Reception(),Confirm(competing));
+            Assert.Single(results,x=>x);
+            if(results[0])await desk.Execute(ticketAtDesk.Id,"release");
+        }
+        stay=stay with {Arrival=day.AddDays(4),Departure=day.AddDays(5)};
         policy.Mode="Instant";
         await Run(d=>d.Configure(policy));
         await Run(async d=>{

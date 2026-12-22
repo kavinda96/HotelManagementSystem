@@ -185,7 +185,6 @@ public sealed partial class DirectDesk
         {
             case "note":
                 Require(reason.Length>0);
-                await Save(r);
                 await Log(r,"Internal note",reason);return;
             case "message":
             case "resend":

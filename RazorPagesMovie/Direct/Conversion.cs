@@ -49,6 +49,6 @@ public sealed partial class DirectDesk
             UPDATE dbo.DeskQuotes SET State='Confirmed',ReservationId={stay.Id},CommandHash={DirectRecord.Hash(r.Ref)}
             WHERE TenantId={T} AND HotelId={H} AND Id={id}
             """);
-        r.StayId=stay.Id;r.State="Confirmed";r.Due=0;r.Answered=DateTime.UtcNow;
+        r.StayId=stay.Id;r.State="Confirmed";r.Due=0;r.Answered??=DateTime.UtcNow;
     }
 }

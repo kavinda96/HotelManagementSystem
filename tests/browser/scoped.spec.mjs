@@ -1433,6 +1433,12 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await page.getByText('Direct booking policy',{exact:true}).click();
     await expect(page.locator('#Policy_Enabled')).not.toBeChecked();
     await expect(page.locator('#Policy_Mode')).toHaveValue('Request');
+    await page.locator('#Policy_Contact').fill('reservations@example.invalid');
+    await page.getByRole('button',{name:'Save booking policy'}).click();
+    await expect(page.locator('.direct [role=status]')).toHaveText('Booking policy saved.');
+    await page.getByText('Direct booking policy',{exact:true}).click();
+    await expect(page.locator('#Policy_Contact')).toHaveValue('reservations@example.invalid');
+    await expect(page.locator('#Policy_Enabled')).not.toBeChecked();
     await page.goto('/Staff?tab=invites');
     const email='cleaner@example.invalid';
     const invite=page.locator('form').filter({has:page.getByRole('button',{name:'Invite staff'})});
