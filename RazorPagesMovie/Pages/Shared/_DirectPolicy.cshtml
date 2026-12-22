@@ -1,0 +1,39 @@
+@model RazorPagesMovie.Pages.BookingRequestsModel
+<details class="panel">
+<summary>Direct booking policy</summary>
+<form method="post">
+<input type="hidden" name="operation" value="policy">
+<p>A separate website connection is required. Online payments are unavailable.</p>
+<label><input asp-for="Policy.Enabled"> Accept direct requests</label>
+<div class="fields">
+<label>Confirmation<select asp-for="Policy.Mode"><option value="Request">Request to book</option><option value="Instant">Instant confirmation</option><option value="Advance">Advance required</option><option value="Full">Full payment required</option></select></label>
+<label>Currency<select asp-for="Policy.Currency"><option>LKR</option><option>USD</option></select></label>
+<label>Reservations email<input type="email" asp-for="Policy.Contact"></label>
+<label>Request expiry (hours)<input asp-for="Policy.ExpiryHours"></label>
+<label>Expected response (hours)<input asp-for="Policy.ResponseHours"></label>
+<label>Payment deadline (hours)<input asp-for="Policy.PaymentHours"></label>
+<label>Minimum notice (days)<input asp-for="Policy.NoticeDays"></label>
+<label>Maximum lead (days)<input asp-for="Policy.LeadDays"></label>
+<label>Minimum nights<input asp-for="Policy.Minimum"></label>
+<label>Maximum nights<input asp-for="Policy.Maximum"></label>
+<label>Rooms per request<input asp-for="Policy.Rooms"></label>
+<label>Total direct hold limit (rooms)<input asp-for="Policy.HoldLimit"></label>
+<label>Deposit percentage<input asp-for="Policy.Percent" type="number" step=".01"></label>
+<label>Fixed deposit (set percentage to zero)<input asp-for="Policy.Fixed" type="number" step=".01"></label>
+</div>
+<div class="fields">
+<label><input asp-for="Policy.BlockPending"> Hold during review</label>
+<label><input asp-for="Policy.BlockPayment"> Hold until payment deadline</label>
+<label><input asp-for="Policy.Manual"> Manual payment verification</label>
+<label><input asp-for="Policy.Automatic"> Automatic emails</label>
+<label><input asp-for="Policy.VerifyEmail"> Verify guest email</label>
+</div>
+<div class="fields">
+<label>Cancellation terms<textarea asp-for="Policy.Cancellation"></textarea></label>
+<label>Booking instructions<textarea asp-for="Policy.Instructions"></textarea></label>
+<label>Before submission<textarea asp-for="Policy.Intro"></textarea></label>
+<label>Acknowledgement<textarea asp-for="Policy.Thanks"></textarea></label>
+</div>
+<button class="btn btn-primary">Save booking policy</button>
+</form>
+</details>

@@ -35,6 +35,7 @@ public sealed record MailJob(string Kind,int Stay,string Actor,string? Stamp=nul
     public string State {get;init;}="Queued";
     public int Attempts {get;init;}
     public Guid Id {get;init;}=Guid.NewGuid();
+    public RazorPagesMovie.Services.DirectMail? Direct {get;init;}
     public string? RequestedBy {get;init;}
 }
 
@@ -67,6 +68,18 @@ public sealed class MailQueue(IWebHostEnvironment env,IDataProtectionProvider pr
             Import(db);
             return Insert(db,Hash($"{job.Kind}/{job.Stay}/{key}"),job);
         }catch(Exception ex){log.LogError("Mail enqueue failed ({Type})",ex.GetType().Name);return false;}
+    }
+
+    internal async Task<Guid> EnqueueDirect(RazorPagesMovieContext db,RazorPagesMovie.Services.DirectMail letter,int version)
+    {
+        var job=new MailJob("direct",0,db.Actor){Direct=letter};
+        var payload=Box(db).Protect(JsonSerializer.Serialize(job));
+        var key=Hash($"direct/{letter.Ref}/{version}/{job.Id}");
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT dbo.EmailDeliveries(TenantId,HotelId,EventKey,JobId,Updated,State,Payload)
+            VALUES({db.ActiveTenantId},{db.ActiveHotelId},{key},{job.Id},{job.Updated},{job.State},{payload})
+            """);
+        return job.Id;
     }
 
     bool Insert(RazorPagesMovieContext db,string key,MailJob job)
@@ -167,6 +180,6 @@ public sealed class MailQueue(IWebHostEnvironment env,IDataProtectionProvider pr
         if(row==null)return false;
         var job=Read(db,row);
         if(job.Id!=id || job.State is not ("Failed" or "Unconfirmed") || job.Kind=="invite")return false;
-        return TryAdd(db,new(job.Kind,job.Stay,db.Actor,job.Stamp,Auto:job.Auto){RequestedBy="Retry"},id.ToString());
+        return TryAdd(db,new(job.Kind,job.Stay,db.Actor,job.Stamp,Auto:job.Auto){RequestedBy="Retry",Direct=job.Direct},id.ToString());
     }
 }

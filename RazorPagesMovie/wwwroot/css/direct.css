@@ -1,0 +1,12 @@
+.direct.kg{color:inherit;--line:var(--edge,#ded9ed)}
+.direct .panel{background:var(--surface,transparent);padding:1.1rem 1.25rem;border:1px solid var(--line);border-radius:1rem;margin:.7rem 0;overflow-wrap:anywhere}
+.direct .fields{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr));gap:.85rem}
+.direct .panel h2{margin:.35rem 0;font-size:1.45rem}
+.direct .panel h3{font-size:1.06rem;margin-top:1.5rem}
+.direct summary{cursor:pointer;font-weight:600;color:var(--action,inherit);padding:.4rem 0}
+.direct .panel form{margin-top:1rem}
+.direct .panel label{display:block;margin:.6rem 0;font-size:.94rem}
+.direct .panel :is(input:not([type=checkbox]),textarea,select){display:block;width:100%;margin-top:.35rem;padding:.65rem;border:1px solid var(--line);background:var(--surface,transparent);color:inherit;border-radius:.6rem}
+.direct .panel textarea{min-height:6rem}
+.direct .panel button{margin:.25rem .4rem .25rem 0}
+.direct.kg td{overflow-wrap:anywhere}

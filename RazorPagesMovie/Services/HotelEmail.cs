@@ -11,6 +11,7 @@ public static class HotelEmail
     {
         if(letter.Paper is {} paper)return paper.Html(signature);
         var (category,headline,hint,color)=letter.Kind switch {
+            "direct"=>("Reservations",letter.Title,"Direct booking · "+letter.Hotel,"#6542bf"),
             "confirmation"=>("Reservation","Your stay is confirmed","Your dates and reservation number are inside.","#6542bf"),
             "arrival"=>("Before you arrive","We’re ready to welcome you","A few details for a smooth check-in.","#246391"),
             "receipt"=>("Payment receipt","Payment received","Your updated payment history is ready.","#087264"),

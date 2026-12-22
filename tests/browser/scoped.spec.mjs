@@ -1428,6 +1428,12 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     };
     await expect(accessTabs.locator('[aria-current]')).toHaveText(['Staff directory']);
     for(const name of ['Roles','Approvals','Access history','Invitations']) await openSection(name);
+    await page.goto('/BookingRequests');
+    await expect(page.getByRole('heading',{name:'Booking requests',exact:true})).toBeVisible();
+    await page.getByText('Direct booking policy',{exact:true}).click();
+    await expect(page.locator('#Policy_Enabled')).not.toBeChecked();
+    await expect(page.locator('#Policy_Mode')).toHaveValue('Request');
+    await page.goto('/Staff?tab=invites');
     const email='cleaner@example.invalid';
     const invite=page.locator('form').filter({has:page.getByRole('button',{name:'Invite staff'})});
     await invite.locator('[name=email]').fill(email);
@@ -1599,6 +1605,7 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     expect((await page.request.get('/Billing?id='+prepaidId+'&document=confirmation')).status()).toBe(404);
     await page.goto('/Reserve/Delete?view=cancelled');
     await expect(page.getByRole('row').filter({hasText:'Quick Shift'})).toHaveCount(1);
+    expect((await guest.request.get('/BookingRequests',{maxRedirects:0})).status()).toBe(403);
     expect((await guest.request.get('/Staff?audit=true',{maxRedirects:0})).status()).toBe(403);
     await page.goto('/Staff');
     await page.getByRole('link',{name:'Audit log',exact:true}).click();

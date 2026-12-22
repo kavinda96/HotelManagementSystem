@@ -61,7 +61,7 @@ namespace RazorPagesMovie.Data
         public string HotelTimeZoneId { get; private set; } = "Asia/Colombo";
         public HotelRights? Rights { get; internal set; }
         internal StaffStore? Staff { get; set; }
-        public bool CanVisit(string page)=>Rights?.Page(page)??(page!="/Staff" && StaffPolicy.Allows(Access,page));
+        public bool CanVisit(string page)=>Rights?.Page(page)??(page is not ("/Staff" or "/BookingRequests") && StaffPolicy.Allows(Access,page));
         public StaffAccess Access { get; internal set; }
         public bool CanManageProperty => Access.HasFlag(StaffAccess.Manager);
         private bool RateJob { get; set; }

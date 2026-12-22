@@ -26,10 +26,10 @@ public sealed class HotelRights
 {
     public static readonly string[] Catalogue=("calendar availability reservations create edit move cancel holds groups guest.view guest.edit guest.merge " +
         "bill.view checkin checkout finalize charge void notes discount early dates receipts refund shifts expense finance.read finance.close finance.adjust " +
-        "housekeeping inspect inventory rates partners menu reports settings approve occupancy amend day price.external price.negotiate price.increase price.free price.contract price.unlisted price.amend").Split(' ');
+        "housekeeping inspect inventory rates partners menu reports settings approve occupancy amend day price.external price.negotiate price.increase price.free price.contract price.unlisted price.amend direct.review direct.approve direct.decline direct.revise direct.deposit direct.verify direct.policy").Split(' ');
     public static readonly Dictionary<string,string[]> Templates=new()
     {
-        ["Manager"]=Catalogue.Except(["settings","finance.adjust"]).ToArray(),
+        ["Manager"]=Catalogue.Except(["settings","finance.adjust","direct.policy"]).ToArray(),
         ["Front office manager"]="calendar availability reservations create edit move cancel holds groups guest.view guest.edit bill.view checkin checkout finalize charge notes discount early dates receipts shifts housekeeping day".Split(' '),
         ["Receptionist"]="calendar availability reservations create edit move holds guest.view guest.edit bill.view checkin checkout finalize charge notes".Split(' '),
         ["Cashier"]="reservations bill.view checkout finalize charge notes receipts shifts".Split(' '),
@@ -57,6 +57,7 @@ public sealed class HotelRights
     }
     public bool Page(string? path)=>path switch
     {
+        "/BookingRequests"=>Has("direct.review"),
         "/Staff"=>Owner || Has("approve"),
         "/Homepage/Index"=>Has("reports"),
         "/Reports"=>Has("reports"),
@@ -103,6 +104,7 @@ public sealed class HotelRights
             "/Reserve/Holds" or "/Reserve/Tentative" when Has("settings")=>StaffAccess.Manager,
             "/Reserve/Care" when Has("inspect")=>StaffAccess.Manager,
             "/Reserve/Builder" when Has("occupancy")=>StaffAccess.Manager,
+            "/BookingRequests" when Money("Deposit")=>StaffAccess.Desk|StaffAccess.Cashier,
             "/Reserve/Builder" when Money("Deposit")=>StaffAccess.Desk|StaffAccess.Cashier,
             "/Reserve/Blocks" or "/Reserve/Agreements" or "/Reserve/Day" or "/Reserve/Amend"=>StaffAccess.Manager,
             "/Reserve/Delete" when Has("cancel") && Has("approve")=>StaffAccess.Manager,

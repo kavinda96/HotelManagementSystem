@@ -1,0 +1,112 @@
+@page
+@model RazorPagesMovie.Pages.BookingRequestsModel
+@{
+    ViewData["Title"]="Booking requests";
+    var requests=Model.All;
+    var answered=requests.Where(x=>x.Answered!=null).ToArray();
+    var confirmed=requests.Count(x=>x.State=="Confirmed");
+    var states=new[]{"PendingApproval","AwaitingAdvancePayment","Offered","Confirmed","Declined","Expired","Cancelled"};
+    var q=Request.Query;
+    string Link(int pageNumber)=>Url.Page("/BookingRequests",new{index=pageNumber,search=q["search"].ToString(),status=q["status"].ToString(),from=q["from"].ToString(),to=q["to"].ToString()})!;
+}
+<link rel="stylesheet" href="~/css/keeper-grid.css" asp-append-version="true">
+<link rel="stylesheet" href="~/css/direct.css" asp-append-version="true">
+<section class="kg direct">
+<header><h1>Booking requests</h1>
+@if(Model.Selected!=null){<a asp-page="/BookingRequests">All requests</a>}
+else{<span class="kg-badge">@(Model.Policy.Enabled?"Policy enabled":"Direct bookings off")</span>}
+</header>
+@if(Model.Notice!=null){<p class="panel" role="status">@Model.Notice</p>}
+@if(Model.Selected is {} r){
+    var o=r.Current;
+    <article class="panel">
+    <small>@r.Ref · @r.Label() · @r.Payment() at conversion</small>
+    <h2>@r.Guest!.Name</h2>
+    <p>@r.Guest.Email · @r.Guest.Phone</p>
+    <p>@r.Guest.Notes</p>
+    @if(r.StayId!=null){<a asp-page="/Billing/Index" asp-route-id="@r.StayId">View reservation #@r.StayId</a>}
+    @foreach(var offer in r.Offers){
+        <h3>@(offer==r.Offers[0]?"Original quote":"Revised offer") · @offer.Stay.Currency @offer.Quote.Total.ToString("N2")</h3>
+        <p>@offer.Stay.Arrival – @offer.Stay.Departure · @offer.Quote.Request.Adults adults · @offer.Quote.Request.Ages.Length children</p>
+        @foreach(var line in offer.Quote.Lines){
+            <details><summary>@line.Name · @line.Party.Length guests · @line.Total.ToString("N2")</summary>
+            @foreach(var n in line.Nights){<p>@n.Date.ToString("dd MMM yyyy") · @(n.Plan?.Name??"Standard") · @n.Gross.ToString("N2") including @n.IncludedTax.ToString("N2") tax</p>}
+            </details>
+        }
+        <p>@offer.Policy.Cancellation</p>
+    }
+    </article>
+    @if(r.Active()){
+        <article class="panel">
+        <strong>@Model.Availability</strong><p>Deadline @r.Deadline.ToString("u") · Payment requested @r.Due.ToString("N2")</p>
+        <form method="post">
+        <input type="hidden" name="reference" value="@r.Ref"><input type="hidden" name="version" value="@r.Version">
+        @if(r.State=="PendingApproval"){
+            @if(Model.Can("approve")){<button class="btn btn-primary" name="operation" value="confirm">Confirm without payment</button>}
+            @if(Model.Can("deposit") && Model.Policy.Manual){<button class="btn btn-outline-primary" name="operation" value="deposit">Request advance</button>}
+        }
+        @if(r.State=="AwaitingAdvancePayment" && Model.Can("verify") && Model.Can("approve")){
+            <details><summary>Verify money received</summary>
+            <div class="fields"><label>Amount received<input name="amount" type="number" step=".01" min="0"></label>
+            <label>Method<select name="method"><option>Bank</option><option>Cash</option><option>Card</option></select></label>
+            <label>Payment reference<input name="evidence" maxlength="100"></label>
+            <label>Business date<input type="date" name="day"></label><label>Exchange rate if required<input type="number" step="any" name="rate"></label></div>
+            <button class="btn btn-primary" name="operation" value="verify">Record verified payment and confirm</button></details>
+        }
+        @if(Model.Can("revise")){
+            <details><summary>Change dates, offer alternative rooms or refresh pricing</summary>
+            <div class="fields">
+            <label>Arrival<input type="date" name="arrival" value="@o.Stay.Arrival.ToString("yyyy-MM-dd")"></label>
+            <label>Departure<input type="date" name="departure" value="@o.Stay.Departure.ToString("yyyy-MM-dd")"></label>
+            @foreach(var room in o.Stay.Rooms){<label>Room type<select name="types">@foreach(var t in Model.Types){<option selected="@(t==room.Type)">@t</option>}</select></label>}
+            </div>
+            <button class="btn btn-outline-primary" name="operation" value="revise">Send revised offer for acceptance</button></details>
+        }
+        <button class="btn btn-outline-primary" name="operation" value="resend">Resend update</button>
+        </form>
+        <form method="post"><input type="hidden" name="reference" value="@r.Ref"><input type="hidden" name="version" value="@r.Version">
+        <label>Internal note<textarea name="reason" maxlength="500" required></textarea></label><button class="btn btn-outline-primary" name="operation" value="note">Save private note</button></form>
+        <form method="post"><input type="hidden" name="reference" value="@r.Ref"><input type="hidden" name="version" value="@r.Version">
+        <label>Guest message or reason<textarea name="reason" maxlength="500" required></textarea></label>
+        <button class="btn btn-outline-primary" name="operation" value="message">Email guest</button>
+        @if(Model.Can("decline")){
+            <button class="btn btn-outline-danger" name="operation" value="decline">Decline</button>
+            <button class="btn btn-outline-danger" name="operation" value="cancel">Cancel request</button>
+        }</form></article>
+    }
+    <article class="panel"><h2>Activity and communication</h2>
+    @foreach(var e in Model.History){<p><strong>@e.ActionName</strong> @e.Delivery<br><small>@e.AtUtc.ToString("u") · @e.Actor</small><br>@e.Detail</p>}
+    </article>
+}else{
+    <div class="fields">
+    <div class="panel">Requests<h2>@requests.Count</h2></div>
+    <div class="panel">Pending approval<h2>@requests.Count(x=>x.State=="PendingApproval")</h2></div>
+    <div class="panel">Awaiting payment<h2>@requests.Count(x=>x.State=="AwaitingAdvancePayment")</h2></div>
+    <div class="panel">Due within 2 hours<h2>@requests.Count(x=>x.Active() && x.Deadline<=DateTime.UtcNow.AddHours(2))</h2></div>
+    </div>
+    <details class="panel"><summary>Conversion and quoted value · @(q["from"].Count==0?"Last 31 days": "Selected period")</summary>
+    <p>Confirmed @confirmed · Declined @requests.Count(x=>x.State=="Declined") · Expired @requests.Count(x=>x.State=="Expired") · Conversion @((confirmed/(decimal)Math.Max(1,requests.Count)).ToString("P1"))</p>
+    <p>Average first decision @(answered.Length==0?"—":answered.Average(x=>(x.Answered!.Value-x.Submitted!.Value).TotalHours).ToString("N1")+" hours")</p>
+    @foreach(var g in requests.GroupBy(x=>x.Current.Stay.Currency)){
+        <p>@g.Key · Potential @g.Where(x=>x.Active()).Sum(x=>x.Current.Quote.Total).ToString("N2") · Confirmed @g.Where(x=>x.State=="Confirmed").Sum(x=>x.Current.Quote.Total).ToString("N2")</p>
+    }</details>
+    @if(Model.Can("policy")){<partial name="_DirectPolicy" model="Model"/>}
+    <form method="get" class="kg-tools">
+    <input type="search" name="search" placeholder="Guest, email or request reference" aria-label="Search requests" value="@q["search"]">
+    <select aria-label="Status" name="status"><option value="">All statuses</option>@foreach(var s in states){<option selected="@(q["status"]==s)">@s</option>}</select>
+    <label>From (UTC)<input type="date" name="from" value="@q["from"]"></label><label>To<input type="date" name="to" value="@q["to"]"></label>
+    <button>Search</button><a asp-page="/BookingRequests">Reset</a>
+    </form>
+    <div class="kg-scroll"><table aria-label="Direct requests"><thead><tr><th>Guest</th><th>Stay</th><th>Status</th><th>Quote</th><th>Deadline (UTC)</th></tr></thead><tbody>
+    @foreach(var row in Model.Results.Skip((Model.PageNumber-1)*20).Take(20)){
+        <tr><td data-field="Guest"><a asp-route-reference="@row.Ref">@row.Guest!.Name</a><small>@row.Ref</small></td>
+        <td data-field="Stay">@row.Current.Stay.Arrival – @row.Current.Stay.Departure</td>
+        <td data-field="Status">@row.Label()</td><td data-field="Quote">@row.Current.Stay.Currency @row.Current.Quote.Total.ToString("N2")</td>
+        <td data-field="Deadline">@(row.Active()?row.Deadline.ToString("u"):"—")</td></tr>
+    }
+    </tbody></table></div>
+    <footer>@Model.Results.Count matching requests
+    <nav aria-label="Request pages">@if(Model.PageNumber>1){<a href="@Link(Model.PageNumber-1)">Previous</a>}
+    @if(Model.Results.Count>Model.PageNumber*20){<a href="@Link(Model.PageNumber+1)">Next</a>}</nav></footer>
+}
+</section>

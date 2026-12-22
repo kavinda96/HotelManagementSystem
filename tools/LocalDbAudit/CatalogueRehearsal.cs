@@ -17,9 +17,9 @@ public static partial class LocalDbAudit
                 .UseSqlServer(target).Options);
             var applied = (await db.Database.GetAppliedMigrationsAsync()).ToArray();
             var known = db.Database.GetMigrations().ToArray();
-            if (applied.Length is not (3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or 11 or 12 or 13 or 14 or 15 or 16 or 17 or 18 or 19 or 20) || !known.Take(applied.Length).SequenceEqual(applied) ||
-                known[^11] != "20261215120000_CommercialDesk" || known[^10] != "20261216090000_PropertyOperations" ||
-                known[^9] != "20261216120000_BedCare" || known[^8] != "20261216160000_TentativeStays" || known[^7] != "20261217090000_ShortHolds" || known[^6] != "20261218090000_FinancialJournal" || known[^5] != "20261220090000_StaffControl" || known[^4] != "20261221090000_StayReceipts" || known[^3] != "20261222090000_SourcePricing" || known[^2] != "20261223090000_AdvanceAssignments" || known.Last() != "20261224090000_OperationalStorage")
+            if (applied.Length is not (3 or 4 or 5 or 6 or 7 or 8 or 9 or 10 or 11 or 12 or 13 or 14 or 15 or 16 or 17 or 18 or 19 or 20 or 21) || !known.Take(applied.Length).SequenceEqual(applied) ||
+                known[^12] != "20261215120000_CommercialDesk" || known[^11] != "20261216090000_PropertyOperations" ||
+                known[^10] != "20261216120000_BedCare" || known[^9] != "20261216160000_TentativeStays" || known[^8] != "20261217090000_ShortHolds" || known[^7] != "20261218090000_FinancialJournal" || known[^6] != "20261220090000_StaffControl" || known[^5] != "20261221090000_StayReceipts" || known[^4] != "20261222090000_SourcePricing" || known[^3] != "20261223090000_AdvanceAssignments" || known[^2] != "20261224090000_OperationalStorage" || known.Last() != "20261225090000_DirectRequests")
                 throw new InvalidOperationException("Unexpected migration history.");
             var before = await Capture(target);
             await db.Database.MigrateAsync();

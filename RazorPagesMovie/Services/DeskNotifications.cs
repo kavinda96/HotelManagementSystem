@@ -24,6 +24,10 @@ public static class DeskNotifications
             var tomorrow=today.AddDays(1);
             var active=db.Reservations.AsNoTracking().Where(r=>r.validity==1);
             var items=new List<Item>();
+            if(db.CanVisit("/BookingRequests")){
+                var requests=await db.Database.SqlQuery<int>($"SELECT COUNT(*) AS [Value] FROM dbo.BookingRequests WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId} AND Status IN ('PendingApproval','AwaitingAdvancePayment') AND Deadline>SYSUTCDATETIME()").SingleAsync();
+                if(requests>0)items.Add(new("requests","pending","Booking requests","Review requests and payment deadlines",url.Page("/BookingRequests")!,requests));
+            }
             if(approve && db.Staff is {} staff){
                 var pending=staff.State.Releases.Where(x=>x.Value.Actor!=db.Actor).Select(x=>x.Key).ToArray();
                 if(pending.Length>0){

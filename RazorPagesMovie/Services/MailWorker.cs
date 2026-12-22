@@ -83,6 +83,8 @@ public sealed class MailWorker(IServiceScopeFactory scopes,MailQueue queue,IConf
 
     static async Task<BillingPage.Letter?> Prepare(RazorPagesMovieContext db,IServiceProvider services,MailJob job){
         var hotel=await services.GetRequiredService<IHotelInfoService>().GetHotelNameAsync();
+        if(job.Kind=="direct" && job.Direct is {} direct)
+            return new("direct",direct.Title,hotel,direct.Text,direct.To);
         if(job.Kind=="test")return new("test","Email configuration test",hotel,"Your hotel can send email from KEEPER. Check the sender name and signature below before turning on automatic guest messages.",db.Staff!.State.Mail.Sender);
         if(job.Kind=="invite"){
             if(job.Code==null || !Guid.TryParse(job.Code.Split('.')[2],out var id) ||

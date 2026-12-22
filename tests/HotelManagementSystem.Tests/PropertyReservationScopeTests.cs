@@ -897,6 +897,7 @@ public sealed class PropertyReservationScopeTests
                     Assert.Equal(2627,duplicate.Number);
                     Assert.Equal(50m,(await new StayBook(db).ForStay(stay,[moved])).Single().Gross);
                 });
+                await DirectTests.Exercise(database,connection.ConnectionString,first,other,member.Id,dates.AddDays(36));
                 var tickets=new List<Guid>();
                 await RequestAsync(member.Id,"/Reserve/Builder",async (db,_,_)=>{
                     var type=await db.AccommodationTypes.SingleAsync(t=>t.LegacyKey=="Wing");

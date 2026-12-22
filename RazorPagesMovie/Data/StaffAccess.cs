@@ -26,6 +26,7 @@ public static class StaffPolicy
         var required = page switch
         {
             "/Homepage/Index" or "/Finalized/Index" => StaffAccess.Finance,
+            "/BookingRequests" => StaffAccess.Desk,
             "/Reserve/Index" or "/Reserve/Details" => StaffAccess.Desk | StaffAccess.Cashier,
             "/Reserve/Mixed" or "/Reserve/Care" or "/Reserve/Guests" or "/Reserve/Holds" or "/Reserve/Tentative" or "/Reserve/Builder" or "/Reserve/Create" or "/Reserve/Edit" or "/Reserve/Delete" or
                 "/Catalogue" or "/Availability/Index" or "/Calender/CalenderView" => StaffAccess.Desk,
@@ -94,6 +95,7 @@ public sealed class StaffAuthorization : IPageFilter
         }
         var allowed = page switch
         {
+            "/BookingRequests" => db.Rights?.Has("direct.review")==true && db.RequiresPropertyScope && method is "OnGetAsync" or "OnPostAsync",
             "/Staff" => db.Rights!=null && db.RequiresPropertyScope,
             "/RatePlans" or "/Inventory" => db.RequiresPropertyScope && db.CanManageProperty && method is "OnGetAsync" or "OnPostAsync",
             "/Catalogue" => db.RequiresPropertyScope &&

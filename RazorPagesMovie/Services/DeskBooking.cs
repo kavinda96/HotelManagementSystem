@@ -130,7 +130,7 @@ public sealed class DeskBooking(RazorPagesMovieContext db)
                 throw new PricingUnavailable("Each exception needs current manager approval. Review the decision history.");
     }
 
-    private async Task HoldRooms(Guid id,Guid token,DateTime expiry,DeskQuote q,string document)
+    internal async Task HoldRooms(Guid id,Guid token,DateTime expiry,DeskQuote q,string document)
     {
         var (t,h)=DeskPolicy.Scope(db);
         var r=q.Request;
