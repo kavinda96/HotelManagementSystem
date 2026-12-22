@@ -7,6 +7,7 @@
 }
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true">
 <link rel="stylesheet" href="~/css/staff.css" asp-append-version="true">
+<link rel="stylesheet" href="~/css/keeper-grid.css" asp-append-version="true">
 <section class="staff">
 @{
     var tab = !Model.Owner ? "reviews" : Model.Activity!=null ? "audit" :
@@ -141,11 +142,31 @@ These logins cannot receive email resets.</p>
 </section>
 }
 @if(Model.Owner && tab=="activity"){
-<section class="staff-box" id="activity"><h2>Access history</h2>
-<p>Last 100 staff events · UTC</p>
-<div class="staff-scroll"><table><thead><tr><th>Time</th><th>User</th><th>Action</th><th>Subject</th><th>Reason</th></tr></thead><tbody>
-@foreach(var item in Model.History){<tr><td>@item.AtUtc.ToString("dd MMM yy HH:mm")</td><td>@Model.People.GetValueOrDefault(item.Actor,item.Actor)</td><td>@item.EventName</td><td>@Model.People.GetValueOrDefault(item.Subject,item.Subject)</td><td>@item.Reason</td></tr>}
-</tbody></table></div></section>
+<section class="staff-box kg history-grid" id="activity">
+<h2>Access history</h2>
+<form method="get" class="kg-tools">
+    <input type="hidden" name="tab" value="activity">
+    <span>Newest first · UTC</span>
+    <partial name="_HistoryRows" model="Model.Pager"/>
+    <button type="submit">Refresh</button>
+</form>
+<div class="kg-scroll" tabindex="0" role="region" aria-label="Staff events">
+<table aria-label="Access history">
+<thead><tr><th>Time (UTC)</th><th>User</th><th>Action</th><th>Subject</th><th>Reason</th></tr></thead>
+<tbody>
+@foreach(var item in Model.History){
+    <tr>
+        <td data-field="Time (UTC)">@item.AtUtc.ToString("dd MMM yy HH:mm")</td>
+        <td data-field="User">@Model.People.GetValueOrDefault(item.Actor,item.Actor)</td>
+        <td data-field="Action">@item.EventName</td>
+        <td data-field="Subject">@Model.People.GetValueOrDefault(item.Subject,item.Subject)</td>
+        <td data-field="Reason">@item.Reason</td>
+    </tr>
+}
+@if(Model.History.Count==0){<tr><td colspan="5">No access changes recorded.</td></tr>}
+</tbody></table></div>
+<partial name="_HistoryPager" model="Model"/>
+</section>
 }
 }
 </section>

@@ -89,10 +89,20 @@ public sealed partial class StaffStore(RazorPagesMovieContext db)
         ActivityCommit.Add(db,title,int.TryParse(subject,out var id)?$"Reservation #{id}":
             Guid.TryParse(subject,out var key)?$"Reference {key:D}":"");
     }
-    public Task<List<StaffEvent>> History()=>db.Database.SqlQuery<StaffEvent>($"""
-        SELECT TOP 100 AtUtc,Actor,EventName,Subject,Reason FROM dbo.StaffHistory
-        WHERE TenantId={T} AND HotelId={H} ORDER BY Id DESC
-        """).ToListAsync();
+    public async Task<List<StaffEvent>> History(HistoryPager? pager=null)
+    {
+        pager??=new HistoryPager(new QueryCollection());
+        var cutoff=pager.Snapshot;
+        pager.SetTotal(await db.Database.SqlQuery<int>($"""
+            SELECT COUNT(*) AS [Value] FROM dbo.StaffHistory
+            WHERE TenantId={T} AND HotelId={H} AND AtUtc<={cutoff}
+            """).SingleAsync());
+        return await db.Database.SqlQuery<StaffEvent>($"""
+            SELECT AtUtc,Actor,EventName,Subject,Reason FROM dbo.StaffHistory
+            WHERE TenantId={T} AND HotelId={H} AND AtUtc<={cutoff}
+            ORDER BY Id DESC OFFSET {pager.Offset} ROWS FETCH NEXT {pager.Size} ROWS ONLY
+            """).ToListAsync();
+    }
     public Task<List<LoginSession>> Sessions()=>db.Database.SqlQuery<LoginSession>($"""
         SELECT TOP 200 Id,UserId,Started,Seen,Revoked FROM dbo.StaffSessions
         WHERE TenantId={T} AND HotelId={H} ORDER BY Seen DESC

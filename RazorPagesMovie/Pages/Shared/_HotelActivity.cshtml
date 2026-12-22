@@ -3,8 +3,8 @@
     var log=Model.Activity!;
     var day=log.Day.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
 }
-<section class="staff-box"><h2>Audit log</h2>
-<form method="get" class="audit-filter">
+<section class="staff-box kg history-grid"><h2>Audit log</h2>
+<form method="get" class="kg-tools audit-filter">
 <input type="hidden" name="audit" value="true">
 <label>Hotel date<input class="form-control" type="date" name="day" value="@day"></label>
 <label>User<select class="form-select" name="person"><option value="">All users</option>
@@ -16,22 +16,24 @@
 <option value="@kind.Item1" selected="@(log.Kind==kind.Item1)">@kind.Item2</option>
 }</select></label>
 <label>Search<input class="form-control" name="find" maxlength="100" value="@log.Search" placeholder="Action or reference"></label>
-<button class="btn btn-primary">Filter</button>
+<button type="submit">Filter</button>
+<a asp-page="/Staff" asp-route-audit="true">Reset</a>
+<partial name="_HistoryRows" model="Model.Pager"/>
 </form>
 @if(log.Warning!=null){<p role="alert">@log.Warning</p>}
 <p>@log.Zone.Id · Newest first · Submitted requests may still need approval. Use Confirmed changes to see saved activity.</p>
-<div class="staff-scroll"><table aria-label="Hotel activity">
+<div class="kg-scroll" role="region" tabindex="0" aria-label="Audit events"><table aria-label="Hotel activity">
 <thead><tr><th>Time</th><th>User / role</th><th>Action</th><th>Reference</th><th>Details</th></tr></thead><tbody>
-@foreach(var row in log.Rows.Reverse()){
+@foreach(var row in log.Rows){
     var a=row.Item;
-    <tr><td>@TimeZoneInfo.ConvertTime(a.Utc,log.Zone).ToString("h:mm:ss tt")</td>
-    <td>@(a.Actor switch { null=>"Unattributed","system:night-audit"=>"Automatic night audit",_=>Model.People.GetValueOrDefault(a.Actor,a.Actor) })<small>@a.Role</small></td>
-    <td>@a.Description
+    <tr><td data-field="Time">@TimeZoneInfo.ConvertTime(a.Utc,log.Zone).ToString("h:mm:ss tt")</td>
+    <td data-field="User / role">@(a.Actor switch { null=>"Unattributed","system:night-audit"=>"Automatic night audit",_=>Model.People.GetValueOrDefault(a.Actor,a.Actor) })<small>@a.Role</small></td>
+    <td data-field="Action">@a.Description
         @if(a.Action=="committed"){<small>Confirmed</small>}
         @if(a.Status>=400){<small>HTTP @a.Status</small>}
     </td>
-    <td>@log.DisplayReference(a)</td>
-    <td><details><summary>Inspect</summary>
+    <td data-field="Reference">@log.DisplayReference(a)</td>
+    <td data-field="Details"><details><summary>Inspect</summary>
     <p>@a.Verb @a.Page · @a.Handler · @a.Action @a.Status</p>
     <p>@a.Utc.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss") UTC</p>
     <p>User ID · @(a.Actor??"Unavailable")</p>
@@ -41,5 +43,5 @@
 }
 @if(log.Rows.Count==0){<tr><td colspan="5">No matching events.</td></tr>}
 </tbody></table></div>
-@if(log.More){<a asp-page="/Staff" asp-route-audit="true" asp-route-day="@day" asp-route-kind="@log.Kind" asp-route-find="@log.Search" asp-route-person="@log.Person" asp-route-before="@log.Rows.Peek().Line">Older events →</a>}
+<partial name="_HistoryPager" model="Model"/>
 </section>

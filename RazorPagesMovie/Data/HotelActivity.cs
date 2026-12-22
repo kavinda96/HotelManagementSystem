@@ -76,10 +76,10 @@ public sealed class HotelActivity
             """).ToListAsync();
         foreach(var match in matches)receipts[match.RequestId]=match.Label;
     }
-    public bool More {get;private set;}
+
     private static readonly JsonSerializerOptions Options=new(JsonSerializerDefaults.Web);
 
-    public async Task Read(IHostEnvironment env,RazorPagesMovieContext db,HttpRequest request)
+    public async Task Read(IHostEnvironment env,RazorPagesMovieContext db,HttpRequest request,HistoryPager pager)
     {
         if(db.Rights?.Owner!=true || db.ActiveTenantId is not Guid tenant || db.ActiveHotelId is not Guid hotel)
             throw new UnauthorizedAccessException();
@@ -91,7 +91,7 @@ public sealed class HotelActivity
         if(Search.Length>100)Search=Search[..100];
         Kind=query["kind"].ToString();
         Person=query["person"].ToString();
-        int.TryParse(query["before"],out var before);
+        var matches=new List<(int Line,ActivityLine Item)>();
         if(Day.Year is <2 or >9998){Warning="Select a valid date.";return;}
         int line=0;
         var start=Day.ToDateTime(TimeOnly.MinValue);
@@ -102,11 +102,11 @@ public sealed class HotelActivity
         {
             await foreach(var json in Events(env,db,tenant,hotel,utcDay,request.HttpContext.RequestAborted))
             {
-                if(++line>=before && before>0)return;
+                line++;
                 ActivityLine? a;
                 try { a=JsonSerializer.Deserialize<ActivityLine>(json,Options); }
                 catch(JsonException){Warning="Some log records could not be read.";continue;}
-                if(a==null || a.Tenant!=tenant || a.Hotel!=hotel || (Person!="" && a.Actor!=Person))continue;
+                if(a==null || a.Utc.UtcDateTime>pager.Snapshot || a.Tenant!=tenant || a.Hotel!=hotel || (Person!="" && a.Actor!=Person))continue;
                 if(DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(a.Utc,Zone).DateTime)!=Day)continue;
                 bool match=Kind switch {
                     "confirmed"=>a.Action=="committed",
@@ -117,10 +117,12 @@ public sealed class HotelActivity
                     _=>a.Action is "committed" or "guest.mail" or "response" or "exception" or "handler.denied"
                 };
                 if(!match || !$"{a.Description} {a.Reference} {a.Role} {a.Page} {a.Handler} {a.RecordId} {a.Action} {a.Resource} {a.Correlation} {a.Actor}".Contains(Search,StringComparison.OrdinalIgnoreCase))continue;
-                Rows.Enqueue((line,a));
-                if(Rows.Count>50){Rows.Dequeue();More=true;}
+                matches.Add((line,a));
             }
         }
+        pager.SetTotal(matches.Count);
+        foreach(var row in matches.OrderByDescending(x=>x.Item.Utc).ThenByDescending(x=>x.Line)
+            .Skip(pager.Offset).Take(pager.Size)) Rows.Enqueue(row);
     }
 
     private async IAsyncEnumerable<string> Events(IHostEnvironment env,RazorPagesMovieContext db,
