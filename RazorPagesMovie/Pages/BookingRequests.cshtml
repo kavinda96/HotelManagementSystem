@@ -13,17 +13,28 @@
     var requests=Model.All;
     var answered=requests.Where(x=>x.Answered!=null).ToArray();
     var confirmed=requests.Count(x=>x.State=="Confirmed");
-    var states=new[]{"PendingApproval","AwaitingAdvancePayment","Offered","Confirmed","Declined","Expired","Cancelled"};
+    var states=new[]{"Attention","Due","PendingApproval","AwaitingAdvancePayment","Offered","Confirmed","Declined","Expired","Cancelled"};
     var q=Request.Query;
+    var now=DateTime.UtcNow;
+    string Filter(string status)=>Url.Page("/BookingRequests",new{status,search=q["search"].ToString(),from=q["from"].ToString(),to=q["to"].ToString()})!;
     string Link(int pageNumber)=>Url.Page("/BookingRequests",new{index=pageNumber,search=q["search"].ToString(),status=q["status"].ToString(),from=q["from"].ToString(),to=q["to"].ToString()})!;
 }
 <link rel="stylesheet" href="~/css/keeper-grid.css" asp-append-version="true">
 <link rel="stylesheet" href="~/css/direct.css" asp-append-version="true">
 <section class="kg direct">
-<header><h1>Booking requests</h1>
-@if(Model.CanSimulate && !Model.ShowSimulator){<a class="btn btn-outline-primary" asp-page="/BookingRequests" asp-route-simulator="true">Booking simulator</a><a asp-page="/BookingRequests" asp-route-customer="true" target="_blank" rel="noopener">Customer booking page ↗</a>}
-@if(Model.Selected!=null){<a asp-page="/BookingRequests">All requests</a>}
-else{<span class="kg-badge">@(Model.Policy.Enabled?"Policy enabled":"Direct bookings off")</span>}
+<header><div><small class="dr-kicker">RESERVATIONS / ONLINE</small><h1>Booking requests</h1></div>
+<div class="dr-actions">
+@if(Model.Selected!=null || Model.ShowSimulator){<a asp-page="/BookingRequests">← All requests</a>}
+else{
+    @if(Model.CanSimulate){
+        <a asp-page="/BookingRequests" asp-route-simulator="true">Booking simulator</a>
+        <a class="btn btn-outline-primary" asp-page="/BookingRequests" asp-route-customer="true" target="_blank" rel="noopener">Customer booking page ↗</a>
+    }
+    @if(Model.Owner && Model.Can("policy")){
+        <a class="btn btn-primary" asp-page="/PropertySettings" asp-route-tab="online">Online bookings</a>
+    }
+}
+</div>
 </header>
 @if(Model.Notice!=null){<p class="panel" role="status">@Model.Notice</p>}
 @if(Model.ShowSimulator){
@@ -90,35 +101,44 @@ else{<span class="kg-badge">@(Model.Policy.Enabled?"Policy enabled":"Direct book
     @foreach(var e in Model.History){<p><strong>@e.ActionName</strong> @e.Delivery<br><small>@e.AtUtc.ToString("u") · @e.Actor</small><br><span style="white-space:pre-wrap;overflow-wrap:anywhere">@e.Detail</span></p>}
     </article>
 }else{
-    <div class="fields">
-    <div class="panel">Requests<h2>@requests.Count</h2></div>
-    <div class="panel">Pending approval<h2>@requests.Count(x=>x.State=="PendingApproval")</h2></div>
-    <div class="panel">Awaiting payment<h2>@requests.Count(x=>x.State=="AwaitingAdvancePayment")</h2></div>
-    <div class="panel">Due within 2 hours<h2>@requests.Count(x=>x.Active() && x.Deadline<=DateTime.UtcNow.AddHours(2))</h2></div>
-    </div>
+    <nav class="dr-metrics" aria-label="Request views">
+    @foreach(var metric in new[]{
+        ("","All requests",requests.Count),
+        ("PendingApproval","Pending approval",requests.Count(x=>x.State=="PendingApproval")),
+        ("AwaitingAdvancePayment","Awaiting payment",requests.Count(x=>x.State=="AwaitingAdvancePayment")),
+        ("Due","Due within 2 hours",requests.Count(x=>x.Active() && x.Deadline>now && x.Deadline<=now.AddHours(2))),
+        ("Confirmed","Confirmed",confirmed)}){
+        <a href="@Filter(metric.Item1)" aria-current="@(q["status"].ToString()==metric.Item1?"page":null)"><span>@metric.Item2</span><b>@metric.Item3</b></a>
+    }
+    </nav>
+    
+    @if(!Model.Owner && Model.Can("policy")){<details><summary>Direct booking policy</summary><partial name="_DirectPolicy" model="@(new RazorPagesMovie.Pages.BookingPolicyForm(Model.Policy))"/></details>}
+    @if(!Model.Policy.Enabled){<p class="panel">Online requests are off. Existing requests remain available for review.</p>}
+    <form method="get" class="kg-tools">
+    <input type="search" name="search" placeholder="Guest, email or request reference" aria-label="Search requests" value="@q["search"]">
+    <select aria-label="Status" name="status"><option value="">All statuses</option>@foreach(var s in states){<option value="@s" selected="@(q["status"]==s)">@(s=="Attention"?"Needs attention":s=="Due"?"Due within 2 hours":s=="PendingApproval"?"Pending approval":s=="AwaitingAdvancePayment"?"Awaiting payment":s=="Offered"?"Offer sent":s)</option>}</select>
+    <label>From (UTC)<input type="date" name="from" value="@q["from"]"></label><label>To<input type="date" name="to" value="@q["to"]"></label>
+    <button>Search</button><a asp-page="/BookingRequests">Reset</a>
+    </form>
+    @if(Model.Results.Count==0){<div class="panel dr-empty"><h2>No matching requests</h2><p>Try a wider date range or reset the filters.</p></div>}else{
+    <div class="kg-scroll"><table aria-label="Direct requests"><thead><tr><th>Guest</th><th>Stay</th><th>Status</th><th>Quote</th><th>Deadline (UTC)</th><th>Action</th></tr></thead><tbody>
+    @foreach(var row in Model.Results.Skip((Model.PageNumber-1)*20).Take(20)){
+        <tr><td data-field="Guest"><a asp-route-reference="@row.Ref">@(row.Simulation?"[Test] ":"")@row.Guest!.Name</a><small>@row.Ref</small></td>
+        <td data-field="Stay">@row.Current.Stay.Arrival.ToString("dd MMM yy") – @row.Current.Stay.Departure.ToString("dd MMM yy")<small>@row.Current.Stay.Rooms.Length room(s) · @row.Current.Quote.Request.Party().Length guest(s)</small></td>
+        <td data-field="Status"><span class="dr-pill" data-state="@row.State">@row.Label()</span></td><td data-field="Quote">@row.Current.Stay.Currency @row.Current.Quote.Total.ToString("N2")</td>
+        <td data-field="Deadline">@(row.Active()?row.Deadline.ToString("dd MMM · HH:mm"):"—")</td>
+        <td data-field="Action"><a asp-page="/BookingRequests" asp-route-reference="@row.Ref">@(row.Active()?"Review":"View") →</a></td></tr>
+    }
+    </tbody></table></div>
+    <footer>@Model.Results.Count matching requests
+    <nav aria-label="Request pages">@if(Model.PageNumber>1){<a href="@Link(Model.PageNumber-1)">Previous</a>}
+    @if(Model.Results.Count>Model.PageNumber*20){<a href="@Link(Model.PageNumber+1)">Next</a>}</nav></footer>
+    }
     <details class="panel"><summary>Conversion and quoted value · @(q["from"].Count==0?"Last 31 days": "Selected period")</summary>
     <p>Confirmed @confirmed · Declined @requests.Count(x=>x.State=="Declined") · Expired @requests.Count(x=>x.State=="Expired") · Conversion @((confirmed/(decimal)Math.Max(1,requests.Count)).ToString("P1"))</p>
     <p>Average first decision @(answered.Length==0?"—":answered.Average(x=>(x.Answered!.Value-x.Submitted!.Value).TotalHours).ToString("N1")+" hours")</p>
     @foreach(var g in requests.GroupBy(x=>x.Current.Stay.Currency)){
         <p>@g.Key · Potential @g.Where(x=>x.Active()).Sum(x=>x.Current.Quote.Total).ToString("N2") · Confirmed @g.Where(x=>x.State=="Confirmed").Sum(x=>x.Current.Quote.Total).ToString("N2")</p>
     }</details>
-    @if(Model.Can("policy")){<partial name="_DirectPolicy" model="Model"/>}
-    <form method="get" class="kg-tools">
-    <input type="search" name="search" placeholder="Guest, email or request reference" aria-label="Search requests" value="@q["search"]">
-    <select aria-label="Status" name="status"><option value="">All statuses</option>@foreach(var s in states){<option value="@s" selected="@(q["status"]==s)">@(s=="PendingApproval"?"Pending approval":s=="AwaitingAdvancePayment"?"Awaiting payment":s=="Offered"?"Offer sent":s)</option>}</select>
-    <label>From (UTC)<input type="date" name="from" value="@q["from"]"></label><label>To<input type="date" name="to" value="@q["to"]"></label>
-    <button>Search</button><a asp-page="/BookingRequests">Reset</a>
-    </form>
-    <div class="kg-scroll"><table aria-label="Direct requests"><thead><tr><th>Guest</th><th>Stay</th><th>Status</th><th>Quote</th><th>Deadline (UTC)</th></tr></thead><tbody>
-    @foreach(var row in Model.Results.Skip((Model.PageNumber-1)*20).Take(20)){
-        <tr><td data-field="Guest"><a asp-route-reference="@row.Ref">@(row.Simulation?"[Test] ":"")@row.Guest!.Name</a><small>@row.Ref</small></td>
-        <td data-field="Stay">@row.Current.Stay.Arrival – @row.Current.Stay.Departure</td>
-        <td data-field="Status">@row.Label()</td><td data-field="Quote">@row.Current.Stay.Currency @row.Current.Quote.Total.ToString("N2")</td>
-        <td data-field="Deadline">@(row.Active()?row.Deadline.ToString("u"):"—")</td></tr>
-    }
-    </tbody></table></div>
-    <footer>@Model.Results.Count matching requests
-    <nav aria-label="Request pages">@if(Model.PageNumber>1){<a href="@Link(Model.PageNumber-1)">Previous</a>}
-    @if(Model.Results.Count>Model.PageNumber*20){<a href="@Link(Model.PageNumber+1)">Next</a>}</nav></footer>
 }
 </section>

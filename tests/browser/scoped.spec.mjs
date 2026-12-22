@@ -1430,19 +1430,21 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     for(const name of ['Roles','Approvals','Access history','Invitations']) await openSection(name);
     await page.goto('/BookingRequests');
     await expect(page.getByRole('heading',{name:'Booking requests',exact:true})).toBeVisible();
-    await page.getByText('Direct booking policy',{exact:true}).click();
+    await page.getByRole('link',{name:'Online bookings',exact:true}).click();
+    await expect(page).toHaveURL(/PropertySettings\?tab=online/);
     await expect(page.locator('#Policy_Enabled')).not.toBeChecked();
     await expect(page.locator('#Policy_Mode')).toHaveValue('Request');
     await page.locator('#Policy_Contact').fill('reservations@example.invalid');
     await page.getByRole('button',{name:'Save booking policy'}).click();
     await expect(page.locator('.direct [role=status]')).toHaveText('Booking policy saved.');
-    await page.getByText('Direct booking policy',{exact:true}).click();
+    await expect(page.locator('[aria-label="Settings sections"] [aria-current]')).toHaveText('Online bookings');
     await expect(page.locator('#Policy_Contact')).toHaveValue('reservations@example.invalid');
     await expect(page.locator('#Policy_Enabled')).not.toBeChecked();
     await page.locator('#Policy_Enabled').check();
     await page.locator('#Policy_Currency').selectOption('USD');
     await page.getByRole('button',{name:'Save booking policy'}).click();
     await expect(page.locator('.direct [role=status]')).toHaveText('Booking policy saved.');
+    await page.goto('/BookingRequests');
     await page.getByRole('link',{name:'Booking simulator'}).click();
     const simulator=page.url();
     const nextDay=n=>new Date(Date.now()+n*86400000).toISOString().slice(0,10);
@@ -1594,7 +1596,7 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     expect(prepaidId).toMatch(/^\d+$/);
     await page.goto('/PropertySettings');
     const settingsNav=page.getByRole('navigation',{name:'Settings sections'});
-    await expect(settingsNav.getByRole('link')).toHaveText(['Property settings','Email settings','Cancellation policy']);
+    await expect(settingsNav.getByRole('link')).toHaveText(['Property settings','Email settings','Cancellation policy','Online bookings']);
     await expect(page.locator('.stay-index')).toHaveCount(0);
     await settingsNav.getByRole('link',{name:'Email settings',exact:true}).click();
     const emailSettings=page.locator('#email-configuration');
@@ -1668,6 +1670,12 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
       const notices=page.getByRole('navigation',{name:'Needs attention'});
       for(const name of [/Booking requests/,/Pending approvals/])
         await expect(notices.getByRole('link',{name}).locator('b')).toHaveText(/^[1-9]\d*$/);
+      await notices.getByRole('button',{name:'Clear',exact:true}).click();
+      await expect(notices.getByRole('link',{name:/Booking requests/})).toHaveCount(0);
+      await page.getByRole('button',{name:/^Cleared ·/}).click();
+      await page.getByRole('navigation',{name:'Cleared alerts'}).getByRole('button',{name:'Restore'}).click();
+      await page.getByRole('button',{name:/^Pending ·/}).click();
+      await expect(notices.getByRole('link',{name:/Booking requests/})).toBeVisible();
       await notices.getByRole('link',{name:/Pending approvals/}).click();
     }else await page.goto('/Reserve/Delete?view=pending');
     await page.getByRole('row').filter({hasText:'Quick Shift'}).getByRole('link',{name:'Review'}).click();

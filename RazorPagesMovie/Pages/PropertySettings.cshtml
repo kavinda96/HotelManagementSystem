@@ -1,4 +1,5 @@
 @page
+@inject DirectDesk BookingDesk
 @inject RazorPagesMovie.Data.RazorPagesMovieContext PropertyClock
 @using RazorPagesMovie.Services
 @using RazorPagesMovie.Data
@@ -16,11 +17,25 @@
         var history=Model.Request.Query["tab"]=="history" && Model.MailError==null;
         var emailTab=history || Model.Request.Query["tab"]=="email" || Model.MailError!=null;
         var policies = !emailTab && Model.Request.Query["tab"] == "policies";
+        var online=!emailTab && Model.Request.Query["tab"]=="online" && PropertyClock.Rights.Has("direct.policy") && PropertyClock.Rights.Has("direct.review");
         <nav class="nav nav-tabs mb-3" aria-label="Settings sections">
-          <a class="nav-link @(!emailTab && !policies?"active":"")" aria-current="@(!emailTab && !policies?"page":null)" asp-page="/PropertySettings">Property settings</a>
+          <a class="nav-link @(!emailTab && !policies && !online?"active":"")" aria-current="@(!emailTab && !policies && !online?"page":null)" asp-page="/PropertySettings">Property settings</a>
           <a class="nav-link @(emailTab?"active":"")" aria-current="@(emailTab?"page":null)" asp-page="/PropertySettings" asp-route-tab="email">Email settings</a>
           <a class="nav-link @(policies?"active":"")" aria-current="@(policies?"page":null)" asp-page="/PropertySettings" asp-route-tab="policies">Cancellation policy</a>
+          @if(PropertyClock.Rights.Has("direct.policy") && PropertyClock.Rights.Has("direct.review")){
+            <a class="nav-link @(online?"active":"")" aria-current="@(online?"page":null)" asp-page="/PropertySettings" asp-route-tab="online">Online bookings</a>
+          }
         </nav>
+        @if(online){
+            var bookingForm=new RazorPagesMovie.Pages.BookingPolicyForm(await BookingDesk.Policy());
+            <link rel="stylesheet" href="~/css/direct.css" asp-append-version="true">
+            <section class="direct">
+            <a asp-page="/BookingRequests">← Booking requests</a>
+            @if(TempData["BookingPolicyNotice"] is string message){<p class="panel" role="status">@message</p>}
+            <partial name="_DirectPolicy" model="bookingForm"/>
+            </section>
+            return;
+        }
         @if(Model.PolicyNotice!=null){<p role="status">@Model.PolicyNotice</p>}
         @if(emailTab){
           <nav class="nav nav-pills mb-3 gap-2" aria-label="Email sections">

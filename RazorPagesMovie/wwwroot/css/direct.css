@@ -10,3 +10,22 @@
 .direct .panel textarea{min-height:6rem}
 .direct .panel button{margin:.25rem .4rem .25rem 0}
 .direct.kg td{overflow-wrap:anywhere}
+
+.direct{--line:var(--edge,#ded9ed)}
+.direct .dr-kicker{font-size:.73rem;letter-spacing:.12em;color:var(--action,#6736b0);font-weight:650}
+.direct .dr-actions{display:flex;gap:.9rem;flex-wrap:wrap;align-items:center}
+.direct .dr-metrics{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:.7rem;margin:1rem 0}
+.direct .dr-metrics a{display:flex;flex-direction:column;justify-content:space-between;border:1px solid var(--line);border-radius:1rem;background:var(--surface,#fff);color:inherit;padding:1rem;text-decoration:none;gap:.3rem;font-size:.92rem}
+.direct .dr-metrics b{font-size:1.6rem;line-height:1.2;font-variant-numeric:tabular-nums}
+.direct .dr-metrics a:is(:hover,[aria-current=page]){border-color:var(--action,#6736b0);background:var(--selected,#efe8ff);color:var(--action,#6736b0)}
+.direct .kg-tools{padding:.95rem;background:var(--surface,#fff);border:1px solid var(--line);border-radius:1rem;align-items:end}
+.direct .kg-tools label{display:grid;gap:.22rem;font-size:.85rem}
+.direct .kg-tools button{background:var(--action,#6736b0);color:var(--surface,#fff);border-color:transparent}
+.direct .dr-pill{display:inline-block;border-radius:2rem;padding:.28rem .66rem;background:var(--selected,#eee6ff);color:var(--action,#6736b0);font-size:.84rem;font-weight:600}
+.direct .dr-pill[data-state=Confirmed]{background:#d0f5e9;color:#09564a}
+.direct .dr-pill[data-state=AwaitingAdvancePayment]{background:#ffead9;color:#873406}
+.direct .dr-pill:is([data-state=Expired],[data-state=Declined],[data-state=Cancelled]){background:var(--wash,#f0eff4);color:inherit}
+.direct .dr-empty{text-align:center;padding:2.5rem 1rem}
+.direct .panel h3{border-top:1px solid var(--line);padding-top:1.2rem}
+.direct td small{display:block;margin-top:.22rem}
+@container(max-width:55rem){.direct .dr-metrics{grid-template-columns:repeat(2,minmax(0,1fr))}.direct .dr-metrics a{padding:.75rem}.direct .dr-metrics a:first-child{grid-column:1/-1;flex-direction:row;align-items:center}.direct .kg-tools>*{flex:1 1 9rem;min-width:0}.direct .kg-tools input{min-width:0;width:100%}}

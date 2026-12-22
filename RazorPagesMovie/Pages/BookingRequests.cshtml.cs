@@ -9,6 +9,8 @@ using System.Data;
 
 namespace RazorPagesMovie.Pages;
 
+public sealed record BookingPolicyForm(DirectPolicy Policy);
+
 public sealed partial class BookingRequestsModel(RazorPagesMovieContext db,DirectDesk desk):PageModel
 {
     public string PreviewHtml(DirectEvent e)
@@ -142,6 +144,7 @@ public sealed partial class BookingRequestsModel(RazorPagesMovieContext db,Direc
     public DirectRecord? Selected {get;private set;}
     public string Availability {get;private set;}="";
     [TempData] public string? Notice {get;set;}
+    public bool Owner=>db.Rights?.Owner==true;
     public bool Can(string action)=>db.Rights?.Has("direct."+action)==true;
     public string[] Types {get;private set;}=[];
     public int PageNumber {get;private set;}
@@ -167,8 +170,13 @@ public sealed partial class BookingRequestsModel(RazorPagesMovieContext db,Direc
             AND Created>={from} AND Created<{until} ORDER BY Created DESC,Ref
             """).ToListAsync();
         All=rows.Select(x=>JsonSerializer.Deserialize<DirectRecord>(x)!).ToList();
-        Results=All.Where(r=>(string.IsNullOrWhiteSpace(status)||r.State==status) &&
+        var now=DateTime.UtcNow;
+        Results=All.Where(r=>(string.IsNullOrWhiteSpace(status)||r.State==status ||
+            status=="Attention" && (r.State is "PendingApproval" or "AwaitingAdvancePayment") && r.Deadline>now ||
+            status=="Due" && r.Active() && r.Deadline>now && r.Deadline<=now.AddHours(2)) &&
             $"{r.Ref} {r.Guest?.Name} {r.Guest?.Email}".Contains(search?.Trim()??"",StringComparison.OrdinalIgnoreCase)).ToList();
+        if(status is "Attention" or "Due" or "PendingApproval" or "AwaitingAdvancePayment")
+            Results=Results.OrderBy(r=>r.Deadline).ToList();
         PageNumber=Math.Clamp(index,1,Math.Max(1,(Results.Count+19)/20));
         if(reference!=null)
         {
@@ -221,6 +229,11 @@ public sealed partial class BookingRequestsModel(RazorPagesMovieContext db,Direc
         catch(FinanceError){Notice="Payment could not be verified. Check the shift, business date, amount and rate. No booking was confirmed.";}
         catch(Exception ex) when(ReservationBookingGuard.IsConcurrencyConflict(ex) || ex is DbUpdateConcurrencyException)
         {Notice="Inventory or request changed. Review before trying again.";}
+        if(operation=="policy" && db.Rights?.Owner==true){
+            TempData["BookingPolicyNotice"]=Notice;
+            Notice=null;
+            return RedirectToPage("/PropertySettings",new {tab="online"});
+        }
         return RedirectToPage(new {reference});
     }
 }

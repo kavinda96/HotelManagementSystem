@@ -1,7 +1,7 @@
-@model RazorPagesMovie.Pages.BookingRequestsModel
-<details class="panel">
-<summary>Direct booking policy</summary>
-<form method="post">
+@model RazorPagesMovie.Pages.BookingPolicyForm
+<section class="panel">
+<h2>Online bookings</h2>
+<form method="post" asp-page="/BookingRequests">
 <input type="hidden" name="operation" value="policy">
 <p>A separate website connection is required. Online payments are unavailable.</p>
 <label><input asp-for="Policy.Enabled"> Accept direct requests</label>
@@ -9,15 +9,18 @@
 <label>Confirmation<select asp-for="Policy.Mode"><option value="Request">Request to book</option><option value="Instant">Instant confirmation</option><option value="Advance">Advance required</option><option value="Full">Full payment required</option></select></label>
 <label>Currency<select asp-for="Policy.Currency"><option>LKR</option><option>USD</option></select></label>
 <label>Reservations email<input type="email" asp-for="Policy.Contact"></label>
+</div><h3>Response and payment deadlines</h3><div class="fields">
 <label>Request expiry (hours)<input asp-for="Policy.ExpiryHours"></label>
 <label>Expected response (hours)<input asp-for="Policy.ResponseHours"></label>
 <label>Payment deadline (hours)<input asp-for="Policy.PaymentHours"></label>
+</div><h3>Stay and inventory limits</h3><div class="fields">
 <label>Minimum notice (days)<input asp-for="Policy.NoticeDays"></label>
 <label>Maximum lead (days)<input asp-for="Policy.LeadDays"></label>
 <label>Minimum nights<input asp-for="Policy.Minimum"></label>
 <label>Maximum nights<input asp-for="Policy.Maximum"></label>
 <label>Rooms per request<input asp-for="Policy.Rooms"></label>
 <label>Total direct hold limit (rooms)<input asp-for="Policy.HoldLimit"></label>
+</div><h3>Deposits and holds</h3><div class="fields">
 <label>Deposit percentage<input asp-for="Policy.Percent" type="number" step=".01"></label>
 <label>Fixed deposit (set percentage to zero)<input asp-for="Policy.Fixed" type="number" step=".01"></label>
 </div>
@@ -25,7 +28,9 @@
 <label><input asp-for="Policy.BlockPending"> Hold during review</label>
 <label><input asp-for="Policy.BlockPayment"> Hold until payment deadline</label>
 <label><input asp-for="Policy.Manual"> Manual payment verification</label>
-<label><input asp-for="Policy.Automatic"> Automatic emails</label>
+</div><h3>Guest communication</h3>
+<p>For local customer page delivery, open <a asp-page="/PropertySettings" asp-route-tab="email">Email settings</a>.</p>
+<div class="fields"><label><input asp-for="Policy.Automatic"> Automatic public website emails</label>
 <label><input asp-for="Policy.VerifyEmail"> Verify guest email</label>
 </div>
 <div class="fields">
@@ -36,4 +41,4 @@
 </div>
 <button class="btn btn-primary">Save booking policy</button>
 </form>
-</details>
+</section>

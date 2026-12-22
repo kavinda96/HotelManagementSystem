@@ -30,7 +30,8 @@ export function Notifications(){
   });
   if(!feed)return null;
   const guest=(x:Item)=>x.kind==="arrival"||x.kind==="checkout";
-  const archived=(x:Item)=>guest(x)&&!!marks[x.id];
+  const booking=(x:Item)=>x.id.startsWith("requests-");
+  const archived=(x:Item)=>(guest(x)||booking(x))&&!!marks[x.id];
   const active=feed.items.filter(x=>!archived(x));
   const saved=feed.items.filter(archived);
   const count=active.reduce((sum,x)=>sum+x.count,0);
@@ -50,14 +51,18 @@ export function Notifications(){
       <div className="nc">
         <div className="nc-tabs">
           <button type="button" aria-pressed={!archive} onClick={()=>setArchive(false)}>Pending · {count}</button>
-          <button type="button" aria-pressed={archive} onClick={()=>setArchive(true)}>Cleared · {saved.length}</button>
+          <button type="button" aria-pressed={archive} onClick={()=>setArchive(true)}>Cleared · {saved.reduce((sum,x)=>sum+x.count,0)}</button>
         </div>
         {feed.unavailable&&<p role="alert">Some updates are unavailable. Refresh before sending a message.</p>}
-        {!archive&&active.some(x=>!guest(x))&&<nav aria-label="Needs attention">
-          <h3>Needs attention</h3>
-          {active.filter(x=>!guest(x)).map(x=><a className="nc-row" key={x.id} data-queue={x.kind} href={x.url}>
+        {(archive?saved:active).some(x=>!guest(x))&&<nav aria-label={archive?"Cleared alerts":"Needs attention"}>
+          <h3>{archive?"Cleared alerts":"Needs attention"}</h3>
+          {(archive?saved:active).filter(x=>!guest(x)).map(x=><div key={x.id}><a className="nc-row" data-queue={x.kind} href={x.url}>
             <i><Glyph kind={x.kind}/></i><span><strong>{x.title}</strong><small>{x.description}</small></span><b>{x.count}</b>
-          </a>)}
+          </a>
+          {booking(x)&&<div className="nc-actions">
+            <button type="button" onClick={()=>mark(x.id,archive?undefined:"Dismissed")}>{archive?"Restore":"Clear"}</button>
+            <small>Only on this browser. Requests stay open.</small>
+          </div>}</div>)}
         </nav>}
         {(archive?saved:active).some(guest)&&<section>
           <h3>Guest messages</h3>

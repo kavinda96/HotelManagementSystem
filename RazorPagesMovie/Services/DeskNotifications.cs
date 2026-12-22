@@ -19,14 +19,21 @@ public static class DeskNotifications
             var messages=db.CanVisit("/Reserve/Index") && db.CanVisit("/Billing/Index") &&
                 (db.Rights?.Has("guest.view")??db.CanManageProperty);
             var owner=db.Rights?.Owner==true && db.CanVisit("/PropertySettings");
-            if(!review && !messages && !owner)return "";
+            if(!review && !messages && !owner && !db.CanVisit("/BookingRequests"))return "";
             var today=ReservationBookingGuard.HotelToday(db).Date;
             var tomorrow=today.AddDays(1);
             var active=db.Reservations.AsNoTracking().Where(r=>r.validity==1);
             var items=new List<Item>();
             if(db.CanVisit("/BookingRequests")){
-                var requests=await db.Database.SqlQuery<int>($"SELECT COUNT(*) AS [Value] FROM dbo.BookingRequests WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId} AND Status IN ('PendingApproval','AwaitingAdvancePayment') AND Deadline>SYSUTCDATETIME()").SingleAsync();
-                if(requests>0)items.Add(new("requests","pending","Booking requests","Review requests and payment deadlines",url.Page("/BookingRequests")!,requests));
+                var requests=await db.Database.SqlQuery<string>($"""
+                    SELECT CONCAT(Ref,':',Revision,':',CASE WHEN Deadline<=DATEADD(hour,2,SYSUTCDATETIME()) THEN 1 ELSE 0 END) AS [Value]
+                    FROM dbo.BookingRequests WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId}
+                    AND Status IN ('PendingApproval','AwaitingAdvancePayment') AND Deadline>SYSUTCDATETIME() ORDER BY Ref
+                    """).ToListAsync();
+                if(requests.Count>0){
+                    var stamp=Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join("|",requests))));
+                    items.Add(new("requests-"+stamp,"pending","Booking requests","Review requests and payment deadlines",url.Page("/BookingRequests",new{status="Attention"})!,requests.Count));
+                }
             }
             if(approve && db.Staff is {} staff){
                 var pending=staff.State.Releases.Where(x=>x.Value.Actor!=db.Actor).Select(x=>x.Key).ToArray();
