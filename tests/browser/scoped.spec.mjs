@@ -1452,10 +1452,16 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
       await page.locator('select[name=room]').selectOption({index:i});
       await page.locator('input[name=arrival]').fill(nextDay(85));
       await page.locator('input[name=departure]').fill(nextDay(86));
-      await page.locator('[value=quote]').click();
-      await page.waitForLoadState();
+      const posted=page.waitForResponse(res=>res.request().method()==='POST' && res.url().includes('/BookingRequests'));
+      await page.locator('button[value=quote]').click();
+      const response=await posted;
+      expect(response.status(),'Simulator quote response').toBe(302);
+      await expect(page.locator('.direct')).toContainText('Try a direct booking');
+      if(await page.locator('.direct [role=status]').count())
+        console.log('Quote validation',i,await page.locator('.direct [role=status]').innerText());
       if(await page.locator('button[value=submit]').count())break;
     }
+    await expect(page.locator('.direct')).toContainText('Request Booking');
     await page.locator('button[value=submit]').click();
     await expect(page.locator('.direct')).toContainText('Awaiting Confirmation');
     await expect(page.locator('.direct details summary')).toHaveCount(2);
