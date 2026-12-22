@@ -33,8 +33,20 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
     internal bool CanTakePayments() => db.RequiresPropertyScope &&
         (db.Rights==null ? StaffPolicy.Billing(db.Access,"OnGetAsync") : db.Rights.Has("receipts") || db.Rights.Has("refund"));
 
+    public bool AutomaticShifts { get; private set; }
+
+    // A day boundary ends a shift without pretending a cashier counted or banked cash.
+    // Cash left in the drawer remains with that cashier until an actual Count.
+    private Task<decimal> Drawer(string currency) => db.Database.SqlQuery<decimal>($"""
+        SELECT COALESCE(SUM(l.Amount),0) AS [Value]
+        FROM dbo.FinancialJournal j
+        CROSS APPLY OPENJSON(j.Entries) WITH(Account nvarchar(100) '$.Account',Amount decimal(28,2) '$.Amount') l
+        WHERE j.TenantId={db.ActiveTenantId} AND j.HotelId={db.ActiveHotelId}
+          AND j.Actor={db.Actor} AND j.Currency={currency} AND l.Account='Cash'
+        """).SingleAsync();
+
     internal bool ShiftOpen(string currency) =>
-        Rows.LastOrDefault(x=>x.Actor==db.Actor && x.Currency==currency && x.Kind is "Float" or "Count")?.Kind=="Float";
+        Rows.LastOrDefault(x=>x.BusinessDate==Day && x.Actor==db.Actor && x.Currency==currency && x.Kind is "Float" or "Count")?.Kind=="Float";
 
     private async Task<bool> IsEnabledAsync()
     {
@@ -79,6 +91,10 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
                 IF @result<0 THROW 51001,'Finance is busy. Refresh before retry.',1;
                 """);
         }
+        var config=db.FinanceConfiguration;
+        AutomaticShifts=config?.GetValue<bool?>($"Finance:AutomaticShifts:{db.ActiveTenantId:D}:{db.ActiveHotelId:D}")
+            ?? (db.Database.GetDbConnection().Database.Equals("HotelBlueSkyDev",StringComparison.OrdinalIgnoreCase)
+                && await db.Set<Hotel>().AnyAsync(h=>h.TenantId==db.ActiveTenantId && h.Id==db.ActiveHotelId && h.Code=="blue-sky"));
         var limited=exclusive || report.HasValue || invoiceStay.HasValue;
         var stay=invoiceStay??command?.StayId;
         var token=command?.RequestId??Guid.Empty;
@@ -259,11 +275,19 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
                     "Review the current exchange rate and business date before continuing.");
                 await Prepare("Rate");
             }
-            if(cmd.StartShift && cmd.Kind!="Float" && !ShiftOpen(cmd.Currency))
+            if(!AutomaticShifts && cmd.StartShift && cmd.Kind!="Float" && !ShiftOpen(cmd.Currency))
             {
                 Require(cmd.ExpectedDay==Day && MayOpenShift,"Review the cashier shift before continuing.");
                 await Prepare("Float");
             }
+        }
+        if(AutomaticShifts && (cmd.Kind is "Deposit" or "Pay" or "Collect" or "Refund" or "RefundDeposit" or "Expense")
+            && !ShiftOpen(cmd.Currency))
+        {
+            Require(MayOpenShift,"Cashier permission required to open a shift.");
+            await Record(new MoneyRequest {Kind="Float",RequestId=Guid.NewGuid(),TenantId=db.ActiveTenantId,
+                HotelId=db.ActiveHotelId,Version=Version,Currency=cmd.Currency,Memo="Automatic shift start"});
+            await Read(true,cmd);
         }
         if(cmd.Kind is "Float" or "Deposit" or "Pay" or "Collect" or "Refund" or "RefundDeposit" or "Count")
             Require(!NeedsRate(cmd.Currency),RateHint(cmd.Currency));
@@ -271,7 +295,7 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
         var amount=cmd.Amount;
         Require(amount>=0 && amount<=999999999 && Round(amount)==amount,"Check amount and currency precision.");
         var currencyRows=Rows.Where(x=>x.Currency==cmd.Currency).ToList();
-        var shift=currencyRows.LastOrDefault(x=>x.Actor==db.Actor && x.Kind is "Float" or "Count");
+        var shift=currencyRows.LastOrDefault(x=>x.BusinessDate==Day && x.Actor==db.Actor && x.Kind is "Float" or "Count");
         bool open=shift?.Kind=="Float";
         Posting[] entries=[];
         object? stats=null;
@@ -328,7 +352,7 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
                 break;
             case "Count":
                 Require(open,"Open a shift first.");
-                var expected=Net(currencyRows.Where(x=>x.Actor==db.Actor && x.Id>=shift!.Id),"Cash");
+                var expected=await Drawer(cmd.Currency);
                 entries=Balance(rate,("Safe",amount),("Cash",-expected),("Variance",expected-amount));
                 break;
             case "ApproveVariance":
@@ -343,8 +367,9 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
             case "Close":
                 Require(cmd.Currency==Base && Day<today,"Close a completed hotel day in base currency.");
                 var daily=Rows.Where(x=>x.BusinessDate==Day).ToList();
-                Require(!daily.Where(x=>x.Kind is "Float" or "Count").GroupBy(x=>(x.Actor,x.Currency))
-                    .Any(g=>g.Last().Kind=="Float"),"Close every shift.");
+                var openShifts=daily.Where(x=>x.Kind is "Float" or "Count").GroupBy(x=>(x.Actor,x.Currency))
+                    .Select(g=>g.Last()).Where(x=>x.Kind=="Float").Select(x=>x.Id).ToArray();
+                Require(openShifts.Length==0 || (audit && AutomaticShifts),"Close every shift.");
                 Require(!daily.Any(x=>x.Kind=="Count" && Net([x],"Variance")!=0 &&
                     !daily.Any(a=>a.Kind=="ApproveVariance" && a.Original==x.Id)),"Resolve cashier variances.");
                 Require(!await db.Reservations.AnyAsync(r=>r.validity==1 &&
@@ -359,7 +384,7 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
                     .Where(x=>x.Account=="Accommodation").Sum(x=>x.Functional);
                 Require(daily.All(x=>x.Kind!="Reconcile" || x.Statistics!=null),"Missing reconciliation detail.");
                 await VerifyTreasury(daily);
-                stats=await CalculateInventory(revenue);
+                stats=(await CalculateInventory(revenue)) with { UncountedShifts=openShifts };
                 break;
             default:
                 var stay=await db.Reservations.SingleOrDefaultAsync(r=>r.Id==cmd.StayId);
@@ -425,7 +450,7 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
                 break;
         }
         if(entries.Any(x=>x.Account=="Cash" && x.Amount<0) && cmd.Kind!="Count")
-            Require(open && Net(currencyRows.Where(x=>x.Actor==db.Actor && x.Id>=shift!.Id),"Cash")+
+            Require(open && await Drawer(cmd.Currency)+
                 entries.Sum(x=>x.Account=="Cash"?x.Amount:0)>=0,"Insufficient drawer cash.");
         if(cmd.StayId.HasValue && cmd.Kind!="Reverse" && rate>0)
             entries=JournalRules.ClearFx(entries,currencyRows.Where(x=>x.StayId==cmd.StayId));

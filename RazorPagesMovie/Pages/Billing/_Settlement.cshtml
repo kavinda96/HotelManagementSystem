@@ -9,7 +9,7 @@
     var rows=Model.History;
     var credit=-Net(rows,"Deposit");
     var final=Model.Final;
-    var shift=desk.Standalone || currency!=null && desk.ShiftOpen(currency);
+    var shift=desk.Standalone || (desk.AutomaticShifts && desk.MayOpenShift) || currency!=null && desk.ShiftOpen(currency);
     var options=new List<(string Kind,string Label,string Window,long? Source,string? Tender,decimal Limit)>();
     if(stay.validity==1 && Model.CheckedOut && Model.Due>0)
         options.Add(("Deposit","Receive payment","Guest",null,null,Model.Due));

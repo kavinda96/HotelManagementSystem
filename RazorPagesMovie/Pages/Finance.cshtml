@@ -68,6 +68,12 @@
 <input asp-for="Entry.Version" type="hidden"/><input asp-for="Entry.RequestId" type="hidden"/>
 <h2>@(book.Base==""?"Set up accounting":"Shift & cash controls")</h2>
 @if(book.Base!="" && !book.IsPaused){
+    @if(book.AutomaticShifts){
+        <p>Automatic shifts · First payment opens your shift. Night audit closes shifts at hotel midnight. Uncounted cash stays in your drawer until counted.</p>
+        @if(book.Day < Model.HotelToday){
+            <p role="alert">Night audit pending. Check overdue stays, unfinished bills and cash differences.</p>
+        }
+    }
     var foreign=book.Base=="USD"?"LKR":"USD";
     @if(book.NeedsRate(foreign)){
         <p role="note">No @foreign rate for @book.Day.ToString("dd MMM yyyy"). Select @foreign and use “Set foreign rate for this day” to enter @book.Base per 1 @foreign. Manager permission required.</p>
@@ -179,6 +185,9 @@ else{
 }
 @if(daily.SingleOrDefault(x=>x.Kind=="Close")?.Statistics is string data){
 var snapshot=System.Text.Json.JsonSerializer.Deserialize<CloseSummary>(data)!;
+@if(snapshot.UncountedShifts is {Length:>0} shifts){
+    <p role="note">Automatically closed shifts · opening entries @string.Join(", ",shifts). No physical cash count recorded at close.</p>
+}
 <h2>Closed day · inventory</h2>
 <p>Adjustments without sold nights · Rooms @snapshot.RoomCorrections.ToString("N2") · Beds @snapshot.BedCorrections.ToString("N2")</p>
 @foreach(var item in new[]{("Rooms",snapshot.Rooms),("Beds",snapshot.Beds)}){

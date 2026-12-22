@@ -5,6 +5,25 @@
     ViewData["Title"] = "Edit";
 }
 
+@if(Model.Rescheduling){
+    ViewData["Title"]="Reschedule";
+    var stay=Model.Reservations;
+    var nights=(stay.ExpectedCheckOutDate.Date-stay.CheckInDate.Date).Days;
+    <section class="op-panel">
+        <h1>Reschedule reservation #@stay.Id</h1>
+        <p>@stay.CustomerName · @stay.CheckInDate.ToString("dd MMM yyyy") – @stay.ExpectedCheckOutDate.ToString("dd MMM yyyy")</p>
+        <p>Keep the same rooms, agreed prices and stay length (@nights nights). Departure moves with arrival.</p>
+        <form method="post" data-keeper-confirm="Move this stay to the selected arrival date at the agreed price?">
+            <div asp-validation-summary="All" role="alert"></div>
+            <input type="hidden" name="rescheduleId" value="@stay.Id"/>
+            <input type="hidden" name="dateRevision" value="@Model.DateRevision"/>
+            <label>New arrival <input type="date" name="arrival" min="@Model.Today.ToString("yyyy-MM-dd")" required/></label>
+            <button class="btn btn-primary">Reschedule</button>
+            <a asp-page="./Delete" asp-route-view="late">Back to overdue arrivals</a>
+        </form>
+    </section>
+    return;
+}
 <div class="card mb-2" id="headbox">
     <div class="card-body d-flex justify-content-center align-items-center mb-2">
         <h2 class="m-0">Update Reservation</h2>

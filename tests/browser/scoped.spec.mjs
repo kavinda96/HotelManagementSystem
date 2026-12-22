@@ -1670,7 +1670,14 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
       const notices=page.getByRole('navigation',{name:'Needs attention'});
       for(const name of [/Booking requests/,/Pending approvals/])
         await expect(notices.getByRole('link',{name}).locator('b')).toHaveText(/^[1-9]\d*$/);
-      await notices.getByRole('button',{name:'Clear',exact:true}).click();
+      for(const queue of [/Pending approvals/,/Booking requests/]){
+        await notices.getByRole('link',{name:queue}).locator('..').getByRole('button',{name:'Clear',exact:true}).click();
+        await expect(notices.getByRole('link',{name:queue})).toHaveCount(0);
+        await page.getByRole('button',{name:/^Cleared ·/}).click();
+        await page.getByRole('navigation',{name:'Cleared alerts'}).getByRole('link',{name:queue}).locator('..').getByRole('button',{name:'Restore'}).click();
+        await page.getByRole('button',{name:/^Pending ·/}).click();
+      }
+      await notices.getByRole('link',{name:/Booking requests/}).locator('..').getByRole('button',{name:'Clear',exact:true}).click();
       await expect(notices.getByRole('link',{name:/Booking requests/})).toHaveCount(0);
       await page.getByRole('button',{name:/^Cleared ·/}).click();
       await page.getByRole('navigation',{name:'Cleared alerts'}).getByRole('button',{name:'Restore'}).click();

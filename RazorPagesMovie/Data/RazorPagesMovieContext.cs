@@ -12,9 +12,10 @@ namespace RazorPagesMovie.Data
 {
     public class RazorPagesMovieContext : IdentityDbContext<ApplicationUser>
     {
-        public RazorPagesMovieContext(DbContextOptions<RazorPagesMovieContext> options)
+        public RazorPagesMovieContext(DbContextOptions<RazorPagesMovieContext> options, IConfiguration? configuration = null)
             : base(options)
         {
+            FinanceConfiguration = configuration;
         }
 
         public DbSet<RazorPagesMovie.Models.Room> Room { get; set; } = default!;
@@ -53,6 +54,7 @@ namespace RazorPagesMovie.Data
         public DbSet<Season> Seasons => Set<Season>();
         public DbSet<StayRevision> Revisions => Set<StayRevision>();
         internal bool DirectConversion {get;set;}
+        internal IConfiguration? FinanceConfiguration { get; }
         public string Actor { get; internal set; } = "";
         private bool ScopeRequired { get; set; }
         internal Guid? ActiveTenantId { get; set; }

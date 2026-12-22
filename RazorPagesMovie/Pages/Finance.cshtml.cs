@@ -19,6 +19,7 @@ public sealed class FinanceModel(RazorPagesMovieContext db, IConfiguration confi
          (configuration.GetValue<bool>("Finance:BlueSkyLocal") &&
           await db.Set<Hotel>().AnyAsync(h=>h.TenantId==db.ActiveTenantId && h.Id==db.ActiveHotelId &&
               h.Code=="blue-sky" && h.TimeZoneId=="Asia/Colombo")));
+    public DateTime HotelToday=>ReservationBookingGuard.HotelToday(db);
     public bool Manager=>db.CanManageProperty;
     public bool Can(string kind)=>db.Rights?.Money(kind)??(Manager || kind is "Float" or "Count" or "Expense" or "Apply" or "Transfer");
     public bool Reports=>Manager || db.Access.HasFlag(StaffAccess.Finance);

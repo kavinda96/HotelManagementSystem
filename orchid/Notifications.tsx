@@ -30,8 +30,7 @@ export function Notifications(){
   });
   if(!feed)return null;
   const guest=(x:Item)=>x.kind==="arrival"||x.kind==="checkout";
-  const booking=(x:Item)=>x.id.startsWith("requests-");
-  const archived=(x:Item)=>(guest(x)||booking(x))&&!!marks[x.id];
+  const archived=(x:Item)=>!!marks[x.id];
   const active=feed.items.filter(x=>!archived(x));
   const saved=feed.items.filter(archived);
   const count=active.reduce((sum,x)=>sum+x.count,0);
@@ -59,9 +58,9 @@ export function Notifications(){
           {(archive?saved:active).filter(x=>!guest(x)).map(x=><div key={x.id}><a className="nc-row" data-queue={x.kind} href={x.url}>
             <i><Glyph kind={x.kind}/></i><span><strong>{x.title}</strong><small>{x.description}</small></span><b>{x.count}</b>
           </a>
-          {booking(x)&&<div className="nc-actions">
+          {<div className="nc-actions">
             <button type="button" onClick={()=>mark(x.id,archive?undefined:"Dismissed")}>{archive?"Restore":"Clear"}</button>
-            <small>Only on this browser. Requests stay open.</small>
+            <small>Only on this browser. The task stays open.</small>
           </div>}</div>)}
         </nav>}
         {(archive?saved:active).some(guest)&&<section>

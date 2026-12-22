@@ -24,6 +24,8 @@ public static class DeskNotifications
             var tomorrow=today.AddDays(1);
             var active=db.Reservations.AsNoTracking().Where(r=>r.validity==1);
             var items=new List<Item>();
+            string QueueKey(string kind,IEnumerable<int> ids) =>
+                $"{kind}-{today:yyyyMMdd}-"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join(",",ids.Order()))));
             if(db.CanVisit("/BookingRequests")){
                 var requests=await db.Database.SqlQuery<string>($"""
                     SELECT CONCAT(Ref,':',Revision,':',CASE WHEN Deadline<=DATEADD(hour,2,SYSUTCDATETIME()) THEN 1 ELSE 0 END) AS [Value]
@@ -38,13 +40,15 @@ public static class DeskNotifications
             if(approve && db.Staff is {} staff){
                 var pending=staff.State.Releases.Where(x=>x.Value.Actor!=db.Actor).Select(x=>x.Key).ToArray();
                 if(pending.Length>0){
-                    var count=await active.CountAsync(s=>s.status==0 && pending.Contains(s.Id));
-                    if(count>0)items.Add(new("pending","pending","Pending approvals","Review cancellation and no-show requests",url.Page("/Reserve/Delete",new{view="pending"})!,count));
+                    var approvals=await active.Where(s=>s.status==0 && pending.Contains(s.Id)).Select(s=>s.Id).ToListAsync();
+                    var count=approvals.Count;
+                    if(count>0)items.Add(new(QueueKey("pending",approvals),"pending","Pending approvals","Review cancellation and no-show requests",url.Page("/Reserve/Delete",new{view="pending"})!,count));
                 }
             }
             if(review){
-                var count=await active.CountAsync(s=>s.status==0 && s.CheckInDate<today);
-                if(count>0)items.Add(new("late","late","Overdue arrivals","Check arrivals and review missed stays",url.Page("/Reserve/Delete",new{view="late"})!,count));
+                var late=await active.Where(s=>s.status==0 && s.CheckInDate<today).Select(s=>s.Id).ToListAsync();
+                var count=late.Count;
+                if(count>0)items.Add(new(QueueKey("late",late),"late","Overdue arrivals","Check arrivals and review missed stays",url.Page("/Reserve/Delete",new{view="late"})!,count));
             }
             string? history=owner?url.Page("/PropertySettings",new{tab="history"}):null;
             var unavailable=false;
@@ -60,7 +64,7 @@ public static class DeskNotifications
                 var failed=jobs.Take(100).Where(j=>j.State is "Failed" or "Unconfirmed" or "Check booking or address")
                     .Count(j=>!jobs.Any(next=>next.Created>j.Created && next.Stay==j.Stay && next.Kind==j.Kind &&
                         next.Stamp==j.Stamp && next.State is "Accepted by SMTP" or "Queued" or "Sending"));
-                if(failed>0)items.Add(new("failed","failed","Email needs attention","Check delivery history before retrying",history,failed));
+                if(failed>0)items.Add(new($"failed-{today:yyyyMMdd}-{failed}-{jobs.Max(x=>x.Updated).Ticks}","failed","Email needs attention","Check delivery history before retrying",history,failed));
             }
             if(messages && !unavailable){
                 var after=tomorrow.AddDays(1);

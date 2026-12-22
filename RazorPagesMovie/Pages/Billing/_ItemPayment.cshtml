@@ -6,7 +6,7 @@
     var desk=Model.Desk;
     var currency=Model.Stay.SelectedCurrency!;
     var rate=desk.NeedsRate(currency);
-    var shift=!desk.Standalone && !desk.ShiftOpen(currency);
+    var shift=!desk.Standalone && !(desk.AutomaticShifts && desk.MayOpenShift) && !desk.ShiftOpen(currency);
     var existing=ViewData["ItemBalance"] is decimal;
     var expected=existing ? ((decimal)ViewData["ItemBalance"]!).ToString("0.00",System.Globalization.CultureInfo.InvariantCulture) : "";
 }

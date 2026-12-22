@@ -100,7 +100,10 @@ namespace RazorPagesMovie.Pages.Reserve
             return RedirectToPage("./Index");
         }
 
-        public async Task<IActionResult> OnGetAsync(int? id)
+        public bool Rescheduling {get;private set;}
+        public long DateRevision {get;private set;}
+        public DateTime Today=>ReservationBookingGuard.HotelToday(_context);
+        public async Task<IActionResult> OnGetAsync(int? id,bool reschedule=false)
         {
             //if (id == null)
             //{
@@ -123,6 +126,13 @@ namespace RazorPagesMovie.Pages.Reserve
             {
                 return NotFound();
             }
+            if(reschedule && _context.RequiresPropertyScope){
+                Rescheduling=true;
+                Reservations=reservations;
+                DateRevision=await _context.Revisions.Where(x=>x.ReservationId==reservations.Id)
+                    .MaxAsync(x=>(long?)x.Id)??0;
+                return Page();
+            }
             if (await new PlanPricing(_context).Locked(reservations.Id)) return await OnGetMoveAsync(reservations.Id);
             if (await new LinkedInventory(_context).ProductFor(reservations.Id) != null)
                 return BadRequest("Linked stays keep their original allocation. Use Billing for departure changes.");
@@ -134,8 +144,63 @@ namespace RazorPagesMovie.Pages.Reserve
         }
 
         
+        private async Task<IActionResult> ChangeDates(int id,long revision,string arrival)
+        {
+            if(!_context.RequiresPropertyScope || !_context.CanVisit("/Reserve/Edit")) return Forbid();
+            await using var tx=await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+            var stay=await _context.Reservations.SingleOrDefaultAsync(x=>x.Id==id && x.validity==1 && x.status==ReservationLifecycle.Booked);
+            if(stay==null || stay.CheckInDate.Date>=Today) return NotFound();
+            Reservations=stay;
+            Rescheduling=true;
+            DateRevision=revision;
+            ModelState.Clear();
+            try{
+                var latest=await _context.Revisions.Where(x=>x.ReservationId==id).OrderByDescending(x=>x.Id).FirstOrDefaultAsync();
+                if((latest?.Id??0)!=revision) throw new PricingUnavailable("Reservation changed. Reopen it before rescheduling.");
+                var length=(stay.ExpectedCheckOutDate.Date-stay.CheckInDate.Date).Days;
+                if(!DateTime.TryParseExact(arrival,"yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None,out var start) || start<Today || start>DateTime.MaxValue.AddDays(-367) || length is <1 or >366)
+                    throw new PricingUnavailable("Choose today or a future arrival for a valid stay.");
+                var end=start.AddDays(length);
+                var assignments=await _context.RoomReservationcs.Where(x=>x.ResevationId==id && x.Status==1).ToListAsync();
+                var ids=assignments.Select(x=>x.RoomId).ToList();
+                if(ids.Count==0 || await ReservationBookingGuard.HasConflictAsync(_context,ids,start,end,id))
+                    throw new PricingUnavailable("The assigned rooms are unavailable. Choose another date.");
+                var policy=new DeskPolicy(_context);
+                await policy.CheckArrival(stay,ids);
+                var book=new StayBook(_context);
+                var nights=latest==null ? await book.ForStay(stay,assignments) :
+                    System.Text.Json.JsonSerializer.Deserialize<StaySnapshot>(latest.Snapshot)!.Nights;
+                if(nights.Count!=ids.Count*length || ids.Any(room=>nights.Count(n=>n.RoomId==room)!=length) ||
+                   nights.Any(n=>n.Date<stay.CheckInDate.Date || n.Date>=stay.ExpectedCheckOutDate.Date))
+                    throw new PricingUnavailable("Review the original room allocation before moving dates.");
+                foreach(var plan in nights.Where(n=>n.Plan!=null).Select(n=>n.Plan!).DistinctBy(x=>x.Id)){
+                    var current=await new PlanPricing(_context).Latest().SingleOrDefaultAsync(x=>x.Id==plan.Id && !x.Closed);
+                    if(current==null || current.Terms.PartnerOnly)
+                        throw new PricingUnavailable("Review this restricted rate with a manager before rebooking.");
+                    if(current.Terms.Rejection(start,end,Today) is string reason) throw new PricingUnavailable(reason);
+                }
+                var offset=(start-stay.CheckInDate.Date).Days;
+                stay.CheckInDate=start;
+                stay.ExpectedCheckOutDate=end;
+                foreach(var row in assignments){row.CheckInDate=start;row.CheckOutDate=end;}
+                await book.SaveRecord(stay,"Edit",nights.Select(n=>n with {Date=n.Date.AddDays(offset)}).ToList());
+                await tx.CommitAsync();
+                return RedirectToPage("./Index");
+            }
+            catch(PricingUnavailable ex){ModelState.AddModelError("",ex.Message);return Page();}
+            catch(Exception ex) when(ReservationBookingGuard.IsConcurrencyConflict(ex)){
+                ModelState.AddModelError("","Availability changed. Reopen the reservation.");return Page();
+            }
+        }
+
         public async Task<IActionResult> OnPostAsync()
         {
+            if(Request.Form.ContainsKey("rescheduleId")){
+                if(!int.TryParse(Request.Form["rescheduleId"],out var stayId) ||
+                    !long.TryParse(Request.Form["dateRevision"],out var revision)) return BadRequest();
+                return await ChangeDates(stayId,revision,Request.Form["arrival"].ToString());
+            }
             ThirdPartyHandlers = await _context.ThirdPartyHandlers.ToListAsync();
             var validDates = ReservationBookingGuard.TryReadDates(Request.Form["checkInDate"].ToString(),
                 Request.Form["checkOutDate"].ToString(), out var checkIn, out var checkOut);

@@ -18,7 +18,10 @@ public sealed record NightCounts(int Available,int Occupied,int Sold,decimal Rev
     }
 }
 public sealed record CloseSummary(NightCounts Rooms,NightCounts Beds,
-    decimal RoomCorrections=0,decimal BedCorrections=0);
+    decimal RoomCorrections=0,decimal BedCorrections=0)
+{
+    public long[]? UncountedShifts {get;init;}
+}
 
 public sealed record TaxBasis(decimal GrossBeforeDiscount,decimal DiscountPercent,decimal IncludedBeforeDiscount,
     decimal RecognizedTax,decimal PreviouslyPostedTax,bool Agency);

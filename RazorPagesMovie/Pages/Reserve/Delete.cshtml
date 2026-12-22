@@ -25,7 +25,7 @@
             <a asp-page="./Delete" asp-route-id="@s.Id" asp-route-missed="@(view=="late")">Review</a>
         }
         @if(view=="late" && Db.CanVisit("/Reserve/Edit")){
-            <a asp-page="./Edit" asp-route-id="@s.Id">Reschedule</a>
+            <a asp-page="./Edit" asp-route-id="@s.Id" asp-route-reschedule="true">Reschedule</a>
         }
         @if(Db.CanVisit("/Billing/Index")){
             <a asp-page="/Billing/Index" asp-route-id="@s.Id">@(view=="late"?"Late check-in":"Billing")</a>
