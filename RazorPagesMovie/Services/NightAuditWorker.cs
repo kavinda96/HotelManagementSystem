@@ -34,7 +34,7 @@ public sealed class NightAuditWorker(IServiceScopeFactory scopes, ILogger<NightA
                 for(var day=0;day<7;day++){
                     await using var scope=scopes.CreateAsyncScope();
                     var target=scope.ServiceProvider.GetRequiredService<RazorPagesMovieContext>();
-                    if(!await FinancialDesk.AuditDay(target,hotel.TenantId,hotel.Id,token,automaticOnly:true))break;
+                    if(!await FinancialDesk.AuditDay(target,hotel.TenantId,hotel.Id,token))break;
                     log.LogInformation("Closed one completed business day for {Hotel}",hotel.Id);
                 }
             }

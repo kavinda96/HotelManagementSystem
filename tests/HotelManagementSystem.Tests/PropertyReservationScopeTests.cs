@@ -1321,9 +1321,28 @@ public sealed class PropertyReservationScopeTests
                     VALUES({secondTenant.Id},{unattended.Id},NEWID(),REPLICATE('0',64),DATEADD(day,-1,CONVERT(date,SYSUTCDATETIME())),
                         {"fixture"},'Open','USD',1,'Synthetic prior day','[]')
                     """);
+                var autoDesk=new Hotel { TenantId=secondTenant.Id,Code="auto-drawer",Name="Overnight drawer",TimeZoneId="UTC" };
+                database.Add(autoDesk);
+                await database.SaveChangesAsync();
+                Stamp(new Room { RoomNo="S02",RoomType="Test",PriceUSD=50,BedsCount=1,IsAvailable=1 },autoDesk);
+                await database.SaveChangesAsync();
+                var shiftPolicy=System.Text.Json.JsonSerializer.Serialize(new StaffDirectory{AutomaticShifts=true});
+                await database.Database.ExecuteSqlInterpolatedAsync($"""
+                    INSERT dbo.StaffControl(TenantId,HotelId,Revision,Document) VALUES({secondTenant.Id},{autoDesk.Id},1,{shiftPolicy});
+                    INSERT dbo.FinancialJournal(TenantId,HotelId,RequestId,Fingerprint,BusinessDate,Actor,Kind,Currency,Rate,Memo,Entries)
+                    VALUES({secondTenant.Id},{autoDesk.Id},NEWID(),REPLICATE('0',64),DATEADD(day,-2,CONVERT(date,SYSUTCDATETIME())),
+                        {"fixture"},'Open','USD',1,'Prior day','[]'),
+                        ({secondTenant.Id},{autoDesk.Id},NEWID(),REPLICATE('0',64),DATEADD(day,-2,CONVERT(date,SYSUTCDATETIME())),
+                        {"fixture"},'Float','USD',1,'Uncounted drawer','[]')
+                    """);
                 var worker=new NightAuditWorker(provider.GetRequiredService<IServiceScopeFactory>(),NullLogger<NightAuditWorker>.Instance);
                 await Task.WhenAll(worker.Sweep(default),worker.Sweep(default));
                 await worker.Sweep(default);
+                var closes=await database.Database.SqlQuery<string>($"""
+                    SELECT Kind AS [Value] FROM dbo.FinancialJournal WHERE TenantId={secondTenant.Id} AND HotelId={autoDesk.Id}
+                        AND Kind IN ('Close','Count')
+                    """).ToListAsync();
+                Assert.Equal(new[]{"Close","Close"},closes);
                 Assert.Equal(1,await database.Database.SqlQuery<int>($"""
                     SELECT COUNT(*) AS [Value] FROM dbo.FinancialJournal WHERE TenantId={secondTenant.Id}
                         AND HotelId={unattended.Id} AND Kind='Close' AND Actor='system:night-audit'

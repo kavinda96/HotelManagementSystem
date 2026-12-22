@@ -36,11 +36,17 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
     internal static async Task<bool> AutomaticMode(RazorPagesMovieContext context)
     {
         if(context.ActiveTenantId==null || context.ActiveHotelId==null)return false;
+        if(context.Staff?.State.AutomaticShifts is bool preference)return preference;
+        // Jobs have no signed-in staff directory. Legacy installations may predate StaffControl.
+        if(context.Actor=="system:night-audit" && await context.Database.SqlQuery<int>(
+            $"SELECT CASE WHEN OBJECT_ID('dbo.StaffControl','U') IS NULL THEN 0 ELSE 1 END AS [Value]").SingleAsync()==1)
+        {
         var configured=await context.Database.SqlQuery<string>($"""
             SELECT COALESCE(JSON_VALUE(Document,'$.AutomaticShifts'),'') AS [Value]
             FROM dbo.StaffControl WHERE TenantId={context.ActiveTenantId} AND HotelId={context.ActiveHotelId}
             """).SingleOrDefaultAsync();
         if(!string.IsNullOrEmpty(configured))return configured=="true";
+        }
         return context.Database.GetDbConnection().Database.Equals("HotelBlueSkyDev",StringComparison.OrdinalIgnoreCase)
             && await context.Set<Hotel>().AnyAsync(h=>h.TenantId==context.ActiveTenantId && h.Id==context.ActiveHotelId && h.Code=="blue-sky");
     }
@@ -200,7 +206,7 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
     }
 
     // Only reachable from a fresh job scope. No staff grants or client-supplied commands.
-    internal static async Task<bool> AuditDay(RazorPagesMovieContext context, Guid tenant, Guid hotel, CancellationToken token,bool automaticOnly=false)
+    internal static async Task<bool> AuditDay(RazorPagesMovieContext context, Guid tenant, Guid hotel, CancellationToken token)
     {
         await context.BindJobAsync(tenant, hotel, token);
         context.Actor="system:night-audit";
@@ -215,7 +221,6 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
         await using var tx=await context.Database.BeginTransactionAsync(IsolationLevel.Serializable, token);
         var desk=new FinancialDesk(context);
         await desk.ReadCore(true,null,null,null,true);
-        if(automaticOnly && !desk.AutomaticShifts)return false;
         if(desk.IsPaused || desk.Base=="" || desk.Day!=boundary[0] || desk.Day>=today) return false;
         await desk.Record(new MoneyRequest {
             TenantId=tenant, HotelId=hotel, ExpectedDay=desk.Day, Version=desk.Version,
