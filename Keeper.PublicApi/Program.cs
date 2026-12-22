@@ -19,9 +19,37 @@ builder.Services.AddRateLimiter(o=>{
 });
 var app=builder.Build();
 app.UseRateLimiter();
+app.MapGet("/booking", (HttpContext ctx) => GuestPage(ctx,null));
+app.MapGet("/guest/{file}", (HttpContext ctx,string file) => GuestPage(ctx,file));
 foreach(var route in Contract.Routes)
     app.MapPost("/api/public/v1/"+route,(HttpContext ctx,IHttpClientFactory clients)=>Handle(ctx,clients,route));
 app.Run();
+
+static IResult GuestPage(HttpContext ctx,string? file)
+{
+    var cfg=ctx.RequestServices.GetRequiredService<IConfiguration>();
+    if(!cfg.GetValue<bool>("Public:Enabled") || !ctx.Request.IsHttps ||
+        !string.Equals(ctx.Request.Host.Host,cfg["Public:Domain"],StringComparison.OrdinalIgnoreCase))
+        return Results.NotFound();
+    if(file!=null)
+    {
+        if(file is not ("booking.js" or "booking.css"))return Results.NotFound();
+        return Results.Stream(typeof(Input).Assembly.GetManifestResourceStream(file)!,
+            file=="booking.js"?"text/javascript; charset=utf-8":"text/css; charset=utf-8");
+    }
+    var challenge=cfg.GetValue("Public:Challenge",true);
+    var site=challenge?cfg["Public:TurnstileSiteKey"]:"";
+    if(challenge && string.IsNullOrWhiteSpace(site))return Results.StatusCode(503);
+    ctx.Response.Headers.CacheControl="no-store";
+    ctx.Response.Headers["Referrer-Policy"]="no-referrer";
+    ctx.Response.Headers["Content-Security-Policy"]="default-src 'self'; base-uri 'none'; frame-ancestors 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com";
+    return Results.Content($"""
+        <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+        <title>Book your stay</title><link rel="stylesheet" href="/guest/booking.css"></head>
+        <body><main id="booking" data-site="{System.Net.WebUtility.HtmlEncode(site)}"></main>
+        <script type="module" src="/guest/booking.js"></script></body></html>
+        ""","text/html; charset=utf-8");
+}
 
 static async Task<IResult> Handle(HttpContext ctx,IHttpClientFactory clients,string operation)
 {

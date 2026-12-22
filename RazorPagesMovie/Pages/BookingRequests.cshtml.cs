@@ -21,6 +21,27 @@ public sealed partial class BookingRequestsModel(RazorPagesMovieContext db,Direc
             0,db.Staff?.State.Mail.Signature);
     }
     public bool CanSimulate => Can("review") && Can("policy") && LocalSimulator.Allowed(HttpContext);
+    public bool Customer { get; private set; }
+    public sealed record GuestInput(Selection? Stay,Visitor? Guest,int Version=0);
+    public async Task<IActionResult> OnPostCustomerAsync(string op,[FromBody] GuestInput? input)
+    {
+        if(!CanSimulate)return NotFound();
+        Response.Headers.CacheControl="no-store";
+        var key=Request.Headers["Idempotency-Key"].ToString();
+        if(input==null || !Contract.ValidKey(key) || op is not ("availability/search" or "quotes" or
+            "booking-requests" or "booking-requests/retrieve" or "booking-requests/accept"))return BadRequest();
+        try
+        {
+            await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+            await desk.Lock();
+            var digest=DirectRecord.Hash($"customer:{db.ActiveTenantId}:{db.ActiveHotelId}:{db.Actor}:{key}");
+            var result=await desk.Public(new Command(op,digest,input.Stay,input.Guest,input.Version),simulation:true);
+            await tx.CommitAsync();
+            return new JsonResult(result.Data,Contract.Json){StatusCode=result.Status};
+        }
+        catch(PricingUnavailable){return StatusCode(409);}
+        catch(Exception ex) when(ReservationBookingGuard.IsConcurrencyConflict(ex)){return StatusCode(409);}
+    }
     public bool ShowSimulator {get;private set;}
     public DirectRecord? Journey {get;private set;}
     public string HotelName {get;private set;}="";
@@ -123,10 +144,17 @@ public sealed partial class BookingRequestsModel(RazorPagesMovieContext db,Direc
     public bool Can(string action)=>db.Rights?.Has("direct."+action)==true;
     public string[] Types {get;private set;}=[];
     public int PageNumber {get;private set;}
-    public async Task<IActionResult> OnGetAsync(string? reference,string? status,string? search,DateTime? from,DateTime? to,int index=1,bool simulator=false)
+    public async Task<IActionResult> OnGetAsync(string? reference,string? status,string? search,DateTime? from,DateTime? to,int index=1,bool simulator=false,bool customer=false)
     {
         if(!Can("review"))return Forbid();
         Policy=await desk.Policy();
+        if(customer)
+        {
+            if(!CanSimulate)return NotFound();
+            Response.Headers.CacheControl="no-store";
+            Customer=true;
+            return Page();
+        }
         if(simulator)return await SimulatorPage();
         from??=DateTime.UtcNow.Date.AddDays(-30);
         to??=DateTime.UtcNow.Date;

@@ -20,7 +20,7 @@ public sealed partial class DirectDesk
     }
     static bool Valid(Visitor? g)=>g!=null && !string.IsNullOrWhiteSpace(g.Name) && g.Name.Length<=100 &&
         g.Email is {Length:<=254} && HotelMail.Address(g.Email) && g.Phone is {Length:>=6 and <=30} &&
-        g.Phone.All(c=>char.IsAsciiDigit(c)||"+ -()".Contains(c)) && g.Phone.Count(char.IsAsciiDigit)>=6 &&
+        g.Phone.All(c=>char.IsAsciiDigit(c)||"+ -()".Contains(c)) && g.Phone.Count(char.IsAsciiDigit) is >=6 and <=15 &&
         g.Notes is {Length:<=500} && !g.Name.Any(char.IsControl);
 
     internal async Task<Reply> Public(Command cmd,bool simulation=false)
@@ -35,7 +35,8 @@ public sealed partial class DirectDesk
             {
                 var names=await RoomTypeNames.Load(db);
                 var types=await db.AccommodationTypes.Where(x=>!x.Retired).ToListAsync();
-                return new(200,new{hotel,p.Currency,p.Minimum,p.Maximum,p.Rooms,p.Mode,p.Contact,
+                return new(200,new{hotel,p.Currency,p.Minimum,p.Maximum,p.Rooms,p.Mode,p.Contact,p.NoticeDays,p.LeadDays,
+                    today=DateOnly.FromDateTime(ReservationBookingGuard.HotelToday(db)),
                     types=types.Select(x=>new{x.Code,name=RoomTypeNames.Display(names,x.LegacyKey)})});
             }
             return new(200,(await Price(cmd.Stay,p)).Public());

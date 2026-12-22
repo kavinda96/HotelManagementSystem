@@ -1,0 +1,5 @@
+# Customer booking page
+
+Link a hotel website to /booking on the corresponding HTTPS public host. It serves its own embedded assets without staff login or database credentials in the browser. Only enable it after the Phase 11 deployment checks. Configure Public__TurnstileSiteKey alongside the server secret. Keep each API on the mapped domain. No card data is requested. The page holds the random access key in memory for this tab. Refresh status within the page. Reloading or closing it loses guest access. Retain the reference for hotel enquiries. A production website should implement durable secure guest sessions before launch.
+
+Local preview uses Start-BookingSimulator.cmd and /BookingRequests?customer=true with policy rights. Enable direct requests, disable email ownership verification in the local policy and use synthetic contact information. The same JS and CSS run against the protected simulator handler with CSRF protection. Emails stay in the preview timeline. Rehearsal records and reservations persist in the local database. No schema changes.

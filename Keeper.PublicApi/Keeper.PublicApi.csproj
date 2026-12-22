@@ -7,4 +7,8 @@
   </PropertyGroup>
 
   <ItemGroup><PackageReference Include="Microsoft.Data.SqlClient" Version="6.1.8"/><Compile Include="../RazorPagesMovie/Direct/Contracts.cs" Link="Contracts.cs"/></ItemGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="../RazorPagesMovie/wwwroot/guest/booking.js" LogicalName="booking.js" />
+    <EmbeddedResource Include="../RazorPagesMovie/wwwroot/guest/booking.css" LogicalName="booking.css" />
+  </ItemGroup>
 </Project>

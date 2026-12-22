@@ -1,5 +1,13 @@
 @page
 @model RazorPagesMovie.Pages.BookingRequestsModel
+@if(Model.Customer){
+        Layout=null;
+        <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
+        <title>Book your stay</title><link rel="stylesheet" href="/guest/booking.css" asp-append-version="true"></head>
+        <body>@Html.AntiForgeryToken()<main id="booking" data-preview="true"></main>
+        <script type="module" src="/guest/booking.js" asp-append-version="true"></script></body></html>
+        return;
+    }
 @{
     ViewData["Title"]="Booking requests";
     var requests=Model.All;
@@ -13,7 +21,7 @@
 <link rel="stylesheet" href="~/css/direct.css" asp-append-version="true">
 <section class="kg direct">
 <header><h1>Booking requests</h1>
-@if(Model.CanSimulate && !Model.ShowSimulator){<a class="btn btn-outline-primary" asp-page="/BookingRequests" asp-route-simulator="true">Booking simulator</a>}
+@if(Model.CanSimulate && !Model.ShowSimulator){<a class="btn btn-outline-primary" asp-page="/BookingRequests" asp-route-simulator="true">Booking simulator</a><a asp-page="/BookingRequests" asp-route-customer="true" target="_blank" rel="noopener">Customer booking page ↗</a>}
 @if(Model.Selected!=null){<a asp-page="/BookingRequests">All requests</a>}
 else{<span class="kg-badge">@(Model.Policy.Enabled?"Policy enabled":"Direct bookings off")</span>}
 </header>

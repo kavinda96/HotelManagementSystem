@@ -95,7 +95,7 @@ public sealed class StaffAuthorization : IPageFilter
         }
         var allowed = page switch
         {
-            "/BookingRequests" => db.Rights?.Has("direct.review")==true && db.RequiresPropertyScope && (method is "OnGetAsync" or "OnPostAsync" || method=="OnPostSimulateAsync" && db.Rights.Has("direct.policy")),
+            "/BookingRequests" => db.Rights?.Has("direct.review")==true && db.RequiresPropertyScope && (method is "OnGetAsync" or "OnPostAsync" || (method is "OnPostSimulateAsync" or "OnPostCustomerAsync") && db.Rights.Has("direct.policy")),
             "/Staff" => db.Rights!=null && db.RequiresPropertyScope,
             "/RatePlans" or "/Inventory" => db.RequiresPropertyScope && db.CanManageProperty && method is "OnGetAsync" or "OnPostAsync",
             "/Catalogue" => db.RequiresPropertyScope &&
