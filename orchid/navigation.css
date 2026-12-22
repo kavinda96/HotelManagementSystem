@@ -204,7 +204,7 @@
   .orchid-active #mainnavbar [data-orchid-shell] {
     flex:1 1 auto; justify-content:flex-end;
   }
-  .orchid-active #mainnavbar .orchid-book { margin-inline:auto; white-space:nowrap; }
+  .orchid-active #mainnavbar .orchid-book { margin-inline:auto clamp(12px, 6vw, 96px); white-space:nowrap; }
   .orchid-active #mainnavbar .navbar-nav span.nav-link {
     max-width:18vw; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
   }

@@ -19,6 +19,7 @@ public sealed record GuestPaper(string Hotel, string Title, string Reference, st
     public List<string[]> Payments { get; } = [];
     public List<string[]> Totals { get; } = [];
     public string Currency { get; init; } = "";
+    public string Closing { get; init; } = "Thank you for staying with us.";
     public string Total { get; init; } = "";
     public string[] ChargeHeader => ["Description","Qty","Rate",$"Amount ({Currency})"];
     public string[] PaymentHeader => ["Date","Receipt","Method","Amount"];
@@ -62,7 +63,7 @@ public sealed record GuestPaper(string Hotel, string Title, string Reference, st
         if(Total.Length==0)html.Append("<p>This receipt confirms payments to date.</p>");
         html.Append("<b>Terms and conditions</b><div style='font-size:12px;color:#4d6575'>");
         foreach(var term in Terms)html.Append(E(term)+"<br>");
-        html.Append(E(Footer)+"</div><p style='text-align:center;color:#096966'>Thank you for staying with us.</p>");
+        html.Append(E(Footer)+"</div><p style='text-align:center;color:#096966'>").Append(E(Closing)).Append("</p>");
         if(!string.IsNullOrWhiteSpace(signature))html.Append("<p>"+E(signature)+"</p>");
         return html.Append("</article>").ToString();
     }
@@ -160,7 +161,7 @@ public sealed record GuestPaper(string Hotel, string Title, string Reference, st
         if(y>670)Page();
         Row(["Terms and conditions"],[515],bold,ink);
         Row([string.Join("\n",Terms)+"\n"+Footer],[515],normal,ink);
-        Row(["Thank you for staying with us."],[515],bold,teal);
+        Row([Closing],[515],bold,teal);
         g.Dispose();
         using var buffer=new MemoryStream();
         pdf.Save(buffer,false);

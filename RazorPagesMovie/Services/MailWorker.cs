@@ -107,7 +107,7 @@ public sealed class MailWorker(IServiceScopeFactory scopes,MailQueue queue,IConf
         mail.AlternateViews.Add(AlternateView.CreateAlternateViewFromString(html,Encoding.UTF8,"text/html"));
         if(letter.Paper is {} paper){
             _=Fonts.Value;
-            var filename=letter.Kind=="invoice"?"Invoice":letter.Kind=="refund"?"Refund":"Receipt";
+            var filename=letter.Kind=="invoice"?"Invoice":letter.Kind=="checkout"?"Checkout-confirmation":letter.Kind=="refund"?"Refund":"Receipt";
             mail.Attachments.Add(new Attachment(new MemoryStream(paper.Pdf()), $"{filename}-{stay}.pdf","application/pdf"));
         }
         return mail;

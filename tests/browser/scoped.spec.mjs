@@ -381,6 +381,17 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await expect(page.locator('[data-invoice-lines] tfoot')).toContainText('22.00');
   await expect(page.locator('#invoice')).not.toContainText('Manager early arrival');
   await expect(page.locator('#invoice form, #sendBillButton, #foodDrawer')).toHaveCount(0);
+  const checkoutURL=new URL(page.url());
+  checkoutURL.searchParams.set('document','checkout');
+  const checkoutPage=await page.context().newPage();
+  await checkoutPage.goto(checkoutURL.href);
+  const checkoutPaper=checkoutPage.locator('article');
+  await expect(checkoutPaper).toContainText('Checkout confirmation');
+  await expect(checkoutPaper).toContainText('STAY DATES');
+  await expect(checkoutPaper.locator('tfoot').first()).toContainText('22.00');
+  await expect(checkoutPaper.locator('tfoot').last()).toContainText('USD 0.00');
+  await expect(checkoutPaper).not.toContainText('Private receipt note');
+  await checkoutPage.close();
   const invoicePreview=await page.request.get(new URL(await page.locator('#invoice').getByRole('link',{name:'Email invoice'}).getAttribute('href'),page.url()).href);
   expect(invoicePreview.ok()).toBeTruthy();
   const mail=await invoicePreview.text();

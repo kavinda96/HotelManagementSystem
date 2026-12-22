@@ -55,7 +55,7 @@ public partial class IndexModel
         var lines=new List<string>{hotel,$"{title} · Reservation #{stay.Id}","",stay.CustomerName,
             $"Stay: {stay.CheckInDate:dd MMM yyyy} – {stay.ExpectedCheckOutDate:dd MMM yyyy}","",Expand(message)};
         GuestPaper? paper=null;
-        if(kind is "invoice" or "receipt" or "refund"){
+        if(kind is "invoice" or "receipt" or "refund" or "checkout"){
             var invoice=kind=="invoice";
             var guest=$"{stay.CustomerName}\n{stay.GuestCount} {(stay.GuestCount==1?"guest":"guests")}";
             if(invoice && stay.IsThirdPartyBooking){
@@ -66,7 +66,8 @@ public partial class IndexModel
             paper=new GuestPaper(hotel,invoice?"Invoice":title,invoice?$"#{stay.CheckInDate:yyyyMMdd}-{stay.Id}":$"Reservation #{stay.Id}",
                 contact,guest,$"{stay.CheckInDate:d MMM yyyy} – {stay.ExpectedCheckOutDate:d MMM yyyy}",
                 $"Rooms · {stay.SelectedRoomsNos}",Expand(rules.Footer??"")){
-                Currency=stay.SelectedCurrency??"",Total=invoice?stay.TotalFinalAmount.ToString("N2"):""
+                Currency=stay.SelectedCurrency??"",
+                Closing=kind=="checkout"?Expand(message):"Thank you for staying with us."
             };
             foreach(var (number,row) in bill.Lines){
                 var time=ReservationBookingGuard.HotelLocalTime(DateTime.SpecifyKind(row.RecordedUtc,DateTimeKind.Utc),_context.HotelTimeZoneId);
@@ -95,11 +96,17 @@ public partial class IndexModel
                 paper.Totals.Add([$"{(bill.Due<0?"Credit":"Balance due")} · {bill.Status}",$"{stay.SelectedCurrency} {Math.Abs(bill.Due):N2}"]);
             }
         }
-        if(kind=="invoice"){
+        if(kind is "invoice" or "checkout"){
             var items=_billingTransactionService.GetBillingTransactionsByReservationId(stay.Id)
                 .Where(x=>x.tranStatus==1 && x.ItemPrice.HasValue && x.ItemQty.HasValue)
                 .OrderBy(x=>x.createdDate).ThenBy(x=>x.Id).ToList();
-            if(items.Sum(x=>x.ItemPrice*x.ItemQty)!=stay.TotalFinalAmount)return null;
+            var posted=items.Sum(x=>x.ItemPrice*x.ItemQty)??0m;
+            if(bill.Final && posted!=stay.TotalFinalAmount)return null;
+            paper=paper! with { Total=posted.ToString("N2") };
+            if(bill.CheckedOut){
+                bill=new PaymentStatement(bill.Desk,stay,posted);
+                paper.Totals.Add([bill.Due<0?"Credit":"Balance due",$"{stay.SelectedCurrency} {Math.Abs(bill.Due):N2}"]);
+            }
             lines.Add($"{await _hotelInfoService.GetHotelAddressline1Async()} {await _hotelInfoService.GetHotelAddressline2Async()}");
             lines.Add($"{await _hotelInfoService.GetHotelContactAsync()} · {await _hotelInfoService.GetHotelEmailAsync()}");
             lines.Add($"\nCharges ({stay.SelectedCurrency})");
@@ -109,7 +116,7 @@ public partial class IndexModel
                 paper!.Charges.Add([label,$"{item.ItemQty}",$"{item.ItemPrice:N2}",$"{item.ItemPrice*item.ItemQty:N2}"]);
                 lines.Add($"{item.BillingItem} {item.Description} · {item.ItemQty} × {item.ItemPrice:N2} = {item.ItemPrice*item.ItemQty:N2}".Trim());
             }
-            lines.Add($"Total: {stay.SelectedCurrency} {stay.TotalFinalAmount:N2}");
+            lines.Add($"Total: {stay.SelectedCurrency} {posted:N2}");
         }
         if(kind is "refund" or "invoice" or "receipt" or "cancel" or "checkout"){
             lines.Add("");
@@ -117,7 +124,7 @@ public partial class IndexModel
                 lines.Add($"{number} · {row.Label} · {PaymentStatement.Method(row.Tender)} · {row.Currency} {row.Amount:N2}");
             foreach(var group in bill.Lines.GroupBy(x=>x.Row.Currency))
                 lines.Add($"Net paid: {group.Key} {group.Sum(x=>x.Row.Amount):N2}");
-            if(kind=="invoice"){
+            if(kind is "invoice" or "checkout"){
                 var balance=bill.Due;
                 lines.Add($"{(balance<0?"Credit":"Balance due")}: {stay.SelectedCurrency} {Math.Abs(balance):N2}");
             }
