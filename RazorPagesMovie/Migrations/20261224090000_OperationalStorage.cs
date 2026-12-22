@@ -38,7 +38,12 @@ public sealed class OperationalStorage : Migration
             CREATE INDEX IX_EmailDeliveries_Work ON dbo.EmailDeliveries(TenantId,HotelId,State,Updated);
             CREATE INDEX IX_EmailDeliveries_History ON dbo.EmailDeliveries(TenantId,HotelId,Updated DESC);
             """);
-        b.Sql("CREATE VIEW dbo.RoomReservations AS SELECT * FROM dbo.RoomReservationcs");
+        b.Sql("""
+            CREATE VIEW dbo.RoomReservations AS
+            SELECT Id,TenantId,HotelId,RoomId,ResevationId AS ReservationId,
+                   CheckInDate,CheckOutDate,Status,roomPrice AS RoomPrice
+            FROM dbo.RoomReservationcs
+            """);
     }
 
     protected override void Down(MigrationBuilder b) =>

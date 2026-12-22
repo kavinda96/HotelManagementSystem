@@ -78,7 +78,7 @@ jobs:
         run: npm.cmd test
 
   extended:
-    if: github.ref == 'refs/heads/codex/phase-10a-access' || github.ref == 'refs/heads/codex/phase-10d-payments' || github.ref == 'refs/heads/codex/phase-10bc-pricing' || github.ref == 'refs/heads/codex/phase-10d2-settlement'
+    if: github.ref == 'refs/heads/codex/phase-10a-access' || github.ref == 'refs/heads/codex/phase-10d-payments' || github.ref == 'refs/heads/codex/phase-10bc-pricing' || github.ref == 'refs/heads/codex/phase-10d2-settlement' || github.ref == 'refs/heads/codex/database-refinement'
     runs-on: windows-2025
     timeout-minutes: 35
     strategy:
