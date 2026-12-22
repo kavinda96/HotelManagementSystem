@@ -16,6 +16,22 @@ public class AutomaticShiftTests
         Assert.Throws<FinanceError>(()=>FinancialDesk.ClosingShifts([Row(1,"a","USD","Float")],Day,scheduled,automatic));
     }
 
+    [Theory]
+    [InlineData("Deposit")]
+    [InlineData("Pay")]
+    [InlineData("Refund")]
+    [InlineData("Collect")]
+    [InlineData("Expense")]
+    [InlineData("RefundDeposit")]
+    [InlineData("Float")]
+    public void AutomaticPaymentsRequireCurrentHotelDay(string kind)
+    {
+        Assert.Throws<FinanceError>(()=>FinancialDesk.CheckPostingDay(kind,true,Day,Day.AddDays(4)));
+        FinancialDesk.CheckPostingDay(kind,true,Day,Day);
+        FinancialDesk.CheckPostingDay(kind,false,Day,Day.AddDays(4));
+        FinancialDesk.CheckPostingDay("Close",true,Day,Day.AddDays(4));
+    }
+
     [Fact]
     public void AuditIdentifiesLatestOpeningsByCashierCurrencyAndDayWithoutInventingCashCounts()
     {

@@ -63,6 +63,13 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
           AND j.Actor={db.Actor} AND j.Currency={currency} AND l.Account='Cash'
         """).SingleAsync();
 
+    internal static void CheckPostingDay(string kind,bool automatic,DateTime businessDay,DateTime hotelDay)
+    {
+        if(automatic && kind is "Deposit" or "Pay" or "Collect" or "Refund" or "RefundDeposit" or "Expense" or "Float")
+            Require(businessDay.Date==hotelDay.Date,
+                $"Payment not recorded. Accounting is on {businessDay:dd MMM yyyy}. Review night audit in Finance and refresh before recording money.");
+    }
+
     internal static long[] ClosingShifts(IEnumerable<JournalRow> rows,DateTime day,bool scheduled,bool automatic)
     {
         var openings=rows.Where(x=>x.BusinessDate==day && x.Kind is "Float" or "Count")
@@ -160,13 +167,13 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
             (cmd.StayId>0?$"Reservation #{cmd.StayId} · ":"")+$"Entry {cmd.RequestId:N}");
     }
 
-    public async Task<string> Execute(MoneyRequest cmd, bool allowOpening=false)
+    public async Task<string> Execute(MoneyRequest cmd, bool allowOpening=false, bool automaticClose=false)
     {
         Require(StaffPolicy.Allows(db.Access,"/Finance"),"Finance access required.");
         Require(cmd.Kind is not ("Open" or "Resume") || allowOpening,
             "Opening accounting is disabled in this environment.");
         await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-        var result=await Record(cmd);
+        var result=await Record(cmd,automaticClose:automaticClose);
         await tx.CommitAsync();
         return result;
     }
@@ -230,7 +237,7 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
         return true;
     }
 
-    private async Task<string> Record(MoneyRequest cmd,bool newBooking=false,bool itemPayment=false,bool audit=false)
+    private async Task<string> Record(MoneyRequest cmd,bool newBooking=false,bool itemPayment=false,bool audit=false,bool automaticClose=false)
     {
         if(cmd.Kind is "Open" or "Pause" or "Resume")
         {
@@ -280,6 +287,7 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
         Require(cmd.Kind is "CarryForward" or "Reconcile" or "Opening" or "MoveDeposit" or "Complimentary" or "ServiceCharge" or "Float" or "Count" or "Expense" or "Deposit" or "Apply" or "Pay" or "Transfer" or "Collect" or "Refund" or "RefundDeposit" or "InvoiceAR" || cmd.Amount==0,
             "Leave the amount at zero for this action.");
         var today=ReservationBookingGuard.HotelToday(db);
+        CheckPostingDay(cmd.Kind,AutomaticShifts,Day,today);
         if(cmd.ExpectedDay.HasValue)
             Require(cmd.ExpectedDay.Value==Day,"Business date changed. Refresh before recording money.");
         if(cmd.Kind is "Deposit" or "Pay" or "Collect" || cmd.Kind=="Float" && cmd.ExpectedDay.HasValue && cmd.Rate!=0)
@@ -391,13 +399,18 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
             case "Close":
                 Require(cmd.Currency==Base && Day<today,"Close a completed hotel day in base currency.");
                 var daily=Rows.Where(x=>x.BusinessDate==Day).ToList();
-                var openShifts=ClosingShifts(daily,Day,audit,AutomaticShifts);
+                var openShifts=ClosingShifts(daily,Day,audit || automaticClose,AutomaticShifts);
                 Require(!daily.Any(x=>x.Kind=="Count" && Net([x],"Variance")!=0 &&
                     !daily.Any(a=>a.Kind=="ApproveVariance" && a.Original==x.Id)),"Resolve cashier variances.");
-                Require(!await db.Reservations.AnyAsync(r=>r.validity==1 &&
+                var blocker=await db.Reservations.Where(r=>r.validity==1 &&
                     ((r.status==0 && r.CheckInDate<Day.AddDays(1)) ||
-                     (r.status==1 && r.ExpectedCheckOutDate<Day.AddDays(1)) || r.status==2)),
-                    "Resolve arrivals, departures and unfinalized folios.");
+                     (r.status==1 && r.ExpectedCheckOutDate<Day.AddDays(1)) ||
+                     (r.status==2 && (r.RealCheckOutDate==null || r.RealCheckOutDate<Day.AddDays(1)))))
+                    .OrderBy(r=>r.Id).Select(r=>new {r.Id,r.status}).FirstOrDefaultAsync();
+                if(blocker!=null){
+                    var action=blocker.status switch {0=>"review the overdue arrival",1=>"review the overdue departure",_=>"review the unfinished bill"};
+                    throw new FinanceError($"Reservation #{blocker.Id} — {action} before closing {Day:dd MMM yyyy}.");
+                }
                 Require(daily.GroupBy(x=>x.Currency).All(g=>g.SelectMany(x=>x.Read()).Sum(x=>x.Amount)==0)
                     && daily.SelectMany(x=>x.Read()).Sum(x=>x.Functional)==0,"Trial balance failed.");
                 await Accrue();

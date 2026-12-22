@@ -65,7 +65,7 @@ public sealed class FinanceModel(RazorPagesMovieContext db, IConfiguration confi
             try
             {
                 // Execute takes the property lock and rechecks version, date and every normal close rule.
-                await Book.Execute(close);
+                await Book.Execute(close,automaticClose:true);
                 return new JsonResult(new {closed=true});
             }
             catch(FinanceError error){return new JsonResult(new {closed=false,message=error.Message});}
