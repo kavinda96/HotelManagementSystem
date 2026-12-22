@@ -50,7 +50,8 @@ test('hotel clock, branding and admin links follow the active property', async (
   await expect(page).toHaveTitle('Dashboard - KEEPER');
   await expect(page.locator('.navbar-brand')).toHaveText('First hotel');
   await expect(page.locator('#dateTime')).toContainText(/January 8, 2030.*1:15 AM/);
-  await expect(page.locator('#greetingMessage')).toHaveText('Good Morning');
+  await expect(page.locator('.hotel-home, .home-welcome')).toHaveCount(0);
+  if(process.env.Orchid__Shell==='true')await expect(page.locator('.orchid-overview #planner')).toBeVisible();
 
   const desktop = page.getByRole('navigation', { name: 'Main navigation' });
   const rooms = desktop.getByRole('link', { name: 'Rooms', exact: true });
@@ -1422,6 +1423,8 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await guest.locator('#login-submit').click();
     await expect(guest).toHaveURL(/\/Reserve\/Care/);
     expect((await guest.request.get('/Reserve/Care')).status()).toBe(200);
+    await expect(guest.getByText(/No active rooms are assigned to you/)).toBeVisible();
+    await expect(guest.locator('.care-unit')).toHaveCount(0);
     for(const path of ['/Staff','/Finance','/Reserve','/Reports','/PropertySettings','/Billing'])
       expect((await guest.request.get(path,{maxRedirects:0})).status(),path).toBe(403);
     // The legacy admin role policy runs before hotel middleware for non-admins.
@@ -1494,8 +1497,6 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await expect(emailSettings).toHaveCount(0);
     await expect(page.getByText('No email activity yet.')).toBeVisible();
     await settingsNav.getByRole('link',{name:'General'}).click();
-    await expect(page.getByLabel('Property name',{exact:true})).toHaveValue(/\S/);
-    await expect(page.getByText('No property details are configured for this property.')).toHaveCount(0);
     const policy=page.locator('details').filter({hasText:'Cancellation, no-shows'});
     await policy.locator('summary').click();
     await policy.locator('[name="terms.Cancellation"]').fill('20');

@@ -16,8 +16,8 @@ const shortcuts: [string, IconName, string][] = [
   ["/Reserve/Guests", "guests", "Guests"]
 ];
 
-function Shell({ model, rail, restore }: {
-  model: Workspace; rail: HTMLElement; restore: () => void
+function Shell({ model, rail }: {
+  model: Workspace; rail: HTMLElement
 }) {
   const [panel, setPanel] = useState<"pages" | "booking" | null>(null);
   const [term, setTerm] = useState("");
@@ -71,7 +71,7 @@ function Shell({ model, rail, restore }: {
         {panel === "pages" && <h3>{group.name}</h3>}
         {group.links.map(link => <PageLink key={link.href} link={link}/>)}
       </section>)}
-      {panel === "pages" && <button type="button" onClick={restore}>Use classic menu</button>}
+
     </Drawer>, document.body)}
   </>;
 }
@@ -87,13 +87,7 @@ if (host && rail && source && typeof HTMLDialogElement !== "undefined"
       document.body.classList.remove("orchid-active");
       delete document.body.dataset.orchid;
     } });
-    function restore() {
-      root.unmount();
-      const button = document.querySelector<HTMLElement>("#mainnavbar .navbar-toggler");
-      if (button?.offsetWidth) button.focus();
-      else source?.querySelector("summary")?.focus();
-    }
-    flushSync(() => root.render(<Shell model={model} rail={rail} restore={restore}/>));
+    flushSync(() => root.render(<Shell model={model} rail={rail}/>));
   } catch {
     console.warn("Orchid unavailable. Using classic navigation.");
   }

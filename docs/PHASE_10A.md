@@ -19,3 +19,7 @@ All active sessions require exactly one active membership. No property picker, c
 - 10A.5–6 · Owner and sensitive roles require MFA. Owner sessions are capped at ten, staff default to two. Idle duration follows StaffSession configuration. The directory shows the latest 200 session records and 100 staff events. Separate request audit records denials. Never put guest, payment or credential information in reasons.
 - 10A.7 · Role checks complement the original membership and service checks. Room assignments limit housekeeping. Enabling staff administration never opens accounting. No POS or platform support access is granted.
 - 10A.8 · Run the Windows verification workflow on the feature branch. StaffStoreTests uses a disposable SQL database for review, replay, membership and session checks. The last scoped Playwright test activates a synthetic owner after the compatibility journeys and checks invitation rotation, replay, restricted routes and suspension. Verify both Orchid themes and mobile layout before release. Linux skips LocalDB coverage.
+
+## Managed staff overview
+
+Orchid follows each user's page grants. The overview requires calendar access to show a room plan. Manager invitations include all active rooms for housekeeping. Earlier Manager invitations inherit this only with a recorded activation and no saved assignment. Saving an empty selection explicitly denies all rooms. Housekeepers require selected rooms or All rooms. The same assignment applies to status tiles, room and bed lists and changes.

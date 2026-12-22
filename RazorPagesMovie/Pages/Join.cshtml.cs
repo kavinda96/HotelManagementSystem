@@ -50,7 +50,7 @@ public sealed class JoinModel(RazorPagesMovieContext db,UserManager<ApplicationU
         if(!(await users.CreateAsync(user,password)).Succeeded)return Page();
         await db.Database.ExecuteSqlInterpolatedAsync($"INSERT dbo.HotelMemberships(TenantId,HotelId,UserId,IsActive) VALUES({t},{h},{user.Id},1)");
         db.Actor=user.Id;
-        store.State.Profiles[user.Id]=new(invitation.Role,[],[],Rooms:[]);
+        store.State.Profiles[user.Id]=StaffStore.InvitedProfile(invitation.Role);
         await store.Save("Activated",id.ToString(),"Invitation redeemed");
         await tx.CommitAsync();
         return LocalRedirect("~/Identity/Account/Login");

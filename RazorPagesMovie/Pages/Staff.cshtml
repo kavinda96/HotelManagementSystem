@@ -48,7 +48,7 @@
 <div class="staff-top"><h2>Staff directory</h2>
 <label>Find staff<input type="search" class="form-control" id="staff-search" placeholder="Search by email"></label></div>
 @foreach(var (id,email) in Model.People){
-    var profile=directory.Profiles.GetValueOrDefault(id);
+    var profile=await Model.Store.EffectiveProfile(id);
     var p=profile??new StaffProfile("",[],[],Rooms:[]);
     var owner=Model.Owners.Contains(id);
     var effective=await Model.Store.Resolve(id);
@@ -78,7 +78,7 @@
     <label>Cash expense<input class="form-control" name="expense" type="number" min="0" step=".01" value="@p.Expense"></label>
     </div>
     <details><summary>Housekeeping assignments</summary>
-    <label><input type="checkbox" name="allRooms" checked="@(p.Rooms==null)" value="true"> All rooms</label>
+    <label><input type="checkbox" name="allRooms" checked="@(p.Rooms==null)" value="true"> All rooms</label><small>Clear All rooms to limit access to the rooms selected below. Selecting none gives no housekeeping access to rooms.</small>
     @foreach(var room in Model.Rooms){<label><input type="checkbox" name="rooms" value="@room.Key" checked="@(p.Rooms?.Contains(room.Key)==true)"> @room.Value</label>}
     </details>
     <details><summary>Individual exceptions · denial always wins</summary>

@@ -45,6 +45,22 @@ public sealed class PropertyReservationScopeTests
     public Task LegacyScopeFiltersMismatchedLedgerBeforeEnforcement() =>
         VerifyScopeAsync(legacySchema: true);
 
+    [Theory]
+    [InlineData("Owner",true,true)]
+    [InlineData("Manager",true,true)]
+    [InlineData("Receptionist",true,false)]
+    [InlineData("Cashier",false,false)]
+    [InlineData("Housekeeper",false,true)]
+    public void DashboardAndHousekeepingFollowRole(string role,bool calendar,bool care)
+    {
+        var rights=new HotelRights(new StaffDirectory(),StaffStore.InvitedProfile(role),role=="Owner",DateTime.UtcNow,10);
+        Assert.Equal(calendar,rights.Page("/Calender/CalenderView"));
+        Assert.Equal(care,rights.Page("/Reserve/Care"));
+        Assert.Equal(role=="Owner",rights.Has("settings"));
+        if(role=="Manager")Assert.Null(rights.Profile.Rooms);
+        if(role=="Housekeeper")Assert.Empty(rights.Profile.Rooms!);
+    }
+
     private static async Task VerifyMailIsolation(RazorPagesMovieContext database,Guid tenant,Guid first,string connection)
     {
         var hotel=new Hotel{TenantId=tenant,Code="mail",Name="Mail test",TimeZoneId="UTC"};
@@ -65,6 +81,15 @@ public sealed class PropertyReservationScopeTests
         db.Actor="test";
         db.Staff=new StaffStore(db);
         try{
+            db.Staff.State.Profiles["test"]=new StaffProfile("Manager",[],[],Rooms:[]);
+            await db.Staff.Audit("Activated","invite","Test activation");
+            db.Rights=await db.Staff.Resolve("test");
+            Assert.Null(db.Rights!.Profile.Rooms);
+            db.Access=db.Rights.ForPage("/Homepage/Index");
+            Assert.True(OrchidRoutes.Enabled(settings,db,"/Calender/CalenderView"));
+            await db.Staff.Audit("Assign","test","No assigned rooms");
+            Assert.Empty((await db.Staff.Resolve("test"))!.Profile.Rooms!);
+            db.Rights=null;
             Assert.False(queue.TryAdd(db,new("test",0,"test"),"off"));
             await using(var tx=await db.Database.BeginTransactionAsync()){
                 await db.Staff.Load(true);

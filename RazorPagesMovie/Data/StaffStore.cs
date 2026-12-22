@@ -118,10 +118,25 @@ public sealed partial class StaffStore(RazorPagesMovieContext db)
     }
     public async Task<bool> Owner(string id)=>await db.UserClaims.AnyAsync(c=>c.UserId==id &&
         c.ClaimType=="hotel:owner" && c.ClaimValue==H.ToString("D"));
+    public static StaffProfile InvitedProfile(string role)=>new(role,[],[],Rooms:role=="Manager"?null:[]);
+    public async Task<StaffProfile?> EffectiveProfile(string id)
+    {
+        var profile=State.Profiles.GetValueOrDefault(id);
+        if(profile is not {Role:"Manager",Rooms.Length:0})return profile;
+        // Only the old invitation default can be inherited. A saved empty assignment stays empty.
+        var inherited=await db.Database.SqlQuery<int>($"""
+            SELECT CASE WHEN EXISTS(SELECT 1 FROM dbo.StaffHistory
+                WHERE TenantId={T} AND HotelId={H} AND Actor={id} AND EventName='Activated')
+            AND NOT EXISTS(SELECT 1 FROM dbo.StaffHistory WHERE TenantId={T} AND HotelId={H}
+                AND Subject={id} AND (EventName='Assign' OR EventName LIKE 'Assigned %'))
+            THEN 1 ELSE 0 END AS [Value]
+            """).SingleAsync();
+        return inherited==1?profile with{Rooms=null}:profile;
+    }
     public async Task<HotelRights?> Resolve(string id)
     {
         var owner=await Owner(id);
-        var profile=owner?new StaffProfile("Owner",[],[],Devices:10):State.Profiles.GetValueOrDefault(id);
+        var profile=owner?new StaffProfile("Owner",[],[],Devices:10):await EffectiveProfile(id);
         if(profile==null)return null;
         var now=DateTime.UtcNow;
         return new HotelRights(State,profile,owner,now,TimeZoneInfo.ConvertTimeBySystemTimeZoneId(now,db.HotelTimeZoneId).Hour);
