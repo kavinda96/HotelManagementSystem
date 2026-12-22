@@ -1,6 +1,6 @@
 import { randomBytes, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
-import { readFileSync, readdirSync, cpSync, mkdtempSync, rmSync } from 'node:fs';
+import { cpSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, join } from 'node:path';
 import { createServer } from 'node:net';
@@ -86,9 +86,20 @@ try {
   if (result.error) throw result.error;
   process.exitCode = result.status ?? 1;
   if (result.status === 0) {
-    const directory = join(app, 'App_Data', 'audit');
-    const lines = readdirSync(directory).filter(name => name.endsWith('.jsonl'))
-      .flatMap(name => readFileSync(join(directory, name), 'utf8').trim().split(/\r?\n/));
+    const audit = spawnSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', `
+      $ErrorActionPreference='Stop'
+      [Console]::OutputEncoding=[Text.UTF8Encoding]::new($false)
+      $db=[System.Data.SqlClient.SqlConnection]::new($env:ConnectionStrings__RazorPagesMovieContext)
+      try {
+        $db.Open()
+        $cmd=$db.CreateCommand()
+        $cmd.CommandText='SELECT Document FROM dbo.AuditEvents ORDER BY Id'
+        $rows=$cmd.ExecuteReader()
+        while ($rows.Read()) { [Console]::WriteLine($rows.GetString(0)) }
+      } finally { $db.Dispose() }
+    `], { env: browserEnv, encoding: 'utf8', maxBuffer: 64 * 1024 * 1024 });
+    if (audit.status !== 0) throw new Error('Failed to read SQL audit records.');
+    const lines = audit.stdout.trim().split(/\r?\n/);
     const forbidden = [browserEnv.HOTEL_BROWSER_ADMIN_PASSWORD, browserEnv.HOTEL_BROWSER_STAFF_PASSWORD,
       'smoke-admin@example.invalid', 'Browser Cancellation Guest'];
     if (lines.some(line => forbidden.some(value => line.includes(value))))

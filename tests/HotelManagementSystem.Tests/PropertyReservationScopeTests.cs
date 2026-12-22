@@ -94,9 +94,19 @@ public sealed class PropertyReservationScopeTests
             await using(var tx=await db.Database.BeginTransactionAsync()){
                 await db.Staff.Load(true);
                 db.Staff.State.Mail=new HotelMail{Enabled=true,Host="blocked.invalid",Sender="sender@example.invalid"};
+                db.Staff.State.Terms=new GuestTerms(Cancellation:25);
                 await db.Staff.Save("Mail test","test","Synthetic isolated delivery",false);
                 await tx.CommitAsync();
             }
+            await db.Staff.Load();
+            Assert.Equal(25m,db.Staff.State.Terms.Cancellation);
+            Assert.True(db.Staff.State.Mail.Enabled);
+            var staffJson=await db.Database.SqlQuery<string>($"SELECT Document AS [Value] FROM dbo.StaffControl WHERE TenantId={tenant} AND HotelId={hotel.Id}").SingleAsync();
+            Assert.DoesNotContain("blocked.invalid",staffJson);
+            Assert.DoesNotContain("Cancellation",staffJson);
+            var audit=new SecurityAudit(app.Environment,new HttpContextAccessor());
+            audit.Record(db,"synthetic-check");
+            Assert.Equal(1,await db.Database.SqlQuery<int>($"SELECT COUNT(*) AS [Value] FROM dbo.AuditEvents WHERE TenantId={tenant} AND HotelId={hotel.Id} AND JSON_VALUE(Document,'$.action')='synthetic-check'").SingleAsync());
             Assert.True(queue.TryAdd(db,new("test",0,"test"),"one"));
             Assert.False(queue.TryAdd(db,new("test",0,"test"),"one"));
             var worker=new MailWorker(provider.GetRequiredService<IServiceScopeFactory>(),queue,settings,NullLogger<MailWorker>.Instance);
@@ -108,6 +118,12 @@ public sealed class PropertyReservationScopeTests
             await using var other=provider.CreateAsyncScope();
             var different=other.ServiceProvider.GetRequiredService<RazorPagesMovieContext>();
             await different.BindJobAsync(tenant,first,default);
+            var pending=Assert.Single(queue.Pending(db));
+            var job=queue.Read(db,pending);
+            Assert.Empty(queue.Pending(different));
+            Assert.Throws<DbUpdateConcurrencyException>(()=>queue.Write(different,pending,job));
+            queue.Write(db,pending,job with { State="Sending" });
+            Assert.Throws<DbUpdateConcurrencyException>(()=>queue.Write(db,pending,job));
             Assert.Empty(queue.History(different));
             Assert.False(queue.Retry(different,failed.Id));
         }finally{temp.Delete(true);}

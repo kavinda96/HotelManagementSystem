@@ -12,7 +12,9 @@ public sealed class StaffDirectory
     public Dictionary<string,StaffProfile> Profiles {get;set;}=new();
     public Dictionary<Guid,Invitation> Invites {get;set;}=new();
     public Dictionary<string,Decision> Decisions {get;set;}=new();
+    [System.Text.Json.Serialization.JsonIgnore]
     public HotelMail Mail {get;set;}=new();
+    [System.Text.Json.Serialization.JsonIgnore]
     public GuestTerms Terms {get;set;}=new();
     public Dictionary<int,ReleaseQuote> ReleaseQuotes {get;set;}=new();
     public Dictionary<int,ReleaseRequest> Releases {get;set;}=new();
