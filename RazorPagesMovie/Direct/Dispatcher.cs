@@ -65,6 +65,7 @@ public sealed class DirectDispatcher(IServiceScopeFactory scopes,ILogger<DirectD
                 AND Result IS NULL AND Entered>DATEADD(second,-10,SYSUTCDATETIME())
                 """).SingleOrDefaultAsync(stop);
             if(body==null)return;
+            if(config.GetValue<bool>("Direct:Suspended"))return;
             var result=await desk.Public(JsonSerializer.Deserialize<Command>(body,Contract.Json)!);
             await Respond(db,item,result);
             await tx.CommitAsync(stop);

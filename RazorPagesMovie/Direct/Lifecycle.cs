@@ -1,4 +1,3 @@
-using RazorPagesMovie.Models;
 using Keeper.Direct;
 using Microsoft.EntityFrameworkCore;
 using RazorPagesMovie.Data;
@@ -45,6 +44,11 @@ public sealed partial class DirectDesk
         var r=doc==null?null:JsonSerializer.Deserialize<DirectRecord>(doc)!;
         if(r==null && cmd.Operation=="quotes" && cmd.Stay!=null && p.Enabled)
         {
+            var recent=await db.Database.SqlQuery<int>($"""
+                SELECT COUNT(*) AS [Value] FROM dbo.BookingRequests
+                WHERE TenantId={T} AND HotelId={H} AND Created>DATEADD(hour,-1,SYSUTCDATETIME())
+                """).SingleAsync();
+            if(recent>=300)return new(429,"Request limit reached.");
             var offer=await Price(cmd.Stay,p);
             r=new(){Offers=[offer],Deadline=offer.ValidUntil};
             await Save(r,cmd.Key);
@@ -52,6 +56,20 @@ public sealed partial class DirectDesk
         }
         if(r==null || now>r.Offers[0].Created.AddDays(30))return new(404,"Unavailable");
         if(r.Deadline<=now && (r.Active()||r.State=="Quoted"))await Expire(r);
+        if(r.StayId is int stayId)
+        {
+            var stay=await db.Reservations.AsNoTracking().SingleAsync(x=>x.Id==stayId);
+            if(stay.validity!=1)r.State="Cancelled";
+            var desk=new FinancialDesk(db);
+            var access=db.Access;
+            try
+            {
+                db.Access=StaffAccess.Cashier;
+                await desk.LoadPayments(stayId);
+                r.Received=new PaymentStatement(desk,stay,r.Current.Quote.Total).Received;
+            }
+            finally {db.Access=access;}
+        }
         if(cmd.Operation is "booking-requests/retrieve" or "bookings/retrieve")
             return Summary(r,hotel);
         Require(p.Enabled);
@@ -94,6 +112,11 @@ public sealed partial class DirectDesk
             AND GuestHash={guestHash} AND (Created>DATEADD(day,-1,SYSUTCDATETIME()) OR Status IN ('PendingApproval','AwaitingAdvancePayment','Offered'))
             """).SingleAsync();
         Require(count<3);
+        var active=await db.Database.SqlQuery<int>($"""
+            SELECT COUNT(*) AS [Value] FROM dbo.BookingRequests WHERE TenantId={T} AND HotelId={H}
+            AND Status IN ('PendingApproval','Offered','AwaitingAdvancePayment')
+            """).SingleAsync();
+        if(active>=200)return new(429,"Request limit reached.");
         if(cmd.Operation=="verification")
         {
             Require(p.VerifyEmail && p.Automatic && mail.Live && db.Staff!.State.Mail.Enabled && r.Verification==null);
@@ -110,7 +133,7 @@ public sealed partial class DirectDesk
             AND Status IN ('Confirmed','PendingApproval','AwaitingAdvancePayment','Offered')
             """).ToListAsync();
         Require(!prior.Any(x=>Json(JsonSerializer.Deserialize<DirectRecord>(x)!.Current.Stay)==Json(r.Current.Stay)));
-        r.Guest=guest;r.Submitted=now;r.Verification=null;
+        r.SubmittedQuote=r.Current;r.Guest=guest;r.Submitted=now;r.Verification=null;
         if(p.Mode=="Instant")await ConvertStay(r,offerNow,null);
         else await Review(r,offerNow,p.Mode is "Advance" or "Full");
         await Save(r);
@@ -132,6 +155,7 @@ public sealed partial class DirectDesk
         await Release(r);
         r.State=payment?"AwaitingAdvancePayment":"PendingApproval";
         r.Deadline=DateTime.UtcNow.AddHours(payment?p.PaymentHours:p.ExpiryHours);
+        r.Offers[^1]=r.Current with {ValidUntil=r.Deadline};
         r.Due=payment?p.Deposit(offer.Quote.Total):0;
         r.Reminded=false;
         if(payment?p.BlockPayment:p.BlockPending)await Block(r,offer,r.Deadline);
@@ -161,10 +185,12 @@ public sealed partial class DirectDesk
         {
             case "note":
                 Require(reason.Length>0);
+                await Save(r);
                 await Log(r,"Internal note",reason);return;
             case "message":
             case "resend":
                 Require(action=="resend" || reason.Length>0);
+                await Save(r);
                 await Log(r,action,reason);
                 await Send(r,action=="message"?"Message from reservations":"Booking request update",
                     action=="message"?reason:r.Message(await Name()),true);

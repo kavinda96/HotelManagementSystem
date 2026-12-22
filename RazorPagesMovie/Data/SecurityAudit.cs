@@ -20,7 +20,7 @@ public sealed class SecurityAudit(IWebHostEnvironment environment, IHttpContextA
     public void Publish(RazorPagesMovieContext db,string title,string reference)
     {
         try {
-            if(db.Staff?.State.Mail is {Enabled:true} && accessor.HttpContext is {} request)
+            if(!db.DirectConversion && db.Staff?.State.Mail is {Enabled:true} && accessor.HttpContext is {} request)
                 request.RequestServices.GetService<MailQueue>()?.Committed(db,title,reference,correlation);
         } catch(Exception ex){ Console.Error.WriteLine("Mail enqueue unavailable: "+ex.GetType().Name); }
         // A logging failure after commit must not tell staff to repeat a completed operation.

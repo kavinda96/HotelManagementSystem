@@ -1,0 +1,601 @@
+{
+  "openapi": "3.1.0",
+  "info": {
+    "title": "KEEPER direct booking",
+    "version": "1.0.0",
+    "description": "All requests use HTTPS. Generate a fresh cryptographically random 32-byte value per booking journey. Keep it confidential and reuse it for quote, submission and retrieval. It expires 30 days after quoting. Never send internal IDs, prices or status."
+  },
+  "servers": [
+    {
+      "url": "/api/public/v1"
+    }
+  ],
+  "paths": {
+    "/availability/search": {
+      "post": {
+        "summary": "Empty object for catalogue or send stay to price availability",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "stay": {
+                    "$ref": "#/components/schemas/Stay"
+                  }
+                },
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "Invalid JSON or key"
+          },
+          "403": {
+            "description": "Challenge rejected"
+          },
+          "404": {
+            "description": "Unavailable"
+          },
+          "409": {
+            "description": "Review dates or terms"
+          },
+          "413": {
+            "description": "Too large"
+          },
+          "429": {
+            "description": "Request limit"
+          },
+          "503": {
+            "description": "Unavailable or uncertain result"
+          },
+          "200": {
+            "description": "Operation result",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/quotes": {
+      "post": {
+        "summary": "Issue an expiring server quote",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "stay": {
+                    "$ref": "#/components/schemas/Stay"
+                  },
+                  "challenge": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "stay"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "Invalid JSON or key"
+          },
+          "403": {
+            "description": "Challenge rejected"
+          },
+          "404": {
+            "description": "Unavailable"
+          },
+          "409": {
+            "description": "Review dates or terms"
+          },
+          "413": {
+            "description": "Too large"
+          },
+          "429": {
+            "description": "Request limit"
+          },
+          "503": {
+            "description": "Unavailable or uncertain result"
+          },
+          "200": {
+            "description": "Operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Summary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/holds": {
+      "post": {
+        "summary": "Hold quoted rooms until original quote deadline",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "challenge": {
+                    "type": "string"
+                  }
+                },
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "Invalid JSON or key"
+          },
+          "403": {
+            "description": "Challenge rejected"
+          },
+          "404": {
+            "description": "Unavailable"
+          },
+          "409": {
+            "description": "Review dates or terms"
+          },
+          "413": {
+            "description": "Too large"
+          },
+          "429": {
+            "description": "Request limit"
+          },
+          "503": {
+            "description": "Unavailable or uncertain result"
+          },
+          "200": {
+            "description": "Operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Summary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/verification": {
+      "post": {
+        "summary": "Request an email code when required",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "guest": {
+                    "$ref": "#/components/schemas/Guest"
+                  },
+                  "challenge": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "guest"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "Invalid JSON or key"
+          },
+          "403": {
+            "description": "Challenge rejected"
+          },
+          "404": {
+            "description": "Unavailable"
+          },
+          "409": {
+            "description": "Review dates or terms"
+          },
+          "413": {
+            "description": "Too large"
+          },
+          "429": {
+            "description": "Request limit"
+          },
+          "503": {
+            "description": "Unavailable or uncertain result"
+          },
+          "200": {
+            "description": "Operation result",
+            "content": {
+              "application/json": {
+                "schema": {}
+              }
+            }
+          }
+        }
+      }
+    },
+    "/booking-requests": {
+      "post": {
+        "summary": "Submit using the property policy",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "guest": {
+                    "$ref": "#/components/schemas/Guest"
+                  },
+                  "code": {
+                    "type": "string"
+                  },
+                  "challenge": {
+                    "type": "string"
+                  }
+                },
+                "required": [
+                  "guest"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "Invalid JSON or key"
+          },
+          "403": {
+            "description": "Challenge rejected"
+          },
+          "404": {
+            "description": "Unavailable"
+          },
+          "409": {
+            "description": "Review dates or terms"
+          },
+          "413": {
+            "description": "Too large"
+          },
+          "429": {
+            "description": "Request limit"
+          },
+          "503": {
+            "description": "Unavailable or uncertain result"
+          },
+          "200": {
+            "description": "Operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Summary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/booking-requests/accept": {
+      "post": {
+        "summary": "Accept revised terms for review",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {
+                  "version": {
+                    "type": "integer"
+                  }
+                },
+                "required": [
+                  "version"
+                ]
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "Invalid JSON or key"
+          },
+          "403": {
+            "description": "Challenge rejected"
+          },
+          "404": {
+            "description": "Unavailable"
+          },
+          "409": {
+            "description": "Review dates or terms"
+          },
+          "413": {
+            "description": "Too large"
+          },
+          "429": {
+            "description": "Request limit"
+          },
+          "503": {
+            "description": "Unavailable or uncertain result"
+          },
+          "200": {
+            "description": "Operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Summary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/booking-requests/retrieve": {
+      "post": {
+        "summary": "Read request or revised offer",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {},
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "Invalid JSON or key"
+          },
+          "403": {
+            "description": "Challenge rejected"
+          },
+          "404": {
+            "description": "Unavailable"
+          },
+          "409": {
+            "description": "Review dates or terms"
+          },
+          "413": {
+            "description": "Too large"
+          },
+          "429": {
+            "description": "Request limit"
+          },
+          "503": {
+            "description": "Unavailable or uncertain result"
+          },
+          "200": {
+            "description": "Operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Summary"
+                }
+              }
+            }
+          }
+        }
+      }
+    },
+    "/bookings/retrieve": {
+      "post": {
+        "summary": "Read current status and payment classification",
+        "requestBody": {
+          "required": true,
+          "content": {
+            "application/json": {
+              "schema": {
+                "type": "object",
+                "additionalProperties": false,
+                "properties": {},
+                "required": []
+              }
+            }
+          }
+        },
+        "responses": {
+          "400": {
+            "description": "Invalid JSON or key"
+          },
+          "403": {
+            "description": "Challenge rejected"
+          },
+          "404": {
+            "description": "Unavailable"
+          },
+          "409": {
+            "description": "Review dates or terms"
+          },
+          "413": {
+            "description": "Too large"
+          },
+          "429": {
+            "description": "Request limit"
+          },
+          "503": {
+            "description": "Unavailable or uncertain result"
+          },
+          "200": {
+            "description": "Operation result",
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/Summary"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  },
+  "components": {
+    "schemas": {
+      "Room": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "type": {
+            "type": "string"
+          },
+          "adults": {
+            "type": "integer"
+          },
+          "children": {
+            "type": "array",
+            "items": {
+              "type": "integer"
+            }
+          }
+        },
+        "required": [
+          "type",
+          "adults",
+          "children"
+        ]
+      },
+      "Stay": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "arrival": {
+            "type": "string",
+            "format": "date"
+          },
+          "departure": {
+            "type": "string",
+            "format": "date"
+          },
+          "currency": {
+            "enum": [
+              "USD",
+              "LKR"
+            ]
+          },
+          "rooms": {
+            "type": "array",
+            "items": {
+              "$ref": "#/components/schemas/Room"
+            }
+          }
+        },
+        "required": [
+          "arrival",
+          "departure",
+          "currency",
+          "rooms"
+        ]
+      },
+      "Guest": {
+        "type": "object",
+        "additionalProperties": false,
+        "properties": {
+          "name": {
+            "type": "string"
+          },
+          "email": {
+            "type": "string",
+            "format": "email"
+          },
+          "phone": {
+            "type": "string"
+          },
+          "notes": {
+            "type": "string"
+          }
+        },
+        "required": [
+          "name",
+          "email",
+          "phone"
+        ]
+      },
+      "Summary": {
+        "type": "object",
+        "properties": {
+          "hotel": {
+            "type": "string"
+          },
+          "reference": {
+            "type": "string"
+          },
+          "status": {
+            "type": "string"
+          },
+          "payment": {
+            "enum": [
+              "Unpaid",
+              "PartiallyPaid",
+              "FullyPaid"
+            ]
+          },
+          "amountRequired": {
+            "type": "number"
+          },
+          "version": {
+            "type": "integer"
+          },
+          "message": {
+            "type": "string"
+          },
+          "deadline": {
+            "type": "string",
+            "format": "date-time"
+          },
+          "quote": {
+            "type": "object"
+          },
+          "nights": {
+            "type": "integer"
+          },
+          "guests": {
+            "type": "integer"
+          }
+        }
+      }
+    },
+    "securitySchemes": {
+      "Journey": {
+        "type": "apiKey",
+        "name": "Idempotency-Key",
+        "in": "header"
+      }
+    }
+  },
+  "security": [
+    {
+      "Journey": []
+    }
+  ]
+}

@@ -52,6 +52,7 @@ namespace RazorPagesMovie.Data
         public DbSet<InventoryHold> Holds => Set<InventoryHold>();
         public DbSet<Season> Seasons => Set<Season>();
         public DbSet<StayRevision> Revisions => Set<StayRevision>();
+        internal bool DirectConversion {get;set;}
         public string Actor { get; internal set; } = "";
         private bool ScopeRequired { get; set; }
         internal Guid? ActiveTenantId { get; set; }

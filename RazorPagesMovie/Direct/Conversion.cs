@@ -8,6 +8,7 @@ public sealed partial class DirectDesk
     async Task ConvertStay(DirectRecord r,Offer current,BookingPayment? payment)
     {
         Require(db.Database.CurrentTransaction!=null && r.StayId==null && r.Deadline>DateTime.UtcNow);
+        db.DirectConversion=true;
         var q=current.Quote;
         var input=q.Request;
         var id=Guid.NewGuid();

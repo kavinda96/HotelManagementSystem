@@ -74,7 +74,7 @@ public sealed class MailQueue(IWebHostEnvironment env,IDataProtectionProvider pr
     {
         var job=new MailJob("direct",0,db.Actor){Direct=letter};
         var payload=Box(db).Protect(JsonSerializer.Serialize(job));
-        var key=Hash($"direct/{letter.Ref}/{version}/{job.Id}");
+        var key=Hash($"direct/{letter.Ref}/{version}/{letter.Title}/{letter.To}");
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             INSERT dbo.EmailDeliveries(TenantId,HotelId,EventKey,JobId,Updated,State,Payload)
             VALUES({db.ActiveTenantId},{db.ActiveHotelId},{key},{job.Id},{job.Updated},{job.State},{payload})

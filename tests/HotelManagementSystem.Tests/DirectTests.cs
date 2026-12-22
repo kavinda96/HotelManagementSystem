@@ -59,7 +59,7 @@ public class DirectTests
             await using var db=new RazorPagesMovieContext(options);
             var hotel=foreign?other:property;
             await db.BindJobAsync(hotel.TenantId,hotel.Id,default);
-            db.Actor=actor;db.Access=StaffAccess.Desk;
+            db.Actor=actor;db.Access=StaffAccess.Desk|StaffAccess.Cashier;
             db.Staff=new StaffStore(db);
             db.Staff.State.Mail.Enabled=true;
             db.Rights=new HotelRights(new StaffDirectory(),new StaffProfile("Receptionist",[],[]),authorized,DateTime.UtcNow,10);
@@ -90,6 +90,29 @@ public class DirectTests
             await Run(async desk=>Assert.Equal(404,(await desk.Public(new Command("booking-requests/retrieve",key))).Status),true);
             return record!;
         }
+        await root.Database.ExecuteSqlRawAsync("CREATE USER DirectSynthetic WITHOUT LOGIN");
+        await root.Database.ExecuteSqlRawAsync("ALTER ROLE KeeperBookingApi ADD MEMBER DirectSynthetic");
+        await root.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT dbo.DirectSites(PrincipalName,DomainName,TenantId,HotelId,Enabled)
+            VALUES(N'DirectSynthetic','site.invalid',{property.TenantId},{property.Id},1);
+            """);
+        var ticket=Guid.NewGuid();
+        await root.Database.ExecuteSqlInterpolatedAsync($"""
+            EXECUTE AS USER='DirectSynthetic';
+            BEGIN TRY
+                IF HAS_PERMS_BY_NAME('dbo.Reservations','OBJECT','SELECT')=1 OR
+                   HAS_PERMS_BY_NAME('dbo.BookingRequests','OBJECT','UPDATE')=1
+                   THROW 51002,'Unexpected booking API grant',1;
+                EXEC dbo.PublicBooking 'site.invalid',{ticket},N'[]';
+                REVERT;
+            END TRY
+            BEGIN CATCH
+                REVERT;
+                THROW;
+            END CATCH
+            """);
+        Assert.True(await root.Database.SqlQuery<int>($"SELECT 1 AS [Value] FROM dbo.DirectCommands WHERE TenantId={property.TenantId} AND HotelId={property.Id} AND Ticket={ticket}").AnyAsync());
+        await root.Database.ExecuteSqlInterpolatedAsync($"DELETE dbo.DirectCommands WHERE Ticket={ticket}");
         await Run(d=>d.Configure(policy));
         var a=await Submit("first@example.invalid");
         var b=await Submit("second@example.invalid");
@@ -109,6 +132,49 @@ public class DirectTests
             Assert.Equal("Unpaid",saved.Payment());
             await d.Act(loser.Ref,loser.Version,"decline","Sold out");
             Assert.Equal("Declined",(await d.Find(loser.Ref))!.State);
+        });
+
+        stay=stay with {Arrival=day.AddDays(1),Departure=day.AddDays(2)};
+        var change=await Submit("change@example.invalid");
+        policy.Cancellation="Revised terms";
+        await Run(d=>d.Configure(policy));
+        Assert.False(await Confirm(change));
+        await Run(async d=>{
+            await d.Act(change.Ref,change.Version,"revise",null,stay);
+            var offer=(await d.Find(change.Ref))!;
+            Assert.Equal("Offered",offer.State);
+            Assert.Equal(2,offer.Offers.Count);
+            Assert.NotEqual(offer.Current.Policy.Cancellation,offer.Offers[0].Policy.Cancellation);
+            await Assert.ThrowsAsync<PricingUnavailable>(()=>d.Act(change.Ref,offer.Version,"confirm",null));
+            await d.Public(new("booking-requests/accept",DirectRecord.Hash(change.Guest!.Email),Version:offer.Version));
+            var review=(await d.Find(change.Ref))!;
+            Assert.Equal("PendingApproval",review.State);
+            await d.Act(review.Ref,review.Version,"deposit",null);
+            var due=(await d.Find(change.Ref))!;
+            Assert.Equal("AwaitingAdvancePayment",due.State);
+            Assert.Null(due.StayId);
+            await d.Act(due.Ref,due.Version,"verify",null,paid:new(due.Due,"Bank","SYNTHETIC",null));
+            var paid=(await d.Find(change.Ref))!;
+            Assert.Equal("PartiallyPaid",paid.Payment());
+            Assert.Equal("Confirmed",paid.State);
+        });
+        stay=stay with {Arrival=day.AddDays(2),Departure=day.AddDays(3)};
+        var pending=await Submit("expiry@example.invalid");
+        await Run(async d=>{
+            pending.Deadline=DateTime.UtcNow.AddMinutes(-1);
+            await d.Expire(pending);
+            Assert.Equal("Expired",(await d.Find(pending.Ref))!.State);
+        });
+        policy.Mode="Instant";
+        await Run(d=>d.Configure(policy));
+        await Run(async d=>{
+            var key=DirectRecord.Hash("instant");
+            await d.Public(new("quotes",key,stay));
+            await d.Public(new("holds",key));
+            var result=await d.Public(new("booking-requests",key,Guest:new("Instant","instant@example.invalid","123456789")));
+            var summary=JsonSerializer.SerializeToElement(result.Data);
+            Assert.Equal("Confirmed",summary.GetProperty("status").GetString());
+            Assert.Equal("Unpaid",summary.GetProperty("payment").GetString());
         });
     }
 }

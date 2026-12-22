@@ -34,7 +34,7 @@ public sealed record DirectPolicy
 
     public void Validate()
     {
-        if(Mode is not ("Request" or "Instant" or "Advance" or "Full") ||
+        if(VerifyEmail && !Automatic || Mode is not ("Request" or "Instant" or "Advance" or "Full") ||
             ExpiryHours is <1 or >168 || ResponseHours<0 || ResponseHours>ExpiryHours ||
             PaymentHours is <1 or >168 || LeadDays is <1 or >730 || NoticeDays<0 || NoticeDays>LeadDays ||
             Minimum<1 || Maximum<Minimum || Maximum>90 || Rooms is <1 or >10 || HoldLimit is <0 or >20 ||
@@ -86,6 +86,7 @@ public sealed class DirectRecord
     public DateTime Deadline {get;set;}
     public DateTime? Submitted {get;set;}
     public DateTime? Answered {get;set;}
+    public Offer? SubmittedQuote {get;set;}
     public List<Offer> Offers {get;set;}=[];
     [System.Text.Json.Serialization.JsonIgnore] public Offer Current=>Offers[^1];
     public Visitor? Guest {get;set;}
