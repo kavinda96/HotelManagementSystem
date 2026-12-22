@@ -5,6 +5,20 @@ using Letter=RazorPagesMovie.Pages.Billing.IndexModel.Letter;
 
 public class HotelMailTests
 {
+    [Theory]
+    [InlineData("Refund",null,true)]
+    [InlineData("RefundDeposit",null,true)]
+    [InlineData("RefundDeposit","Correction · duplicate",false)]
+    [InlineData("Refund","Correction · mistake",false)]
+    [InlineData("MoveDeposit",null,false)]
+    [InlineData("Reverse",null,false)]
+    public void RefundReceiptsRequireAnActualRefund(string kind,string? memo,bool expected)
+    {
+        var row=new StayReceipt {Kind=kind,Memo=memo,Amount=-1m};
+        Assert.Equal(expected,row.IsRefund);
+        Assert.Equal(expected,MailQueue.EventKind(ActivityCommit.Money(kind,memo))=="refund");
+    }
+
     [Fact]
     public void MailIsOptInAndDoesNotAcceptAddressLists(){
         Assert.False(new HotelMail().Enabled);

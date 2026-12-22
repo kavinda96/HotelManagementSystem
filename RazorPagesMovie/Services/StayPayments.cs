@@ -23,7 +23,10 @@ public sealed class StayReceipt
     public int? ChargeId => Kind is "Deposit" or "Pay" && Memo?.StartsWith(ExtraPrefix,StringComparison.Ordinal)==true
         && int.TryParse(Memo[ExtraPrefix.Length..],out var id) && id>0 ? id : null;
     internal const string Correction="Correction · ";
-    public string Label => Kind is "Refund" or "RefundDeposit" && Memo?.StartsWith(Correction,StringComparison.Ordinal)==true
+    internal static bool Corrected(string kind,string? memo) =>
+        kind is "Refund" or "RefundDeposit" && memo?.StartsWith(Correction,StringComparison.Ordinal)==true;
+    public bool IsRefund => Amount<0 && (Kind is "Refund" or "RefundDeposit") && !Corrected(Kind,Memo);
+    public string Label => Corrected(Kind,Memo)
         ? "Payment correction" : ChargeId.HasValue ? $"Payment · item #{ChargeId}" : Kind switch {
         "Deposit"=>"Advance", "RefundDeposit" or "Refund"=>"Refund", "Reverse"=>"Reversal",
         "ReceiveDeposit"=>"Advance transferred in", "MoveDeposit"=>"Advance transferred out",
@@ -186,8 +189,8 @@ public sealed partial class FinancialDesk
             VALUES({db.ActiveTenantId},{db.ActiveHotelId},{origin},{cmd.RequestId},{cmd.Hash(db.Actor)},
               {ReservationBookingGuard.HotelToday(db)},{db.Actor},{receiptKind},{cmd.Original},{cmd.Currency},{cmd.Tender},{signed},{cmd.Memo})
             """);
-        ActivityCommit.Add(db,ActivityCommit.Money(receiptKind),$"Reservation #{stay.Id} · Entry {cmd.RequestId:N}");
-        return refund?"Refund recorded.":receiptKind=="Deposit"?"Advance recorded.":"Payment recorded.";
+        ActivityCommit.Add(db,ActivityCommit.Money(receiptKind,cmd.Memo),$"Reservation #{stay.Id} · Entry {cmd.RequestId:N}");
+        return StayReceipt.Corrected(receiptKind,cmd.Memo)?"Correction recorded.":refund?"Refund recorded.":receiptKind=="Deposit"?"Advance recorded.":"Payment recorded.";
     }
 
     // A single settlement can have up to three tenders. Reuse the normal

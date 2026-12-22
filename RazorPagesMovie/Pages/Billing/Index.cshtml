@@ -13,7 +13,7 @@
     body{font:16px/1.6 system-ui;color:#252039;margin:3rem auto;padding:0 1rem;max-width:47rem}
     article:not([style]){border-top:4px solid #6938ad;white-space:pre-wrap;padding:2rem 0;overflow-wrap:anywhere}
     button,a{padding:.65rem 1rem;font:inherit;border-radius:.6rem;cursor:pointer}button{background:#6938ad;color:white;border:0}
-    @@media print{nav{display:none}body{margin:0}}
+    @@media print{nav{display:none}body{margin:0}tfoot{display:table-row-group}tr{break-inside:avoid}}
     </style></head><body>
     @if(letter.Paper is {} paper){
         @Html.Raw(paper.Html())
@@ -135,6 +135,7 @@ else
                 @foreach(var doc in new[]{("confirmation","Booking confirmation",active && stay.status==0),
                     ("arrival","Arrival reminder",active && stay.status==0 && stay.CheckInDate.Date>=ReservationBookingGuard.HotelToday(Db)),
                     ("receipt","Payment receipt",statement.Lines.Count>0),
+                    ("refund","Refund receipt",statement.Lines.Any(x=>x.Row.IsRefund)),
                     ("checkout","Checkout confirmation",active && stay.status>=2),
                     ("cancel","Cancellation / no-show receipt",stay.validity==2)}.Where(d=>d.Item3)){
                     <a class="btn btn-outline-primary" asp-page="/Billing/Index" asp-route-id="@stay.Id" asp-route-document="@doc.Item1">@doc.Item2</a>

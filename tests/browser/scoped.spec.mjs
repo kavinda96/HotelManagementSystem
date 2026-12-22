@@ -410,6 +410,13 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await page.getByRole('button',{name:'Payment options'}).click();
   await page.getByRole('button',{name:'Refund payment',exact:true}).click();
   await takeMoney('Refund R','1.00','Private refund note');
+  const refundHref=await page.locator('a[href*="document=refund"]').first().getAttribute('href');
+  const refundResponse=await page.request.get(new URL(refundHref,page.url()).href);
+  expect(refundResponse.ok()).toBeTruthy();
+  const refundPaper=await refundResponse.text();
+  expect(refundPaper).toContain('Refund receipt');
+  expect(refundPaper).toContain('USD -1.00');
+  expect(refundPaper).not.toContain('Private refund note');
   const balanceLink=page.locator('.keeper-menu [data-section="Finance"] a[data-filter="balances"]');
   await expect(balanceLink).toHaveCount(2); // desktop and mobile
   for (const link of await balanceLink.all())
@@ -876,6 +883,10 @@ test('compare four adults, customise, hold and confirm two rooms',async({page})=
   await credit.getByRole('button').click();
   await page.getByRole('button',{name:'Yes, proceed!',exact:true}).click();
   await expect(page.locator('#folio [data-payment-lines] tbody')).toContainText('Payment correction');
+  await expect(page.locator('a[href*="document=refund"]')).toHaveCount(0);
+  const correctionURL=new URL(page.url());
+  correctionURL.searchParams.set('document','refund');
+  expect((await page.request.get(correctionURL.href)).status()).toBe(404);
   await expect(history).toContainText('Exact · Room 007');
   await expect(history).toContainText('Type booking · Room 008');
   await expect(history).toContainText('UTC+05:30');

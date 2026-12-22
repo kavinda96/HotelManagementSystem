@@ -116,7 +116,7 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
             VALUES ({db.ActiveTenantId},{db.ActiveHotelId},{cmd.RequestId},{cmd.Hash(db.Actor)},{Day},{db.Actor},
                 {cmd.Kind},{cmd.StayId},{cmd.Original},{cmd.Currency},{fx},{memo},{statistics},{json})
             """);
-        ActivityCommit.Add(db,ActivityCommit.Money(stats is StayReference {CheckoutPayment:true} && cmd.Kind=="Deposit"?"Pay":cmd.Kind),
+        ActivityCommit.Add(db,ActivityCommit.Money(stats is StayReference {CheckoutPayment:true} && cmd.Kind=="Deposit"?"Pay":cmd.Kind,memo),
             (cmd.StayId>0?$"Reservation #{cmd.StayId} · ":"")+$"Entry {cmd.RequestId:N}");
     }
 

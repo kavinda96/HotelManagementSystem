@@ -34,7 +34,7 @@ public partial class IndexModel
             "confirmation" when stay.validity==1 && stay.status==0=>"Booking confirmation",
             "arrival" when stay.validity==1 && stay.status==0 && stay.CheckInDate.Date>=ReservationBookingGuard.HotelToday(_context)=>"Arrival reminder",
             "checkout" when stay.validity==1 && stay.status is 2 or 3=>"Checkout confirmation",
-            "refund" when bill.Lines.Any(x=>x.Row.Amount<0)=>"Refund receipt",
+            "refund" when bill.Lines.Any(x=>x.Row.IsRefund)=>"Refund receipt",
             "receipt" when bill.Lines.Count>0=>"Payment receipt",
             "cancel" when stay.validity==2=>release?.Missed==true?"No-show statement":"Cancellation confirmation",
             _=>null

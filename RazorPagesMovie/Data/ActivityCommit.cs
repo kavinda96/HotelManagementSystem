@@ -32,7 +32,8 @@ public sealed class ActivityCommit(SecurityAudit audit) : DbTransactionIntercept
         return Task.CompletedTask;
     }
 
-    public static string Money(string kind)=>kind switch {
+    public static string Money(string kind,string? memo=null)=>
+        RazorPagesMovie.Services.StayReceipt.Corrected(kind,memo) ? "Payment corrected" : kind switch {
         "Deposit"=>"Advance received","Pay"=>"Payment received","Refund"=>"Payment refunded",
         "RefundDeposit"=>"Advance refunded","MoveDeposit"=>"Advance transferred","ReceiveDeposit"=>"Transferred advance received",
         "Invoice"=>"Invoice posted","Apply"=>"Advance applied","Collect"=>"Balance collected",
