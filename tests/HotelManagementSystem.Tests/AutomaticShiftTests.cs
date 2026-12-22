@@ -26,7 +26,13 @@ public class AutomaticShiftTests
     [InlineData("Float")]
     public void AutomaticPaymentsRequireCurrentHotelDay(string kind)
     {
-        Assert.Throws<FinanceError>(()=>FinancialDesk.CheckPostingDay(kind,true,Day,Day.AddDays(4)));
+        var today=Day.AddDays(4);
+        var posting=FinancialDesk.PostingDate(Day,today,true,false);
+        Assert.Equal(today,posting);
+        Assert.Equal(Day,FinancialDesk.PostingDate(Day,today,true,true));
+        Assert.Equal(Day,FinancialDesk.PostingDate(Day,today,false,false));
+        FinancialDesk.CheckPostingDay(kind,true,posting,today);
+        Assert.Throws<FinanceError>(()=>FinancialDesk.CheckPostingDay(kind,true,Day,today));
         FinancialDesk.CheckPostingDay(kind,true,Day,Day);
         FinancialDesk.CheckPostingDay(kind,false,Day,Day.AddDays(4));
         FinancialDesk.CheckPostingDay("Close",true,Day,Day.AddDays(4));

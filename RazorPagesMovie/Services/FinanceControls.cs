@@ -78,7 +78,7 @@ public sealed partial class FinancialDesk
             FROM dbo.FinancialJournal j
             CROSS APPLY OPENJSON(j.Entries) WITH(Account nvarchar(100) '$.Account',Amount decimal(28,2) '$.Amount') l
             WHERE j.TenantId={db.ActiveTenantId} AND j.HotelId={db.ActiveHotelId}
-              AND j.Currency={currency} AND l.Account={account}
+              AND j.BusinessDate<={Day} AND j.Currency={currency} AND l.Account={account}
             """).SingleAsync();
     }
 

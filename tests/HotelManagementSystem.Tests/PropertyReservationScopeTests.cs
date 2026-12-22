@@ -1335,9 +1335,39 @@ public sealed class PropertyReservationScopeTests
                         ({secondTenant.Id},{autoDesk.Id},NEWID(),REPLICATE('0',64),DATEADD(day,-2,CONVERT(date,SYSUTCDATETIME())),
                         {"fixture"},'Float','USD',1,'Uncounted drawer','[]')
                     """);
+                var liveStay=Guest("Open audit advance",DateTime.UtcNow.Date.AddDays(2));
+                liveStay.validity=1;
+                liveStay.status=ReservationLifecycle.Booked;
+                Stamp(liveStay,autoDesk);
+                await database.SaveChangesAsync();
+                var receipt=new MoneyRequest {Kind="Deposit",TenantId=secondTenant.Id,HotelId=autoDesk.Id,
+                    RequestId=Guid.NewGuid(),StayId=liveStay.Id,Currency="USD",Amount=15,
+                    ExpectedDay=DateTime.UtcNow.Date,Memo="Current day during catch-up"};
+                async Task VerifyPayment(bool replay)
+                {
+                    await using var services=provider.CreateAsyncScope();
+                    var cashier=services.ServiceProvider.GetRequiredService<RazorPagesMovieContext>();
+                    await cashier.BindJobAsync(secondTenant.Id,autoDesk.Id,default);
+                    cashier.Actor=operatorId;
+                    cashier.Access=StaffAccess.Manager;
+                    var desk=new FinancialDesk(cashier);
+                    await desk.Read(invoiceStay:liveStay.Id);
+                    Assert.Equal(DateTime.UtcNow.Date,desk.Day);
+                    Assert.Equal(DateTime.UtcNow.Date.AddDays(replay?0:-2),desk.AuditDate);
+                    if(!replay)receipt.Version=desk.Version;
+                    else Assert.True(desk.ShiftOpen("USD"));
+                    var result=await desk.Execute(receipt);
+                    if(replay)Assert.StartsWith("Already recorded",result);
+                    await desk.Read(invoiceStay:liveStay.Id);
+                    var posted=Assert.Single(desk.Rows.Where(x=>x.Kind=="Deposit"));
+                    Assert.Equal(DateTime.UtcNow.Date,posted.BusinessDate);
+                    Assert.Equal(15m,JournalRules.Net([posted],"Cash"));
+                }
+                await VerifyPayment(false);
                 var worker=new NightAuditWorker(provider.GetRequiredService<IServiceScopeFactory>(),NullLogger<NightAuditWorker>.Instance);
                 await Task.WhenAll(worker.Sweep(default),worker.Sweep(default));
                 await worker.Sweep(default);
+                await VerifyPayment(true);
                 var closes=await database.Database.SqlQuery<string>($"""
                     SELECT Kind AS [Value] FROM dbo.FinancialJournal WHERE TenantId={secondTenant.Id} AND HotelId={autoDesk.Id}
                         AND Kind IN ('Close','Count')

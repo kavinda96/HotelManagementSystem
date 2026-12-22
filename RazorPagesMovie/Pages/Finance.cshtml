@@ -70,8 +70,8 @@
 @if(book.Base!="" && !book.IsPaused){
     @if(book.AutomaticShifts){
         <p>Automatic shifts · First payment opens your shift. Night audit closes shifts at hotel midnight. Uncounted cash stays in your drawer until counted.</p>
-        @if(book.Day < Model.HotelToday){
-            <p role="alert">Night audit pending. Check overdue stays, unfinished bills and cash differences.</p>
+        @if(book.AuditDate < Model.HotelToday){
+            <p role="alert">Night audit pending for @book.AuditDate.ToString("dd MMM yyyy"). Payments continue on @book.Day.ToString("dd MMM yyyy"). Review overdue stays, unfinished bills and cash differences.</p>
         }
     }
     var foreign=book.Base=="USD"?"LKR":"USD";
@@ -135,7 +135,7 @@ else{
 </details>
 <details class="col-12">
 <summary>Night audit and reconciliation</summary>
-<p>Close calculates available, occupied and sold units for @book.Day.ToString("dd MMM yyyy"). Dual-use rooms count in the bed pool unless sold as a whole. Adjustments without a sold night appear separately.</p>
+<p>Close calculates available, occupied and sold units for @book.AuditDate.ToString("dd MMM yyyy"). Dual-use rooms count in the bed pool unless sold as a whole. Adjustments without a sold night appear separately.</p>
 <p>To reconcile, choose Cash for safe cash, Card for card clearing or Bank for the bank ledger. Enter the observed cumulative balance in Amount and the statement reference in Reason. Resolve any difference before close.</p>
 </details>
 @if(book.CanImportOpening){

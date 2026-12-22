@@ -10,6 +10,7 @@ namespace RazorPagesMovie.Services;
 public sealed partial class FinancialDesk(RazorPagesMovieContext db)
 {
     public List<JournalRow> Rows { get; private set; }=[];
+    public DateTime AuditDate { get; private set; }
     public DateTime Day { get; private set; }
     public string Base => Rows.FirstOrDefault()?.Currency ?? "";
     public bool CanImportOpening => Base!="" && !IsPaused &&
@@ -38,7 +39,7 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
         if(context.ActiveTenantId==null || context.ActiveHotelId==null)return false;
         if(context.Staff?.State.AutomaticShifts is bool preference)return preference;
         // Jobs have no signed-in staff directory. Legacy installations may predate StaffControl.
-        if(context.Actor=="system:night-audit" && await context.Database.SqlQuery<int>(
+        if(context.Staff==null && await context.Database.SqlQuery<int>(
             $"SELECT CASE WHEN OBJECT_ID('dbo.StaffControl','U') IS NULL THEN 0 ELSE 1 END AS [Value]").SingleAsync()==1)
         {
         var configured=await context.Database.SqlQuery<string>($"""
@@ -62,6 +63,9 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
         WHERE j.TenantId={db.ActiveTenantId} AND j.HotelId={db.ActiveHotelId}
           AND j.Actor={db.Actor} AND j.Currency={currency} AND l.Account='Cash'
         """).SingleAsync();
+
+    internal static DateTime PostingDate(DateTime oldest,DateTime today,bool automatic,bool closing) =>
+        automatic && !closing && oldest<today ? today : oldest;
 
     internal static void CheckPostingDay(string kind,bool automatic,DateTime businessDay,DateTime hotelDay)
     {
@@ -137,13 +141,19 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
                 OR BusinessDate={report}
                 OR (Kind='Reverse' AND Original IN (SELECT Id FROM dbo.FinancialJournal
                     WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId} AND BusinessDate={report}))
+                OR BusinessDate>(SELECT MAX(BusinessDate) FROM dbo.FinancialJournal
+                    WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId} AND Kind='Close')
                 OR Id>=(SELECT ISNULL(MAX(Id),0) FROM dbo.FinancialJournal
                     WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId} AND Kind='Close'))
             ORDER BY Id
             """).ToListAsync();
         var boundary=Rows.LastOrDefault(x=>x.Kind is "Open" or "Resume" or "Close");
-        Day=boundary==null ? ReservationBookingGuard.HotelToday(db)
+        AuditDate=boundary==null ? ReservationBookingGuard.HotelToday(db)
             : boundary.BusinessDate.AddDays(boundary.Kind=="Close" ? 1 : 0);
+        // A late close can be appended after today's receipts. The audit cursor and
+        // the hotel-local date for front-desk transactions advance independently.
+        Day=PostingDate(AuditDate,ReservationBookingGuard.HotelToday(db),AutomaticShifts,
+            audit || command?.Kind=="Close");
     }
 
     private async Task Write(MoneyRequest cmd,decimal rate,Posting[] entries, object? stats=null)
@@ -347,6 +357,7 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
                 {
                     // Include balances from earlier closed days.
                     await Read();
+                    Require(AuditDate==Day,"Complete outstanding night audits before pausing accounting.");
                     CheckPause(Rows,Day);
                 }
                 else Day=today;
@@ -399,7 +410,7 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
             case "Close":
                 Require(cmd.Currency==Base && Day<today,"Close a completed hotel day in base currency.");
                 var daily=Rows.Where(x=>x.BusinessDate==Day).ToList();
-                var openShifts=ClosingShifts(daily,Day,audit || automaticClose,AutomaticShifts);
+                var openShifts=ClosingShifts(daily,Day,audit || automaticClose || db.CanManageProperty,AutomaticShifts);
                 Require(!daily.Any(x=>x.Kind=="Count" && Net([x],"Variance")!=0 &&
                     !daily.Any(a=>a.Kind=="ApproveVariance" && a.Original==x.Id)),"Resolve cashier variances.");
                 var blocker=await db.Reservations.Where(r=>r.validity==1 &&
