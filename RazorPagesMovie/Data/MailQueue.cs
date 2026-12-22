@@ -82,6 +82,12 @@ public sealed class MailQueue(IWebHostEnvironment env,IDataProtectionProvider pr
     public IEnumerable<string> Files(RazorPagesMovieContext db)=>Directory.Exists(Folder(db))
         ?Directory.EnumerateFiles(Folder(db),"*.job"):[];
     public List<MailJob> History(RazorPagesMovieContext db)=>Files(db).OrderByDescending(File.GetLastWriteTimeUtc).Take(100).Select(p=>Read(db,p)).ToList();
+    public List<MailJob> NotificationJobs(RazorPagesMovieContext db,DateTime day)
+    {
+        var cutoff=day.AddDays(-1);
+        return Files(db).Select(path=>(path,at:File.GetLastWriteTimeUtc(path))).OrderByDescending(x=>x.at)
+            .TakeWhile((x,i)=>i<100 || x.at>=cutoff).Select(x=>Read(db,x.path)).ToList();
+    }
     public bool Retry(RazorPagesMovieContext db,Guid id){
         foreach(var path in Files(db)){
             var job=Read(db,path);

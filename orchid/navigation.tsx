@@ -1,4 +1,6 @@
 import { Reservations } from "./Reservations";
+import "./notifications.css";
+import { Notifications } from "./Notifications";
 import { Operations } from "./Operations";
 import { useLayoutEffect, useState } from "react";
 import { createPortal, flushSync } from "react-dom";
@@ -57,6 +59,7 @@ function Shell({ model, rail }: {
     </div>, rail)}
     <button className="orchid-search" type="button" aria-haspopup="dialog"
       aria-label="Find a page" onClick={openPages}><Icon name="search"/></button>
+    <Notifications/>
     <ThemeSwitch/>
     {model.booking && <button type="button" className="orchid-book" aria-haspopup="dialog"
       aria-label="New reservation" onClick={() => { setTerm(""); setPanel("booking"); }}>

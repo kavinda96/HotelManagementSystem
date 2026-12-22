@@ -1520,6 +1520,8 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await request.getByRole('button',{name:'Request approval'}).click();
     if(process.env.Orchid__Shell==='true'){
       await page.goto('/Homepage');
+      await expect(page.locator('.guest-queue,.desk-notices')).toHaveCount(0);
+      await page.getByRole('button',{name:'Notifications',exact:true}).click();
       const notices=page.getByRole('navigation',{name:'Needs attention'});
       await expect(notices.locator('[data-queue="pending"] b')).toHaveText(/^[1-9]\d*$/);
       await notices.getByRole('link',{name:/Pending approvals/}).click();

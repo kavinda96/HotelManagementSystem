@@ -18,7 +18,7 @@ The scoped app must be running for background mail and tomorrow reminders. Keep 
 
 For a finalized active stay with matching charges, open Billing → Invoice → Email invoice. Review the itemized email body and recipient before sending. The server rebuilds the invoice and checks the preview on submission. A PDF copy is attached.
 
-Use Billing → Guest documents to preview, print or save a PDF. The dashboard lists tomorrow’s arrivals and today's checkouts, up to 50 entries. This is a manual review list and includes previously contacted stays. Confirm the address and check the audit log before sending. This dashboard list is independent of optional automatic reminders. For mail, explicitly enable EmailSettings:Enabled and configure hotel SMTP with authenticated STARTTLS. Acceptance by the server does not guarantee delivery. No recipient, message body or password is written to activity details.
+Use Billing → Guest documents to preview, print or save a PDF. Open Notifications in the Orchid header for tomorrow’s arrival reminders, today’s checkout messages, late arrivals and approvals permitted for your role. The badge refreshes on page load. Queued, sending and SMTP-accepted messages for the hotel day leave the pending list. Mark as done or dismiss clears a reminder for this staff member and hotel in the current browser only. Restore it under Cleared while it is still due. This does not cancel scheduled mail. Owners can review delivery problems from the latest 100 attempts in Email delivery history. For mail, explicitly enable EmailSettings:Enabled and configure hotel SMTP with authenticated STARTTLS. Acceptance by the server does not guarantee delivery. No recipient, message body or password is written to activity details.
 
 ## Review
 

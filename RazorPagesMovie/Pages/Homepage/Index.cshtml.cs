@@ -15,8 +15,6 @@ public class IndexModel(RazorPagesMovieContext context, IConfiguration settings)
     public record Stay(int Id, string? Guest, string? Rooms);
     public record Queue(string Label, string Filter, int Count, List<Stay> Stays);
     public record Condition(string? Number, string State);
-    public record MessageDue(int Id,string? Guest,bool Arrival);
-    public List<MessageDue> Messages {get;private set;}=[];
     public List<Queue> Queues { get; } = [];
     public List<Condition> Conditions { get; } = [];
 
@@ -36,16 +34,6 @@ public class IndexModel(RazorPagesMovieContext context, IConfiguration settings)
         {
             var today = Plan.Today;
             var valid = context.Reservations.AsNoTracking().Where(r => r.validity == 1);
-            if(context.CanVisit("/Billing/Index") && (context.Rights?.Has("guest.view")??context.CanManageProperty)){
-                var tomorrow=today.AddDays(1);
-                var after=tomorrow.AddDays(1);
-                Messages=await valid.Where(r=>
-                    (r.status==ReservationLifecycle.Booked && r.CheckInDate>=tomorrow && r.CheckInDate<after) ||
-                    ((r.status==ReservationLifecycle.CheckedOut || r.status==ReservationLifecycle.Finalized)
-                        && r.RealCheckOutDate>=today && r.RealCheckOutDate<tomorrow))
-                    .OrderBy(r=>r.Id).Take(51)
-                    .Select(r=>new MessageDue(r.Id,r.CustomerName,r.status==ReservationLifecycle.Booked)).ToListAsync();
-            }
             var inside = valid.Where(r => r.status == ReservationLifecycle.CheckedIn);
             await AddQueue("Arrivals", "arrivals", valid.Where(r =>
                 r.status == ReservationLifecycle.Booked && r.CheckInDate.Date == today));

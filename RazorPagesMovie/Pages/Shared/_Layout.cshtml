@@ -107,7 +107,8 @@
 
                 @if (orchid)
                 {
-                    <div data-orchid-shell="1" data-route="@orchidPage"></div>
+                    var alerts=await RazorPagesMovie.Services.DeskNotifications.Load(HoldContext,Url,ViewContext.HttpContext.RequestServices);
+                    <div data-orchid-shell="1" data-route="@orchidPage" data-notifications="@alerts"></div>
                 }
                 <!-- Authentication Links -->
                 <ul class="navbar-nav flex-row ms-auto">

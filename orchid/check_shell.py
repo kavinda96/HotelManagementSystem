@@ -19,7 +19,7 @@ html = """
 <a class="orchid-skip" href="#keeper-main">Skip to content</a>
 <header><nav id="mainnavbar"><div class="container-fluid">
 <button class="navbar-toggler">Menu</button><a class="navbar-brand" href="/">Hotel Example</a>
-<div data-orchid-shell="1" data-route="/Calender/CalenderView"></div>
+<div data-orchid-shell="1" data-notifications='{"scope":"demo","items":[{"kind":"checkout","id":"checkout-1","count":1,"title":"Checkout confirmation","description":"#1 · Demo","url":"/Billing?id=1"}]}' data-route="/Calender/CalenderView"></div>
 <form method="post"><button>Logout</button></form>
 </div></nav></header>
 <nav class="sidebar-left"><div data-orchid-rail></div>
@@ -151,6 +151,15 @@ with sync_playwright() as pw:
         expect(page.locator("dialog a")).to_have_attribute("href", "https://example.test/Reserve/Create")
         page.keyboard.press("Escape")
         expect(book).to_be_focused()
+        bell = page.get_by_role("button", name="Notifications", exact=True)
+        bell.click()
+        page.get_by_role("button",name="Dismiss",exact=True).click()
+        expect(bell.locator("b")).to_have_count(0)
+        page.get_by_role("button",name="Cleared · 1").click()
+        page.get_by_role("button",name="Restore",exact=True).click()
+        expect(bell.locator("b")).to_have_text("1")
+        page.keyboard.press("Escape")
+        expect(bell).to_be_focused()
         find = page.get_by_role("button", name="Find a page")
         find.click()
         search = page.get_by_role("searchbox")
