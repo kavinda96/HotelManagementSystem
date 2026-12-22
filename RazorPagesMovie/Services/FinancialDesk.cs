@@ -33,6 +33,18 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
     internal bool CanTakePayments() => db.RequiresPropertyScope &&
         (db.Rights==null ? StaffPolicy.Billing(db.Access,"OnGetAsync") : db.Rights.Has("receipts") || db.Rights.Has("refund"));
 
+    internal static async Task<bool> AutomaticMode(RazorPagesMovieContext context)
+    {
+        if(context.ActiveTenantId==null || context.ActiveHotelId==null)return false;
+        var configured=await context.Database.SqlQuery<string>($"""
+            SELECT COALESCE(JSON_VALUE(Document,'$.AutomaticShifts'),'') AS [Value]
+            FROM dbo.StaffControl WHERE TenantId={context.ActiveTenantId} AND HotelId={context.ActiveHotelId}
+            """).SingleOrDefaultAsync();
+        if(!string.IsNullOrEmpty(configured))return configured=="true";
+        return context.Database.GetDbConnection().Database.Equals("HotelBlueSkyDev",StringComparison.OrdinalIgnoreCase)
+            && await context.Set<Hotel>().AnyAsync(h=>h.TenantId==context.ActiveTenantId && h.Id==context.ActiveHotelId && h.Code=="blue-sky");
+    }
+
     public bool AutomaticShifts { get; private set; }
 
     // A day boundary ends a shift without pretending a cashier counted or banked cash.
@@ -91,10 +103,7 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
                 IF @result<0 THROW 51001,'Finance is busy. Refresh before retry.',1;
                 """);
         }
-        var config=db.FinanceConfiguration;
-        AutomaticShifts=config?.GetValue<bool?>($"Finance:AutomaticShifts:{db.ActiveTenantId:D}:{db.ActiveHotelId:D}")
-            ?? (db.Database.GetDbConnection().Database.Equals("HotelBlueSkyDev",StringComparison.OrdinalIgnoreCase)
-                && await db.Set<Hotel>().AnyAsync(h=>h.TenantId==db.ActiveTenantId && h.Id==db.ActiveHotelId && h.Code=="blue-sky"));
+        AutomaticShifts=await AutomaticMode(db);
         var limited=exclusive || report.HasValue || invoiceStay.HasValue;
         var stay=invoiceStay??command?.StayId;
         var token=command?.RequestId??Guid.Empty;
@@ -182,7 +191,7 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
     }
 
     // Only reachable from a fresh job scope. No staff grants or client-supplied commands.
-    internal static async Task<bool> AuditDay(RazorPagesMovieContext context, Guid tenant, Guid hotel, CancellationToken token)
+    internal static async Task<bool> AuditDay(RazorPagesMovieContext context, Guid tenant, Guid hotel, CancellationToken token,bool automaticOnly=false)
     {
         await context.BindJobAsync(tenant, hotel, token);
         context.Actor="system:night-audit";
@@ -197,6 +206,7 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
         await using var tx=await context.Database.BeginTransactionAsync(IsolationLevel.Serializable, token);
         var desk=new FinancialDesk(context);
         await desk.ReadCore(true,null,null,null,true);
+        if(automaticOnly && !desk.AutomaticShifts)return false;
         if(desk.IsPaused || desk.Base=="" || desk.Day!=boundary[0] || desk.Day>=today) return false;
         await desk.Record(new MoneyRequest {
             TenantId=tenant, HotelId=hotel, ExpectedDay=desk.Day, Version=desk.Version,

@@ -24,7 +24,7 @@
         @if(view is "pending" or "late"){
             <a asp-page="./Delete" asp-route-id="@s.Id" asp-route-missed="@(view=="late")">Review</a>
         }
-        @if(view=="late" && Db.CanVisit("/Reserve/Edit")){
+        @if(view=="late" && Db.CanVisit("/Reserve/Edit") && (Db.Rights?.Has("edit")??true)){
             <a asp-page="./Edit" asp-route-id="@s.Id" asp-route-reschedule="true">Reschedule</a>
         }
         @if(Db.CanVisit("/Billing/Index")){

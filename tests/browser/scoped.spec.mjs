@@ -1595,6 +1595,14 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await authenticate(guest,true);
     expect(prepaidId).toMatch(/^\d+$/);
     await page.goto('/PropertySettings');
+    const shifts=page.locator('#cashier-shifts');
+    for(const mode of ['automatic','manual']){
+      await shifts.getByRole('combobox').selectOption(mode);
+      await shifts.getByRole('button',{name:'Save shift settings'}).click();
+      await expect(page.locator('main')).toContainText('Shift settings saved.');
+      await page.reload();
+      await expect(shifts.getByRole('combobox')).toHaveValue(mode);
+    }
     const settingsNav=page.getByRole('navigation',{name:'Settings sections'});
     await expect(settingsNav.getByRole('link')).toHaveText(['Property settings','Email settings','Cancellation policy','Online bookings']);
     await expect(page.locator('.stay-index')).toHaveCount(0);

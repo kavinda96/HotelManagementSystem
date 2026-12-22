@@ -30,10 +30,13 @@ public sealed class NightAuditWorker(IServiceScopeFactory scopes, ILogger<NightA
             token.ThrowIfCancellationRequested();
             try
             {
-                await using var scope=scopes.CreateAsyncScope();
-                var target=scope.ServiceProvider.GetRequiredService<RazorPagesMovieContext>();
-                if(await FinancialDesk.AuditDay(target,hotel.TenantId,hotel.Id,token))
+                // Bound restart catch-up and use a fresh property scope for every business day.
+                for(var day=0;day<7;day++){
+                    await using var scope=scopes.CreateAsyncScope();
+                    var target=scope.ServiceProvider.GetRequiredService<RazorPagesMovieContext>();
+                    if(!await FinancialDesk.AuditDay(target,hotel.TenantId,hotel.Id,token,automaticOnly:true))break;
                     log.LogInformation("Closed one completed business day for {Hotel}",hotel.Id);
+                }
             }
             catch(FinanceError)
             {

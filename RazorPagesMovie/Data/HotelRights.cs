@@ -8,6 +8,7 @@ public record Decision(string Actor,string Action,string Summary,DateTime Until,
 public record ReleaseRequest(Guid Key,string Actor,string Reason,bool Missed,long Revision,DateTime Arrival,DateTime Departure,DateTime RequestedUtc,long Epoch);
 public sealed class StaffDirectory
 {
+    public bool? AutomaticShifts {get;set;}
     public Dictionary<string,string[]> Roles {get;set;}=new();
     public Dictionary<string,StaffProfile> Profiles {get;set;}=new();
     public Dictionary<Guid,Invitation> Invites {get;set;}=new();

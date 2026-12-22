@@ -46,6 +46,20 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
     public async Task<IActionResult> OnPostAsync(int id, string? value, GuestTerms? terms=null, Guid? property=null, long? revision=null,string? mailAction=null,HotelMail? delivery=null,Guid? retry=null)
     {
         if (!database.CanManageProperty) return Forbid();
+        if(id==-4){
+            if(database.Staff is not {} controls || database.Rights?.Owner!=true ||
+                property!=database.ActiveHotelId)return Forbid();
+            if(value is not ("automatic" or "manual"))return BadRequest("Select a shift mode.");
+            await using var transaction=await database.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+            await controls.Load(true);
+            if(!await controls.Owner(database.Actor) || !await controls.Member(database.Actor))return Forbid();
+            if(revision!=controls.Version)return StatusCode(409,"Settings changed. Refresh and review.");
+            controls.State.AutomaticShifts=value=="automatic";
+            await controls.Save("Cashier shift mode changed",property.ToString()!,value,false);
+            await transaction.CommitAsync();
+            PolicyNotice="Shift settings saved.";
+            return RedirectToPage();
+        }
         if(id==-2){
             if(database.Staff is not {} store || database.Rights?.Owner!=true || property!=database.ActiveHotelId)return Forbid();
             var queue=HttpContext.RequestServices.GetRequiredService<MailQueue>();

@@ -127,6 +127,7 @@ namespace RazorPagesMovie.Pages.Reserve
                 return NotFound();
             }
             if(reschedule && _context.RequiresPropertyScope){
+                if(_context.Rights?.Has("edit")==false)return Forbid();
                 Rescheduling=true;
                 Reservations=reservations;
                 DateRevision=await _context.Revisions.Where(x=>x.ReservationId==reservations.Id)

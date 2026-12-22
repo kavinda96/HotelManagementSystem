@@ -58,7 +58,7 @@ builder.Services.AddDbContext<RazorPagesMovieContext>((services, options) =>
 builder.Services.AddSingleton<InvoiceNoGenerator>();
 builder.Services.AddScoped<ReservationService>();
 builder.Services.AddScoped<PropertyRateJob>();
-if (useScopedReservations && builder.Configuration.GetValue("Finance:NightAudit", blueSky))
+if (useScopedReservations && builder.Configuration.GetValue("Finance:NightAudit", true))
     builder.Services.AddHostedService<NightAuditWorker>();
 builder.Services.AddScoped<BillingTransactionService>();
 builder.Services.AddSingleton<PaginationService>();

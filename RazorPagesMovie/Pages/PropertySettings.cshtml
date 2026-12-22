@@ -158,6 +158,23 @@
     }
     @if(PropertyClock.Rights?.Owner==true && PropertyClock.Staff is {} messages){
         var policy=messages.State.Terms;
+        var automatic=await FinancialDesk.AutomaticMode(PropertyClock);
+        <section class="op-panel" id="cashier-shifts">
+            <h2>Cashier shifts</h2>
+            <form method="post">
+                <input type="hidden" name="id" value="-4"/>
+                <input type="hidden" name="property" value="@PropertyClock.ActiveHotelId"/>
+                <input type="hidden" name="revision" value="@messages.Version"/>
+                <label>Shift mode
+                    <select class="form-select" name="value">
+                        <option value="manual" selected="@(!automatic)">Manual</option>
+                        <option value="automatic" selected="@automatic">Automatic</option>
+                    </select>
+                </label>
+                <p>With accounting active, automatic mode opens a shift on the first payment and ends it at night audit. Cash stays in the drawer until counted. Unresolved stays and differences can delay closing.</p>
+                <button class="btn btn-primary">Save shift settings</button>
+            </form>
+        </section>
         <section id="guest-messages" class="op-panel">
         <h2>Guest messages</h2>
         <form method="post">
