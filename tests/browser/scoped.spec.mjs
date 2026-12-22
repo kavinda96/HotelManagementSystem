@@ -1477,7 +1477,9 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     expect(prepaidId).toMatch(/^\d+$/);
     await page.goto('/PropertySettings');
     const settingsNav=page.getByRole('navigation',{name:'Settings sections'});
-    await settingsNav.getByRole('link',{name:'Email',exact:true}).click();
+    await expect(settingsNav.getByRole('link')).toHaveText(['Property settings','Email settings','Cancellation policy']);
+    await expect(page.locator('.stay-index')).toHaveCount(0);
+    await settingsNav.getByRole('link',{name:'Email settings',exact:true}).click();
     const emailSettings=page.locator('#email-configuration');
     await expect(emailSettings).toContainText('Sending is disabled');
     await expect(emailSettings.locator('[name="delivery.Password"]')).toHaveValue('');
@@ -1505,13 +1507,19 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await page.getByRole('link',{name:'Delivery history',exact:true}).click();
     await expect(emailSettings).toHaveCount(0);
     await expect(page.getByText('No email activity yet.')).toBeVisible();
-    await settingsNav.getByRole('link',{name:'General'}).click();
-    const policy=page.locator('details').filter({hasText:'Cancellation, no-shows'});
-    await policy.locator('summary').click();
-    await policy.locator('[name="terms.Cancellation"]').fill('20');
-    await policy.locator('[name="terms.Welcome"]').fill('Welcome {guest} to booking {number}');
-    await policy.getByRole('button',{name:'Save guest settings'}).click();
+    await settingsNav.getByRole('link',{name:'Property settings'}).click();
+    const messages=page.locator('#guest-messages');
+    await messages.locator('[name="terms.Welcome"]').fill('Welcome {guest} to booking {number}');
+    await messages.getByRole('button',{name:'Save guest settings'}).click();
     await expect(page.locator('main')).toContainText('Guest settings saved.');
+    const policy=page.locator('#reservation-policies');
+    await expect(policy).toHaveCount(0);
+    await settingsNav.getByRole('link',{name:'Cancellation policy'}).click();
+    await expect(messages).toHaveCount(0);
+    await policy.locator('[name="terms.Cancellation"]').fill('20');
+    await policy.getByRole('button',{name:'Save cancellation policy'}).click();
+    await expect(page.locator('main')).toContainText('Cancellation policy saved.');
+    await expect(policy.locator('[name="terms.Cancellation"]')).toHaveValue(/^20(\.0+)?$/);
     expect((await page.request.get('/Billing?id='+prepaidId+'&document=invoice')).status()).toBe(404);
     for(const kind of ['confirmation','arrival','receipt']){
       await page.goto('/Billing?id='+prepaidId+'&document='+kind);

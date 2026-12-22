@@ -96,7 +96,7 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
             await transaction.CommitAsync();
             return RedirectToPage(new {tab=mailAction=="save"?"email":"history"});
         }
-        if(id==-1)
+        if(id is -1 or -3)
         {
             if(database.Staff is not {} staff || database.Rights?.Owner!=true || property!=database.ActiveHotelId)return Forbid();
             if(!ModelState.IsValid || terms==null || terms.FreeDays is <0 or >365 ||
@@ -108,11 +108,16 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
             await staff.Load(true);
             if(!await staff.Owner(database.Actor) || !await staff.Member(database.Actor))return Forbid();
             if(revision!=staff.Version)return StatusCode(409,"Settings changed. Refresh and review.");
-            staff.State.Terms=terms;
-            await staff.Save("Guest terms updated",property.ToString()!,"Cancellation and guest communication settings",false);
+            var current = staff.State.Terms;
+            staff.State.Terms = id == -1
+                ? current with { Cancellation=terms.Cancellation, NoShow=terms.NoShow,
+                    FixedLkr=terms.FixedLkr, FixedUsd=terms.FixedUsd, FreeDays=terms.FreeDays }
+                : current with { Welcome=terms.Welcome, Reminder=terms.Reminder,
+                    Departure=terms.Departure, Footer=terms.Footer };
+            await staff.Save("Guest terms updated",property.ToString()!,id == -1 ? "Cancellation policy" : "Guest messages",false);
             await tx.CommitAsync();
-            PolicyNotice="Guest settings saved.";
-            return RedirectToPage();
+            PolicyNotice = id == -1 ? "Cancellation policy saved." : "Guest settings saved.";
+            return id == -1 ? RedirectToPage(new { tab="policies" }) : RedirectToPage();
         }
         var setting = await database.SysPara.SingleOrDefaultAsync(row => row.Id == id && Keys.Contains(row.Key));
         if (setting == null) return NotFound();

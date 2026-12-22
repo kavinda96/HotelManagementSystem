@@ -194,3 +194,6 @@
 }
 .desk-hold.elapsed { color:#803f09; background:#fff1da; }
 [data-cash-controls] label[hidden]{display:none!important}
+
+.op-settings .nav.nav-tabs { gap: .2rem; flex-wrap: wrap; }
+.op-settings .nav.nav-tabs .nav-link { font-size: .92rem; padding: .65rem .75rem; }

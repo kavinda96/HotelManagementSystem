@@ -39,7 +39,7 @@ export function ManagementTools({ main, route, model }: { main: HTMLElement; rou
     const back = model.sections.flatMap(s => s.links).find(link => link.page === "/" + directory + "/Index");
     return back ? <a className="mg-back" href={back.href}>← {back.label}</a> : null;
   }
-  if (kind !== "settings") return null;
+  if (kind !== "settings" || main.querySelector(".op-settings")) return null;
   const headings = Array.from(main.querySelectorAll("h2")).filter(h => !h.closest("[hidden],details"));
   return headings.length > 1 ? <nav className="stay-index" aria-label="Page sections">
     {headings.map((h,i) => <button type="button" key={i} onClick={() => {
