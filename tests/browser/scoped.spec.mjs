@@ -1494,6 +1494,8 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await expect(emailSettings).toHaveCount(0);
     await expect(page.getByText('No email activity yet.')).toBeVisible();
     await settingsNav.getByRole('link',{name:'General'}).click();
+    await expect(page.getByLabel('Property name',{exact:true})).toHaveValue(/\S/);
+    await expect(page.getByText('No property details are configured for this property.')).toHaveCount(0);
     const policy=page.locator('details').filter({hasText:'Cancellation, no-shows'});
     await policy.locator('summary').click();
     await policy.locator('[name="terms.Cancellation"]').fill('20');

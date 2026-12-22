@@ -22,7 +22,7 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
     public async Task<IActionResult> OnGetAsync()
     {
         if (!database.CanManageProperty) return Forbid();
-        if(database.Rights?.Owner==true){
+        if(database.Rights?.Owner==true && (MailError!=null || Request.Query["tab"]=="email" || Request.Query["tab"]=="history")){
             try{
                 var queue=HttpContext.RequestServices.GetRequiredService<MailQueue>();
                 MailLive=queue.Live;
