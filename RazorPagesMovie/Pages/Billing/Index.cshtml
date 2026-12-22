@@ -247,7 +247,8 @@ else
                                                 && Db.Rights?.Money("Deposit")!=false && (Db.CanManageProperty || Db.Access.HasFlag(StaffAccess.Cashier)))
                                             {
                                                 <details class="item-collect">
-                                                    <summary>Pay item · @outstanding.ToString("N2")</summary>
+                                                    <summary>Pay item <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="m4 6 4 4 4-4"/></svg></summary>
+                                                    <div class="mb-2">Due · @currency @outstanding.ToString("N2")</div>
                                                     <form method="post" asp-page="./Index" data-confirm="Record payment for this item?">
                                                         <input name="Reservation.Id" type="hidden" value="@stay.Id"/>
                                                         <input name="collectLine" type="hidden" value="@line.Id"/>
@@ -264,7 +265,11 @@ else
                                             @if (itemPaid==0 && canVoid && !systemLine && ReservationLifecycle.CanChangeBill(stay)) {
                                                 <form method="post" asp-page-handler="Deleteddd" data-confirm="Remove this transaction from the folio?">
                                                     <input type="hidden" name="id" value="@line.Id"/>
-                                                    <button class="btn btn-sm btn-outline-danger">Remove</button>
+                                                    <button type="submit" class="folio-remove" aria-label="Remove" title="Remove @line.BillingItem">
+                                                        <svg aria-hidden="true" width="18" height="18" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+                                                            <path d="M3 6h18M9 6V3h6v3M5 6l1 15h12l1-15M10 10v7m4-7v7"/>
+                                                        </svg>
+                                                    </button>
                                                 </form>
                                             }
                                         </td>

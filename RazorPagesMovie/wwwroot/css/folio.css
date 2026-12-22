@@ -151,7 +151,27 @@ body .folio .pay-strip .pay-action > summary:is(:hover,:focus-visible) { backgro
 .pay-strip form label,.pay-strip form input,.item-payment select {max-width:100%;min-width:0}
 .item-payment fieldset:not([hidden]) {display:grid;gap:.5rem;padding:.6rem 0}
 .item-collect {white-space:normal;max-width:18rem}
-.item-collect summary {font-size:.875rem}
+#invoiceTable .item-collect:not([open]) {
+    display:inline-block; vertical-align:middle; margin-inline-start:.25rem; padding:0; border:0;
+}
+#invoiceTable .item-collect summary {
+    display:flex; align-items:center; gap:.2rem; width:fit-content; list-style:none;
+    background:var(--selected,#eee6ff); border-radius:.5rem; font-size:.8rem;
+    padding:.25rem .5rem; min-height:30px;
+}
+#invoiceTable .item-collect summary::-webkit-details-marker {display:none}
+#invoiceTable .item-collect[open] summary svg {transform:rotate(180deg)}
+#invoiceTable .folio-remove {
+    display:inline-grid; place-items:center; width:32px; height:32px; padding:0;
+    border:none; border-radius:.5rem; background:transparent; color:#b4233d;
+}
+body[data-orchid=dark] #invoiceTable .folio-remove {color:#ff99aa}
+#invoiceTable .folio-remove:is(:hover,:focus-visible) {background:rgba(210,40,70,.12)}
+#invoiceTable tbody td {padding-block:.5rem;vertical-align:middle}
+@media (pointer:coarse) {
+    #invoiceTable .folio-remove {width:44px;height:44px}
+    #invoiceTable .item-collect summary {min-height:44px}
+}
 @media(max-width:700px){
     .pay-strip {gap:.5rem;font-size:.875rem}
     .pay-tools {width:100%;justify-content:space-between}
