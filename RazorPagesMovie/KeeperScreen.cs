@@ -60,7 +60,7 @@ internal sealed class KeeperScreen : IAlwaysRunResultFilter
             <script>try{const saved=localStorage.getItem('keeper.shell.dark');if(saved!==null)document.documentElement.dataset.dark=saved}catch{}</script>
             <style>
             :root{--bg:#f6f5fa;--card:white;--ink:#272443;--accent:#6736b0}
-            @media(prefers-color-scheme:dark){:root:not([data-dark=false]){--bg:#171424;--card:#242036;--ink:#faf7ff;--accent:#d2b2ff}}
+            @media(prefers-color-scheme:dark){:root:not([data-dark=false]){--bg:#171424;--card:#242036;--ink:#faf7ff;--accent:#d2b2ff} }
             :root[data-dark=true]{--bg:#171424;--card:#242036;--ink:#faf7ff;--accent:#d2b2ff}
             body{margin:0;min-height:100vh;display:grid;place-items:center;background:var(--bg);color:var(--ink);font:1rem/1.55 system-ui}
             main{max-width:30rem;background:var(--card);padding:clamp(1.4rem,5vw,3rem);margin:1rem;border-radius:20px;overflow-wrap:anywhere}
