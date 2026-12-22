@@ -7,6 +7,7 @@ import { fillReservation } from './booking.mjs';
 test.use({ actionTimeout: 15000, navigationTimeout: 15000 });
 
 // The grid is server-rendered. Wait for the saved list, independent of slow page assets.
+let prepaidId;
 async function submitToGrid(page) {
   await page.getByRole('button', { name: 'Create', exact: true }).click({ noWaitAfter: true });
   await expect(page.locator('#reservationGrid')).toBeVisible({ timeout: 30_000 });
@@ -49,7 +50,8 @@ test('hotel clock, branding and admin links follow the active property', async (
   await expect(page).toHaveTitle('Dashboard - KEEPER');
   await expect(page.locator('.navbar-brand')).toHaveText('First hotel');
   await expect(page.locator('#dateTime')).toContainText(/January 8, 2030.*1:15 AM/);
-  await expect(page.locator('#greetingMessage')).toHaveText('Good Morning');
+  await expect(page.locator('.hotel-home, .home-welcome')).toHaveCount(0);
+  if(process.env.Orchid__Shell==='true')await expect(page.locator('.orchid-overview #planner')).toBeVisible();
 
   const desktop = page.getByRole('navigation', { name: 'Main navigation' });
   const rooms = desktop.getByRole('link', { name: 'Rooms', exact: true });
@@ -70,8 +72,8 @@ test('hotel clock, branding and admin links follow the active property', async (
   if (process.env.Orchid__Shell === 'true') await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 390, height: 844 });
   const orchid = process.env.Orchid__Shell === 'true';
-  await page.getByRole('button', {
-    name: orchid ? 'Find a page' : 'Toggle navigation', exact: true
+  await page.locator('#mainnavbar').getByRole('button', {
+    name: orchid ? 'All pages' : 'Toggle navigation', exact: true
   }).click();
   const mobile = orchid
     ? page.getByRole('dialog', { name: 'All pages' })
@@ -87,11 +89,19 @@ test('hotel clock, branding and admin links follow the active property', async (
   await expect(name).toHaveValue('Updated hotel');
   await expect(page.locator('.navbar-brand')).toHaveText('Updated hotel');
   expect((await page.goto('/UserManagement')).status()).toBe(403);
+  await expect(page.getByRole('heading',{name:'Access denied'})).toBeVisible();
+  expect((await page.goto('/missing-keeper-page')).status()).toBe(404);
+  await expect(page.getByRole('heading',{name:'Page unavailable'})).toBeVisible();
   await page.close();
 });
 
 test('scoped booking reaches billing and the operational pages load', async ({ page }) => {
   await login(page);
+  await page.locator('[data-logout] button:visible').first().click();
+  const logout = page.getByRole('dialog',{name:'Log out of KEEPER?'});
+  await expect(logout).toBeVisible();
+  await logout.getByRole('button',{name:'Cancel'}).click();
+  await expect(logout).toBeHidden();
   if (process.env.Orchid__Shell === 'true') await checkRoomPlan(page);
   for (const route of ['/Availability', '/Calender/CalenderView', '/Finalized', '/ThirdParty', '/FoodData']) {
     expect((await page.goto(route)).status(), route).toBe(200);
@@ -113,6 +123,19 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await season.getByRole('button').click();
   await expect(page.locator('main')).toContainText('Published pricing');
   await fillReservation(page, 'Scoped Guest', hotelDate(3), hotelDate(4), 'VISIBLE-101');
+  await page.locator('#channel').selectOption('BOOKINGCOM');
+  await page.locator('#external').fill('BC-1001');
+  await page.locator('#priceMethod').selectOption('External');
+  await page.locator('#priceValues').fill('9.50');
+  await page.locator('#priceReason').fill('External rate confirmation');
+  await page.locator('#previewSale').click();
+  await expect(page.locator('#saleResult')).toContainText('verified external reference');
+  await page.locator('#verified').check();
+  await page.locator('#previewSale').click();
+  await expect(page.locator('#saleResult')).toContainText('Agreed USD 9.50');
+  await expect(page.locator('#advanceTotal')).toContainText('USD 9.50');
+  await page.locator('#priceMethod').selectOption('Standard');
+  await page.locator('#channel').selectOption('DIRECT');
   await page.locator('#holdRooms').click();
   await expect(page.locator('#holdStatus')).toContainText('Rooms held');
   const recovery=await page.context().newPage();
@@ -122,18 +145,54 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await quick.getByText('Resume booking').click();
   await expect(recovery.locator('#availableRooms')).toContainText('VISIBLE-101');
   await expect(recovery.locator('#holdToken')).toHaveValue(await page.locator('#holdToken').inputValue());
+  await expect(recovery.locator('#advanceTotal')).toContainText('USD 11.00');
+  await recovery.locator('#takeAdvance').check();
+  await recovery.locator('#advanceAmount').fill('4');
+  await expect(recovery.locator('#advanceBalance')).toContainText('USD 7.00');
   await recovery.close();
   await page.locator('#holdRooms').click();
   await expect(page.locator('#holdStatus')).toContainText('Hold released');
   await page.locator('#holdRooms').click();
   await expect(page.locator('#holdStatus')).toContainText('Rooms held');
   await expect(page.locator('#stayQuote')).toContainText('USD 11.00');
+  await expect(page.locator('#advanceFields')).toBeHidden();
+  await page.locator('#takeAdvance').check();
+  await page.locator('#advanceAmount').fill('12');
+  expect(await page.locator('#advanceAmount').evaluate(el=>el.validity.rangeOverflow)).toBe(true);
+  await page.locator('#advanceAmount').fill('1');
+  await page.locator('#advanceMethod').selectOption('Bank');
+  await page.locator('#advanceReference').fill('Private bank note');
+  await expect(page.locator('#advanceBalance')).toContainText('USD 10.00');
+  await expect(page.locator('#startShift')).toHaveCount(0);
+  await page.locator('#takeAdvance').uncheck();
+  expect(await page.locator('#advanceBox').evaluate(el=>new FormData(el.closest('form')).has('Received'))).toBe(false);
+  await page.locator('#takeAdvance').check();
   await submitToGrid(page);
   const row = page.locator('#reservationGrid tr').filter({ hasText: 'Scoped Guest' });
   await row.getByRole('link', { name: 'Billing' }).click();
   await expect(page.locator('main')).toContainText('Scoped Guest');
   await expect(page.locator('main')).toContainText('VISIBLE-101');
-  await expect(page.getByRole('region',{name:'Payments',exact:true})).toHaveCount(0);
+  const payments=page.getByRole('region',{name:'Payments',exact:true});
+  await expect(payments).toBeVisible();
+  await expect(payments.locator('summary').first()).toHaveText('Record advance');
+  const advanceAction=payments.locator('.pay-tools > details > summary').first();
+  if(await page.locator('body[data-orchid]').count()){
+    const switchTheme=page.getByRole('button',{name:'Dark navigation theme',exact:true});
+    const originalTheme=await page.locator('body').getAttribute('data-orchid');
+    for(const mode of ['light','dark',originalTheme]){
+      if(await switchTheme.getAttribute('aria-pressed')!==String(mode==='dark')) await switchTheme.click();
+      await expect(page.locator('body')).toHaveAttribute('data-orchid',mode);
+      await page.mouse.move(0,0);
+      await expect(advanceAction).toHaveCSS('color','rgb(255, 255, 255)');
+      await expect(advanceAction).toHaveCSS('background-color','rgb(102, 53, 173)');
+      await advanceAction.hover();
+      await expect(advanceAction).toHaveCSS('color','rgb(255, 255, 255)');
+      await expect(advanceAction).toHaveCSS('background-color','rgb(80, 37, 137)');
+    }
+  }
+  await expect(page.locator('#folio [data-payment-lines] tbody')).toContainText('USD 1.00');
+  await expect(page.locator('#invoice [data-payment-lines] tbody')).toContainText('Bank');
+  await expect(payments.locator('[name="Entry.Kind"][value="Float"]')).toHaveCount(0);
   const billingUrl = page.url();
   await page.clock.install();
   await page.goto('/Reserve');
@@ -175,6 +234,28 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await sections.getByText('History', { exact: true }).click();
   await expect(page.locator('#history')).toBeVisible();
   await sections.getByText('Overview', { exact: true }).click();
+  async function takeMoney(label,amount,reason) {
+    const box=page.locator('section[aria-label="Payments"] details').filter({hasText:label}).first();
+    await box.locator('summary').click();
+    await box.locator('[name="Entry.Amount"]').fill(amount);
+    await box.locator('[name="Entry.Memo"]').fill(reason);
+    const payload=await box.locator('form').evaluate(el=>[el.action,Object.fromEntries(new FormData(el))]);
+    await box.getByRole('button').click();
+    await page.getByRole('button',{name:'Yes, proceed!',exact:true}).click();
+    await expect(page.locator('[data-folio] [role=status]').filter({hasText:'recorded'})).toBeVisible();
+    return payload;
+  }
+  const [receiptUrl,receipt]=await takeMoney('Record advance','3.50','Private receipt note');
+  await page.request.post(receiptUrl,{form:receipt});
+  await page.reload();
+  await expect(page.locator('#folio [data-payment-lines] tbody tr')).toHaveCount(2);
+  await expect(page.locator('#folio [data-payment-lines] tfoot')).toContainText('4.50');
+  await page.locator('a[href="#invoice"]').first().click();
+  await expect(page.locator('#invoice')).toContainText('Payment receipt');
+  await expect(page.locator('#invoice [data-payment-lines] tfoot')).toContainText('4.50');
+  await expect(page.locator('#invoice')).not.toContainText('Private receipt note');
+  await expect(page.locator('#printInvoice')).toBeVisible();
+  await page.locator('a[href="#overview"]').first().click();
   await page.locator('#checkinBtn').click();
   await page.getByRole('button', { name: 'Yes, proceed!', exact: true }).click();
   await expect(page.locator('main')).toContainText('Arrival is booked for');
@@ -184,21 +265,97 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   const post = await form.evaluate(f => Object.fromEntries(new FormData(f)));
   const changed = await page.request.post(action, { form: { ...post, extra: '0' } });
   expect(await changed.text()).toContain('early arrival quote changed');
-  page.once('dialog', dialog => dialog.accept());
   await approve.click();
+  await page.locator('dialog.keeper-dialog').getByRole('button',{name:'Continue'}).click();
   await expect(page.locator('#invoiceTable')).toContainText('Manager early arrival');
   await expect(approve).toHaveCount(0);
   await sections.getByText('Folio', { exact: true }).click();
   await page.locator('[data-bs-target="#foodDrawer"]').click();
   await expect(page.locator('#foodDrawer')).toBeVisible();
+  await expect(page.locator('#foodDrawer [data-pay-choice]')).toHaveValue('room');
   await page.locator('#foodDrawer .btn-close').click();
   await expect(page.locator('#foodDrawer')).toBeHidden();
+  for(const [category,menu] of [['1','Sample toast'],['2','Sample tea']]){
+    await page.locator('[data-bs-target="#foodDrawer"]').click();
+    await page.locator('#billingCategory').selectOption(category);
+    await page.locator('#menuSearch').fill(menu);
+    await page.locator('#menuMatches').getByRole('button',{name:new RegExp(menu)}).click();
+    await page.locator('#billingForm [data-pay-choice]').selectOption('now');
+    await page.locator('#billingForm [name="Collection.Method"]').selectOption('Card');
+    await page.locator('#submitBtn').click();
+    await expect(page.locator('#invoiceTable tbody tr').filter({hasText:menu})).toContainText('Paid USD');
+  }
+  const extraForm=page.locator('#additionalChargesForm');
+  for (const [item,amount,choice] of [['Laundry','2','now'],['Taxi','3','room']]){
+    await page.locator('[data-bs-target="#additionalChargesModal"]').click();
+    await extraForm.locator('[name=item]').fill(item);
+    await extraForm.locator('[name=amount]').fill(amount);
+    await extraForm.locator('[data-pay-choice]').selectOption(choice);
+    if(choice==='now'){
+      await extraForm.locator('[name="Collection.Method"]').selectOption('Card');
+      const [target,data]=await extraForm.evaluate(f=>[f.action,Object.fromEntries(new FormData(f))]);
+      const wrong=await page.request.post(target,{form:{...data,'Collection.Expected':'0.01'}});
+      expect((await wrong.json()).success).toBe(false);
+      const posted=await page.request.post(target,{form:data});
+      expect((await posted.json()).success).toBe(true);
+      const replay=await page.request.post(target,{form:data});
+      expect((await replay.json()).success).toBe(false);
+      await page.reload();
+    }else{
+      await extraForm.locator('#saveAdditionalCharges').click();
+      await page.locator('dialog.keeper-dialog').getByRole('button',{name:'Continue'}).click();
+    }
+    await expect(page.locator('#invoiceTable tbody tr').filter({hasText:item})).toHaveCount(1);
+  }
+  const taxi=page.locator('#invoiceTable tbody tr').filter({hasText:'Taxi'});
+  await taxi.locator('.item-collect summary').click();
+  await taxi.locator('[name="Collection.Method"]').selectOption('Bank');
+  await taxi.getByRole('button',{name:'Record payment'}).click();
+  await page.getByRole('button',{name:'Yes, proceed!',exact:true}).click();
+  await expect(taxi).toContainText('Paid USD 3.00');
+  await expect(taxi.getByRole('button',{name:'Remove'})).toHaveCount(0);
+  const taxiId=(await taxi.innerText()).match(/Item #(\d+)/)[1];
+  const voidAttempt=await page.request.post(new URL('/Billing?handler=Deleteddd',page.url()).href,{
+    form:{id:taxiId,__RequestVerificationToken:await page.locator('[name="__RequestVerificationToken"]').first().inputValue()}
+  });
+  expect(await voidAttempt.text()).toContain('Refund this item before removing the charge.');
+  await expect(payments).toContainText('Extras paid 8.00');
+  await expect(page.locator('#history [data-payment-lines] tbody')).toContainText('Bank transfer');
   await expect(page.locator('#loadingOverlay')).toBeHidden();
   await page.locator('#checkOutBtn').click();
   await page.getByRole('button', { name: 'Yes, proceed!', exact: true }).click();
   await expect(page.locator('#invoiceTable')).toContainText('Checkout:Charges for 4 days stay');
   await expect(page.locator('main')).toContainText('USD 14.00 gross');
   await expect(page.locator('main')).toContainText('1.00 (10');
+
+  await expect(page.locator('#printInvoice')).toBeVisible();
+  await expect(page.locator('#invoice [data-payment-lines]')).toContainText('USD 9.50');
+  const billingRoot=page.locator('[data-folio]');
+  const blockedClose=await page.request.post(new URL(await billingRoot.getAttribute('data-finalize'),page.url()).href,{
+    form:{ReservationId:await billingRoot.getAttribute('data-id'),
+      __RequestVerificationToken:await page.locator('input[name="__RequestVerificationToken"]').first().inputValue()}
+  });
+  expect(await blockedClose.json()).toMatchObject({success:false,message:expect.stringContaining('9.50')});
+  const settlement=payments.locator('details').filter({hasText:'Receive payment'}).first();
+  await expect(settlement.locator('summary')).toHaveCSS('color','rgb(255, 255, 255)');
+  await expect(settlement.locator('[name="Entry.Amount"]')).toHaveValue('9.50');
+  // The first part fits, the second exceeds the outstanding amount. Neither may persist.
+  const [splitUrl,splitForm]=await settlement.locator('form').evaluate(el=>[el.action,Object.fromEntries(new FormData(el))]);
+  const over=await page.request.post(splitUrl,{form:{...splitForm,'Entry.Amount':'10.00',secondAmount:'1.00',secondMethod:'Card'}});
+  expect(await over.text()).toContain('Payment exceeds the remaining balance');
+  await page.reload();
+  await expect(settlement.locator('[name="Entry.Amount"]')).toHaveValue('9.50');
+  const [payUrl,payForm]=await takeMoney('Receive payment','9.50','Private receipt note');
+  await page.request.post(payUrl,{form:payForm});
+  await page.reload();
+  await expect(page.locator('#folio [data-payment-lines] tbody tr')).toHaveCount(7);
+  await expect(payments).toContainText('Balance due 0.00');
+  for(const panel of ['#folio','#invoice']) {
+    const receipts=page.locator(panel+' [data-payment-lines] tbody tr');
+    await expect(receipts.first()).toContainText('Advance');
+    await expect(receipts.last()).toContainText('Payment');
+    await expect(receipts.last()).toContainText('Cash');
+  }
 
   // Simulate a lost response after the scoped manager's transaction committed.
   let attempts = 0;
@@ -216,15 +373,83 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await expect(page.getByText('Finalized Invoice', { exact: true }).first()).toBeVisible();
   await expect(page.locator('#finalizeBillBtn')).toBeDisabled();
   await expect(page.locator('#invoiceTable tr').filter({ hasText: 'Checkout:Charges for' })).toHaveCount(1);
-  await expect(page.locator('#invoiceTable tr').filter({ hasText: 'Grand Total' })).toContainText('14.00');
+  await expect(page.locator('#invoiceTable tr').filter({ hasText: 'Grand Total' })).toContainText('22.00');
   await sections.getByText('Invoice', { exact: true }).click();
   await expect(page.locator('#invoice')).toBeVisible();
   await expect(page.locator('.inv-ref h3')).toHaveText('Invoice');
   await expect(page.locator('.inv-stay')).toContainText('Stay dates');
-  await expect(page.locator('[data-invoice-lines] tfoot')).toContainText('14.00');
+  await expect(page.locator('[data-invoice-lines] tfoot')).toContainText('22.00');
   await expect(page.locator('#invoice')).not.toContainText('Manager early arrival');
   await expect(page.locator('#invoice form, #sendBillButton, #foodDrawer')).toHaveCount(0);
+  const checkoutURL=new URL(page.url());
+  checkoutURL.searchParams.set('document','checkout');
+  const checkoutPage=await page.context().newPage();
+  await checkoutPage.goto(checkoutURL.href);
+  const checkoutPaper=checkoutPage.locator('article');
+  await expect(checkoutPaper).toContainText('Checkout confirmation');
+  await expect(checkoutPaper).toContainText('STAY DATES');
+  await expect(checkoutPaper.locator('tfoot').first()).toContainText('22.00');
+  await expect(checkoutPaper.locator('tfoot').last()).toContainText('USD 0.00');
+  await expect(checkoutPaper).not.toContainText('Private receipt note');
+  await checkoutPage.close();
+  const invoicePreview=await page.request.get(new URL(await page.locator('#invoice').getByRole('link',{name:'Email invoice'}).getAttribute('href'),page.url()).href);
+  expect(invoicePreview.ok()).toBeTruthy();
+  const mail=await invoicePreview.text();
+  const preview=await page.evaluate(html=>{
+    const doc=new DOMParser().parseFromString(html,'text/html');
+    return [...doc.querySelectorAll('article tfoot tr')].map(row=>[...row.cells].map(c=>c.textContent));
+  },mail);
+  expect(preview).toContainEqual(['Total · USD','22.00']);
+  expect(preview).toContainEqual(['Balance due · Paid','USD 0.00']);
+  expect(mail).toContain('Payment history');
+  expect(mail).toContain('Terms and conditions');
+  expect(mail).not.toContain('Manager early arrival');
+  expect(mail).not.toContain('Send email');
+  await expect(page.locator('#invoice [data-payment-lines]')).toContainText('USD 0.00');
+  await expect(page.locator('#folio [data-payment-lines] tfoot')).toContainText('Paid');
+  await page.getByRole('button',{name:'Payment options'}).click();
+  await page.getByRole('button',{name:'Refund payment',exact:true}).click();
+  await takeMoney('Refund R','1.00','Private refund note');
+  const refundHref=await page.locator('a[href*="document=refund"]').first().getAttribute('href');
+  const refundResponse=await page.request.get(new URL(refundHref,page.url()).href);
+  expect(refundResponse.ok()).toBeTruthy();
+  const refundPaper=await refundResponse.text();
+  expect(refundPaper).toContain('Refund receipt');
+  expect(refundPaper).toContain('USD -1.00');
+  expect(refundPaper).not.toContain('Private refund note');
+  const balanceLink=page.locator('.keeper-menu [data-section="Finance"] a[data-filter="balances"]');
+  await expect(balanceLink).toHaveCount(2); // desktop and mobile
+  for (const link of await balanceLink.all())
+    await expect(link).toHaveAttribute('href',/\/Billing(?:\/Index)?\?balances=true$/i);
+  const outstanding=await page.request.get(await balanceLink.first().getAttribute('href'));
+  expect(outstanding.ok()).toBeTruthy();
+  expect(await outstanding.text()).toContain('USD 1.00');
+  for(const view of ['#folio','#invoice']) {
+    const table=page.locator(view+' [data-payment-lines]');
+    await expect(table.locator('tbody tr')).toHaveCount(8);
+    await expect(table.locator('tfoot')).toContainText('USD 1.00');
+    await expect(table.locator('tbody')).toContainText('Refund');
+  }
+  await expect(page.locator('#invoice')).not.toContainText('Private');
+  await page.emulateMedia({media:'print'});
+  await expect(page.locator('#invoice [data-payment-lines]')).toBeVisible();
+  await expect(payments).toBeHidden();
+  const historyTable=page.locator('#invoice [data-payment-lines]');
+  for(const media of ['print','screen']){
+    await page.emulateMedia({media});
+    await expect(historyTable.locator('thead th').nth(1)).toHaveCSS('text-align','left');
+    await expect(historyTable.locator('tbody tr').first().locator('td').nth(1)).toHaveCSS('text-align','left');
+    await expect(historyTable.locator('thead th').last()).toHaveCSS('text-align','right');
+  }
   expect(attempts).toBe(1);
+  await page.goto('/Finalized');
+  const opener=page.locator('[data-grid="finalized"] tbody [data-open]').first();
+  await opener.click();
+  const viewBilling=page.getByRole('dialog',{name:'Reservation details'}).getByRole('link',{name:'View billing'});
+  await expect(viewBilling).toBeVisible();
+  await expect(viewBilling).toHaveCSS('color','rgb(255, 255, 255)');
+  await viewBilling.hover();
+  await expect(viewBilling).toHaveCSS('color','rgb(255, 255, 255)');
 });
 
 test('manager adds a batch and books the same inventory by type and number', async ({ page }) => {
@@ -325,8 +550,8 @@ test('catalogue preview, replay, stale edits, overrides and retirement', async (
   await first.getByRole('button', { name: 'Save overrides' }).click();
   await expect(page.locator('main')).toContainText('Garden terrace');
   await first.locator('summary').click();
-  page.once('dialog', dialog => dialog.accept());
   await first.getByRole('button', { name: 'Retire room' }).click();
+  await page.locator('dialog.keeper-dialog').getByRole('button',{name:'Continue'}).click();
   await expect(page.locator('main')).toContainText('Release holds or reassign active stays');
   await page.goto('/Accommodation/Types');
   await page.getByLabel('Rename Courtyard Suite').fill('Updated Suite');
@@ -506,6 +731,28 @@ test('type preview without allocation, revised prices and a same-type move', asy
   await expect(page.locator('main')).toContainText('Policy 2');
 });
 
+test('shared booking fields use the same labels',async({page})=>{
+  await login(page);
+  const fields=[
+    ['checkInDate','d0'],['checkOutDate','d1'],['planId','d8'],
+    ['Reservations_SelectedCurrency','d5'],['Reservations_ThirdPartyHandlerId','source'],
+    ['Reservations_BookingReference','reference'],['Reservations_CustomerName','leadName'],
+    ['Reservations_NIN','leadDocument'],['Reservations_Country','leadCountry'],
+    ['Reservations_Address','leadAddress'],['Reservations_Mobile','leadMobile'],['Reservations_Email','leadEmail']
+  ];
+  async function labels(path,index){
+    await page.goto('/Reserve/'+path);
+    return page.evaluate(ids=>ids.map(id=>{
+      const label=document.getElementById(id)?.labels?.[0];
+      if(!label) throw Error('Missing label for '+id);
+      return [...label.childNodes].filter(n=>n.nodeType===Node.TEXT_NODE).map(n=>n.textContent.trim()).join('');
+    }),fields.map(row=>row[index]));
+  }
+  const quick=await labels('Create',0);
+  expect(quick.every(Boolean)).toBeTruthy();
+  expect(await labels('Builder',1)).toEqual(quick);
+});
+
 test('tentative rooms remain protected until release',async({page})=>{
   const day=n=>new Date(Date.now()+n*86400000).toISOString().slice(0,10);
   await login(page);
@@ -519,6 +766,13 @@ test('tentative rooms remain protected until release',async({page})=>{
   await expect(page.locator('#choices')).toContainText('USD 1050.00');
   await page.getByText('Use combination').first().click();
   await expect(page.locator('#lines fieldset')).toHaveCount(2);
+  await page.locator('#priceMethod').selectOption('Negotiated');
+  await page.locator('#priceMode').selectOption('Rooms');
+  await page.locator('#priceValues').fill('500,499.99');
+  await page.locator('#priceReason').fill('Two rooms together');
+  await page.locator('#quote').click();
+  await expect(page.locator('#review')).toContainText('Agreed USD 999.99');
+  await page.locator('#priceMethod').selectOption('Standard');
   await page.locator('#lines fieldset').first().getByLabel('Assignment').selectOption({label:'007'});
   await page.locator('#quote').click();
   await expect(page.locator('#review')).toContainText('Exact 007');
@@ -554,6 +808,7 @@ test('tentative rooms remain protected until release',async({page})=>{
   await expect(card).toBeVisible();
 });
 
+let multiRoomBilling;
 test('compare four adults, customise, hold and confirm two rooms',async({page})=>{
   test.setTimeout(90_000);
   const day=n=>new Date(Date.now()+n*86400000).toISOString().slice(0,10);
@@ -568,6 +823,14 @@ test('compare four adults, customise, hold and confirm two rooms',async({page})=
   await expect(page.locator('#choices')).toContainText('USD 1050.00');
   await page.getByText('Use combination').first().click();
   await expect(page.locator('#lines fieldset')).toHaveCount(2);
+  await page.locator('#priceMethod').selectOption('Negotiated');
+  await page.locator('#priceMode').selectOption('Rooms');
+  await page.locator('#priceValues').fill('500,499.99');
+  await page.locator('#priceReason').fill('Two rooms together');
+  await page.locator('#quote').click();
+  await expect(page.locator('#review')).toContainText('Agreed USD 999.99');
+  await page.locator('#priceMode').selectOption('Nights');
+  await page.locator('#priceValues').fill('170,175,180,168,177,180');
   await page.locator('#lines fieldset').first().getByLabel('Assignment').selectOption({label:'007'});
   await page.locator('#quote').click();
   await expect(page.locator('#review')).toContainText('Exact 007');
@@ -583,8 +846,14 @@ test('compare four adults, customise, hold and confirm two rooms',async({page})=
   await page.locator('#myHolds').click();
   await page.locator('article[data-left]').filter({hasText:'007'}).first().getByText('Resume booking').click();
   await expect(page.locator('#review')).toContainText('Exact 007');
+  await expect(page.locator('#review')).toContainText('USD 168.00');
+  await expect(page.locator('#review')).toContainText('Agreed USD 1050.00');
   for(const [key,value] of Object.entries({Name:'Desk Party',Document:'TEST12',Address:'1 Road',Country:'LK',Mobile:'1234567890'}))
     await page.locator('#lead'+key).fill(value);
+  await page.locator('#takeAdvance').check();
+  await page.locator('#advanceAmount').fill('10');
+  await page.locator('#advanceMethod').selectOption('Card');
+  await expect(page.locator('#advanceBalance')).toContainText('USD 1040.00');
   // Observe the single confirmation POST without retrying a financial operation.
   const [confirmation] = await Promise.all([
     page.waitForResponse(response => {
@@ -600,7 +869,24 @@ test('compare four adults, customise, hold and confirm two rooms',async({page})=
   await expect(page.locator('#message')).toContainText('Confirmed reservation #' + reservationId);
   await page.getByRole('link',{name:'View reservations'}).click();
   await page.locator('#reservationGrid tr').filter({hasText:'Desk Party'}).getByRole('link',{name:'Billing'}).click();
+  multiRoomBilling=page.url();
   const history=page.locator('details').filter({hasText:'Reservation history'}).first();
+  await expect(page.locator('#folio [data-payment-lines] tbody')).toContainText('USD 10.00');
+  await expect(page.locator('#invoice [data-payment-lines] tbody')).toContainText('Card');
+  await page.getByRole('button',{name:'Payment options'}).click();
+  await page.getByRole('button',{name:'Refund payment',exact:true}).click();
+  const credit=page.locator('section[aria-label="Payments"] details').filter({hasText:'Refund R'}).first();
+  await credit.locator('summary').click();
+  await credit.locator('[name="Entry.Amount"]').fill('10');
+  await credit.locator('[name="correction"]').check();
+  await credit.locator('[name="Entry.Memo"]').fill('Duplicate advance entry');
+  await credit.getByRole('button').click();
+  await page.getByRole('button',{name:'Yes, proceed!',exact:true}).click();
+  await expect(page.locator('#folio [data-payment-lines] tbody')).toContainText('Payment correction');
+  await expect(page.locator('a[href*="document=refund"]')).toHaveCount(0);
+  const correctionURL=new URL(page.url());
+  correctionURL.searchParams.set('document','refund');
+  expect((await page.request.get(correctionURL.href)).status()).toBe(404);
   await expect(history).toContainText('Exact · Room 007');
   await expect(history).toContainText('Type booking · Room 008');
   await expect(history).toContainText('UTC+05:30');
@@ -611,14 +897,14 @@ test('compare four adults, customise, hold and confirm two rooms',async({page})=
   await expect(group.locator('.kg-numbers abbr')).toHaveAttribute('title','Provisional room assignment');
   await group.getByRole('link',{name:'Move',exact:true}).click();
   await expect(page.locator('main')).toContainText('Room 007 · Confirmed and locked');
-  page.once('dialog',dialog=>dialog.accept());
   const [assignment] = await Promise.all([
     page.waitForResponse(response => {
       const request = response.request();
       return request.isNavigationRequest() && request.method() === 'POST' &&
         request.frame() === page.mainFrame();
     }, { timeout: 30_000 }),
-    page.getByRole('button', { name: 'Confirm assignment · 008' }).click({ noWaitAfter: true })
+    page.getByRole('button', { name: 'Confirm assignment · 008' }).click().then(() =>
+      page.locator('dialog.keeper-dialog').getByRole('button',{name:'Continue'}).click())
   ]);
   expect(assignment.status(), 'Room assignment should redirect to reservations').toBe(302);
   await expect(page.locator('#reservationGrid')).toBeVisible({ timeout: 30_000 });
@@ -691,8 +977,8 @@ test('preview, publish and retire a property occasion without copying defaults',
   await expect(row).toContainText('210.00');
   await page.getByRole('button',{name:'Publish occasion'}).click();
   await expect(page.locator('main')).toContainText('Published occasion for');
-  page.once('dialog',d=>d.accept());
   await page.getByRole('button',{name:'Retire occasion'}).click();
+  await page.locator('dialog.keeper-dialog').getByRole('button',{name:'Continue'}).click();
   await expect(page.locator('main')).toContainText('Retired occasion for');
 });
 
@@ -732,8 +1018,8 @@ test('cancel one Standard room while preserving the remaining price',async({page
   const form=page.locator('form').filter({hasText:'Cancel room 008'});
   await expect(form).toContainText('Remaining USD 525.00');
   await form.getByRole('checkbox').check();
-  page.once('dialog',dialog=>dialog.accept());
   await form.getByRole('button',{name:'Cancel room 008'}).click();
+  await page.locator('dialog.keeper-dialog').getByRole('button',{name:'Continue'}).click();
   await expect(row).toContainText('007');
   await row.getByRole('link',{name:'Billing'}).click();
   await expect(page.locator('main')).toContainText('CancelLine');
@@ -838,8 +1124,12 @@ test('publish an agreement, select it by source in the builder and retire it',as
   await expect(page.locator('main')).toContainText('Agreement published');
   await page.goto('/Reserve/Builder');
   await page.locator('#source').selectOption({label:'Training Agency'});
-  await page.locator('#agreement').selectOption({label:'AGENT10'});
+  await expect(page.locator('#agreement option:checked')).toHaveText('AGENT10');
   await expect(page.locator('#d8 option:checked')).toContainText('FLEX');
+  await page.goto('/Reserve/Create');
+  await page.locator('#thirdPartyBooking').check();
+  await page.locator('#Reservations_ThirdPartyHandlerId').selectOption({label:'Training Agency'});
+  await expect(page.locator('#contractId option:checked')).toHaveText('AGENT10');
   await page.goto('/Reserve/Agreements');
   await page.locator('form').filter({hasText:'AGENT10'}).getByRole('button',{name:'Retire'}).click();
   await expect(page.locator('main')).toContainText('Agreement retired');
@@ -885,8 +1175,8 @@ test('finance reconciles a drawer and rejects changed replay and property mismat
     if (kind !== 'Open') await page.locator('#Entry_Amount').fill(amount);
     await page.locator('#Entry_Memo').fill('Synthetic '+kind);
     const payload = await form.evaluate(el => Object.fromEntries(new FormData(el)));
-    page.once('dialog', d => d.accept());
     await form.getByRole('button',{name:'Record transaction'}).click();
+    await page.locator('dialog.keeper-dialog').getByRole('button',{name:'Continue'}).click();
     await expect(page.getByRole('status').filter({hasText:kind+' recorded'})).toBeVisible();
     return payload;
   }
@@ -896,8 +1186,8 @@ test('finance reconciles a drawer and rejects changed replay and property mismat
     await control.locator('summary').click();
     await control.locator('input[name="Entry.Memo"]').fill('Synthetic reconciliation');
     const request = await control.locator('form').evaluate(el => Object.fromEntries(new FormData(el)));
-    page.once('dialog', d => d.accept());
     await control.getByRole('button',{name:kind+' accounting'}).click();
+    await page.locator('dialog.keeper-dialog').getByRole('button',{name:'Continue'}).click();
     await expect(page.getByRole('status').filter({hasText:kind+' recorded'})).toBeVisible();
     return request;
   }
@@ -942,6 +1232,120 @@ test('finance reconciles a drawer and rejects changed replay and property mismat
   await expect(page.locator('.rp tbody')).toContainText(/LKR -20[.,]00/);
   await page.goto('/Reserve/Create');
   await expect(page.locator('select[name=Method]')).toHaveValue('Cash');
+  await page.goto(multiRoomBilling);
+  const advance=page.locator('section[aria-label="Payments"] details').filter({hasText:'Record advance'});
+  await advance.locator('summary').click();
+  await advance.locator('[name="Entry.Amount"]').fill('10');
+  await advance.locator('[name="Entry.Rate"]').fill('300');
+  await advance.locator('[name="Entry.StartShift"]').check();
+  await advance.getByRole('button').click();
+  await page.getByRole('button',{name:'Yes, proceed!',exact:true}).click();
+  await expect(page.locator('#invoice [data-payment-lines] tfoot')).toContainText('10.00');
+  await expect(page.locator('[name="Entry.Rate"]')).toHaveCount(0);
+  const arrival=n=>new Date(Date.now()+n*86400000).toISOString().slice(0,10);
+  await fillReservation(page,'Quick Shift',arrival(55),arrival(56),'VISIBLE-101');
+  await page.locator('#Reservations_SelectedCurrency').selectOption('LKR');
+  await page.locator('#takeAdvance').check();
+  await page.locator('#advanceAmount').fill('10');
+  await page.locator('#startShift').check();
+  await page.locator('#advanceReference').fill('Private shift note');
+  await submitToGrid(page);
+  await page.locator('#reservationGrid tr').filter({hasText:'Quick Shift'}).getByRole('link',{name:'Billing'}).click();
+  for(const view of ['#folio','#invoice'])
+    await expect(page.locator(view+' [data-payment-lines] tbody')).toContainText('LKR 10.00');
+  await expect(page.locator('#invoice')).not.toContainText('Private shift note');
+  const dueText=await page.locator('.pay-strip strong').filter({hasText:'Est. remaining'}).innerText();
+  const remainder=Number(dueText.split('remaining').at(-1).trim().replaceAll(',',''));
+  expect(remainder).toBeGreaterThan(0);
+  const full=page.locator('.pay-strip details').filter({hasText:'Record advance'}).first();
+  await full.locator('summary').click();
+  await full.locator('[name="Entry.Amount"]').fill(remainder.toFixed(2));
+  await full.locator('[data-split]').check();
+  await full.locator('[name=secondAmount]').fill('0.01');
+  await full.locator('[name=thirdAmount]').fill('0.02');
+  const [partsUrl,parts]=await full.locator('form').evaluate(el=>[el.action,Object.fromEntries(new FormData(el))]);
+  await full.getByRole('button').click();
+  await page.getByRole('button',{name:'Yes, proceed!',exact:true}).click();
+  await expect(page.locator('#invoice')).toContainText('Paid in full for current booking');
+  prepaidId=new URL(page.url()).searchParams.get('id');
+  const splitReplay=await page.request.post(partsUrl,{form:parts});
+  expect(await splitReplay.text()).toContain('Already recorded');
+  const changedSplit=await page.request.post(partsUrl,{form:{...parts,secondAmount:'0.02',thirdAmount:'0.01'}});
+  expect(await changedSplit.text()).toContain('Request reused with different details');
+  await page.reload();
+  await page.getByRole('navigation',{name:'Reservation sections'}).getByText('Receipt',{exact:true}).click();
+  await expect(page.locator('#invoice [data-payment-lines] tbody tr')).toHaveCount(4);
+  await expect(page.locator('#invoice [data-payment-lines] tbody')).toContainText('Bank transfer');
+  const single=await page.locator('#folio a[aria-label^="Print receipt"]').first().getAttribute('href');
+  const proof=await page.request.get(single);
+  expect(proof.ok()).toBeTruthy();
+  expect(await proof.text()).toContain('LKR 10.00');
+  const printView=await page.context().newPage();
+  await printView.emulateMedia({media:'print'});
+  await printView.goto(new URL(single,page.url()).href);
+  await expect(printView.locator('.fo-paper [data-payment-lines] tbody tr')).toHaveCount(1);
+  await expect(printView.locator('.fo-paper [data-invoice-head]')).toBeVisible();
+  await expect(printView.locator('.fo-paper [data-invoice-terms]')).toBeVisible();
+  await printView.close();
+  expect(await proof.text()).not.toContain('Private shift note');
+  expect((await page.request.get(single.replace(/payment=[RJ]\d+/,'payment=R999999999'))).status()).toBe(404);
+  await page.evaluate(()=>{ window.print=()=>document.body.dataset.printed='yes'; });
+  await page.locator('#printInvoice').click();
+  await expect(page.locator('body')).toHaveAttribute('data-printed','yes');
+  await page.emulateMedia({media:'print'});
+  await expect(page.locator('#invoice .fo-paper')).toBeVisible();
+  await expect(page.locator('#invoice')).not.toContainText('Private shift note');
+});
+
+test('channel adjustment, confirmation, duplicate prevention and manual follow-up',async({page})=>{
+  test.setTimeout(90000);
+  const day=n=>new Date(Date.now()+n*86400000).toISOString().slice(0,10);
+  await login(page);
+  await page.goto('/Reserve/Agreements');
+  await page.locator('summary').filter({hasText:'Booking sources & partner profiles'}).click();
+  await page.locator('summary').filter({hasText:'Add source or partner settings'}).click();
+  const settings=page.locator('form').filter({has:page.locator('input[name=sourceKey]:not([readonly])')});
+  await settings.locator('[name=sourceKey]').fill('WEBTEST');
+  await settings.locator('[name=label]').fill('Test portal');
+  await settings.locator('[name=adjustment]').fill('10');
+  await settings.locator('[name=manual]').check();
+  await settings.getByRole('button').click();
+  await expect(page.locator('main')).toContainText('Source saved');
+  await fillReservation(page,'Channel guest',day(65),day(66),'VISIBLE-101');
+  const base=Number((await page.locator('#advanceTotal').innerText()).split('USD ')[1]);
+  expect(base).toBeGreaterThan(0);
+  await page.locator('#channel').selectOption('WEBTEST');
+  await page.locator('#external').fill('Ref-109');
+  await page.locator('#previewSale').click();
+  await expect(page.locator('#saleResult')).toContainText('Source rate USD '+(Math.round(base*110)/100).toFixed(2));
+  await page.locator('#priceMethod').selectOption('External');
+  await page.locator('#priceValues').fill('44.50');
+  await page.locator('#priceReason').fill('Confirmed portal amount');
+  await page.locator('#verified').check();
+  await page.locator('#previewSale').click();
+  await expect(page.locator('#saleResult')).toContainText('Agreed USD 44.50');
+  await submitToGrid(page);
+  const channelRow=page.locator('#reservationGrid tr').filter({hasText:'Channel guest'});
+  await expect(channelRow).toContainText('Test portal');
+  await expect(channelRow).toContainText('USD 44.50');
+  await fillReservation(page,'Duplicate guest',day(68),day(69),'VISIBLE-101');
+  await page.locator('#channel').selectOption('WEBTEST');
+  await page.locator('#external').fill(' ref-109 ');
+  await page.locator('#previewSale').click();
+  await expect(page.locator('#saleResult')).toContainText('already has a reservation');
+  await page.goto('/Reserve/Agreements');
+  await page.locator('summary').filter({hasText:'Manual channel updates'}).click();
+  await expect(page.locator('main')).toContainText('Test portal · Create');
+  await page.getByRole('button',{name:'Confirm manual update'}).first().click();
+  await expect(page.locator('main')).toContainText('Confirmed by');
+  await page.locator('summary').filter({hasText:'Booking price history'}).click();
+  await page.locator('summary').filter({hasText:'Test portal · USD 44.50'}).click();
+  const change=page.locator('form:visible').filter({has:page.locator('[name=newAmount]')});
+  await change.locator('[name=newAmount]').fill('42');
+  await change.locator('[name=reason]').fill('Correction from portal');
+  await change.getByRole('button').click();
+  await expect(page.locator('main')).toContainText('Original and revised prices retained');
+  await expect(page.locator('main')).toContainText('Correction from portal');
 });
 
 // Only collect synthetic staff screens on the disposable scoped LocalDB host.
@@ -1004,5 +1408,224 @@ if (process.env.KEEPER_VISUAL_REVIEW === '1') {
         }
       });
     }
+  });
+}
+
+// Last test only. Opt in after the legacy compatibility journeys on this disposable database.
+if (process.env.KEEPER_ACCESS_FIXTURE) {
+  test('staff ownership, invitation rotation, direct denials and revocation', async ({page,browser,baseURL}) => {
+    const { execFileSync } = await import('node:child_process');
+    const { fileURLToPath } = await import('node:url');
+    await login(page);
+    execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-File',
+      fileURLToPath(new URL('./enable-owner.ps1',import.meta.url)),process.env.KEEPER_ACCESS_FIXTURE]);
+    await page.goto('/Staff');
+    const accessTabs=page.getByRole('navigation',{name:'Access sections'});
+    const openSection=async name=>{
+      await accessTabs.getByRole('link',{name,exact:true}).click();
+      await expect(accessTabs.locator('[aria-current]')).toHaveText([name]);
+      await expect(page.locator('.staff-box')).toHaveCount(1);
+    };
+    await expect(accessTabs.locator('[aria-current]')).toHaveText(['Staff directory']);
+    for(const name of ['Roles','Approvals','Access history','Invitations']) await openSection(name);
+    const email='cleaner@example.invalid';
+    const invite=page.locator('form').filter({has:page.getByRole('button',{name:'Invite staff'})});
+    await invite.locator('[name=email]').fill(email);
+    await invite.locator('[name=role]').selectOption({label:'Housekeeper'});
+    await invite.locator('[name=reason]').fill('Start shift');
+    await invite.getByRole('button').click();
+    const token=async()=> (await page.locator('.staff [role=status]').innerText()).split(' ').at(-1);
+    const old=await token();
+    const resend=page.locator('form').filter({has:page.getByRole('button',{name:'Resend'})});
+    await resend.locator('[name=reason]').fill('Replace invitation');
+    await resend.getByRole('button',{name:'Resend'}).click();
+    // Wait for the replacement without exposing either activation code in diagnostics.
+    await expect.poll(async () => (await token()) !== old).toBe(true);
+    const code=await token();
+    const guest=await browser.newPage({baseURL});
+    const join=async value=>{
+      await guest.goto('/Join');
+      await guest.getByLabel('Full name').fill('Alex Silva');
+      await guest.locator('[name=code]').fill(value);
+      await guest.locator('[name=password]').first().fill(process.env.HOTEL_BROWSER_STAFF_PASSWORD);
+      await guest.getByRole('button',{name:'Activate account'}).click();
+    };
+    await join(old);
+    await expect(guest).toHaveURL(/\/Join$/);
+    await join(code);
+    await expect(guest).toHaveURL(/Account\/Login/);
+    await join(code);
+    await expect(guest).toHaveURL(/\/Join$/);
+    await openSection('Staff directory');
+    const employee=page.locator('[data-person="cleaner@example.invalid"]');
+    await employee.locator('summary').first().click();
+    await employee.locator('[name=mfa]').uncheck();
+    await employee.locator('[name=reason]').fill('Basic access');
+    await employee.getByRole('button',{name:'Save access'}).click();
+    await guest.goto('/Identity/Account/Login?returnUrl=%2FReserve%2FCare');
+    await guest.locator('#Input_Email').fill(email);
+    await guest.locator('#Input_Password').fill(process.env.HOTEL_BROWSER_STAFF_PASSWORD);
+    await guest.locator('#login-submit').click();
+    await expect(guest).toHaveURL(/\/Reserve\/Care/);
+    await expect(guest.locator('#mainnavbar')).toContainText('Hello, Alex Silva!');
+    await expect(guest.locator('#mainnavbar')).not.toContainText(email);
+    expect((await guest.request.get('/Reserve/Care')).status()).toBe(200);
+    await expect(guest.getByText(/No active rooms are assigned to you/)).toBeVisible();
+    await expect(guest.locator('.care-unit')).toHaveCount(0);
+    for(const path of ['/Staff','/Finance','/Reserve','/Reports','/PropertySettings','/Billing'])
+      expect((await guest.request.get(path,{maxRedirects:0})).status(),path).toBe(403);
+    // The legacy admin role policy runs before hotel middleware for non-admins.
+    const denied=await guest.request.get('/UserManagement',{maxRedirects:0});
+    expect(denied.status()).toBe(302);
+    const location=new URL(denied.headers().location,baseURL);
+    expect(location.origin).toBe(new URL(baseURL).origin);
+    expect(location.pathname).toBe('/Identity/Account/AccessDenied');
+    expect(location.searchParams.get('ReturnUrl')).toBe('/UserManagement');
+    await employee.locator('summary').first().click();
+    await employee.locator('[name=reason]').fill('End shift');
+    await employee.getByRole('button',{name:'Suspend'}).click();
+    await expect(page.locator('.staff [role=status]')).toHaveText('Saved.');
+    expect((await guest.request.get('/Reserve/Care',{maxRedirects:0})).status()).toBe(403);
+    for (const [view,title] of Object.entries({late:'Overdue arrivals',pending:'Pending approval',missed:'No-shows',cancelled:'Cancelled'})) {
+      await page.goto('/Reserve/Delete?view='+view);
+      if (process.env.Orchid__Shell === 'true') {
+        const tabs=page.getByRole('navigation',{name:'Reservation views',exact:true});
+        await expect(tabs.locator('[aria-current=page]')).toHaveText([title]);
+        await expect(tabs.getByRole('link',{name:'All stays',exact:true})).toHaveCount(1);
+        await expect(page.locator('[data-release-tabs]')).toBeHidden();
+        expect(await tabs.evaluate(nav=>new Set([...nav.children].map(a=>a.offsetTop)).size)).toBe(1);
+      }
+      await expect(page.getByRole('heading',{name:title,exact:true})).toBeVisible();
+    }
+    await page.goto('/Staff');
+    await openSection('Invitations');
+    await invite.locator('[name=email]').fill('desk1@staff.invalid');
+    await invite.locator('[name=role]').selectOption({label:'Receptionist'});
+    await invite.locator('[name=reason]').fill('Local desk login');
+    await invite.getByRole('button').click();
+    await expect(page.locator('.staff [role=status]')).toContainText('private code');
+    const desk=await token();
+    await guest.context().clearCookies();
+    await join(desk);
+    await expect(guest).toHaveURL(/Identity\/Account\/Login/);
+    await guest.locator('#Input_Email').fill('desk1@staff.invalid');
+    await guest.locator('#Input_Password').fill(process.env.HOTEL_BROWSER_STAFF_PASSWORD);
+    await guest.locator('#login-submit').click();
+    await authenticate(guest,true);
+    expect(prepaidId).toMatch(/^\d+$/);
+    await page.goto('/PropertySettings');
+    const settingsNav=page.getByRole('navigation',{name:'Settings sections'});
+    await expect(settingsNav.getByRole('link')).toHaveText(['Property settings','Email settings','Cancellation policy']);
+    await expect(page.locator('.stay-index')).toHaveCount(0);
+    await settingsNav.getByRole('link',{name:'Email settings',exact:true}).click();
+    const emailSettings=page.locator('#email-configuration');
+    await expect(emailSettings).toContainText('Sending is disabled');
+    await expect(emailSettings.locator('[name="delivery.Password"]')).toHaveValue('');
+    await expect(emailSettings.locator('[name="delivery.Automatic"]')).toHaveCount(7);
+    await expect(emailSettings.locator('[name="delivery.Host"]')).toHaveValue('smtp.gmail.com');
+    await emailSettings.locator('[name="delivery.Enabled"]').check();
+    await emailSettings.getByRole('button',{name:'Save email settings'}).click();
+    await expect(emailSettings.getByRole('alert')).toContainText('full sender email');
+    await emailSettings.locator('[name="delivery.Host"]').fill(' SMTP.GMAIL.COM ');
+    await emailSettings.locator('[name="delivery.Sender"]').fill('hotel@example.invalid');
+    await emailSettings.locator('[name="delivery.Password"]').fill('test test test test');
+    await emailSettings.getByRole('button',{name:'Save email settings'}).click();
+    await expect(page.locator('main')).toContainText('Email settings saved.');
+    await expect(emailSettings.locator('[name="delivery.Automatic"]:checked')).toHaveCount(0);
+    await expect(emailSettings.locator('[name="delivery.Host"]')).toHaveValue('smtp.gmail.com');
+    await emailSettings.locator('[name="delivery.Enabled"]').uncheck();
+    await emailSettings.locator('[name="delivery.Sender"]').fill('hotel@example.invalid');
+    await emailSettings.locator('[name="delivery.Password"]').fill('synthetic-test-secret');
+    await emailSettings.locator('[value="invoice"]').check();
+    await emailSettings.getByRole('button',{name:'Save email settings'}).click();
+    await expect(page.locator('main')).toContainText('Email settings saved.');
+    await expect(emailSettings.locator('[name="delivery.Password"]')).toHaveValue('');
+    await expect(emailSettings.locator('[value="invoice"]')).toBeChecked();
+    await expect(emailSettings.locator('[name="delivery.Enabled"]')).not.toBeChecked();
+    await page.getByRole('link',{name:'Delivery history',exact:true}).click();
+    await expect(emailSettings).toHaveCount(0);
+    await expect(page.getByText('No email activity yet.')).toBeVisible();
+    await settingsNav.getByRole('link',{name:'Property settings'}).click();
+    const messages=page.locator('#guest-messages');
+    await messages.locator('[name="terms.Welcome"]').fill('Welcome {guest} to booking {number}');
+    await messages.getByRole('button',{name:'Save guest settings'}).click();
+    await expect(page.locator('main')).toContainText('Guest settings saved.');
+    const policy=page.locator('#reservation-policies');
+    await expect(policy).toHaveCount(0);
+    await settingsNav.getByRole('link',{name:'Cancellation policy'}).click();
+    await expect(messages).toHaveCount(0);
+    await policy.locator('[name="terms.Cancellation"]').fill('20');
+    await policy.getByRole('button',{name:'Save cancellation policy'}).click();
+    await expect(page.locator('main')).toContainText('Cancellation policy saved.');
+    await expect(policy.locator('[name="terms.Cancellation"]')).toHaveValue(/^20(\.0+)?$/);
+    expect((await page.request.get('/Billing?id='+prepaidId+'&document=invoice')).status()).toBe(404);
+    for(const kind of ['confirmation','arrival','receipt']){
+      await page.goto('/Billing?id='+prepaidId+'&document='+kind);
+      await expect(page.locator('article')).toContainText('Reservation #'+prepaidId);
+      if(kind==='confirmation') await expect(page.locator('article')).toContainText('Welcome Quick Shift');
+      if(kind==='receipt'){
+        await expect(page.locator('article')).toContainText('Paid in full for current booking');
+        await expect(page.locator('article')).toContainText('Bank transfer');
+      }
+      await expect(page.locator('article')).not.toContainText('Private shift note');
+      await expect(page.getByRole('button',{name:'Send email',exact:true})).toHaveCount(0);
+    }
+    const review='/Reserve/Delete?id='+prepaidId;
+    await guest.goto(review);
+    const request=guest.locator('form:has([name=decision])');
+    await request.locator('[name=reason]').fill('Guest requested cancellation');
+    const fields=await request.evaluate(el=>Object.fromEntries(new FormData(el)));
+    expect((await guest.request.post(review,{form:{...fields,decision:'release'},maxRedirects:0})).status()).toBe(403);
+    await request.getByRole('button',{name:'Request approval'}).click();
+    if(process.env.Orchid__Shell==='true'){
+      await page.goto('/Homepage');
+      await expect(page.locator('.guest-queue,.desk-notices')).toHaveCount(0);
+      await page.getByRole('button',{name:'Notifications',exact:true}).click();
+      const notices=page.getByRole('navigation',{name:'Needs attention'});
+      await expect(notices.locator('[data-queue="pending"] b')).toHaveText(/^[1-9]\d*$/);
+      await notices.getByRole('link',{name:/Pending approvals/}).click();
+    }else await page.goto('/Reserve/Delete?view=pending');
+    await page.getByRole('row').filter({hasText:'Quick Shift'}).getByRole('link',{name:'Review'}).click();
+    await expect(page.locator('main')).toContainText('Guest requested cancellation');
+    const reviewForm=page.locator('form:has([name=decision])');
+    const advance=Number(await reviewForm.locator('[name=paid]').inputValue());
+    expect(advance).toBeGreaterThan(0);
+    expect(Number(await reviewForm.locator('[name=fee]').inputValue())).toBeCloseTo(advance*.2,2);
+    await reviewForm.locator('[name=reason]').fill('Verified with guest');
+    await page.getByRole('button',{name:'Approve and release rooms'}).click();
+    await expect(page).toHaveURL(/Billing/i);
+    await page.goto('/Billing?id='+prepaidId+'&document=cancel');
+    await expect(page.locator('article')).toContainText('Estimated refund remaining');
+    expect((await page.request.get('/Billing?id='+prepaidId+'&document=confirmation')).status()).toBe(404);
+    await page.goto('/Reserve/Delete?view=cancelled');
+    await expect(page.getByRole('row').filter({hasText:'Quick Shift'})).toHaveCount(1);
+    expect((await guest.request.get('/Staff?audit=true',{maxRedirects:0})).status()).toBe(403);
+    await page.goto('/Staff');
+    await page.getByRole('link',{name:'Audit log',exact:true}).click();
+    const activity=page.getByRole('table',{name:'Hotel activity'});
+    await expect(activity).toContainText('desk1@staff.invalid');
+    await page.locator('select[name=kind]').selectOption('confirmed');
+    await page.locator('input[name=find]').fill('Reservation #'+prepaidId);
+    await page.getByRole('button',{name:'Filter',exact:true}).click();
+    for(const label of ['Reservation created','Advance received','Cancellation requested','Reservation cancelled'])
+      await expect(activity.getByRole('row').filter({hasText:label}).first()).toContainText('Reservation #'+prepaidId);
+    await expect(activity.getByRole('row').filter({hasText:'Advance received'}).first()).toContainText(/Receipt R\d+|Journal J\d+/);
+    for(const action of ['Guest profile created','Marked clean','Inspection completed']){
+      await page.locator('input[name=find]').fill(action);
+      await page.getByRole('button',{name:'Filter',exact:true}).click();
+      await expect(activity).toContainText(action);
+      await expect(activity).not.toContainText('Visitor Example');
+    }
+    await page.locator('select[name=kind]').selectOption('issues');
+    await page.locator('input[name=find]').fill('/Reserve/Delete');
+    await page.getByRole('button',{name:'Filter',exact:true}).click();
+    await expect(activity).toContainText('Access denied');
+    await expect(activity).toContainText('403');
+    await expect(activity).toContainText('Receptionist');
+    await expect(activity).not.toContainText('Guest requested cancellation');
+    await activity.locator('summary').first().click();
+    await activity.getByText('Trace request').first().click();
+    await expect(activity).toContainText('OnPostAsync');
+    await guest.close();
   });
 }

@@ -1,0 +1,31 @@
+@model RazorPagesMovie.Services.FinancialDesk
+@using RazorPagesMovie.Services
+@inject RazorPagesMovie.Data.RazorPagesMovieContext Db
+@{
+    var today=ReservationBookingGuard.HotelToday(Db);
+    var canClose=Db.Rights?.Money("Close")??Db.CanManageProperty;
+}
+@if(!Model.Standalone && Model.Day.Date!=today.Date)
+{
+    <div class="small w-100" data-accounting-day>
+        <strong>Accounting · @Model.Day.ToString("dd MMM yyyy")</strong>
+        @if(Model.Day>today){
+            <span>Hotel date is earlier. Ask a manager to verify the hotel clock.</span>
+        }else if(!canClose){
+            <span>Ask a manager to open Finance to finish the night audit.</span>
+        }else{
+            <span role="status">Checking night audit…</span>
+            @if(Db.CanVisit("/Finance")){<a asp-page="/Finance">Review in Finance</a>}
+            <form method="post" asp-page="/Finance" asp-route-autoClose="true" hidden>
+                <input type="hidden" name="Entry.Currency" value="@Model.Base"/>
+                <input type="hidden" name="Entry.Kind" value="Close"/>
+                <input type="hidden" name="Entry.TenantId" value="@Db.ActiveTenantId"/>
+                <input type="hidden" name="Entry.HotelId" value="@Db.ActiveHotelId"/>
+                <input type="hidden" name="Entry.RequestId" value="@Guid.NewGuid()"/>
+                <input type="hidden" name="Entry.Version" value="@Model.Version"/>
+                <input type="hidden" name="Entry.ExpectedDay" value="@Model.Day.ToString("yyyy-MM-dd")"/>
+            </form>
+            <script src="~/js/accounting-day.js" asp-append-version="true" defer></script>
+        }
+    </div>
+}

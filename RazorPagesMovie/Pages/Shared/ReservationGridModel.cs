@@ -17,6 +17,12 @@ namespace RazorPagesMovie.Pages.Shared
     {
         private readonly RazorPagesMovieContext _context;
         private readonly PaginationService _paginationService;
+        public Dictionary<int,string> PaymentMethods { get; } = new();
+        public sealed class MethodRow
+        {
+            public int StayId {get;set;}
+            public string Tender {get;set;}="";
+        }
         public abstract bool FinalizedOnly { get; }
 
         protected ReservationGridModel(RazorPagesMovieContext context, PaginationService paginationService)
@@ -196,6 +202,23 @@ namespace RazorPagesMovie.Pages.Shared
             if (_context.RequiresPropertyScope && Reservations.Count > 0)
             {
                 var ids = Reservations.Select(r => r.Id).ToList();
+                if(FinalizedOnly && _context.CanVisit("/Billing") && StaffPolicy.Billing(_context.Access,"OnGetAsync"))
+                {
+                    var pageIds=System.Text.Json.JsonSerializer.Serialize(ids);
+                    var methods=await _context.Database.SqlQuery<MethodRow>($"""
+                        SELECT StayId,Tender FROM dbo.StayReceipts
+                        WHERE TenantId={_context.ActiveTenantId} AND HotelId={_context.ActiveHotelId}
+                          AND StayId IN (SELECT value FROM OPENJSON({pageIds})) AND Amount>0
+                        UNION
+                        SELECT j.StayId,p.Account AS Tender FROM dbo.FinancialJournal j
+                        CROSS APPLY OPENJSON(j.Entries) WITH (Account nvarchar(50) '$.Account', Amount decimal(19,2) '$.Amount') p
+                        WHERE j.TenantId={_context.ActiveTenantId} AND j.HotelId={_context.ActiveHotelId}
+                          AND j.StayId IN (SELECT value FROM OPENJSON({pageIds}))
+                          AND p.Account IN ('Cash','Bank','Card') AND p.Amount>0
+                        """).ToListAsync();
+                    foreach(var group in methods.GroupBy(x=>x.StayId))
+                        PaymentMethods[group.Key]=string.Join(" + ",group.Select(x=>PaymentStatement.Method(x.Tender)).OrderBy(x=>x));
+                }
                 var linked = await _context.LinkedClaims.Where(c => c.ReservationId.HasValue && ids.Contains(c.ReservationId.Value))
                     .Select(c => c.ReservationId!.Value).ToListAsync();
                 var provisionalIds=Reservations.Where(r=>r.SelectedRoomsNos?.Contains("(provisional)")==true)

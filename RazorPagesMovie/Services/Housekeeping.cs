@@ -55,6 +55,9 @@ public sealed class Housekeeping(RazorPagesMovieContext db)
             INSERT dbo.UnitCare(TenantId,HotelId,RoomId,State,ReservationId,Actor,BedId)
             VALUES({db.ActiveTenantId},{db.ActiveHotelId},{room},{state},{stay},{db.Actor},{bed})
             """);
+        ActivityCommit.Add(db,state switch {
+            "Clean"=>"Marked clean","Inspected"=>"Inspection completed","Dirty"=>"Marked dirty",_=>"Housekeeping updated"
+        },$"Room ID #{room}"+(bed.HasValue?$" · Bed {bed:D}":"")+(stay.HasValue?$" · Reservation #{stay}":""));
     }
     internal async Task Departure(int room,int stay)
     {
@@ -64,6 +67,7 @@ public sealed class Housekeeping(RazorPagesMovieContext db)
     }
     public async Task<bool> Change(int room,long version,string next,Guid? bed=null)
     {
+        if(db.Rights?.Profile.Rooms is { } assigned && !assigned.Contains(room))return false;
         DeskPolicy.Scope(db);
         await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
         if(!await db.Room.AnyAsync(x=>x.Id==room && x.IsAvailable==1) ||

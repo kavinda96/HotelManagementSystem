@@ -47,7 +47,7 @@ public sealed class PlanPricing(RazorPagesMovieContext db)
     public IQueryable<RatePlan> Latest() => db.RatePlans.AsNoTracking().Where(p =>
         !db.RatePlans.Any(v => v.Code == p.Code && v.Version > p.Version));
 
-    public async Task<PlanQuote?> Resolve(string key, int guests, string? children, DateTime start, DateTime end, bool includeUnits = true, bool explain = false)
+    public async Task<PlanQuote?> Resolve(string key, int guests, string? children, DateTime start, DateTime end, bool includeUnits = true, bool explain = false, Agreement? agreement = null)
     {
         if (!db.RequiresPropertyScope || guests is < 1 or > 10 || !Guid.TryParse(key, out var id)) return null;
         var plan = await Latest().SingleOrDefaultAsync(p => p.Id == id && !p.Closed);
@@ -57,7 +57,7 @@ public sealed class PlanPricing(RazorPagesMovieContext db)
             return null;
         }
         if (plan == null) return Reject("Plan closed or superseded. Select the current published version.");
-        if (plan.Terms.PartnerOnly && (includeUnits || !db.CanManageProperty))
+        if (plan.Terms.PartnerOnly && (includeUnits || !db.CanManageProperty) && agreement?.PlanId!=plan.Id)
             return Reject("Select an eligible trade agreement in the reservation builder.");
         var zone = db.HotelTimeZoneId;
         var today = TimeZoneInfo.ConvertTimeBySystemTimeZoneId(DateTime.UtcNow, zone).Date;

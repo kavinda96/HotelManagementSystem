@@ -1,0 +1,158 @@
+@page
+@using RazorPagesMovie.Data
+@model RazorPagesMovie.Pages.StaffModel
+@{
+    var directory=Model.Store.State;
+    var now=DateTime.UtcNow;
+}
+<link rel="stylesheet" href="~/css/operations.css" asp-append-version="true">
+<link rel="stylesheet" href="~/css/staff.css" asp-append-version="true">
+<section class="staff">
+@{
+    var tab = !Model.Owner ? "reviews" : Model.Activity!=null ? "audit" :
+        Request.Query["tab"].ToString() switch {
+            "invites"=>"invites", "roles"=>"roles", "reviews"=>"reviews", "activity"=>"activity", _=>"people"
+        };
+}
+<nav class="staff-links" aria-label="Access sections">
+@foreach(var item in new[]{("people","Staff directory"),("invites","Invitations"),("roles","Roles"),("reviews","Approvals"),("activity","Access history"),("audit","Audit log")}){
+    if(!Model.Owner && item.Item1!="reviews"){continue;}
+    var href=item.Item1=="audit"?Url.Page("/Staff",new {audit="true"}):Url.Page("/Staff",new {tab=item.Item1});
+    <a href="@href" aria-current="@(tab==item.Item1?"page":null)">@item.Item2</a>
+}
+</nav>
+<h1>Users &amp; access</h1>
+@if(Model.Activity!=null){
+    <partial name="_HotelActivity" model="Model"/>
+}else{
+@if(Model.Notice!=null){<p class="alert alert-info" role="status">@Model.Notice</p>}
+@if(tab=="reviews"){
+<section class="staff-box" id="reviews"><h2>Approvals</h2>
+@if(Model.Owner || Model.Store.State.Releases.Count>0){
+    <a asp-page="/Reserve/Delete" asp-route-view="pending">Reservation approvals (@directory.Releases.Count)</a>
+}
+<p>Requests expire in 30 minutes. After approval, the requester repeats the same action.</p>
+@foreach(var pair in directory.Decisions.Where(x=>x.Value.Until>now && x.Value.Reviewer==null && x.Value.Actor!=Model.Actor)){
+<form method="post" asp-page-handler="Review" class="op-panel">
+<input type="hidden" name="key" value="@pair.Key">
+<strong>@pair.Value.Summary</strong> · @pair.Value.Actor · until @pair.Value.Until UTC
+<partial name="_StaffReason" model="Model"/>
+<button class="btn btn-primary" name="accept" value="true">Approve</button>
+<button class="btn btn-outline-danger" name="accept" value="false">Decline</button>
+</form>
+}
+</section>
+}
+@if(Model.Owner && tab=="people"){
+<section class="staff-box" id="people">
+<div class="staff-top"><h2>Staff directory</h2>
+<label>Find staff<input type="search" class="form-control" id="staff-search" placeholder="Search by email"></label></div>
+@foreach(var (id,email) in Model.People){
+    var profile=await Model.Store.EffectiveProfile(id);
+    var p=profile??new StaffProfile("",[],[],Rooms:[]);
+    var owner=Model.Owners.Contains(id);
+    var effective=await Model.Store.Resolve(id);
+    <details class="op-panel" data-person="@email">
+    <summary><span class="person-name">@email</span>
+    <span class="staff-role">@(owner?"Owner":profile==null?"Inactive":p.Role)</span>
+    <small>@(effective?.Actions.Count??0) permissions now</small></summary>
+    <p>@string.Join(" · ",effective?.Actions.OrderBy(x=>x)??Enumerable.Empty<string>())</p>
+    @if(!owner){
+    <form method="post" asp-page-handler="Person">
+    <input type="hidden" name="target" value="@id">
+    <div class="staff-grid">
+    <label>Role<select class="form-select" name="role"><option value="">Unassigned</option>
+    @foreach(var role in Model.Roles){<option selected="@(role==p.Role)">@role</option>}
+    </select></label>
+    <label>Access ends · UTC<input class="form-control" type="datetime-local" name="until" value="@(p.Until?.ToString("yyyy-MM-ddTHH:mm"))"></label>
+    <label>From hour · hotel<input class="form-control" type="number" name="start" min="0" max="23" value="@p.Start"></label>
+    <label>Until hour · hotel<input class="form-control" type="number" name="end" min="1" max="24" value="@p.End"></label>
+    <label>Session limit<input class="form-control" type="number" name="devices" min="1" max="10" value="@p.Devices"></label>
+    <label><input name="mfa" type="checkbox" value="true" checked="@p.Mfa"> Require MFA even for basic access</label>
+    </div>
+    <h3>Independent approval above</h3>
+    <div class="staff-grid">
+    <label>Discount %<input class="form-control" name="discount" type="number" step=".01" min="0" max="100" value="@p.Discount"></label>
+    <label>Currency<select class="form-select" name="currency"><option>LKR</option><option selected="@(p.Currency=="USD")">USD</option></select></label>
+    <label>Refund<input class="form-control" name="refund" type="number" min="0" step=".01" value="@p.Refund"></label>
+    <label>Cash expense<input class="form-control" name="expense" type="number" min="0" step=".01" value="@p.Expense"></label>
+    </div>
+    <details><summary>Housekeeping assignments</summary>
+    <label><input type="checkbox" name="allRooms" checked="@(p.Rooms==null)" value="true"> All rooms</label><small>Clear All rooms to limit access to the rooms selected below. Selecting none gives no housekeeping access to rooms.</small>
+    @foreach(var room in Model.Rooms){<label><input type="checkbox" name="rooms" value="@room.Key" checked="@(p.Rooms?.Contains(room.Key)==true)"> @room.Value</label>}
+    </details>
+    <details><summary>Individual exceptions · denial always wins</summary>
+    <label>Extra access ends · UTC<input type="datetime-local" class="form-control" name="expiry" value="@(p.ExceptionsEnd?.ToString("yyyy-MM-ddTHH:mm"))"></label>
+    @foreach(var key in HotelRights.Catalogue){
+        <div class="staff-grid"><span>@key @(directory.Role(p.Role)?.Contains(key)==true?"· inherited":"")</span>
+        <label><input name="allow" type="checkbox" value="@key" checked="@p.Allow.Contains(key)"> Allow temporarily</label>
+        <label><input name="deny" type="checkbox" value="@key" checked="@p.Deny.Contains(key)"> Deny</label></div>
+    }
+    </details>
+    <partial name="_StaffReason" model="Model"/>
+    <button class="btn btn-primary" name="op" value="Assign">Save access</button>
+    <button class="btn btn-outline-danger" name="op" value="Suspend" formnovalidate>Suspend</button>
+    <button class="btn btn-outline-secondary" name="op" value="Recover" formnovalidate>Send password reset</button>
+    <button class="btn btn-outline-secondary" name="op" value="Revoke sessions" formnovalidate>Revoke sessions</button>
+    </form>
+    }
+    @foreach(var session in Model.Devices.Where(s=>s.UserId==id)){<p>Last seen @session.Seen UTC · @(session.Revoked?"Revoked":"Recorded")</p>}
+    </details>
+}
+</section>
+}
+@if(Model.Owner && tab=="invites"){
+<section class="staff-box" id="invites"><h2>Invitations</h2>
+<p>For setup without email, use a unique login such as <strong>bluesky.desk1@@staff.invalid</strong>.
+Give the employee the login and one-time code privately. They open <a asp-page="/Join">/Join</a> signed out and set their own password.
+These logins cannot receive email resets.</p>
+<form class="op-panel" method="post" asp-page-handler="Invite">
+<label>Email<input name="email" type="email" class="form-control" required></label>
+<label>Role<select name="role" class="form-select" required><option value="">Select role</option>@foreach(var role in Model.Roles){<option>@role</option>}</select></label>
+<partial name="_StaffReason" model="Model"/>
+<button class="btn btn-primary">Invite staff</button>
+</form>
+@foreach(var invite in directory.Invites.Values){
+<form class="op-panel" method="post" asp-page-handler="Invite">
+@invite.Email · @invite.Role · expires @invite.Until UTC
+<input type="hidden" name="email" value="@invite.Email"><input type="hidden" name="role" value="@invite.Role">
+<partial name="_StaffReason" model="Model"/>
+<button class="btn btn-primary">Resend</button><button name="cancel" value="true" class="btn btn-outline-danger">Cancel invitation</button>
+</form>
+}
+</section>
+}
+@if(Model.Owner && tab=="roles"){
+<section class="staff-box" id="roles"><h2>Role designer</h2>
+<p>Save with a new name to copy a role. Updating a custom role signs out its members.</p>
+@foreach(var role in Model.Roles){
+    var template=HotelRights.Templates.ContainsKey(role);
+    <details class="op-panel"><summary>@role · @(template?"Template":"Custom")</summary>
+    <p>Assigned staff · @string.Join(", ",Model.People.Where(x=>directory.Profiles.GetValueOrDefault(x.Key)?.Role==role).Select(x=>x.Value))</p>
+    <form method="post" asp-page-handler="Role">
+    <label>Custom role name<input class="form-control" name="role" value="@(template?"":role)" required maxlength="48"></label>
+    <div class="staff-grid">
+    @foreach(var key in HotelRights.Catalogue){<label><input type="checkbox" name="grants" value="@key" checked="@(directory.Role(role)!.Contains(key))"> @key</label>}
+    </div>
+    <partial name="_StaffReason" model="Model"/>
+    <button class="btn btn-primary">Save custom role</button>
+    </form></details>
+}
+</section>
+}
+@if(Model.Owner && tab=="activity"){
+<section class="staff-box" id="activity"><h2>Access history</h2>
+<p>Last 100 staff events · UTC</p>
+<div class="staff-scroll"><table><thead><tr><th>Time</th><th>User</th><th>Action</th><th>Subject</th><th>Reason</th></tr></thead><tbody>
+@foreach(var item in Model.History){<tr><td>@item.AtUtc.ToString("dd MMM yy HH:mm")</td><td>@Model.People.GetValueOrDefault(item.Actor,item.Actor)</td><td>@item.EventName</td><td>@Model.People.GetValueOrDefault(item.Subject,item.Subject)</td><td>@item.Reason</td></tr>}
+</tbody></table></div></section>
+}
+}
+</section>
+
+<script>
+const activeStaffLink=document.querySelector('.staff-links [aria-current]');
+if(activeStaffLink)activeStaffLink.parentElement.scrollLeft=Math.max(0,activeStaffLink.offsetLeft-activeStaffLink.parentElement.clientWidth/2);
+
+document.querySelector('#staff-search')?.addEventListener('input',e=>document.querySelectorAll('[data-person]').forEach(row=>row.hidden=!row.dataset.person.toLowerCase().includes(e.target.value.toLowerCase())));
+</script>

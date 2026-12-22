@@ -59,23 +59,31 @@ namespace RazorPagesMovie.Data
         public bool RequiresPropertyScope => ScopeRequired;
 
         public string HotelTimeZoneId { get; private set; } = "Asia/Colombo";
+        public HotelRights? Rights { get; internal set; }
+        internal StaffStore? Staff { get; set; }
+        public bool CanVisit(string page)=>Rights?.Page(page)??(page!="/Staff" && StaffPolicy.Allows(Access,page));
         public StaffAccess Access { get; internal set; }
         public bool CanManageProperty => Access.HasFlag(StaffAccess.Manager);
         private bool RateJob { get; set; }
 
         internal async Task RequireRateTargetAsync(Guid tenantId, Guid hotelId, CancellationToken token)
         {
+            await BindJobAsync(tenantId, hotelId, token);
+            RateJob = true;
+        }
+
+        internal async Task BindJobAsync(Guid tenantId, Guid hotelId, CancellationToken token)
+        {
             if (ScopeRequired || ChangeTracker.Entries().Any())
-                throw new InvalidOperationException("Rate jobs require a fresh context.");
+                throw new InvalidOperationException("Property jobs require a fresh context.");
             RequirePropertyScope();
             var zone = await Set<Hotel>().Where(h => h.Id == hotelId && h.TenantId == tenantId)
                 .Select(h => h.TimeZoneId).SingleOrDefaultAsync(token);
             if (zone == null)
-                throw new InvalidOperationException("Unknown rate job target.");
+                throw new InvalidOperationException("Unknown property job target.");
             ActiveTenantId = tenantId;
             ActiveHotelId = hotelId;
             HotelTimeZoneId = RazorPagesMovie.Services.HotelClock.Zone(zone).Id;
-            RateJob = true;
         }
 
         internal void RequirePropertyScope() => ScopeRequired = true;
@@ -105,6 +113,14 @@ namespace RazorPagesMovie.Data
                 .Where(c => c.UserId == userId && c.ClaimValue == grant)
                 .Select(c => c.ClaimType!).ToListAsync(cancellationToken);
             Access = StaffPolicy.Grants(grants);
+            if(await UserClaims.AnyAsync(c=>(c.ClaimType=="hotel:owner" || c.ClaimType=="hotel:managed") && c.ClaimValue==grant,cancellationToken))
+            {
+                Staff=new StaffStore(this);
+                await Staff.Load();
+                Rights=await Staff.Resolve(userId);
+                if(Rights==null || (!Rights.Owner && Rights.Actions.Count==0))return false;
+                Access=Rights.Owner?StaffAccess.Manager:StaffAccess.None;
+            }
             return true;
         }
 

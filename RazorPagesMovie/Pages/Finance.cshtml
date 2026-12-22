@@ -13,6 +13,7 @@
 <div><span>Business date · @book.Day.ToString("dd MMM yyyy")</span><h1>Finance</h1></div>
 @if(book.Base!=""){<strong>Functional currency · @book.Base</strong>}
 </header>
+<partial name="_AccountingDay" model="book"/>
 @if(Model.Reports && book.Base!=""){
 <p><a asp-page="/Transactions" asp-route-from="@Model.ReportDate.ToString("yyyy-MM-dd")" asp-route-to="@Model.ReportDate.ToString("yyyy-MM-dd")">Transactions by type →</a></p>
 }
@@ -49,7 +50,7 @@
 <details class="op-panel">
 <summary>@(book.IsPaused ? "Resume accounting" : "Pause accounting") for this hotel</summary>
 <p>Close any day with activity and settle open balances before pausing. Before resuming, reconcile movements outside the journal. Resume starts today without importing past invoices.</p>
-<form method="post" onsubmit="return confirm('Change accounting for this hotel? Billing continues independently while paused.')">
+<form method="post" data-keeper-confirm="Change accounting for this hotel? Billing continues independently while paused.">
 <input type="hidden" name="Entry.TenantId" value="@Model.Entry.TenantId"/>
 <input type="hidden" name="Entry.HotelId" value="@Model.Entry.HotelId"/>
 <input type="hidden" name="Entry.RequestId" value="@Guid.NewGuid()"/>
@@ -62,39 +63,45 @@
 </details>
 }
 @if(!book.IsPaused && Model.Cashier && (book.Base!="" || Model.CanOpen)){
-<form method="post" class="op-panel" data-cash-controls onsubmit="return confirm('Record this financial action? Review the amount, currency and reservation first.')">
+<form method="post" class="op-panel" data-cash-controls data-keeper-confirm="Record this financial action? Review the amount, currency and reservation first.">
 <input asp-for="Entry.TenantId" type="hidden"/><input asp-for="Entry.HotelId" type="hidden"/>
 <input asp-for="Entry.Version" type="hidden"/><input asp-for="Entry.RequestId" type="hidden"/>
 <h2>@(book.Base==""?"Set up accounting":"Shift & cash controls")</h2>
+@if(book.Base!="" && !book.IsPaused){
+    var foreign=book.Base=="USD"?"LKR":"USD";
+    @if(book.NeedsRate(foreign)){
+        <p role="note">No @foreign rate for @book.Day.ToString("dd MMM yyyy"). Select @foreign and use “Set foreign rate for this day” to enter @book.Base per 1 @foreign. Manager permission required.</p>
+    }
+}
 @if(book.Base!=""){
 <p>Use Billing for guest advances, payments, collections and refunds. <a asp-page="/Reserve/Index">Find a reservation →</a></p>
 }
 <div class="row g-3">
 <label class="col-md-6">Action<select class="form-select" asp-for="Entry.Kind" required>
 <option value="">Choose an action</option>
-@if(book.Base==""){<option value="Open">Open books in selected currency</option>}
+@if(book.Base==""){@if(Model.Can("Open")){<option value="Open">Open books in selected currency</option>}}
 else{
 <optgroup label="Cashier">
-<option value="Float">Start shift with opening float</option>
-<option value="Count">End shift with counted cash</option>
-<option value="Expense">Cash paid out</option>
+@if(Model.Can("Float")){<option value="Float">Start shift with opening float</option>}
+@if(Model.Can("Count")){<option value="Count">End shift with counted cash</option>}
+@if(Model.Can("Expense")){<option value="Expense">Cash paid out</option>}
 </optgroup>
 <optgroup label="Settlement">
-<option value="Apply">Apply deposit</option>
-<option value="Transfer">Transfer folio balance</option>
+@if(Model.Can("Apply")){<option value="Apply">Apply deposit</option>}
+@if(Model.Can("Transfer")){<option value="Transfer">Transfer folio balance</option>}
 
 </optgroup>
-@if(Model.Manager){
+@if(Model.Manager || Model.Can("Close") || Model.Can("Reverse") || Model.Can("RefundDeposit")){
 <optgroup label="Manager">
-@if(book.CanImportOpening){<option value="Opening">Opening safe cash</option><option value="CarryForward">Import opening trial balance</option>}
-<option value="MoveDeposit">Transfer retained deposit</option>
-<option value="Complimentary">Approve complimentary allowance</option>
-<option value="ServiceCharge">Service charge · enter percentage in Amount</option>
-<option value="Reconcile">Reconcile treasury balance</option>
-<option value="Rate">Set foreign rate for this day</option>
-<option value="RefundDeposit">Return transferred or imported credit</option>
-<option value="InvoiceAR">Move to receivables</option><option value="Reverse">Reverse posting</option>
-<option value="ApproveVariance">Approve variance</option><option value="Close">Run night audit and close day</option>
+@if(book.CanImportOpening){@if(Model.Can("Opening")){<option value="Opening">Opening safe cash</option>}@if(Model.Can("CarryForward")){<option value="CarryForward">Import opening trial balance</option>}}
+@if(Model.Can("MoveDeposit")){<option value="MoveDeposit">Transfer retained deposit</option>}
+@if(Model.Can("Complimentary")){<option value="Complimentary">Approve complimentary allowance</option>}
+@if(Model.Can("ServiceCharge")){<option value="ServiceCharge">Service charge · enter percentage in Amount</option>}
+@if(Model.Can("Reconcile")){<option value="Reconcile">Reconcile treasury balance</option>}
+@if(Model.Can("Rate")){<option value="Rate">Set foreign rate for this day</option>}
+@if(Model.Can("RefundDeposit")){<option value="RefundDeposit">Return transferred or imported credit</option>}
+@if(Model.Can("InvoiceAR")){<option value="InvoiceAR">Move to receivables</option>}@if(Model.Can("Reverse")){<option value="Reverse">Reverse posting</option>}
+@if(Model.Can("ApproveVariance")){<option value="ApproveVariance">Approve variance</option>}@if(Model.Can("Close")){<option value="Close">Run night audit and close day</option>}
 </optgroup>
 }
 }
@@ -107,7 +114,7 @@ else{
 <label class="col-md-3">Folio<select asp-for="Entry.Window" class="form-select"><option>Guest</option><option>Room</option><option>Company</option></select></label>
 <label class="col-md-3">Transfer to<select asp-for="Entry.Destination" class="form-select"><option>Company</option><option>Guest</option><option>Room</option></select></label>
 <label class="col-md-3">Source journal #<input asp-for="Entry.Original" class="form-control" min="1"/></label>
-@if(Model.Manager){
+@if(Model.Manager || Model.Can("Close") || Model.Can("Reverse") || Model.Can("RefundDeposit")){
 <label class="col-md-3">Replacement reservation<input asp-for="Entry.ReplacementStayId" class="form-control" min="1"/></label>
 <label class="col-md-3">Debtor reference<input asp-for="Entry.Debtor" class="form-control" maxlength="60"/></label>
 <label class="col-md-3">Due date<input asp-for="Entry.Due" type="date" class="form-control"/></label>

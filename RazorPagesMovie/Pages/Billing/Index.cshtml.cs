@@ -1,3 +1,4 @@
+using RazorPagesMovie.Data;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.AspNetCore.Mvc;
@@ -11,7 +12,7 @@ using System.Linq;
 namespace RazorPagesMovie.Pages.Billing
 {
     [Authorize]
-    public class IndexModel : PageModel
+    public partial class IndexModel : PageModel
     {
         private readonly ReservationService _reservationService;
         private readonly BillingTransactionService _billingTransactionService;
@@ -69,6 +70,7 @@ namespace RazorPagesMovie.Pages.Billing
         public decimal ExtraRoomCharge { get; private set; }
         public bool CanViewGuestProfiles { get; private set; }
         public List<GuestDirectory.RegisteredGuest> RegisteredGuests { get; private set; } = [];
+        public PaymentStatement? Payments {get;private set;}
         public decimal? BookingValue { get; private set; }
         public List<Bill> PostedLines { get; private set; } = [];
         public decimal PostedTotal => PostedLines.Sum(t => t.ItemPrice * t.ItemQty) ?? 0m;
@@ -77,8 +79,21 @@ namespace RazorPagesMovie.Pages.Billing
 
         public bool Manager => _context.CanManageProperty;
 
-        public async Task<IActionResult> OnGetAsync(int? id)
+        public List<FinancialDesk.Balance>? Balances {get;private set;}
+        public int? NextBalance {get;private set;}
+        public StayReceipt? SingleReceipt {get;private set;}
+        public string? ReceiptNumber {get;private set;}
+
+        public async Task<IActionResult> OnGetAsync(int? id, bool balances=false, int before=int.MaxValue, string? payment=null,string? document=null)
         {
+            if(balances)
+            {
+                var desk=new FinancialDesk(_context);
+                if(!desk.CanTakePayments() || !StaffPolicy.Billing(_context.Access,"OnGetAsync")) return Forbid();
+                Balances=await desk.Outstanding(before);
+                NextBalance=desk.NextBalance;
+                return Page();
+            }
             if (_context.RequiresPropertyScope && !id.HasValue)
                 return NotFound();
 
@@ -148,6 +163,27 @@ namespace RazorPagesMovie.Pages.Billing
                 BillingTransactions = _billingTransactionService.GetBillingTransactionsByReservationId(invoice_no);
                 PostedLines = BillingTransactions.Where(t => t.tranStatus == 1)
                     .OrderBy(t => t.createdDate).ThenBy(t => t.Id).ToList();
+                if (_context.RequiresPropertyScope && StaffPolicy.Billing(_context.Access,"OnGetAsync"))
+                {
+                    var desk=new FinancialDesk(_context);
+                    await desk.LoadPayments(Reservation.Id);
+                    Payments=new PaymentStatement(desk, Reservation, FolioTotal);
+                }
+                if(document!=null){
+                    if(!CanDocument || payment!=null || Payments==null)return StatusCode(403);
+                    Document=await Compose(document,Reservation,Payments);
+                    if(Document==null)return NotFound();
+                    return Page();
+                }
+                if(payment!=null)
+                {
+                    if(Payments==null) return NotFound();
+                    SingleReceipt=Payments.Lines.Where(x=>x.Number==payment && x.Row.Tender is "Cash" or "Card" or "Bank")
+                        .Select(x=>x.Row).SingleOrDefault();
+                    if(SingleReceipt==null) return NotFound();
+                    ReceiptNumber=payment;
+                    return Page();
+                }
                 NewTransaction = new Bill { Id = id.Value };
 
                 // Retrieve the ThirdPartyHandler name using the ThirdPartyHandlerId from the reservation
@@ -182,11 +218,47 @@ namespace RazorPagesMovie.Pages.Billing
         }
 
 
-        public async Task<IActionResult> OnPostAsync(int foodId, int beverageId)
+        [BindProperty] public ItemCollection Collection {get;set;}=new();
+        public sealed class ItemCollection
+        {
+            public string? Method {get;set;}
+            public Guid Token {get;set;}
+            public Guid? Tenant {get;set;}
+            public Guid? Hotel {get;set;}
+            public long Version {get;set;}
+            public string Currency {get;set;}="";
+            public decimal Expected {get;set;}
+            public DateTime? Day {get;set;}
+            public bool StartShift {get;set;}
+            public decimal Rate {get;set;}
+        }
+
+        private async Task<string?> SaveItem(Reservations stay,Bill line,bool existing=false)
+        {
+            if(!existing) _context.BillingTransactions.Add(line);
+            if(string.IsNullOrEmpty(Collection.Method))
+                return existing ? "Choose a payment method." : null;
+            if(ModelState.Any(x=>x.Key.StartsWith("Collection.",StringComparison.OrdinalIgnoreCase) && x.Value?.Errors.Count>0))
+                return "Check the payment details.";
+            if(!existing) await _context.SaveChangesAsync();
+            await new FinancialDesk(_context).CollectItem(stay,line,new MoneyRequest {
+                TenantId=Collection.Tenant,HotelId=Collection.Hotel,RequestId=Collection.Token,
+                Version=Collection.Version,Currency=Collection.Currency,Tender=Collection.Method,
+                Amount=Collection.Expected,ExpectedDay=Collection.Day,Rate=Collection.Rate,StartShift=Collection.StartShift
+            });
+            return null;
+        }
+
+        public async Task<IActionResult> OnPostAsync(int foodId, int beverageId,int? collectLine=null)
         {
             var id = Reservation?.Id ?? 0;
             var error = await UpdateBillAsync(id, async reservation =>
             {
+                if(collectLine.HasValue)
+                {
+                    var line=await _context.BillingTransactions.SingleOrDefaultAsync(x=>x.Id==collectLine && x.InvoiceNo==id);
+                    return line==null ? "Charge unavailable." : await SaveItem(reservation,line,true);
+                }
                 var category = NewTransaction?.Category;
                 if (category is not ("1" or "2") || NewTransaction?.ItemQty is not (>= 1 and <= 1000) ||
                     NewTransaction.Description?.Length > 1000)
@@ -199,13 +271,12 @@ namespace RazorPagesMovie.Pages.Billing
                 if (item == null)
                     return "Select an available menu item from the search results.";
 
-                _context.BillingTransactions.Add(new Bill
+                return await SaveItem(reservation,new Bill
                 {
                     InvoiceNo = id, Category = category, BillingItem = item.FoodName,
                     ItemPrice = reservation.SelectedCurrency == "USD" ? item.PriceUSD : item.Price,
                     ItemQty = NewTransaction.ItemQty, Description = NewTransaction.Description
                 });
-                return null;
             });
             return BackToBill(id, error);
         }
@@ -218,14 +289,14 @@ namespace RazorPagesMovie.Pages.Billing
                 amount < 0 || amount > 100000000 || qty is < 1 or > 1000)
                 return new JsonResult(new { success = false, error = "Enter a valid item, price and quantity." });
 
-            var error = await UpdateBillAsync(id, _ =>
+            var error = await UpdateBillAsync(id, reservation =>
             {
-                _context.BillingTransactions.Add(new Bill
+                return SaveItem(reservation,new Bill
                 {
                     InvoiceNo = id, Category = category, BillingItem = item.Trim(),
                     ItemPrice = amount, ItemQty = qty, Description = description
                 });
-                return Task.FromResult<string?>(null);
+
             });
             return new JsonResult(new { success = error == null, error });
         }
@@ -238,20 +309,34 @@ namespace RazorPagesMovie.Pages.Billing
                 return NotFound();
 
             var reservationId = (int)invoice.Value;
-            var error = await UpdateBillAsync(reservationId, async _ =>
+            var error = await UpdateBillAsync(reservationId, async stay =>
             {
                 var entry = await _context.BillingTransactions.SingleOrDefaultAsync(row => row.Id == id);
                 if (entry == null || entry.InvoiceNo != reservationId || entry.tranStatus != 1 ||
                     (entry.Category == "3" && string.IsNullOrEmpty(entry.BillingItem)))
                     return "This transaction cannot be voided.";
+                if(_context.RequiresPropertyScope)
+                {
+                    var desk=new FinancialDesk(_context);
+                    await desk.LoadPayments(stay.Id);
+                    if(new PaymentStatement(desk,stay,0m).ItemPaid(id)!=0)
+                        return "Refund this item before removing the charge.";
+                }
+                if(_context.Staff is { } store && !await store.Permit("void",0,"",
+                    $"Void charge #{id} · stay #{reservationId}",new {id,reservationId,entry.ItemQty,entry.ItemPrice}))
+                    return "Review required";
                 entry.tranStatus = 2;
                 return null;
             });
             return BackToBill(reservationId, error);
         }
 
-        public async Task<IActionResult> OnPostCheckOutAsync(int sid) =>
-            BackToBill(sid, await new ReservationLifecycle(_context).ApplyAsync(sid, ReservationAction.CheckOut));
+        public async Task<IActionResult> OnPostCheckOutAsync(int sid)
+        {
+            var error=await new ReservationLifecycle(_context).ApplyAsync(sid, ReservationAction.CheckOut);
+            if(error!=null) return BackToBill(sid,error);
+            return RedirectToPage("./Index", null, new { id=sid }, "invoice");
+        }
 
         public async Task<IActionResult> OnPostCheckInAsync(int sid) =>
             BackToBill(sid, await new ReservationLifecycle(_context).ApplyAsync(sid, ReservationAction.CheckIn));
@@ -279,14 +364,30 @@ namespace RazorPagesMovie.Pages.Billing
                 if (reservation == null || !ReservationLifecycle.CanChangeBill(reservation))
                     return "This reservation no longer allows billing changes.";
                 var error = await update(reservation);
+                if(error=="Review required")
+                {
+                    await transaction.CommitAsync();
+                    return "Pending independent approval. Repeat the void after approval within 30 minutes.";
+                }
                 if (error != null)
                     return error;
                 if (_context.Entry(reservation).Property(r => r.DiscountRate).OriginalValue != reservation.DiscountRate)
+                {
+                    if(_context.Staff is { } staff && !await staff.Permit("discount",reservation.DiscountRate,"%",
+                        $"Stay #{id} · discount {reservation.DiscountRate}%",new { id,reservation.status,reservation.ExpectedCheckOutDate,
+                        prior=_context.Entry(reservation).Property(r=>r.DiscountRate).OriginalValue }))
+                    {
+                        await transaction.CommitAsync();
+                        _context.Entry(reservation).State=EntityState.Detached;
+                        return "Pending independent approval. Repeat the discount after approval within 30 minutes.";
+                    }
                     await new StayBook(_context).RecordCurrent(reservation, "Discount");
+                }
                 await _context.SaveChangesAsync();
                 await transaction.CommitAsync();
                 return null;
             }
+            catch (FinanceError ex) { return ex.Message; }
             catch (Exception ex) when (ReservationBookingGuard.IsConcurrencyConflict(ex))
             {
                 return "Another request changed the bill. Refresh and try again.";

@@ -23,18 +23,18 @@
         <h2>Stay details</h2>
         <div class="op-fields">
         <div class="form-group">
-            <label asp-for="Reservations.CheckInDate" for="checkInDate" class="control-label"></label>
+            <label asp-for="Reservations.CheckInDate" for="checkInDate" class="control-label">Check-in</label>
             <input asp-for="Reservations.CheckInDate" class="form-control" id="checkInDate" name="checkInDate" />
             <span asp-validation-for="Reservations.CheckInDate" class="text-danger"></span>
         </div>
 
         <div class="form-group">
-            <label asp-for="Reservations.ExpectedCheckOutDate" for="checkOutDate" class="control-label"></label>
+            <label asp-for="Reservations.ExpectedCheckOutDate" for="checkOutDate" class="control-label">Check-out</label>
             <input asp-for="Reservations.ExpectedCheckOutDate" class="form-control" id="checkOutDate" name="checkOutDate" />
             <span asp-validation-for="Reservations.ExpectedCheckOutDate" class="text-danger"></span>
         </div>
         <div class="form-group">
-            <label asp-for="Reservations.SelectedCurrency" class="control-label">Currency </label>
+            <label asp-for="Reservations.SelectedCurrency" class="control-label">Currency</label>
             <select asp-for="Reservations.SelectedCurrency" class="form-control">
                 <option value="LKR">LKR</option>
                 <option value="USD">USD</option>
@@ -44,7 +44,7 @@
         </div>
 
         <div class="form-group">
-            <label asp-for="Reservations.GuestCount" class="control-label"></label>
+            <label asp-for="Reservations.GuestCount" class="control-label">Guests including children</label>
             <input asp-for="Reservations.GuestCount" class="form-control" />
             <span asp-validation-for="Reservations.GuestCount" class="text-danger"></span>
         </div>
@@ -81,7 +81,7 @@
         </div>
         <div id="thirdPartyFields" class="op-fields" style="display:none">
         <div class="form-group">
-            <label asp-for="Reservations.ThirdPartyHandlerId" class="control-label" >Third Party Handler</label>
+            <label asp-for="Reservations.ThirdPartyHandlerId" class="control-label" >Booking source</label>
             <select asp-for="Reservations.ThirdPartyHandlerId" class="form-control">
                 <option value="">Select Third Party</option>
                 @foreach (var handler in Model.ThirdPartyHandlers)
@@ -93,65 +93,65 @@
         </div>
 
         <div class="form-group">
-            <label asp-for="Reservations.BookingReference" class="control-label">Booking Reference</label>
+            <label asp-for="Reservations.BookingReference" class="control-label">Booking reference</label>
             <input asp-for="Reservations.BookingReference" class="form-control" />
             <span asp-validation-for="Reservations.BookingReference" class="text-danger"></span>
         </div>
         </div>
+        @if(DeskDb.RequiresPropertyScope){<partial name="_SalePrice" model="true" />}
     </section>
     <section class="op-panel">
         <h2>Lead guest</h2>
         <div class="op-fields op-contact">
         <div class="form-group">
-            <label asp-for="Reservations.CustomerName" class="control-label"></label>
+            <label asp-for="Reservations.CustomerName" class="control-label">Guest name</label>
             <input asp-for="Reservations.CustomerName" class="form-control" />
             <span asp-validation-for="Reservations.CustomerName" class="text-danger"></span>
         </div>
 
         <div class="form-group">
-            <label asp-for="Reservations.NIN" class="control-label"></label>
+            <label asp-for="Reservations.NIN" class="control-label">Document</label>
             <input asp-for="Reservations.NIN" class="form-control" />
             <span asp-validation-for="Reservations.NIN" class="text-danger"></span>
         </div>
         <div class="form-group">
-            <label asp-for="Reservations.Address" class="control-label"></label>
+            <label asp-for="Reservations.Address" class="control-label">Address</label>
             <input asp-for="Reservations.Address" class="form-control" />
             <span asp-validation-for="Reservations.Address" class="text-danger"></span>
         </div>
 
         <div class="form-group">
-            <label asp-for="Reservations.Country" class="control-label"></label>
+            <label asp-for="Reservations.Country" class="control-label">Country</label>
             <input asp-for="Reservations.Country" class="form-control" />
             <span asp-validation-for="Reservations.Country" class="text-danger"></span>
         </div>
         <div class="form-group">
-            <label asp-for="Reservations.Mobile" class="control-label"></label>
+            <label asp-for="Reservations.Mobile" class="control-label">Mobile</label>
             <input asp-for="Reservations.Mobile" class="form-control" />
             <span asp-validation-for="Reservations.Mobile" class="text-danger"></span>
         </div>
 
     
         <div class="form-group">
-            <label asp-for="Reservations.Email" class="control-label"></label>
+            <label asp-for="Reservations.Email" class="control-label">Email (optional)</label>
             <input asp-for="Reservations.Email" class="form-control" />
             <span asp-validation-for="Reservations.Email" class="text-danger"></span>
         </div>
         </div>
     </section>
+    @{
+        var paymentDesk=new RazorPagesMovie.Services.FinancialDesk(DeskDb);
+    }
+    @if (DeskDb.Rights?.Money("Deposit")!=false && paymentDesk.CanTakePayments())
+    {
+        await paymentDesk.Read(invoiceStay:0);
+        <input type="hidden" name="ReceiptId" value="@Guid.NewGuid()" />
+        <input type="hidden" name="ReceiptHotel" value="@DeskDb.ActiveHotelId" />
+        <input type="hidden" name="ReceiptTenant" value="@DeskDb.ActiveTenantId" />
+        <partial name="_BookingAdvance" model="paymentDesk" />
+    }
     <div class="op-buttons">
         <a asp-page="Index">Back to List</a>
-        @if (await new RazorPagesMovie.Services.FinancialDesk(DeskDb).CanTakePayments())
-        {
-            <fieldset class="op-panel">
-                <legend>Advance received · optional</legend>
-                <p>Leave blank for an unpaid booking. Use the selected booking currency and an open cashier shift.</p>
-                <input type="hidden" name="ReceiptId" value="@Guid.NewGuid()" />
-                <input type="hidden" name="ReceiptHotel" value="@DeskDb.ActiveHotelId" />
-                <input type="hidden" name="ReceiptTenant" value="@DeskDb.ActiveTenantId" />
-                <label>Amount received<input asp-for="Received" type="number" min="0" step="0.01" class="form-control" /></label>
-                <label>Method<select asp-for="Method" class="form-select"><option>Cash</option><option>Card</option><option>Bank</option></select></label>
-            </fieldset>
-        }
         <input type="submit" value="Create" class="btn btn-primary" />
     </div>
 </form>
@@ -218,11 +218,11 @@
             const read=id=>document.getElementById(id)?.value||'';
             const rooms=[...document.querySelectorAll('#availableRooms [name="SelectedRoomIds"]:checked')];
             if(!rooms.length || document.querySelector('[name="linkedOffer"]:checked,[name="Reservations.IsThirdPartyBooking"]:checked')){
-                alert('Select direct private rooms for a tentative booking. Use the builder for partner bookings.');return;
+                keeperNotice('Select direct private rooms for a tentative booking. Use the builder for partner bookings.');return;
             }
             const ages=read('ages').trim();
             const adults=Number(read('Reservations_GuestCount'))-(ages?ages.split(',').length:0);
-            if(adults<1){alert('Check the guest count and child ages.');return;}
+            if(adults<1){keeperNotice('Check the guest count and child ages.');return;}
             const args=new URLSearchParams({tentative:1,fromAvailability:1,arrival:read('checkInDate').slice(0,10),
                 departure:read('checkOutDate').slice(0,10),currency:read('Reservations_SelectedCurrency'),adults,plan:read('planId')});
             rooms.forEach(r=>args.append('unit',r.value));
@@ -241,6 +241,7 @@
                     type: 'GET',
                     data: {
                         checkInDate: checkInDate,
+                        manual: document.getElementById("priceMethod")?.value==="Negotiated",
                         planId: document.getElementById('planId')?.value,
                     ages: document.getElementById('ages')?.value,
                     party: document.querySelector('[name="Reservations.GuestCount"], #party')?.value,
@@ -271,7 +272,7 @@
                     }
                 });
             } else {
-                alert("Please select both check-in and check-out dates.");
+                keeperNotice("Please select both check-in and check-out dates.");
             }
         }
 

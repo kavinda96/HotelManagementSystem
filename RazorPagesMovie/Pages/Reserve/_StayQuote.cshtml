@@ -6,10 +6,20 @@
     function update() {
         const currency = form.querySelector('[name="Reservations.SelectedCurrency"]').value;
         const nights = (Date.parse(form.elements.checkOutDate.value) - Date.parse(form.elements.checkInDate.value)) / 86400000;
-        const rooms = [...form.querySelectorAll('[name="SelectedRoomIds"]:checked')];
-        const offer = form.querySelector('[name=linkedOffer]:checked');
+        // Resumed holds restore the original selection as hidden fields.
+        const rooms = [...form.querySelectorAll('[name="SelectedRoomIds"]:is(:checked,[type=hidden])')];
+        const offer = form.querySelector('[name=linkedOffer]:is(:checked,[type=hidden])');
         if (offer) rooms.push(offer);
-        const cents = rooms.map(r => Math.round(Number(r.dataset[currency.toLowerCase()]) * 100));
+        const cents = rooms.map(r => {
+            const key = (r === offer ? 'offer-' : 'preview-') + currency + '-' + r.value;
+            const price = r.dataset[currency.toLowerCase()] ?? form.elements.namedItem(key)?.value;
+            return Math.round(Number(price) * 100);
+        });
+        if(document.getElementById('saleStamp')?.value)return;
+        window.bookingAdvance?.prepare({
+            request:{currency,source:!!document.getElementById('thirdPartyBooking')?.checked && document.getElementById('guestPays')?.value!=='true'},
+            total:nights>0 && cents.every(rate=>rate>0) ? cents.reduce((sum,rate)=>sum+rate,0)/100 : 0
+        });
         output.textContent = !rooms.length || !(nights > 0) ? '' :
             cents.some(rate => !(rate > 0)) ? 'A room has no rate for this currency.' :
             (offer ? '1 offer' : rooms.length + ' room(s)') + ' × ' + nights + ' night(s) · ' + currency + ' ' +

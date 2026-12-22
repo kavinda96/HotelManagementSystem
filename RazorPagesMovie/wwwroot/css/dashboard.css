@@ -1,3 +1,36 @@
+.guest-queue {margin-bottom:.8rem;padding:.6rem 1rem;border:1px solid var(--line,#ddd6ef);border-radius:.85rem;background:var(--surface,transparent);color:var(--ink,inherit)}
+.guest-queue summary {font-size:.92rem;font-weight:600;cursor:pointer}
+.guest-queue p {font-size:.85rem;margin:.65rem 0}
+.guest-queue a {display:flex;justify-content:space-between;gap:.5rem;flex-wrap:wrap;padding:.5rem 0;border-top:1px solid var(--line,#ddd6ef)}
+.desk-notices {
+    display:flex; align-items:center; flex-wrap:wrap; gap:.45rem;
+    margin:0 0 1rem; padding:.45rem .7rem; border-radius:.9rem;
+    background:var(--surface,#fff); border:1px solid var(--line,#e1dbf6);
+    color:var(--ink,#272443); font-size:.9rem;
+}
+.desk-notices strong { padding-inline:.45rem .85rem; }
+.desk-notices a[data-queue] {
+    display:inline-flex; align-items:center; gap:.55rem; min-height:40px;
+    padding:.35rem .55rem .35rem .7rem; border-radius:.6rem;
+    color:var(--action,#6135ac); background:var(--selected,#efeaff);
+    text-decoration:none; font-weight:600;
+}
+.desk-notices a[data-queue="late"] { color:#90420a; background:#fff0dc; }
+.desk-notices svg { width:1.15rem; height:1.15rem; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round; }
+.desk-notices svg:last-child { width:.9rem; }
+.desk-notices b {
+    min-width:1.5rem; padding:0 .35rem; line-height:1.5rem; text-align:center;
+    border-radius:2rem; background:rgb(255 255 255 / .74); font-variant-numeric:tabular-nums;
+}
+.desk-notices a:is(:focus-visible,:hover) { outline:2px solid currentColor; outline-offset:1px; }
+body[data-orchid=dark] .desk-notices { background:#252038; color:#faf8ff; }
+body[data-orchid=dark] .desk-notices a[data-queue] { color:#dfcfff; background:#40305b; }
+body[data-orchid=dark] .desk-notices a[data-queue="late"] { color:#ffd298; background:#4b3226; }
+body[data-orchid=dark] .desk-notices b { background:rgb(0 0 0 / .22); }
+@media(max-width:640px) {
+    .desk-notices strong,.desk-notices a[data-queue] { width:100%; }
+    .desk-notices b { margin-left:auto; }
+}
 .hotel-home { max-width: 72rem; margin: auto; color: #16354a; }
 .home-welcome {
     position: relative;

@@ -1,0 +1,24 @@
+@model RazorPagesMovie.Pages.Billing.IndexModel
+@inject IHotelInfoService HotelInfoService
+@inject RazorPagesMovie.Data.RazorPagesMovieContext Db
+@using RazorPagesMovie.Services
+@{
+    ViewData["InvoicePaper"]=true;
+    var row=Model.SingleReceipt!;
+    var when=ReservationBookingGuard.HotelLocalTime(DateTime.SpecifyKind(row.RecordedUtc,DateTimeKind.Utc),Db.HotelTimeZoneId);
+    ViewData["ReceiptTime"]=when.ToString("dd MMM yyyy HH:mm")+" · "+Db.HotelTimeZoneId;
+}
+<!doctype html>
+<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Receipt @Model.ReceiptNumber</title>
+<link rel="stylesheet" href="~/css/folio.css" asp-append-version="true"/>
+<style>
+body {max-width:47rem;margin:2rem auto;padding:0 1rem;font:15px/1.5 Arial,sans-serif}
+nav {display:flex;justify-content:space-between;margin:2rem 0}
+button {background:#6736b0;color:white;border:none;border-radius:.6rem;padding:.8rem;cursor:pointer}
+@@media print {nav{display:none}body{margin:0;padding:0}}
+</style></head>
+<body>
+<div class="content"><main><div class="folio"><div class="fo-layout"><div class="fo-main"><section id="invoice"><partial name="_Invoice" model="Model"/></section></div></div></div></main></div>
+<nav><a asp-page="/Billing/Index" asp-route-id="@Model.Reservation.Id" asp-fragment="folio">Back to folio</a>
+<button type="button" onclick="window.print()">Print / Save PDF</button></nav></body></html>

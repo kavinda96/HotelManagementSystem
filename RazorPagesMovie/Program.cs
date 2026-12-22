@@ -1,3 +1,4 @@
+using RazorPagesMovie;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Data.SqlClient;
 using Microsoft.Extensions.DependencyInjection;
@@ -35,7 +36,8 @@ builder.Services.AddRazorPages(options =>
 {
     options.Conventions.AuthorizeFolder("/");
     options.Conventions.AllowAnonymousToPage("/Error");
-}).AddMvcOptions(o => o.Filters.Add(new StaffAuthorization()));
+    options.Conventions.AllowAnonymousToPage("/Join");
+}).AddMvcOptions(o => { o.Filters.Add(new StaffAuthorization()); o.Filters.Add(new KeeperScreen()); });
 builder.Services.Configure<SecurityStampValidatorOptions>(o =>
 {
     o.ValidationInterval = TimeSpan.Zero;
@@ -45,9 +47,10 @@ builder.Services.Configure<SecurityStampValidatorOptions>(o =>
 // Add DbContext with SQL Server configuration
 builder.Services.AddHttpContextAccessor();
 builder.Services.AddScoped<SecurityAudit>();
+builder.Services.AddScoped<ActivityCommit>();
 builder.Services.AddScoped<AccommodationCatalogue>();
 builder.Services.AddDbContext<RazorPagesMovieContext>((services, options) =>
-    options.AddInterceptors(services.GetRequiredService<SecurityAudit>()).UseSqlServer(
+    options.AddInterceptors(services.GetRequiredService<SecurityAudit>(), services.GetRequiredService<ActivityCommit>()).UseSqlServer(
         builder.Configuration.GetConnectionString("RazorPagesMovieContext")
         ?? throw new InvalidOperationException("Connection string 'RazorPagesMovieContext' not found.")));
 
@@ -55,9 +58,14 @@ builder.Services.AddDbContext<RazorPagesMovieContext>((services, options) =>
 builder.Services.AddSingleton<InvoiceNoGenerator>();
 builder.Services.AddScoped<ReservationService>();
 builder.Services.AddScoped<PropertyRateJob>();
+if (useScopedReservations && builder.Configuration.GetValue("Finance:NightAudit", blueSky))
+    builder.Services.AddHostedService<NightAuditWorker>();
 builder.Services.AddScoped<BillingTransactionService>();
 builder.Services.AddSingleton<PaginationService>();
 builder.Services.AddScoped<EmailService>();
+builder.Services.AddSingleton<MailQueue>();
+if(useScopedReservations && builder.Configuration.GetValue<bool>("EmailSettings:Enabled"))
+    builder.Services.AddHostedService<MailWorker>();
 
 builder.Services.AddScoped<IHotelInfoService, HotelInfoService>();
 
@@ -134,10 +142,11 @@ if (app.Configuration.GetValue<bool>("DevelopmentSetup:Enabled"))
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
-    app.UseExceptionHandler("/Error");
     app.UseHsts();  // Enforce strict transport security in non-dev environments
 }
 
+app.UseExceptionHandler(errors => errors.Run(http => KeeperScreen.Write(http, 500)));
+app.UseStatusCodePages(context => KeeperScreen.Write(context.HttpContext, context.HttpContext.Response.StatusCode));
 app.UseHttpsRedirection();
 app.UseStaticFiles();
 

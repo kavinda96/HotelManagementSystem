@@ -163,6 +163,7 @@ public sealed class LinkedInventory(RazorPagesMovieContext db)
             }
             else return "Unknown operation.";
             await db.SaveChangesAsync();
+            await SourcePricing.Notify(db,$"Inventory · {operation} · room {roomId}");
             await tx.CommitAsync();
             return "Inventory updated.";
         }

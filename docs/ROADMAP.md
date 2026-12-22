@@ -1,5 +1,7 @@
 # KEEPER Master Roadmap V2.0
 
+See [combined Phase 10B/C booking work](PHASE_10BC.md) for the owner-requested pricing and partner increment. Staged imports remain a separate backlog item.
+
 Owner review draft · 14 December 2026 · documentation only
 
 The 20 phase numbers are stable. Letters are delivery increments inside a phase. Dependencies govern release order. Discovery, API contracts and design work may start earlier. [Status](PROJECT_STATUS.md) distinguishes merged evidence from proposals. [Vision](PRODUCT_VISION.md) defines users and product outcomes.

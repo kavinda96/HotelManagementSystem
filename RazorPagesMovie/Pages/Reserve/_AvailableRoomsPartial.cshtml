@@ -50,7 +50,8 @@ else
             <legend class="float-none w-auto px-2 fs-5 fw-semibold">@type</legend>
             <div class="d-flex flex-wrap align-items-center justify-content-between gap-2 mb-3">
                 <div>
-                    <strong>USD @group.Key.QuotedUsd.ToString("N2") · LKR @group.Key.QuotedLkr.ToString("N2")</strong>
+                    @if(group.Key.QuotedUsd==0 && group.Key.QuotedLkr==0){<strong>Unpublished · explicit price required</strong>}
+                    else{<strong>USD @group.Key.QuotedUsd.ToString("N2") · LKR @group.Key.QuotedLkr.ToString("N2")</strong>}
                     <div class="text-muted">@rooms.Count available · Beds per room @(group.Key.BedsCount?.ToString() ?? "unspecified")</div>
                 </div>
                 <label hidden="@(ViewData["Plan"] != null)">Quantity

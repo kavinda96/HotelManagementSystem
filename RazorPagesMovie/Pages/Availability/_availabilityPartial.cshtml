@@ -6,7 +6,7 @@
 @{
     var labels = await RoomTypeNames.Load(CatalogDatabase);
     var offers = ViewData["LinkedOffers"] as List<RazorPagesMovie.Services.LinkedOffer> ?? [];
-    var book = StaffPolicy.Allows(CatalogDatabase.Access, "/Reserve/Create");
+    var book = CatalogDatabase.CanVisit("/Reserve/Create");
 }
 <div data-av-results>
     <partial name="_PlanSummary" />

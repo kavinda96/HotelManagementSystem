@@ -1,8 +1,9 @@
 @inject RazorPagesMovie.Data.RazorPagesMovieContext Db
 @model RazorPagesMovie.Pages.Shared.ReservationGridModel
 @{
+    var channels=await RazorPagesMovie.Services.SourcePricing.Labels(Db,Model.Reservations.Select(x=>x.Id));
     string DisplayValue(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
-    bool Can(string path) => RazorPagesMovie.Data.StaffPolicy.Allows(Db.Access,path);
+    bool Can(string path) => Db.CanVisit(path);
     string Link(int index, string? order=null)
     {
         var args = Context.Request.Query.Where(x => !new[]{"pageIndex","sort","pageSize","handler"}.Contains(x.Key,StringComparer.OrdinalIgnoreCase))
@@ -29,9 +30,9 @@
 <tbody id="reservationGrid">
 @foreach(var item in Model.Reservations){
     var status=item.Status switch {0=>"Booked",1=>"Checked in",2=>"Checked out",3=>"Finalized",_=>"Unknown"};
-    var amount = item.DisplayAmount is decimal value ? $"{item.SelectedCurrency} {value:N2}" : "Unavailable";
+    var amount = item.IsThirdPartyBooking && item.Status!=3 && !(Db.Rights?.Has("price.contract")??Db.CanManageProperty) ? "Confidential" : item.DisplayAmount is decimal value ? $"{item.SelectedCurrency} {value:N2}" : "Unavailable";
     var nights=(item.ExpectedCheckOutDate.Date-item.CheckInDate.Date).Days;
-    var source=item.IsThirdPartyBooking ? item.ThirdPartyHandlerName ?? "Partner" : "Direct";
+    var source=channels.GetValueOrDefault(item.Id)??(item.IsThirdPartyBooking ? item.ThirdPartyHandlerName ?? "Partner" : "Direct");
     var edit=(item.Status==0 || item.Status==1 && Db.CanManageProperty) && !item.Linked && Can("/Reserve/Edit");
     var cancel=item.Status==0 && Can("/Reserve/Delete");
     var billing=Can("/Billing/Index");
@@ -93,7 +94,9 @@
         <td data-field="Stay">@item.CheckInDate.ToString("d MMM yyyy")<small>to @item.ExpectedCheckOutDate.ToString("d MMM yyyy") · @nights @(nights==1?"night":"nights")</small></td>
         <td data-field="Rooms"><partial name="_RoomNumbers" model="DisplayValue(item.SelectedRoomsNos)"/> @if(item.Linked){<small>Linked stay</small>}</td>
         <td data-field="Status"><span class="kg-badge">@status</span></td>
-        <td data-field="Amount">@amount<small>@item.AmountLabel</small></td>
+        <td data-field="Amount">@amount<small>@item.AmountLabel</small>
+            @if(Model.PaymentMethods.TryGetValue(item.Id,out var methods)){<small>Method · @methods</small>}
+        </td>
         <td data-field="Created">@item.CreatedDate.ToString("d MMM yyyy")</td>
         <td data-field="Actions">
             @if(edit && Db.RequiresPropertyScope){<a asp-page="/Reserve/Edit" asp-page-handler="Move" asp-route-id="@item.Id">@(item.Status==1?"Transfer":"Move")</a>}
@@ -104,7 +107,7 @@
                     <a asp-page="/Billing/Index" asp-route-id="@item.Id" asp-fragment="@(item.Status==0?"checkinBtn":"checkOutBtn")">@(item.Status==0?"Check in":"Check out")</a>
                 }
                 @if(edit && item.Status==0){<a asp-page="./Edit" asp-route-id="@item.Id" class="edit-button">Edit</a>}
-                @if(cancel){<a asp-page="./Delete" asp-route-id="@item.Id" class="delete-button">Delete</a>}
+                @if(cancel){<a asp-page="./Delete" asp-route-id="@item.Id" class="delete-button">@(Db.RequiresPropertyScope?"Cancel reservation":"Delete")</a>}
             </details>
         </td>
     </tr>

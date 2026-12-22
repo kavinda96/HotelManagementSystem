@@ -62,7 +62,13 @@
 .kg dialog summary { color:#125e88; }
 .kg-actions { bottom:0; margin:0 -1.3rem; justify-content:flex-end; border-top:1px solid var(--line); }
 .kg-actions a { padding:.6rem .9rem; border-radius:.55rem; background:#edf6f8; }
-.kg-actions a:last-child { color:white; background:#135a77; }
+.kg dialog .kg-actions a:last-child {
+    color:#fff !important;
+    background:#6635ad !important;
+}
+.kg dialog .kg-actions a:last-child:is(:hover,:focus-visible) {
+    background:#502589 !important;
+}
 @media(max-height:28rem) { .kg-actions { position:static; } }
 .kg dialog::backdrop { background:#102c4670; }
 .kg [hidden] { display:none!important; }

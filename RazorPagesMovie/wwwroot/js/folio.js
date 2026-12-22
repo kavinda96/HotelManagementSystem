@@ -1,6 +1,12 @@
 (() => {
     const root = document.querySelector('[data-folio]');
     if (!root) return;
+    for (const toggle of root.querySelectorAll('[data-split]')) {
+        const group=toggle.closest('form').querySelector('fieldset');
+        const sync=()=>{ group.hidden=group.disabled=!toggle.checked; };
+        toggle.addEventListener('change',sync);
+        sync();
+    }
     const { id, currency, state } = root.dataset;
     const byId = key => document.getElementById(key);
     const token = root.querySelector('[name=__RequestVerificationToken]').value;
@@ -27,8 +33,13 @@
         if (event.ctrlKey || event.metaKey || event.shiftKey) return;
         event.preventDefault();
         history.replaceState(null,'',link.hash);
+        if(link.hasAttribute('data-go-payments')) byId('pay-options')?.hidePopover?.();
         switchSection();
-        root.scrollIntoView({block:'start'});
+        if (link.hasAttribute('data-go-payments')) {
+            const heading = byId('folio').querySelector('[data-payment-heading]');
+            heading.focus({preventScroll:true});
+            heading.scrollIntoView({block:'center'});
+        } else root.scrollIntoView({block:'start'});
     }));
 
     async function send(handler, data) {
@@ -42,11 +53,7 @@
         form.addEventListener('submit',async event => {
             event.preventDefault();
             event.stopImmediatePropagation();
-            const answer = typeof window.Swal?.fire !== 'function'
-                ? { isConfirmed: window.confirm(form.dataset.confirm) }
-                : await Swal.fire({title:'Confirm action',text:form.dataset.confirm,
-                showCancelButton:true,confirmButtonText:'Yes, proceed!',icon:'question'});
-            if (answer.isConfirmed) {
+            if (await keeperConfirm(form.dataset.confirm, 'Yes, proceed!')) {
                 HTMLFormElement.prototype.submit.call(form);
                 pageProgress.begin();
             }
@@ -144,6 +151,22 @@
         finally { button.disabled = false; }
     });
 
+    for (const choice of document.querySelectorAll('[data-pay-choice]')) {
+        const form=choice.form;
+        const fields=choice.closest('[data-item-payment]').querySelector('fieldset');
+        function refreshPayment(){
+            fields.disabled=fields.hidden=choice.value!=='now';
+            const price=Number(form.querySelector('#itemPrice,[name=amount]').value);
+            const qty=Number(form.querySelector('[name="NewTransaction.ItemQty"],[name=qty]').value);
+            const amount=(Math.round(price*100)*qty/100).toFixed(2);
+            fields.querySelector('output').textContent=amount;
+            fields.querySelector('[name="Collection.Expected"]').value=amount;
+        }
+        form.addEventListener('input',refreshPayment);
+        form.addEventListener('change',refreshPayment);
+        form.addEventListener('submit',refreshPayment,true);
+        refreshPayment();
+    }
     const foodForm = byId('billingForm');
     if (foodForm) {
         const category = byId('billingCategory');
@@ -155,36 +178,42 @@
             food.value = beverage.value = price.value = '';
             submit.disabled = true;
         }
-        search.addEventListener('input',resetItem);
-        category.addEventListener('change',() => {
+        // Search only the available menu already loaded for this property.
+        const matches=byId('menuMatches');
+        function filterMenu(){
             resetItem();
-            search.value = '';
-            $(search).autocomplete('close');
-        });
-        $(search).autocomplete({
-            appendTo:'#foodDrawer .offcanvas-body',
-            async source(request, respond) {
-                const isFood = category.value === '1';
-                const url = endpoint(isFood ? 'FoodItems' : 'BeverageItems');
-                url.searchParams.set('term',request.term);
-                url.searchParams.set('currency',currency);
-                try {
-                    const items = await (await fetch(url)).json();
-                    if (request.term !== search.value || isFood !== (category.value === '1')) return respond([]);
-                    respond(items.map(item => ({
-                        label: (item.foodCode ?? item.beverageCode) + ' · ' + (item.foodName ?? item.beverageName),
-                        value: item.foodName ?? item.beverageName, id:item.id, price:item.price, isFood
-                    })));
-                } catch { respond([]); }
-            },
-            focus: () => false,
-            select(event, {item}) {
-                if (item.isFood !== (category.value === '1')) return false;
-                resetItem();
-                (item.isFood ? food : beverage).value = item.id;
-                price.value = item.price;
-                submit.disabled = false;
+            price.dispatchEvent(new Event('input',{bubbles:true}));
+            const term=search.value.trim().toLocaleLowerCase();
+            matches.hidden=!term;
+            let count=0;
+            for(const button of matches.querySelectorAll('button')){
+                const row=button.dataset;
+                const found=row.kind===category.value && (row.name.toLocaleLowerCase().includes(term) || row.code===term);
+                button.hidden=!found || ++count>20;
             }
+            matches.querySelector('small').textContent=!count?'No matching items':count>20?'Showing 20 matches. Type more to narrow the list.':'';
+        }
+        search.addEventListener('input',filterMenu);
+        category.addEventListener('change',()=>{search.value='';filterMenu();});
+        search.addEventListener('keydown',event=>{
+            if(!matches.hidden && (event.key==='ArrowDown'||event.key==='Enter')){
+                event.preventDefault();
+                matches.querySelector('button:not([hidden])')?.focus();
+            }
+        });
+        matches.addEventListener('click',event=>{
+            const button=event.target.closest('button');
+            if(!button || button.hidden || matches.hidden || button.dataset.kind!==category.value) return;
+            const row=button.dataset;
+            resetItem();
+            (row.kind==='1'?food:beverage).value=row.item;
+            search.value=row.name;
+            search.setCustomValidity('');
+            price.value=row.price;
+            price.dispatchEvent(new Event('input',{bubbles:true}));
+            matches.hidden=true;
+            submit.disabled=false;
+            search.focus();
         });
         foodForm.addEventListener('submit',e => {
             if (!food.value && !beverage.value) {
@@ -199,14 +228,14 @@
         event.stopImmediatePropagation();
         const form = event.currentTarget;
         const button = byId('saveAdditionalCharges');
-        if (button.disabled || !confirm('Post this charge to the guest folio?')) return;
+        if (button.disabled || !await keeperConfirm(form.querySelector('[data-pay-choice]')?.value==='now'?'Record this charge and payment together?':'Post this charge to the guest folio?')) return;
         button.disabled = true;
         try {
             const result = await send('AddAdditionalCharges',new FormData(form));
             if (result.success) return location.reload();
             button.disabled = false;
-            alert(result.error || 'Charge not saved.');
-        } catch { alert('Status unknown. Reload the folio before retrying.'); }
+            keeperNotice(result.error || 'Charge not saved.');
+        } catch { keeperNotice('Status unknown. Reload the folio before retrying.'); }
     },true);
     switchSection();
     // Build the attachment exclusively from the guest preview, never the staff ledger.
@@ -240,6 +269,14 @@
                 if (column.index > 0) cell.styles.halign='right';
             }
         });
+        const payments = root.querySelector('#invoice [data-payment-lines]');
+        if (payments) doc.autoTable({
+            html:payments, margin, startY:doc.lastAutoTable.finalY+5,
+            showFoot:'lastPage', rowPageBreak:'avoid', theme:'striped',
+            styles:{fontSize:9,cellPadding:3,textColor:navy},
+            headStyles:{fillColor:teal},footStyles:{fillColor:navy},
+            columnStyles:{3:{halign:'right'}}
+        });
         const terms = [...root.querySelector('[data-invoice-terms]').children].map(el => [el.textContent.trim()]);
         doc.autoTable({body:terms,theme:'plain',margin,pageBreak:'avoid',
             startY:doc.lastAutoTable.finalY+7,styles:{fontSize:8,textColor:navy,cellPadding:1},
@@ -256,7 +293,7 @@
     byId('printInvoice')?.addEventListener('click',() => window.print());
     byId('sendBillButton')?.addEventListener('click',async event => {
         const button = event.currentTarget;
-        if (!confirm('Email this invoice to the lead guest?')) return;
+        if (!await keeperConfirm('Email this invoice to the lead guest?')) return;
         button.disabled = true;
         try {
             const data = new FormData();

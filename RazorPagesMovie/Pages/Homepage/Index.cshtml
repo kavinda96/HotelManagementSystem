@@ -4,7 +4,7 @@
 @inject RazorPagesMovieContext Scope
 @{
     ViewData["Title"] = "Dashboard";
-    bool Can(string path) => StaffPolicy.Allows(Scope.Access, path);
+    bool Can(string path) => Scope.CanVisit(path);
     var shortcuts = new (string Path, string Icon, string Label, bool Scoped)[] {
         ("/Availability/Index", "magnifying-glass", "Check availability", false),
         ("/Calender/CalenderView", "calendar-days", "Reservation calendar", false),
@@ -32,73 +32,40 @@
         care = Can("/Reserve/Care") ? Url.Page("/Reserve/Care") : null,
         date = plan.Today.ToString("ddd, dd MMM yyyy")
     };
-    <div class="orchid-overview" hidden>
+    <div class="orchid-overview">
         <div class="orchid-week"><partial name="_RoomPlan" model="plan" /></div>
         <aside data-desk="@System.Text.Json.JsonSerializer.Serialize(desk, System.Text.Json.JsonSerializerOptions.Web)" aria-label="Today's operations"></aside>
     </div>
 }
-<div class="hotel-home">
-    <header class="home-welcome">
-        <svg aria-hidden="true" viewBox="0 0 420 210" preserveAspectRatio="xMaxYMax meet">
-            <circle cx="288" cy="83" r="42" fill="#ffcf78"/>
-            <path fill="#468b96" d="M0 210Q60 75 175 122T420 65V210Z"/>
-            <path fill="#205968" d="M0 210Q130 160 205 166T420 98V210Z"/>
-            <path fill="#103949" d="M100 210V146H166V92H243V151H300V118H375V210Z"/>
-            <path stroke="#8ac5bf" fill="none" stroke-width="3" d="M155 92H254M177 91V74H232V91M290 118H385M100 146H166M243 151H300"/>
-            <path stroke="#ffd98a" stroke-width="9" stroke-dasharray="10 10" d="M180 111h52M180 133h52M180 155h52M315 138h48M315 160h48M112 164h40M254 169h35"/>
-            <path fill="#0c2c40" d="M0 210Q95 167 227 189T420 157V210Z"/>
-        </svg>
-        <h1 id="greetingMessage">Welcome</h1>
-        <p id="dateTime" data-time-zone="@Model.HotelTimeZoneId"></p>
-        @if (Can("/Reserve/Create"))
-        {
-            <partial name="_NewReservation" />
-        }
-    </header>
-    @if (Can("/Reserve/Index"))
-    {
-        <h2>Front desk</h2>
-        <div class="home-desk">
-            <a asp-page="/Reserve/Index" asp-route-arrivals="true">
-                <i class="fas fa-arrow-right-to-bracket" aria-hidden="true"></i>
-                <strong>Arrivals</strong><span>Prepare today's check-ins</span>
-            </a>
-            <a asp-page="/Reserve/Index" asp-route-inHouse="true">
-                <i class="fas fa-bed" aria-hidden="true"></i>
-                <strong>In-house guests</strong><span>View current stays</span>
-            </a>
-            <a asp-page="/Reserve/Index" asp-route-departures="true">
-                <i class="fas fa-arrow-right-from-bracket" aria-hidden="true"></i>
-                <strong>Departures</strong><span>Review today's check-outs</span>
-            </a>
-        </div>
-    }
-    @if (shortcuts.Length > 0)
-    {
-        <h2>Quick access</h2>
-        <nav class="home-links" aria-label="Dashboard shortcuts">
-            @foreach (var link in shortcuts)
-            {
-                <a asp-page="@link.Path"><i class="fas fa-@link.Icon" aria-hidden="true"></i>@link.Label</a>
+else
+{
+    <section class="op-panel">
+        <h1>Overview</h1>
+        <nav aria-label="Dashboard shortcuts" class="d-flex flex-wrap gap-2">
+            @foreach(var link in shortcuts){
+                <a class="btn btn-outline-primary" asp-page="@link.Path">@link.Label</a>
             }
+            @if(Can("/Reports")){<a class="btn btn-outline-primary" asp-page="/Reports">Reports</a>}
+            @if(Can("/Finance")){<a class="btn btn-outline-primary" asp-page="/Finance">Finance</a>}
         </nav>
-    }
-</div>
+    </section>
+}
+<small class="d-block mt-2" id="dateTime" data-time-zone="@Model.HotelTimeZoneId"></small>
 <script>
     document.addEventListener("DOMContentLoaded", () => {
         const clock = document.getElementById("dateTime");
-        const greeting = document.getElementById("greetingMessage");
+
         const timeZone = clock.dataset.timeZone;
         const display = new Intl.DateTimeFormat("en-US", {
             timeZone, weekday: "long", year: "numeric", month: "long", day: "numeric",
             hour: "numeric", minute: "2-digit", timeZoneName: "short"
         });
-        const hour = new Intl.DateTimeFormat("en-US", { timeZone, hour: "numeric", hourCycle: "h23" });
+
         function updateClock() {
             const now = new Date();
-            const h = Number(hour.format(now));
+
             clock.textContent = display.format(now);
-            greeting.textContent = h < 12 ? "Good Morning" : h < 18 ? "Good Afternoon" : "Good Evening";
+
             setTimeout(updateClock, 60000 - (now.getTime() % 60000));
         }
         updateClock();

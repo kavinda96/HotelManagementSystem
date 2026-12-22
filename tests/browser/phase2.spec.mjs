@@ -24,7 +24,8 @@ async function login(page, email, password) {
   }
   await authenticate(page);
   await expect(page).toHaveURL(/\/Homepage\/?$/i);
-  await expect(page.locator('h1#greetingMessage')).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Overview',exact:true})).toBeVisible();
+  await expect(page.locator('.home-welcome')).toHaveCount(0);
 }
 
 const loginAdmin = page => login(page, adminEmail, process.env.HOTEL_BROWSER_ADMIN_PASSWORD);
@@ -195,6 +196,7 @@ test('staff can sign in but cannot access account administration', async ({ page
   await loginAdmin(page);
   await page.goto('/Identity/Account/Register');
   const password = process.env.HOTEL_BROWSER_STAFF_PASSWORD;
+  await page.locator('#Input_FullName').fill('Front Desk');
   await page.locator('#Input_Email').fill(staffEmail);
   await page.locator('#Input_Password').fill(password);
   await page.locator('#Input_ConfirmPassword').fill(password);

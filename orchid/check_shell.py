@@ -19,8 +19,8 @@ html = """
 <a class="orchid-skip" href="#keeper-main">Skip to content</a>
 <header><nav id="mainnavbar"><div class="container-fluid">
 <button class="navbar-toggler">Menu</button><a class="navbar-brand" href="/">Hotel Example</a>
-<div data-orchid-shell="1" data-route="/Calender/CalenderView"></div>
-<form method="post"><button>Logout</button></form>
+<div data-orchid-shell="1" data-notifications='{"scope":"demo","items":[{"kind":"checkout","id":"checkout-1","count":1,"title":"Checkout confirmation","description":"#1 · Demo","url":"/Billing?id=1"}]}' data-route="/Calender/CalenderView"></div>
+<div class="navbar-nav"><form method="post"><button>Logout</button></form></div>
 </div></nav></header>
 <nav class="sidebar-left"><div data-orchid-rail></div>
 <div class="keeper-menu">
@@ -151,7 +151,16 @@ with sync_playwright() as pw:
         expect(page.locator("dialog a")).to_have_attribute("href", "https://example.test/Reserve/Create")
         page.keyboard.press("Escape")
         expect(book).to_be_focused()
-        find = page.get_by_role("button", name="Find a page")
+        bell = page.get_by_role("button", name="Notifications", exact=True)
+        bell.click()
+        page.get_by_role("button",name="Dismiss",exact=True).click()
+        expect(bell.locator("b")).to_have_count(0)
+        page.get_by_role("button",name="Cleared · 1").click()
+        page.get_by_role("button",name="Restore",exact=True).click()
+        expect(bell.locator("b")).to_have_text("1")
+        page.keyboard.press("Escape")
+        expect(bell).to_be_focused()
+        find = page.locator("#mainnavbar").get_by_role("button", name="All pages" if width < 768 else "Find a page")
         find.click()
         search = page.get_by_role("searchbox")
         expect(search).to_be_focused()
@@ -161,9 +170,9 @@ with sync_playwright() as pw:
         expect(page.locator("dialog a")).to_have_attribute("href", "https://example.test/Reserve?arrivals=true")
         search.fill("finance")
         expect(page.get_by_role("status")).to_have_text("No matching pages")
-        page.get_by_text("Use classic menu").click()
-        expect(page.locator(".orchid-rail")).to_have_count(0)
-        expect(page.locator(".keeper-menu" if width >= 768 else ".navbar-toggler")).to_be_visible()
+        expect(page.get_by_text("Use classic menu")).to_have_count(0)
+        page.keyboard.press("Escape")
+        expect(find).to_be_visible()
         page.goto("https://example.test/?restricted")
         expect(find).to_be_visible()
         expect(book).to_have_count(0)
@@ -201,9 +210,10 @@ with sync_playwright() as pw:
         expect(page.locator("#planner")).not_to_have_class("op-compact")
         assert page.evaluate("document.body.scrollWidth <= innerWidth")
         find.click()
-        page.get_by_text("Use classic menu").click()
-        expect(page.locator(".hotel-home")).to_be_visible()
-        expect(page.locator(".orchid-overview")).to_be_hidden()
+        expect(page.get_by_text("Use classic menu")).to_have_count(0)
+        page.keyboard.press("Escape")
+        expect(page.locator(".hotel-home")).to_be_hidden()
+        expect(page.locator(".orchid-overview")).to_be_visible()
         def visit(name):
             page.goto("https://example.test/?case=" + name)
             expect(page.locator("main.orchid-reservations")).to_be_visible()
@@ -297,6 +307,8 @@ with sync_playwright() as pw:
                         el.insertAdjacentHTML('afterbegin', '<form method="post" data-confirm="'+name+'?"><button class="btn btn-primary" disabled data-await-confirm>'+name+'</button></form>')
                     }
                 }""")
+                page.add_style_tag(path=assets.parent / "css/keeper-dialog.css")
+                page.add_script_tag(path=assets.parent / "js/keeper-dialog.js")
                 page.add_script_tag(path=assets.parent / "js/folio.js")
                 surface = page.locator(".fo-nav")
             else:
@@ -307,14 +319,14 @@ with sync_playwright() as pw:
                 color = "rgb(36, 32, 54)" if dark else "rgb(255, 255, 255)"
                 expect(surface).to_have_css("background-color", color)
                 if case == "/Billing/Index":
-                    dialogs = []
-                    def dismiss(dialog):
-                        dialogs.append(dialog.message)
-                        dialog.dismiss()
+                    dialog = page.locator("dialog.keeper-dialog")
                     for action in ("Check in", "Check out"):
-                        page.once("dialog", dismiss)
                         page.get_by_role("button", name=action, exact=True).click()
-                        assert dialogs[-1] == action + "?"
+                        expect(dialog).to_be_visible()
+                        expect(dialog).to_have_css("background-color", color)
+                        expect(dialog.locator("p")).to_have_text(action + "?")
+                        dialog.get_by_role("button", name="Cancel").click()
+                        expect(dialog).to_be_hidden()
                     for tab in ("overview", "folio", "guest", "notes", "history", "invoice"):
                         page.locator(f'.fo-nav a[href="#{tab}"]').click()
                         expect(page.locator("#" + tab)).to_be_visible()

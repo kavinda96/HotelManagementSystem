@@ -30,7 +30,7 @@ public class IndexModel(RazorPagesMovieContext context, IConfiguration settings)
         var error = await Plan.LoadAsync(startDate, endDate, 7);
         if (error != null) return BadRequest(error);
 
-        if (StaffPolicy.Allows(context.Access, "/Reserve/Index"))
+        if (context.CanVisit("/Reserve/Index"))
         {
             var today = Plan.Today;
             var valid = context.Reservations.AsNoTracking().Where(r => r.validity == 1);
@@ -40,13 +40,14 @@ public class IndexModel(RazorPagesMovieContext context, IConfiguration settings)
             await AddQueue("Departures", "departures", inside.Where(r => r.ExpectedCheckOutDate.Date == today));
             await AddQueue("In house", "inHouse", inside);
         }
-        if (StaffPolicy.Allows(context.Access, "/Reserve/Care"))
+        if (context.CanVisit("/Reserve/Care"))
         {
             var care = (await new Housekeeping(context).Current(true)).ToLookup(x => x.RoomId);
             var occupied = (await ReservationBookingGuard.OccupiedRooms(context)
                 .Select(x => x.RoomId).Distinct().ToListAsync()).ToHashSet();
             foreach (var room in Plan.Rooms.Where(x => x.IsAvailable == 1))
             {
+                if(context.Rights?.Profile.Rooms is {} assigned && !assigned.Contains(room.Id))continue;
                 var state = occupied.Contains(room.Id) ? "Occupied" :
                     Housekeeping.RoomStatus(care[room.Id], room.Id).State;
                 Conditions.Add(new(room.RoomNo, state));

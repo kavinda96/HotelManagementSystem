@@ -23,6 +23,20 @@ namespace HotelManagementSystem.Tests;
 
 public sealed class PropertyReservationScopeTests
 {
+    [Fact]
+    public void ReleaseTermsCapFeesAndRespectGracePeriod()
+    {
+        var policy=new GuestTerms(20,100,500,5,2);
+        var day=new DateTime(2026,12,23);
+        Assert.Equal(0m,policy.Quote(false,day.AddDays(2),day,100,"USD").Fee);
+        var late=policy.Quote(false,day,day,100,"USD");
+        Assert.Equal(20m,late.Fee);
+        Assert.Equal(55m,late.Refundable(75));
+        Assert.Equal(0m,policy.Quote(true,day,day,100,"USD").Refundable(100));
+        Assert.Equal(3m,new GuestTerms(FixedUsd:5).Quote(false,day,day,3,"USD").Fee);
+        Assert.Equal(0m,new GuestTerms().Quote(false,day,day,35,"USD").Fee);
+    }
+
     [Phase05LocalDbFact]
     public Task ReservationHandlersKeepReadsAndWritesWithinVerifiedMembership() =>
         VerifyScopeAsync(legacySchema: false);
@@ -30,6 +44,74 @@ public sealed class PropertyReservationScopeTests
     [Phase05LocalDbFact]
     public Task LegacyScopeFiltersMismatchedLedgerBeforeEnforcement() =>
         VerifyScopeAsync(legacySchema: true);
+
+    [Theory]
+    [InlineData("Owner",true,true)]
+    [InlineData("Manager",true,true)]
+    [InlineData("Receptionist",true,false)]
+    [InlineData("Cashier",false,false)]
+    [InlineData("Housekeeper",false,true)]
+    public void DashboardAndHousekeepingFollowRole(string role,bool calendar,bool care)
+    {
+        var rights=new HotelRights(new StaffDirectory(),StaffStore.InvitedProfile(role),role=="Owner",DateTime.UtcNow,10);
+        Assert.Equal(calendar,rights.Page("/Calender/CalenderView"));
+        Assert.Equal(care,rights.Page("/Reserve/Care"));
+        Assert.Equal(role=="Owner",rights.Has("settings"));
+        if(role=="Manager")Assert.Null(rights.Profile.Rooms);
+        if(role=="Housekeeper")Assert.Empty(rights.Profile.Rooms!);
+    }
+
+    private static async Task VerifyMailIsolation(RazorPagesMovieContext database,Guid tenant,Guid first,string connection)
+    {
+        var hotel=new Hotel{TenantId=tenant,Code="mail",Name="Mail test",TimeZoneId="UTC"};
+        database.Add(hotel);
+        await database.SaveChangesAsync();
+        var app=Microsoft.AspNetCore.Builder.WebApplication.CreateBuilder();
+        var temp=Directory.CreateTempSubdirectory();
+        app.Environment.ContentRootPath=temp.FullName;
+        var settings=new ConfigurationBuilder().AddInMemoryCollection(new Dictionary<string,string?>{{"EmailSettings:Enabled","true"}}).Build();
+        var queue=new MailQueue(app.Environment,new Microsoft.AspNetCore.DataProtection.EphemeralDataProtectionProvider(),settings,NullLogger<MailQueue>.Instance);
+        var services=new ServiceCollection();
+        services.AddDbContext<RazorPagesMovieContext>(options=>options.UseSqlServer(connection));
+        services.AddScoped<IHotelInfoService>(sp=>new HotelInfoService(sp.GetRequiredService<RazorPagesMovieContext>(),settings));
+        await using var provider=services.BuildServiceProvider();
+        await using var own=provider.CreateAsyncScope();
+        var db=own.ServiceProvider.GetRequiredService<RazorPagesMovieContext>();
+        await db.BindJobAsync(tenant,hotel.Id,default);
+        db.Actor="test";
+        db.Staff=new StaffStore(db);
+        try{
+            db.Staff.State.Profiles["test"]=new StaffProfile("Manager",[],[],Rooms:[]);
+            await db.Staff.Audit("Activated","invite","Test activation");
+            db.Rights=await db.Staff.Resolve("test");
+            Assert.Null(db.Rights!.Profile.Rooms);
+            db.Access=db.Rights.ForPage("/Homepage/Index");
+            Assert.True(OrchidRoutes.Enabled(settings,db,"/Calender/CalenderView"));
+            await db.Staff.Audit("Assign","test","No assigned rooms");
+            Assert.Empty((await db.Staff.Resolve("test"))!.Profile.Rooms!);
+            db.Rights=null;
+            Assert.False(queue.TryAdd(db,new("test",0,"test"),"off"));
+            await using(var tx=await db.Database.BeginTransactionAsync()){
+                await db.Staff.Load(true);
+                db.Staff.State.Mail=new HotelMail{Enabled=true,Host="blocked.invalid",Sender="sender@example.invalid"};
+                await db.Staff.Save("Mail test","test","Synthetic isolated delivery",false);
+                await tx.CommitAsync();
+            }
+            Assert.True(queue.TryAdd(db,new("test",0,"test"),"one"));
+            Assert.False(queue.TryAdd(db,new("test",0,"test"),"one"));
+            var worker=new MailWorker(provider.GetRequiredService<IServiceScopeFactory>(),queue,settings,NullLogger<MailWorker>.Instance);
+            await worker.RunHotel(tenant,hotel.Id,default);
+            var failed=Assert.Single(queue.History(db));
+            Assert.Equal("Failed",failed.State);
+            Assert.True(queue.Retry(db,failed.Id));
+            Assert.False(queue.Retry(db,failed.Id));
+            await using var other=provider.CreateAsyncScope();
+            var different=other.ServiceProvider.GetRequiredService<RazorPagesMovieContext>();
+            await different.BindJobAsync(tenant,first,default);
+            Assert.Empty(queue.History(different));
+            Assert.False(queue.Retry(different,failed.Id));
+        }finally{temp.Delete(true);}
+    }
 
     private static async Task VerifyScopeAsync(bool legacySchema)
     {
@@ -80,9 +162,9 @@ public sealed class PropertyReservationScopeTests
                 foreach (var batch in System.Text.RegularExpressions.Regex.Split(foundation, @"(?m)^GO\s*$"))
                     if (batch.Contains("CREATE TABLE dbo.CommercialBookings")) await database.Database.ExecuteSqlRawAsync(batch);
                 var finance = migrator.GenerateScript("20261217090000_ShortHolds",
-                    "20261218090000_FinancialJournal", MigrationsSqlGenerationOptions.NoTransactions);
+                    "20261223090000_AdvanceAssignments", MigrationsSqlGenerationOptions.NoTransactions);
                 foreach (var batch in System.Text.RegularExpressions.Regex.Split(finance, @"(?m)^GO\s*$"))
-                    if (batch.Contains("CREATE TABLE dbo.FinancialJournal") || batch.Contains("CREATE TRIGGER dbo.FinanceImmutable"))
+                    if (batch.Contains("CREATE TABLE dbo.AdvanceAssignments") || batch.Contains("CREATE VIEW dbo.EffectiveStayReceipts") || batch.Contains("CREATE TABLE dbo.SourceRules") || batch.Contains("CREATE TABLE dbo.StayReceipts") || batch.Contains("CREATE TRIGGER dbo.ReceiptImmutable") || batch.Contains("CREATE TABLE dbo.FinancialJournal") || batch.Contains("CREATE TRIGGER dbo.FinanceImmutable"))
                         await database.Database.ExecuteSqlRawAsync(batch);
             }
             else
@@ -99,6 +181,7 @@ public sealed class PropertyReservationScopeTests
             database.AddRange(
                 new HotelMembership { UserId = member.Id, TenantId = tenant.Id, HotelId = first.Id, IsActive = true },
                 new HotelMembership { UserId = outsider.Id, TenantId = tenant.Id, HotelId = other.Id, IsActive = false });
+            if(!legacySchema)await VerifyMailIsolation(database,tenant.Id,first.Id,connection.ConnectionString);
             var firstRoom = new Room { RoomType = "Test", PriceUSD = 50, RoomNo = "101", BedsCount = 1, IsAvailable = 1 };
             var otherRoom = new Room { RoomNo = "101", BedsCount = 1, IsAvailable = 1 };
             var otherStay = Guest("Other property guest", start);
@@ -314,6 +397,9 @@ public sealed class PropertyReservationScopeTests
 
             await RequestAsync(member.Id, "/Reserve/Create", async (db, http, users) =>
             {
+                Assert.Empty(await SourcePricing.Labels(db,[otherStay.Id]));
+                await Assert.ThrowsAsync<PricingUnavailable>(()=>new SourcePricing(db).Review(
+                    new SaleInput(),handler.Id,"FOREIGN",null,"USD",[[new Night(firstRoom.Id,start,50,0,0,null,null,null)]]));
                 var guest = Guest("Rejected agency", start);
                 guest.ThirdPartyHandlerId = handler.Id;
                 var page = new CreateModel(db, new ReservationService(db), users)
@@ -446,6 +532,12 @@ public sealed class PropertyReservationScopeTests
             await database.SaveChangesAsync();
             await RequestAsync(member.Id, "/Billing/Index", async (db, _, _) =>
             {
+                Assert.NotNull(await new ReservationLifecycle(db).ApplyAsync(ownFinalized.Id, ReservationAction.Finalize));
+                await db.Database.ExecuteSqlInterpolatedAsync($"""
+                    INSERT dbo.StayReceipts(TenantId,HotelId,StayId,RequestId,Fingerprint,BusinessDate,Actor,Kind,Currency,Tender,Amount,Memo)
+                    VALUES({tenant.Id},{first.Id},{ownFinalized.Id},{Guid.NewGuid()},{new string('a',64)},
+                        {start},{member.Id},'Deposit','USD','Cash',50,'Scoped receipt')
+                    """);
                 Assert.Null(await new ReservationLifecycle(db).ApplyAsync(ownFinalized.Id, ReservationAction.Finalize));
                 Assert.Equal(50m, await db.Reservations.Where(row => row.Id == ownFinalized.Id)
                     .Select(row => row.TotalFinalAmount).SingleAsync());
@@ -1185,6 +1277,41 @@ public sealed class PropertyReservationScopeTests
                 await Send(refund);
                 Assert.StartsWith("Already recorded",await Send(refund));
                 Assert.Equal(0m,JournalRules.Net(await Journal(),"Deposit"));
+                async Task<bool> AutomaticClose(MoneyRequest request)
+                {
+                    var success=false;
+                    await RequestAsync(operatorId,"/Finance",async (db,http,_)=>{
+                        var page=new RazorPagesMovie.Pages.FinanceModel(db,null!) {
+                            Entry=request,PageContext=new PageContext {
+                                HttpContext=http,ViewData=new ViewDataDictionary(new EmptyModelMetadataProvider(),new ModelStateDictionary())
+                            }
+                        };
+                        var response=Assert.IsType<JsonResult>(await page.OnPostAsync(autoClose:true));
+                        success=System.Text.Json.JsonSerializer.SerializeToElement(response.Value).GetProperty("closed").GetBoolean();
+                    });
+                    return success;
+                }
+                var pendingDay=Command("Close",(await Journal()).Last().Id,0);
+                pendingDay.ExpectedDay=(await Journal()).First().BusinessDate;
+                Assert.False(await AutomaticClose(pendingDay)); // Never invent a closing cash count.
+                var unattended=new Hotel { TenantId=secondTenant.Id,Code="auto",Name="Scheduled",TimeZoneId="UTC" };
+                database.Add(unattended);
+                await database.SaveChangesAsync();
+                Stamp(new Room { RoomNo="S01",RoomType="Test",PriceUSD=50,BedsCount=1,IsAvailable=1 },unattended);
+                await database.SaveChangesAsync();
+                await database.Database.ExecuteSqlInterpolatedAsync($"""
+                    INSERT dbo.FinancialJournal(TenantId,HotelId,RequestId,Fingerprint,BusinessDate,Actor,Kind,Currency,Rate,Memo,Entries)
+                    VALUES({secondTenant.Id},{unattended.Id},NEWID(),REPLICATE('0',64),DATEADD(day,-1,CONVERT(date,SYSUTCDATETIME())),
+                        {"fixture"},'Open','USD',1,'Synthetic prior day','[]')
+                    """);
+                var worker=new NightAuditWorker(provider.GetRequiredService<IServiceScopeFactory>(),NullLogger<NightAuditWorker>.Instance);
+                await Task.WhenAll(worker.Sweep(default),worker.Sweep(default));
+                await worker.Sweep(default);
+                Assert.Equal(1,await database.Database.SqlQuery<int>($"""
+                    SELECT COUNT(*) AS [Value] FROM dbo.FinancialJournal WHERE TenantId={secondTenant.Id}
+                        AND HotelId={unattended.Id} AND Kind='Close' AND Actor='system:night-audit'
+                    """).SingleAsync());
+                Assert.DoesNotContain(await Journal(),x=>x.Kind=="Close");
                 await Send(Command("Count",(await Journal()).Last().Id,30));
                 await Send(Command("Reconcile",(await Journal()).Last().Id,29));
                 await Assert.ThrowsAsync<FinanceError>(async ()=>await Send(Command("Close",(await Journal()).Last().Id,0)));
@@ -1195,8 +1322,13 @@ public sealed class PropertyReservationScopeTests
                 close.BedsAvailable=close.BedsOccupied=close.BedsSold=0;
                 await Interrupt(close);
                 Assert.DoesNotContain(await Journal(),x=>x.Kind=="Night");
-                await Send(close);
-                Assert.StartsWith("Already recorded",await Send(close));
+                var automatic=Command("Close",close.Version,0);
+                automatic.ExpectedDay=pendingDay.ExpectedDay;
+                automatic.Memo="Automatic night audit";
+                Assert.False(await AutomaticClose(pendingDay)); // stale version
+                Assert.True(await AutomaticClose(automatic));
+                Assert.False(await AutomaticClose(automatic)); // no second day
+                Assert.StartsWith("Already recorded",await Send(automatic));
                 var closed=Assert.Single((await Journal()),x=>x.Kind=="Close");
                 var metrics=System.Text.Json.JsonSerializer.Deserialize<CloseSummary>(closed.Statistics!)!;
                 Assert.Equal(50m,metrics.Rooms.Revenue);
@@ -1212,7 +1344,7 @@ public sealed class PropertyReservationScopeTests
                 Stamp(checkout,recoveryHotel);
                 await database.SaveChangesAsync();
                 Stamp(new Bill { InvoiceNo=checkout.Id,Category="1",ItemPrice=10,ItemQty=1,tranStatus=1 },recoveryHotel);
-                Stamp(new Bill { InvoiceNo=checkout.Id,Category="2",ItemPrice=5,ItemQty=1,tranStatus=1 },recoveryHotel);
+                Stamp(new Bill { InvoiceNo=checkout.Id,Category="2",BillingItem="Test tea",ItemPrice=5,ItemQty=1,tranStatus=1 },recoveryHotel);
                 Stamp(new Bill { InvoiceNo=checkout.Id,Category="1",ItemPrice=99,ItemQty=1,tranStatus=0 },recoveryHotel);
                 await database.SaveChangesAsync();
                 async Task<string?> FinalizeOnce()
@@ -1241,6 +1373,30 @@ public sealed class PropertyReservationScopeTests
                 deposit.StayId=checkout.Id;
                 await Send(deposit);
                 Assert.StartsWith("Already recorded",await Send(deposit));
+                Assert.Contains("11.00",await FinalizeOnce());
+                await RequestAsync(operatorId,"/Billing/Index",async (db,http,_)=>{
+                    var desk=new FinancialDesk(db);
+                    await desk.LoadPayments(checkout.Id);
+                    var tea=await db.BillingTransactions.SingleAsync(b=>b.InvoiceNo==checkout.Id && b.Category=="2");
+                    var page=new RazorPagesMovie.Pages.Billing.IndexModel(db,new ReservationService(db),
+                        new BillingTransactionService(db),NullLogger<RazorPagesMovie.Pages.Billing.IndexModel>.Instance,
+                        null!,null!,null!) {
+                        PageContext=new PageContext {HttpContext=http,
+                            ViewData=new ViewDataDictionary(new EmptyModelMetadataProvider(),new ModelStateDictionary())},
+                        Reservation=checkout,
+                        Collection=new() { Tenant=tenant.Id,Hotel=recoveryHotel.Id,Token=Guid.NewGuid(),Version=desk.PaymentVersion,
+                            Currency="LKR",Method="Card",Expected=5,Day=desk.Day }
+                    };
+                    await page.OnPostAsync(0,0,tea.Id);
+                    await desk.LoadPayments(checkout.Id);
+                    Assert.Equal(5m,new PaymentStatement(desk,checkout,15m).ItemPaid(tea.Id));
+                });
+                Assert.Contains("6.00",await FinalizeOnce());
+                var balanceReceipt=Command("Deposit",(await Journal()).Last().Id,6);
+                balanceReceipt.Currency="LKR";
+                balanceReceipt.Tender="Card";
+                balanceReceipt.StayId=checkout.Id;
+                await Send(balanceReceipt);
                 var outcomes=await Task.WhenAll(FinalizeOnce(),FinalizeOnce());
                 Assert.Single(outcomes,x=>x==null);
                 Assert.Single((await Journal()),x=>x.Kind=="Invoice" && x.StayId==checkout.Id);
@@ -1254,11 +1410,13 @@ public sealed class PropertyReservationScopeTests
                 }
                 var settled=(await Journal()).Where(x=>x.StayId==checkout.Id).ToList();
                 Assert.Single(settled,x=>x.Kind=="Apply");
+                Assert.All(FinancialDesk.JournalReceipts(settled),r=>Assert.StartsWith("Payment",r.Label));
                 Assert.Equal(0m,JournalRules.Net(settled,"Deposit"));
-                Assert.Equal(11m,JournalRules.Net(settled,"Guest"));
-                await Send(await Foreign("Pay",11));
+                Assert.Equal(0m,JournalRules.Net(settled,"Guest"));
+                await Assert.ThrowsAsync<FinanceError>(async ()=>{await Send(await Foreign("Pay",11));});
                 var partial=await Foreign("Refund",5);
-                partial.Original=(await Journal()).Single(x=>x.Kind=="Pay").Id;
+                partial.Window="Auto";
+                partial.Original=settled.Single(x=>x.RequestId==balanceReceipt.RequestId).Id;
                 await Send(partial);
                 Assert.StartsWith("Already recorded",await Send(partial));
                 var afterRefund=(await Journal()).Where(x=>x.StayId==checkout.Id).ToList();
@@ -1328,6 +1486,14 @@ public sealed class PropertyReservationScopeTests
                 });
                 await RequestAsync(managerId,"/Billing/Index",async (db,_,_)=>
                 {
+                    Assert.NotNull(await new ReservationLifecycle(db).ApplyAsync(standalone.Id,ReservationAction.Finalize));
+                    var desk=new FinancialDesk(db);
+                    await desk.LoadPayments(standalone.Id);
+                    var tender=Command("Deposit",desk.PaymentVersion,25);
+                    tender.Currency="LKR";
+                    tender.HotelId=first.Id;
+                    tender.StayId=standalone.Id;
+                    await desk.Execute(tender);
                     Assert.Null(await new ReservationLifecycle(db).ApplyAsync(standalone.Id,ReservationAction.Finalize));
                     var saved=await db.Reservations.AsNoTracking().SingleAsync(r=>r.Id==standalone.Id);
                     Assert.Equal(ReservationLifecycle.Finalized,saved.status);
@@ -1338,6 +1504,37 @@ public sealed class PropertyReservationScopeTests
                     var book=new FinancialDesk(db);
                     await book.Read();
                     Assert.True(book.IsPaused);
+                    await book.LoadPayments(standalone.Id);
+                    var payment=Command("Refund",book.PaymentVersion,20);
+                    payment.Original=Assert.Single(book.Receipts).Id;
+                    payment.Currency="LKR";
+                    payment.HotelId=first.Id;
+                    payment.StayId=otherStay.Id;
+                    await Assert.ThrowsAsync<FinanceError>(()=>book.Execute(payment));
+                    payment.StayId=standalone.Id;
+                    payment.HotelId=other.Id;
+                    await Assert.ThrowsAsync<FinanceError>(()=>book.Execute(payment));
+                    payment.HotelId=first.Id;
+                    await book.Execute(payment);
+                    Assert.StartsWith("Already recorded",await book.Execute(payment));
+                    payment.Amount=1;
+                    await Assert.ThrowsAsync<FinanceError>(()=>book.Execute(payment));
+                    payment.RequestId=Guid.NewGuid();
+                    await Assert.ThrowsAsync<FinanceError>(()=>book.Execute(payment)); // stale version
+                    await book.LoadPayments(standalone.Id);
+                    Assert.Single(book.Receipts,x=>x.Amount>0);
+                    payment.Version=book.PaymentVersion;
+                    payment.Amount=21;
+                    await Assert.ThrowsAsync<FinanceError>(()=>book.Execute(payment));
+                    payment.Kind="Pay";
+                    payment.Amount=9;
+                    payment.Original=null;
+                    payment.Tender="Invalid";
+                    await Assert.ThrowsAsync<FinanceError>(()=>book.Execute(payment));
+                    payment.Tender="Cash";
+                    await book.Execute(payment);
+                    await book.LoadPayments(standalone.Id);
+                    Assert.Equal(11m,new PaymentStatement(book,standalone,25).Due);
                     Assert.Empty(await book.Balances(book.Day));
                     var resume=Command("Resume",book.Version,0);
                     resume.HotelId=first.Id;
@@ -1347,7 +1544,61 @@ public sealed class PropertyReservationScopeTests
                     Assert.False(book.IsPaused);
                     Assert.DoesNotContain(book.Rows,x=>x.Kind=="Invoice");
                 });
+                await RequestAsync(operatorId,"/Finance",async (db,_,_)=>
+                {
+                    var otherDesk=new FinancialDesk(db);
+                    await otherDesk.LoadPayments(standalone.Id);
+                    Assert.Empty(otherDesk.Receipts);
+                });
                 Assert.DoesNotContain(await Journal(),x=>x.Kind is "Pause" or "Resume");
+                var oldBooking=Guest("Transfer source",DateTime.UtcNow.Date.AddDays(60));
+                var newBooking=Guest("Transfer target",DateTime.UtcNow.Date.AddDays(63));
+                oldBooking.validity=newBooking.validity=1;
+                oldBooking.status=newBooking.status=ReservationLifecycle.Booked;
+                Stamp(oldBooking,first);
+                Stamp(newBooking,first);
+                await database.SaveChangesAsync();
+                await RequestAsync(managerId,"/Finance",async (db,_,_)=>
+                {
+                    var people=new GuestDirectory(db);
+                    var guestId=(await people.Save(new GuestDirectory.Card {FullName="Transfer Person",Contact="move@example.invalid"},true))!.Value;
+                    Assert.True(await people.Register(guestId,1,oldBooking.Id,1));
+                    var desk=new FinancialDesk(db);
+                    await desk.Read();
+                    var pauseForTransfer=Command("Pause",desk.Version,0);
+                    pauseForTransfer.HotelId=first.Id;
+                    await desk.Execute(pauseForTransfer);
+                    await desk.LoadPayments(oldBooking.Id);
+                    Assert.True(desk.Standalone);
+                    var cmd=Command("Deposit",desk.PaymentVersion,30);
+                    cmd.HotelId=first.Id;
+                    cmd.StayId=oldBooking.Id;
+                    await desk.Execute(cmd);
+                    await desk.LoadPayments(oldBooking.Id);
+                    var receipt=Assert.Single(desk.Receipts);
+                    var version=desk.PaymentVersion;
+                    var cancelled=await db.Reservations.SingleAsync(x=>x.Id==oldBooking.Id);
+                    cancelled.validity=2;
+                    await db.SaveChangesAsync();
+                    Task Move()=>desk.ReassignReceipt(oldBooking.Id,newBooking.Id,receipt.Id,version,Guid.NewGuid());
+                    await Assert.ThrowsAsync<FinanceError>(Move);
+                    Assert.True(await people.Register(guestId,1,newBooking.Id,1));
+                    await Move();
+                    await Assert.ThrowsAsync<FinanceError>(Move);
+                    await desk.LoadPayments(oldBooking.Id);
+                    Assert.Equal(0m,desk.Receipts.Sum(x=>x.Amount));
+                    await desk.LoadPayments(newBooking.Id);
+                    Assert.Equal(30m,desk.Receipts.Sum(x=>x.Amount));
+                    var refund=Command("RefundDeposit",desk.PaymentVersion,10);
+                    refund.HotelId=first.Id;
+                    refund.StayId=newBooking.Id;
+                    refund.Original=receipt.Id;
+                    await desk.Execute(refund);
+                    await desk.LoadPayments(newBooking.Id);
+                    Assert.Equal(20m,desk.Receipts.Sum(x=>x.Amount));
+                    await desk.LoadPayments(oldBooking.Id);
+                    Assert.Equal(0m,desk.Receipts.Sum(x=>x.Amount));
+                });
             }
 
             database.Add(new HotelMembership

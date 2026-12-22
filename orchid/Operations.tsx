@@ -72,7 +72,7 @@ export function Operations() {
     if (overview && desk) overview.hidden = false;
     return () => {
       document.body.classList.remove("orchid-planning");
-      if (overview) overview.hidden = true;
+
     };
   }, [planner, tools, overview, desk]);
 

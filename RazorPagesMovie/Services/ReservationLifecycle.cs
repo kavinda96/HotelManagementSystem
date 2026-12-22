@@ -29,7 +29,7 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
     public static bool CanChangeBill(Reservations reservation) =>
         reservation.validity == 1 && reservation.status is Booked or CheckedIn or CheckedOut;
 
-    public async Task<string?> ApplyAsync(int id, ReservationAction action, int approvedNights = 0, decimal approvedCharge = 0)
+    public async Task<string?> ApplyAsync(int id, ReservationAction action, int approvedNights = 0, decimal approvedCharge = 0, Func<Task>? review = null)
     {
         try
         {
@@ -46,6 +46,12 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
                 var total = await context.BillingTransactions
                     .Where(bill => bill.InvoiceNo == id && bill.tranStatus == 1)
                     .SumAsync(bill => bill.ItemPrice * bill.ItemQty) ?? 0;
+                if(context.RequiresPropertyScope)
+                {
+                    var remaining=await journal.CheckoutDue(reservation,total);
+                    if(remaining>0) return $"Receive the outstanding {reservation.SelectedCurrency} {remaining:N2} before finalizing.";
+                    if(remaining<0) return $"Resolve the credit of {reservation.SelectedCurrency} {-remaining:N2} before finalizing.";
+                }
                 reservation.TotalFinalAmount = total;
                 reservation.TotalAmount = total - reservation.DiscountedPrice;
                 reservation.status = Finalized;
@@ -57,6 +63,7 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
                     .Where(room => room.ResevationId == id && room.Status == 1).ToListAsync();
                 if (action == ReservationAction.Cancel)
                 {
+                    if(review!=null) await review();
                     reservation.validity = 2;
                     foreach (var assignment in assignments)
                         assignment.Status = 2;
@@ -115,6 +122,13 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
                             AddBill(id, $"Manager early arrival: {arrival:yyyy-MM-dd} to {today:yyyy-MM-dd}");
                         }
                         reservation.status = CheckedIn;
+                        // A late arrival supersedes a pending no-show or cancellation.
+                        if (context.Staff is {} staff)
+                        {
+                            await staff.Load(true);
+                            if (staff.State.Releases.Remove(id))
+                                await staff.Save("Release superseded", id.ToString(), "Guest checked in", false);
+                        }
                         AddBill(id, $"Check In : Date: {reservation.CheckInDate:yyyy-MM-dd}");
                     }
                     else

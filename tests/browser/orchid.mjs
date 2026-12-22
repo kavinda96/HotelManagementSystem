@@ -36,9 +36,10 @@ export async function checkOrchid(page) {
     await page.keyboard.press('Escape');
   }
   await find.click();
-  await panel.getByRole('button', { name: 'Use classic menu' }).click();
-  await expect(classic).toBeVisible();
-  await expect(rail).toHaveCount(0);
+  await expect(panel.getByRole('button', { name: 'Use classic menu' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(classic).toBeHidden();
+  await expect(rail).toBeVisible();
 }
 
 export async function checkRoomPlan(page) {

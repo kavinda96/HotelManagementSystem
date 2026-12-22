@@ -11,7 +11,8 @@ public record DeskRequest(DateTime Arrival,DateTime Departure,int Adults,int[] A
     string Currency,DeskLine[] Lines,int Quantity=0,Guid? Preferred=null,Guid? Plan=null,
     string Rank="Price",string Access="",string Preference="",bool CommercialOnly=false,bool ComparePlans=false,string Meal="",
     int? Source=null,string Reference="",int? PreferredRoom=null,
-    [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] Guid? AgreementId=null)
+    [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] Guid? AgreementId=null,
+    [property:System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)] SaleInput? Sale=null)
 {
     public PartySlot[] Party()
     {
@@ -39,6 +40,8 @@ public record DeskQuote(DeskRequest Request,DeskOffer[] Lines)
     public decimal Total=>Lines.Sum(l=>l.Total);
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public Agreement? Terms {get;init;}
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public SaleReview? Pricing {get;init;}
 }
 public record Options(DeskQuote[] Choices,bool Incomplete,string? Next=null);
 
@@ -57,7 +60,8 @@ public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] p
         input.Party();
         var today=ReservationBookingGuard.HotelToday(db);
         if (input.Arrival<today) throw new PricingUnavailable("Arrival precedes the property business date.");
-        if(input.Source.HasValue && !await db.ThirdPartyHandlers.AnyAsync(x=>x.Id==input.Source))
+        if(input.Source.HasValue && (!await db.ThirdPartyHandlers.AnyAsync(x=>x.Id==input.Source) ||
+            (await new SourcePricing(db).Rules()).Any(x=>x.PartnerId==input.Source && !x.Active)))
             throw new PricingUnavailable("Choose a booking source at the current property.");
         var rates=await new TypePricing(db).Current();
         var rules=await new DeskPolicy(db).Read();
@@ -95,6 +99,10 @@ public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] p
         var all=await db.AccommodationTypes.AsNoTracking().Where(t=>!t.Retired &&
             (t.ActiveFrom==null || t.ActiveFrom<=input.Arrival) && (t.ActiveUntil==null || t.ActiveUntil>=input.Departure))
             .OrderBy(t=>t.Code).ToListAsync();
+        if(input.Sale?.Method=="Negotiated" && input.Plan==null && !input.ComparePlans &&
+            await new SourcePricing(db).ManualTax() is decimal tax)
+            foreach(var type in all.Where(x=>!rates.ContainsKey(x.LegacyKey)))
+                rates[type.LegacyKey]=new TypeRate{Id=Guid.Empty,Version=0,Code=type.LegacyKey,Rules=JsonSerializer.Serialize(new RateCalendar{Tax=tax})};
         var types=all.Where(t=>rates.ContainsKey(t.LegacyKey)).Select(t=>new DeskType(t.Id,
             RoomTypeNames.Display(names,t.LegacyKey),rules.GetValueOrDefault(t.Id)??OccupancyRules.Default(t),
             rates[t.LegacyKey],grouped[t.Id].ToArray())).ToArray();
@@ -105,7 +113,7 @@ public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] p
         if(input.AgreementId.HasValue)
         {
             contract=await new TradeTerms(db).Current().SingleOrDefaultAsync(x=>x.Id==input.AgreementId.Value);
-            if(contract==null || input.Source!=contract.HandlerId || input.Arrival<contract.Starts ||
+            if(db.Rights?.Has("price.contract")==false || contract==null || input.Source!=contract.HandlerId || input.Arrival<contract.Starts ||
                 input.Departure>contract.Ends || input.Plan!=contract.PlanId || input.ComparePlans ||
                 !plans.Any(p=>p.Id==contract.PlanId) || string.IsNullOrWhiteSpace(input.Reference))
                 throw new PricingUnavailable("Review agreement, source, reference, stay dates and published plan.");
@@ -129,9 +137,12 @@ public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] p
             throw new PricingUnavailable("Required accessibility feature unavailable.");
         if (!basis.TryGetValue(type.Id,out var nights))
         {
+            if(type.Rate.Id==Guid.Empty && (line.Plan!=null || line.Beds!=0 || line.Cots!=0))
+                throw new PricingUnavailable("Use standard rooms without extras for unpublished rates.");
             var calendar=RateCalendar.Read(type.Rate);
             nights=basis[type.Id]=Enumerable.Range(0,(request.Departure-request.Arrival).Days)
-                .Select(d=>TypePricing.Resolve(type.Rate,calendar,request.Arrival.AddDays(d),request.Currency)).ToArray();
+                .Select(d=>type.Rate.Id==Guid.Empty ? new Night(0,request.Arrival.AddDays(d),0,calendar.Tax,0,null,null,null,TypeKey:type.Rate.Code,Source:"Unlisted")
+                    :TypePricing.Resolve(type.Rate,calendar,request.Arrival.AddDays(d),request.Currency)).ToArray();
         }
         if (line.Plan is Guid key)
         {

@@ -20,6 +20,9 @@ INSERT dbo.Hotels (Id, TenantId, Code, Name, TimeZoneId) VALUES
 INSERT dbo.HotelMemberships (TenantId, HotelId, UserId, IsActive) VALUES (@tenant, @first, @account, 1);
 INSERT dbo.AspNetUserClaims (UserId, ClaimType, ClaimValue)
     VALUES (@account, 'hotel:manage', LOWER(CONVERT(nvarchar(36), @first)));
+INSERT dbo.Food (TenantId,HotelId,FoodName,FoodDescription,FoodCode,FoodType,Price,PriceUSD,IsAvailable) VALUES
+    (@tenant,@first,'Sample toast','Breakfast',701,1,300,1,1),
+    (@tenant,@first,'Sample tea','Hot beverage',702,2,600,2,1);
 INSERT dbo.Room (TenantId, HotelId, RoomNo, BedsCount, IsAvailable, Price, PriceUSD) VALUES
     (@tenant, @first, 'VISIBLE-101', 1, 1, 100, 1), (@tenant, @other, 'HIDDEN-202', 1, 1, 100, 1);
 UPDATE dbo.Room SET RoomType='Smoke' WHERE HotelId=@first;

@@ -18,6 +18,22 @@ public class EmailService
         _enabled = configuration.GetValue("EmailSettings:Enabled", !environment.IsDevelopment());
     }
 
+    public bool GuestDelivery => _enabled;
+
+    public async Task DeliverGuestAsync(string address,string subject,string body)
+    {
+        if(!_enabled)throw new InvalidOperationException("Mail disabled.");
+        var settings=await _hotelInfoService.GetEmailSettingsAsync();
+        if(!settings.TryGetValue("SmtpServer",out var host) || string.IsNullOrWhiteSpace(host) ||
+           !settings.TryGetValue("SenderEmail",out var sender) ||
+           !settings.TryGetValue("SenderPassword",out var secret) || string.IsNullOrWhiteSpace(secret) ||
+           !settings.TryGetValue("SmtpPort",out var raw) || !int.TryParse(raw,out var port))
+            throw new InvalidOperationException("Mail settings incomplete.");
+        using var smtp=new SmtpClient(host,port){EnableSsl=true,Credentials=new NetworkCredential(sender,secret)};
+        using var mail=new MailMessage(new MailAddress(sender),new MailAddress(address)){Subject=subject,Body=body,IsBodyHtml=false};
+        await smtp.SendMailAsync(mail);
+    }
+
     public async Task SendEmailAsync(string toEmail, string subject, string body)
     {
         if (!_enabled)

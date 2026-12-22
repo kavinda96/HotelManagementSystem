@@ -42,7 +42,7 @@
     <div class="card p-3 mb-2">
     <strong>@o.Name · @o.Start.ToString("yyyy-MM-dd") – @o.End.ToString("yyyy-MM-dd") (excluded)</strong>
     <p>@(o.Percent!=0?$"{o.Percent}%":$"USD {o.USD} / LKR {o.LKR}") · @string.Join(", ",group.Select(t=>t.Name))</p>
-    <form method="post" onsubmit="return confirm('Retire this occasion for all listed types?')">
+    <form method="post" data-keeper-confirm="Retire this occasion for all listed types?">
     <button class="btn btn-outline-danger" name="retire" value="@o.Id">Retire occasion</button></form>
     </div>
 }

@@ -1,6 +1,7 @@
 @page
 @inject RazorPagesMovie.Data.RazorPagesMovieContext PropertyClock
 @using RazorPagesMovie.Services
+@using RazorPagesMovie.Data
 @model RazorPagesMovie.Pages.PropertySettingsModel
 @{ ViewData["Title"] = "Property settings"; }
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
@@ -8,7 +9,103 @@
     <header class="op-head">
         <div><span>Administration</span><h1>Property settings</h1></div>
     </header>
-    <section class="card p-3 mb-3">
+
+    @if(PropertyClock.Rights?.Owner==true && PropertyClock.Staff is {} store){
+        var policy=store.State.Terms;
+        var mail=Model.MailDraft??store.State.Mail;
+        var history=Model.Request.Query["tab"]=="history" && Model.MailError==null;
+        var emailTab=history || Model.Request.Query["tab"]=="email" || Model.MailError!=null;
+        var policies = !emailTab && Model.Request.Query["tab"] == "policies";
+        <nav class="nav nav-tabs mb-3" aria-label="Settings sections">
+          <a class="nav-link @(!emailTab && !policies?"active":"")" aria-current="@(!emailTab && !policies?"page":null)" asp-page="/PropertySettings">Property settings</a>
+          <a class="nav-link @(emailTab?"active":"")" aria-current="@(emailTab?"page":null)" asp-page="/PropertySettings" asp-route-tab="email">Email settings</a>
+          <a class="nav-link @(policies?"active":"")" aria-current="@(policies?"page":null)" asp-page="/PropertySettings" asp-route-tab="policies">Cancellation policy</a>
+        </nav>
+        @if(Model.PolicyNotice!=null){<p role="status">@Model.PolicyNotice</p>}
+        @if(emailTab){
+          <nav class="nav nav-pills mb-3 gap-2" aria-label="Email sections">
+            <a class="nav-link @(!history?"active":"")" aria-current="@(!history?"page":null)" asp-page="/PropertySettings" asp-route-tab="email">Configuration</a>
+            <a class="nav-link @(history?"active":"")" aria-current="@(history?"page":null)" asp-page="/PropertySettings" asp-route-tab="history">Delivery history</a>
+          </nav>
+          @if(!history){
+          <section class="op-panel mb-3" id="email-configuration">
+          <h2>Email configuration · @(store.State.Mail.Enabled?"Enabled":"Off")</h2>
+          @if(Model.MailError!=null){<p class="alert alert-warning" role="alert">@Model.MailError Re-enter any new app password before saving.</p>}
+          @if(!Model.MailLive){<p role="status">Sending is disabled on this server. No emails will be queued.</p>}
+          <form method="post">
+            <input type="hidden" name="id" value="-2"/>
+            <input type="hidden" name="property" value="@PropertyClock.ActiveHotelId"/>
+            <input type="hidden" name="revision" value="@store.Version"/>
+            <label><input type="checkbox" name="delivery.Enabled" value="true" checked="@mail.Enabled"/> Enable email for this hotel</label>
+            <div class="row g-2 my-2">
+              <label class="col-md-5">SMTP server<input class="form-control" name="delivery.Host" value="@(string.IsNullOrEmpty(mail.Host)?"smtp.gmail.com":mail.Host)"/></label>
+              <label class="col-md-2">STARTTLS port<input class="form-control" name="delivery.Port" value="@mail.Port" type="number"/></label>
+              <label class="col-md-5">Sender email<input class="form-control" name="delivery.Sender" type="email" value="@mail.Sender"/></label>
+              <label class="col-md-5">App password<input class="form-control" name="delivery.Password" type="password" autocomplete="new-password" placeholder="Leave blank to keep saved password"/></label>
+              <label class="col-md-7">Email signature<textarea class="form-control" name="delivery.Signature" maxlength="400">@mail.Signature</textarea></label>
+            </div>
+            <p>Use an approved SMTP server and port 587 or 2525. Save your settings before sending a test.</p>
+            <h3>Send automatically</h3>
+            <div class="row g-2 mb-3">
+              @foreach(var item in HotelMail.Choices){
+                <label class="col-md-6"><input type="checkbox" name="delivery.Automatic" value="@item.Key" checked="@mail.Automatic.Contains(item.Key)"/> @item.Value</label>
+              }
+            </div>
+            <button name="mailAction" value="save" class="btn btn-primary">Save email settings</button>
+          </form>
+          @if(store.State.Mail.Enabled && Model.MailLive && Model.MailError==null){
+            <form method="post" class="mt-2">
+              <input type="hidden" name="id" value="-2"/><input type="hidden" name="property" value="@PropertyClock.ActiveHotelId"/>
+              <input type="hidden" name="revision" value="@store.Version"/>
+              <button class="btn btn-outline-primary" name="mailAction" value="test">Send test to @mail.Sender</button>
+            </form>
+          }
+          </section>
+          }else{
+          <section class="op-panel mb-3">
+          <h2>Email delivery history</h2>
+          <p>Latest 100 attempts in UTC. SMTP acceptance does not confirm inbox delivery. Check unconfirmed sends before retrying. Reissue failed invitations in Users &amp; Access.</p>
+          @if(!Model.Deliveries.Any()){<p>No email activity yet.</p>}
+          else{
+            <div class="table-responsive"><table class="table">
+              <thead><tr><th>Updated</th><th>Message</th><th>Booking</th><th>Requested by</th><th>Status</th><th></th></tr></thead>
+              <tbody>
+              @foreach(var job in Model.Deliveries){
+                <tr><td>@job.Updated.ToString("dd MMM yyyy HH:mm")</td><td>@HotelMail.Choices.GetValueOrDefault(job.Kind,job.Kind)</td>
+                <td>@(job.Stay>0?"#"+job.Stay:"—")</td><td>@Model.MailActors.GetValueOrDefault(job.Actor,job.Actor) @(job.Auto?"· Auto":"") @job.RequestedBy</td><td>@job.State</td>
+                <td>@if(Model.MailLive && mail.Enabled && job.Kind!="invite" && job.State is ("Failed" or "Unconfirmed")){
+                    <form method="post"><input type="hidden" name="id" value="-2"/><input type="hidden" name="property" value="@PropertyClock.ActiveHotelId"/>
+                    <input type="hidden" name="revision" value="@store.Version"/><input type="hidden" name="retry" value="@job.Id"/>
+                    <button class="btn btn-outline-primary" name="mailAction" value="retry">Retry</button></form>
+                }</td></tr>
+              }
+              </tbody>
+            </table></div>
+          }
+          </section>
+          }
+          return;
+        }
+
+        if (policies) {
+        <section id="reservation-policies" class="op-panel mb-3">
+        <h2>Cancellation and no-shows</h2>
+        <form method="post">
+        <input type="hidden" name="id" value="-1"/>
+        <input type="hidden" name="property" value="@PropertyClock.ActiveHotelId"/>
+        <input type="hidden" name="revision" value="@store.Version"/>
+        <p>Fees apply to the advance held at release. A nonzero percentage takes priority over the fixed fee. Set all amounts to zero for free cancellation and no-shows. Charges never exceed the available advance.</p>
+        <div class="row g-2">
+        @foreach(var field in new[]{("Cancellation","Cancellation %",policy.Cancellation),("NoShow","No-show %",policy.NoShow),("FixedLkr","Fixed fee · LKR",policy.FixedLkr),("FixedUsd","Fixed fee · USD",policy.FixedUsd),("FreeDays","Free cancellation at least this many days before arrival (0 disables)",(decimal)policy.FreeDays)}){
+            <label class="col-md-4">@field.Item2<input class="form-control" type="number" name="terms.@field.Item1" value="@field.Item3.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="0" step="@(field.Item1=="FreeDays"?"1":"0.01")" required/></label>
+        }
+        </div>
+        <button class="btn btn-primary mt-3">Save cancellation policy</button>
+        </form></section>
+        return;
+        }
+    }
+    <section id="hotel-time" class="card p-3 mb-3">
         <h2 class="h5">Hotel time · @PropertyClock.HotelTimeZoneId</h2>
         <p class="mb-0">@HotelClock.Display(DateTime.UtcNow, PropertyClock.HotelTimeZoneId) at page load</p>
         <small>Hotel time determines arrivals, departures and group release times. The time zone is set during property setup.</small>
@@ -38,5 +135,22 @@
                 </form>
             }
         </section>
+    }
+    @if(PropertyClock.Rights?.Owner==true && PropertyClock.Staff is {} messages){
+        var policy=messages.State.Terms;
+        <section id="guest-messages" class="op-panel">
+        <h2>Guest messages</h2>
+        <form method="post">
+        <input type="hidden" name="id" value="-3"/>
+        <input type="hidden" name="property" value="@PropertyClock.ActiveHotelId"/>
+        <input type="hidden" name="revision" value="@messages.Version"/>
+        <p>Leave blank for default wording. Use {guest}, {arrival}, {departure} and {number}. Preview in Billing before sending.</p>
+        <div class="row g-2">
+        @foreach(var field in new[]{("Welcome","Booking confirmation",policy.Welcome),("Reminder","Arrival reminder",policy.Reminder),("Departure","Checkout message",policy.Departure),("Footer","Footer on all documents",policy.Footer)}){
+            <label class="col-md-6">@field.Item2<textarea class="form-control" name="terms.@field.Item1" maxlength="400">@field.Item3</textarea></label>
+        }
+        </div>
+        <button class="btn btn-primary mt-3">Save guest settings</button>
+        </form></section>
     }
 </div>

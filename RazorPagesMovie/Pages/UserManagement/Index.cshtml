@@ -21,7 +21,7 @@
                 <td>@user.Email</td>
                 <td>
                     <form method="post" asp-page-handler="Delete" asp-route-id="@user.Id"
-                          onsubmit="return confirm('Delete this staff account?');">
+                          data-keeper-confirm="Delete this staff account?">
                         <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
                     </form>
                 </td>

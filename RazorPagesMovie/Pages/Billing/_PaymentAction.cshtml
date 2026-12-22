@@ -1,0 +1,85 @@
+@model RazorPagesMovie.Services.PaymentAction
+@inject RazorPagesMovie.Data.RazorPagesMovieContext Db
+@{
+    var option=Model.Option;
+    var desk=Model.Statement.Desk;
+    var stay=Model.Statement.Stay;
+    var currency=stay.SelectedCurrency;
+    var shift=Model.Shift;
+    var needsRate=Model.NeedsRate;
+    var opening=option.Kind=="Float";
+    var refund=option.Kind.StartsWith("Refund");
+}
+<details class="pay-action" name="settlement-action">
+        <summary>@option.Label @if(refund){<strong> · @currency @option.Limit.ToString("N2")</strong>}</summary>
+        <form method="post" asp-page="/Finance" asp-route-billingStay="@stay.Id"
+              class="d-flex flex-wrap gap-2 align-items-end mt-2" data-confirm="Confirm @option.Label in @currency?">
+            @if(!desk.Standalone){
+                <small class="w-100">Accounting date · @desk.Day.ToString("dd MMM yyyy") · @desk.Base
+                    @if(Model.Warning){<strong role="note">Check the posting date. It differs from the hotel date.</strong>}
+                </small>
+            }
+            <input type="hidden" name="Entry.Kind" value="@option.Kind"/>
+            <input type="hidden" name="Entry.HotelId" value="@Db.ActiveHotelId"/>
+            <input type="hidden" name="Entry.TenantId" value="@Db.ActiveTenantId"/>
+            <input type="hidden" name="Entry.RequestId" value="@Guid.NewGuid()"/>
+            <input type="hidden" name="Entry.Version" value="@desk.PaymentVersion"/>
+            <input type="hidden" name="Entry.Currency" value="@currency"/>
+            <input type="hidden" name="Entry.Window" value="@option.Window"/>
+            @if(!desk.Standalone){
+                <input type="hidden" name="Entry.ExpectedDay" value="@desk.Day.ToString("yyyy-MM-dd")"/>
+            }
+            @if(needsRate){
+                <label>Set daily rate · @desk.Base per 1 @currency
+                    <input class="form-control" name="Entry.Rate" type="number" min="0.000001" max="1000000" step="0.000001" required/>
+                </label>
+            }
+            @if(!shift && !opening){
+                <label><input type="checkbox" name="Entry.StartShift" value="true" required/> Open my @currency shift with zero starting cash</label>
+            }
+            @if(!opening){
+                <input type="hidden" name="Entry.StayId" value="@stay.Id"/>
+                <label>Amount · @currency @(option.Kind=="Deposit"?"":$"· up to {option.Limit:N2}")
+                    <input type="number" name="Entry.Amount" min="0.01" step="0.01" required
+                           value="@(option.Label=="Receive payment"?option.Limit.ToString("0.00",System.Globalization.CultureInfo.InvariantCulture):null)"
+                           max="@option.Limit.ToString(System.Globalization.CultureInfo.InvariantCulture)" class="form-control"/>
+                </label>
+            }
+            @if(option.Source.HasValue){
+                <input type="hidden" name="Entry.Original" value="@option.Source"/>
+            }
+            @if(option.Tender==null){
+                <label>Method<select name="Entry.Tender" class="form-select"><option>Cash</option><option>Card</option><option>Bank</option></select></label>
+            }else{
+                <input type="hidden" name="Entry.Tender" value="@option.Tender"/>
+            }
+            @if(refund){
+                <label><input type="checkbox" name="correction" value="true"/> Correct a recording mistake</label>
+                <small class="w-100">For a correction, reverse the incorrect amount here and record the correct payment separately. No money is sent.</small>
+                <label>Reason<input name="Entry.Memo" required maxlength="180" class="form-control"/></label>
+            }else if(!opening){
+                @if(option.Kind is "Deposit" or "Pay"){
+                    <label><input type="checkbox" data-split/> Split payment</label>
+                    <fieldset class="w-100" hidden disabled>
+                        <p>Enter the total above. The first method covers what remains after these amounts.</p>
+                        <div class="d-flex flex-wrap gap-2">
+                            @foreach(var part in new[]{"second","third"}){
+                                <label>@(part=="second"?"Second":"Third") method
+                                    <select class="form-select" name="@(part)Method">
+                                        <option selected="@(part=="second")">Card</option>
+                                        <option selected="@(part=="third")" value="Bank">Bank transfer</option>
+                                        <option>Cash</option>
+                                    </select>
+                                </label>
+                                <label>Amount (@currency)<input class="form-control" type="number" name="@(part)Amount" min="0" step="0.01" placeholder="0.00"/></label>
+                            }
+                        </div>
+                    </fieldset>
+                }
+                <label>Reference (optional)<input name="Entry.Memo" maxlength="150" placeholder="No card details" class="form-control"/></label>
+            }else{
+                <input type="hidden" name="Entry.Memo" value="Billing · @option.Label · #@stay.Id"/>
+            }
+            <button class="btn btn-outline-primary" disabled data-await-confirm>@option.Label</button>
+        </form>
+        </details>

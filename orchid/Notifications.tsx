@@ -1,0 +1,78 @@
+import {useState} from "react";
+import {createPortal} from "react-dom";
+import {Drawer} from "./Controls";
+
+type Item={id:string;kind:string;title:string;description:string;count:number;url:string};
+type Feed={scope:string;items:Item[];history?:string;unavailable:boolean};
+type Marks=Record<string,"Done"|"Dismissed">;
+const paths:Record<string,string>={
+  bell:"M5 10a7 7 0 0 1 14 0v4l2 3H3l2-3z M10 20q2 3 4 0",
+  pending:"M5 4h14v16H5z M9 12l2 2 4-5",
+  late:"M12 3a9 9 0 1 0 .01 0 M12 7v5l3 2",
+  failed:"M12 3 2 20h20z M12 9v5 M12 16v1",
+  mail:"M3 5h18v14H3z M3 6l9 7 9-7",
+  check:"M4 12l5 5L20 6"
+};
+function Glyph({kind}:{kind:string}){
+  return <svg aria-hidden="true" viewBox="0 0 24 24" width="21" height="21" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round"><path d={paths[kind]??paths.mail}/></svg>
+}
+function readFeed():Feed|null {
+  const data=document.querySelector<HTMLElement>("[data-orchid-shell]")?.dataset.notifications;
+  try{return data?JSON.parse(data):null;}catch{return null;}
+}
+export function Notifications(){
+  const [feed]=useState(readFeed);
+  const [open,setOpen]=useState(false);
+  const [archive,setArchive]=useState(false);
+  const key="keeper.alerts."+feed?.scope;
+  const [marks,setMarks]=useState<Marks>(()=>{
+    try{return JSON.parse(localStorage.getItem(key)??"{}")??{};}catch{return {};}
+  });
+  if(!feed)return null;
+  const guest=(x:Item)=>x.kind==="arrival"||x.kind==="checkout";
+  const archived=(x:Item)=>guest(x)&&!!marks[x.id];
+  const active=feed.items.filter(x=>!archived(x));
+  const saved=feed.items.filter(archived);
+  const count=active.reduce((sum,x)=>sum+x.count,0);
+  function mark(id:string,value?:"Done"|"Dismissed"){
+    const next:Marks={};
+    for(const item of saved)next[item.id]=marks[item.id]!;
+    if(value)next[id]=value;else delete next[id];
+    setMarks(next);
+    try{localStorage.setItem(key,JSON.stringify(next));}catch{/* Session-only when storage is blocked. */}
+  }
+  return <>
+    <button type="button" aria-label="Notifications" title="Notifications" aria-haspopup="dialog" aria-expanded={open}
+      className="nc-bell" onClick={()=>{setArchive(false);setOpen(true)}}>
+      <Glyph kind="bell"/>{count>0&&<b>{count>99?"99+":count}</b>}
+    </button>
+    {open&&createPortal(<Drawer title="Notifications" close={()=>setOpen(false)}>
+      <div className="nc">
+        <div className="nc-tabs">
+          <button type="button" aria-pressed={!archive} onClick={()=>setArchive(false)}>Pending · {count}</button>
+          <button type="button" aria-pressed={archive} onClick={()=>setArchive(true)}>Cleared · {saved.length}</button>
+        </div>
+        {feed.unavailable&&<p role="alert">Some updates are unavailable. Refresh before sending a message.</p>}
+        {!archive&&active.some(x=>!guest(x))&&<nav aria-label="Needs attention">
+          <h3>Needs attention</h3>
+          {active.filter(x=>!guest(x)).map(x=><a className="nc-row" key={x.id} data-queue={x.kind} href={x.url}>
+            <i><Glyph kind={x.kind}/></i><span><strong>{x.title}</strong><small>{x.description}</small></span><b>{x.count}</b>
+          </a>)}
+        </nav>}
+        {(archive?saved:active).some(guest)&&<section>
+          <h3>Guest messages</h3>
+          {(archive?saved:active).filter(guest).map(x=><div key={x.id} className="nc-entry">
+            <a className="nc-row" href={x.url}><i><Glyph kind="mail"/></i><span><strong>{x.title}</strong><small>{x.description}</small></span>→</a>
+            <div className="nc-actions">{archive?<><small>{marks[x.id]}</small><button onClick={()=>mark(x.id)}>Restore</button></>:
+              <><button onClick={()=>mark(x.id,"Done")}>Mark as done</button><button onClick={()=>mark(x.id,"Dismissed")}>Dismiss</button></>}
+            </div>
+          </div>)}
+          <small>Clearing a reminder only changes your list in this browser.</small>
+        </section>}
+        {!(archive?saved:active).length&&!feed.unavailable&&<div className="nc-empty" role="status"><Glyph kind="check"/>
+          <strong>{archive?"No cleared reminders":"You’re all caught up"}</strong></div>}
+        {feed.history&&<a className="nc-history" href={feed.history}>Email delivery history →</a>}
+      </div>
+    </Drawer>,document.body)}
+  </>;
+}

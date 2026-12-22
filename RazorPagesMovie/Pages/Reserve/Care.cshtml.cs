@@ -12,11 +12,13 @@ public sealed class CareModel(RazorPagesMovieContext db):PageModel
 {
     public record Item(int Id,string? Number,string State,long Version,bool Occupied,Guid? Bed=null);
     public List<Item> Rooms {get;}=[];
-    public bool Manager=>db.CanManageProperty;
+    public bool Manager=>db.Rights?.Has("inspect")??db.CanManageProperty;
+    public bool Restricted=>db.Rights?.Profile.Rooms!=null;
+    public bool Reservations=>db.CanVisit("/Reserve/Index");
     [TempData] public string? Notice {get;set;}
     public async Task<IActionResult> OnGetAsync()
     {
-        if(!db.RequiresPropertyScope || !StaffPolicy.Allows(db.Access,"/Reserve/Care")) return Forbid();
+        if(!db.RequiresPropertyScope || !db.CanVisit("/Reserve/Care")) return Forbid();
         var history=await new Housekeeping(db).Current(true);
         var care=history.ToLookup(c=>c.RoomId);
         var beds=await (from b in db.PhysicalBeds join u in db.AccommodationUnits on b.UnitId equals u.Id
@@ -28,6 +30,7 @@ public sealed class CareModel(RazorPagesMovieContext db):PageModel
         var used=await ReservationBookingGuard.OccupiedRooms(db).Select(x=>x.RoomId).ToListAsync();
         foreach(var room in await db.Room.Where(r=>r.IsAvailable==1).OrderBy(r=>r.RoomNo).ToListAsync())
         {
+            if(db.Rights?.Profile.Rooms is { } assigned && !assigned.Contains(room.Id))continue;
             var row=Housekeeping.RoomStatus(care[room.Id],room.Id);
             Rooms.Add(new(room.Id,room.RoomNo,row.State,row.Version,used.Contains(room.Id)));
             var occupied=occupants.Where(x=>x.RoomId==room.Id).ToList();
@@ -42,7 +45,8 @@ public sealed class CareModel(RazorPagesMovieContext db):PageModel
     }
     public async Task<IActionResult> OnPostAsync(int room,long version,string next,Guid? bed=null)
     {
-        if(!db.RequiresPropertyScope || !StaffPolicy.Allows(db.Access,"/Reserve/Care")) return Forbid();
+        if(!db.RequiresPropertyScope || !db.CanVisit("/Reserve/Care")) return Forbid();
+        if(db.Rights?.Profile.Rooms is {} allowed && !allowed.Contains(room))return Forbid();
         try
         {
             if(!ModelState.IsValid || !await new Housekeeping(db).Change(room,version,next,bed))

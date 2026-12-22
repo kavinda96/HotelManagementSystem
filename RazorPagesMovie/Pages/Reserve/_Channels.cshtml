@@ -1,0 +1,87 @@
+@model RazorPagesMovie.Pages.Reserve.AgreementsModel
+@using RazorPagesMovie.Services
+@using System.Text.Json
+<details class="card p-3 mb-3">
+<summary>Booking sources &amp; partner profiles</summary>
+<p>Adjustments apply to new quotes. A selected trade agreement replaces the source adjustment. Enable manual follow-up for channels you update yourself.</p>
+@if(Model.ConfigurePolicy){
+<form method="post" class="row g-2 align-items-end mb-3" asp-page-handler="Policy">
+<label class="col-md-5"><input type="checkbox" name="enabled" value="true" checked="@Model.ManualTax.HasValue"/> Allow authorised negotiated prices when no rate is published</label>
+<label class="col-md-4">Included tax % for unrated nights<input class="form-control" name="tax" value="@Model.ManualTax" type="number" min="0" max="100" step=".001" required/></label>
+<div class="col-md-3"><button class="btn btn-outline-primary">Save pricing policy</button></div>
+</form>
+}
+@foreach(var rule in Model.Channels.Append(new SourceRule("","",true,false,0))){
+var profile=rule.Profile==null?null:JsonSerializer.Deserialize<AgreementsModel.Profile>(rule.Profile);
+<details class="mb-2">
+<summary>@(rule.Code==""?"Add source or partner settings":rule.Label+" · "+rule.Code+" · "+rule.Adjustment+"%"+(rule.Active?"":" · Inactive"))</summary>
+<form method="post" asp-page-handler="Source" class="row g-2 mt-2">
+<label class="col-md-3">Source code<input class="form-control" name="sourceKey" value="@rule.Code" readonly="@(rule.Code!="")" maxlength="40" required /></label>
+<label class="col-md-3">Display name<input class="form-control" name="label" value="@rule.Label" maxlength="80" required/></label>
+<label class="col-md-3">Rate change %<input class="form-control" name="adjustment" value="@rule.Adjustment" type="number" step="0.01" min="-99.99" max="1000" required/></label>
+<div class="col-md-3"><label><input type="checkbox" name="active" value="true" checked="@rule.Active"/> Active</label>
+<label><input type="checkbox" name="manual" value="true" checked="@rule.Manual"/> Manual follow-up</label></div>
+@if(rule.Code=="" || rule.PartnerId.HasValue){
+<label class="col-md-4">Partner directory<select class="form-select" name="partnerId"><option value="">Independent channel</option>
+@foreach(var entry in Model.Sources){<option value="@entry.Key" selected="@(rule.PartnerId==entry.Key)">@entry.Value</option>}
+</select></label>
+<label class="col-md-4">Category<input class="form-control" name="category" value="@profile?.Category"/></label>
+<label class="col-md-4">Contact person<input class="form-control" name="contact" value="@profile?.Contact"/></label>
+<label class="col-md-4">Country<input class="form-control" name="country" value="@profile?.Country"/></label>
+<label class="col-md-4">Registration / tax ID<input class="form-control" name="registration" value="@profile?.Registration"/></label>
+<label class="col-md-4">Default currency<input class="form-control" name="currency" value="@profile?.Currency"/></label>
+<label class="col-md-4">Payment arrangement<input class="form-control" name="arrangement" value="@profile?.Arrangement"/></label>
+<label class="col-md-4">Credit limit<input class="form-control" type="number" step=".01" name="creditLimit" value="@(profile?.CreditLimit??0)"/></label>
+<label class="col-md-4">Credit days<input class="form-control" name="creditDays" type="number" value="@(profile?.CreditDays??0)"/></label>
+<label class="col-md-4">Settlement frequency<input class="form-control" name="frequency" value="@profile?.Frequency"/></label>
+<label class="col-md-4">Default commission %<input class="form-control" name="fee" type="number" step=".01" value="@(profile?.Fee??0)"/></label>
+<label class="col-md-4">Agreement document reference<input class="form-control" name="documentReference" value="@profile?.DocumentReference" maxlength="300"/></label>
+<label class="col-md-4">Internal notes<input class="form-control" name="notes" value="@profile?.Notes"/></label>
+}
+<div><button class="btn btn-primary">Save source</button></div>
+</form></details>
+}
+</details>
+<details class="card p-3 mb-3">
+<summary>Manual channel updates · @Model.Tasks.Count(x=>x.CompletedUtc==null) pending in latest list</summary>
+<p>Update the external calendar yourself. An unchecked calendar can cause double bookings. Completion is a staff confirmation only.</p>
+@foreach(var task in Model.Tasks){
+<p>@task.Label · @task.EventName · @task.CreatedUtc.ToString("u")</p>
+@if(task.CompletedUtc==null){
+<form method="post" asp-page-handler="Task" class="row g-2 mb-2">
+<input type="hidden" name="taskId" value="@task.Id"/>
+<label class="col-md-3">Assigned to<input class="form-control" name="assigned" value="@task.Assigned" maxlength="100"/></label>
+<label class="col-md-4">Update notes<input class="form-control" name="notes" value="@task.Notes" maxlength="300"/></label>
+<div class="col-md-5"><button class="btn btn-outline-primary">Save</button> <button class="btn btn-primary" name="complete" value="true">Confirm manual update</button></div>
+</form>
+}else{<p>Confirmed by @task.CompletedBy · @task.CompletedUtc · @task.Assigned · @task.Notes</p>}
+}
+</details>
+<details class="card p-3 mb-3">
+<summary>Booking price history · latest 100</summary>
+@foreach(var row in Model.Prices){
+using var doc=JsonDocument.Parse(row.Document);
+var sale=doc.RootElement.GetProperty("sale").Deserialize<SaleReview>()!;
+<details class="text-break mb-2">
+<summary>#@row.StayId · @sale.Label · @sale.Currency @sale.Final.Sum().ToString("N2") · @sale.Input.Method</summary>
+<p>@row.RecordedUtc.ToString("u") · @row.Actor · @row.ExternalRef · @sale.Input.Reason</p>
+<p>Original @sale.Original.Sum() · Source @sale.Basis.Sum() · Agreed @sale.Final.Sum() · Change @(sale.Final.Sum()-sale.Basis.Sum()) · Commission @sale.Commission</p>
+@foreach(var change in Model.Changes.Where(x=>x.StayId==row.StayId)){
+<p>@change.RecordedUtc.ToString("u") · @change.Actor · @change.OldPrice → @change.NewPrice · @change.Reason</p>
+}
+@if(Model.Open.TryGetValue(row.StayId,out var revision)){
+<form method="post" asp-page-handler="Amend" class="row g-2 my-2">
+<input type="hidden" name="stayId" value="@row.StayId"/><input type="hidden" name="revisionId" value="@revision"/>
+<label class="col-md-4">New stay total (@sale.Currency)<input class="form-control" type="number" step=".01" min=".01" name="newAmount" required/></label>
+<label class="col-md-5">Reason and reference<input class="form-control" name="reason" maxlength="250" required/></label>
+<div class="col-md-3 align-self-end"><button class="btn btn-outline-primary">Confirm price change</button></div>
+<small>Before check-in and before payments only. Allocated in proportion to existing room nights.</small>
+</form>
+}
+@for(int i=0;i<sale.Final.Length;i++){
+var n=doc.RootElement.GetProperty("nights")[i];
+<div>Room ID @n.GetProperty("RoomId") · @n.GetProperty("Date").GetDateTime().ToString("d MMM yyyy") · @sale.Basis[i] → @sale.Final[i]</div>
+}
+</details>
+}
+</details>

@@ -18,7 +18,7 @@
 <section class="kg" data-grid="@(Model.FinalizedOnly ? "finalized" : "reservations")" data-owner="@owner">
     <header>
         <h1>@Model.PageTitle</h1>
-        @if(!Model.FinalizedOnly && RazorPagesMovie.Data.StaffPolicy.Allows(Scope.Access,"/Reserve/Create")){
+        @if(!Model.FinalizedOnly && Scope.CanVisit("/Reserve/Create")){
             <partial name="_NewReservation"/>
         }
     </header>

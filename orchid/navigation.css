@@ -195,3 +195,33 @@
   .orchid-active #keeper-main :is(.rs-views,.op-tabs,.ac-tabs,.fo-nav) a { min-height: 44px; }
   .orchid-active footer.footer.text-muted { color: var(--ink) !important; }
 }
+
+@media screen {
+  .orchid-active #mainnavbar .orchid-pages { display:none; }
+  .orchid-active #mainnavbar .navbar-brand {
+    overflow:hidden; white-space:nowrap; text-overflow:ellipsis;
+  }
+  .orchid-active #mainnavbar [data-orchid-shell] {
+    flex:1 1 auto; justify-content:flex-end;
+  }
+  .orchid-active #mainnavbar .orchid-book { margin-inline:auto clamp(12px, 6vw, 96px); white-space:nowrap; }
+  .orchid-active #mainnavbar .navbar-nav span.nav-link {
+    max-width:18vw; white-space:nowrap; overflow:hidden; text-overflow:ellipsis;
+  }
+}
+@media screen and (max-width:767.98px) {
+  .orchid-active #mainnavbar .container-fluid {
+    display:grid; grid-template-columns:auto minmax(0,1fr) auto auto; gap:2px;
+  }
+  .orchid-active #mainnavbar [data-orchid-shell] { display:contents; }
+  .orchid-active #mainnavbar .orchid-search { display:none; }
+  .orchid-active #mainnavbar .orchid-pages {
+    display:flex; align-items:center; gap:5px; grid-area:1/1;
+    color:var(--action); background:var(--selected); padding-inline:8px;
+  }
+  .orchid-active #mainnavbar .navbar-brand { grid-area:1/2/2/5; justify-self:end; margin:0; }
+  .orchid-active #mainnavbar .orchid-book { grid-area:2/1; margin:0; }
+  .orchid-active #mainnavbar .nc-bell { grid-area:2/2; justify-self:end; }
+  .orchid-active #mainnavbar .orchid-theme { grid-area:2/3; }
+  .orchid-active #mainnavbar .navbar-nav { grid-area:2/4; }
+}
