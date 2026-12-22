@@ -1661,7 +1661,8 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
       await expect(page.locator('.guest-queue,.desk-notices')).toHaveCount(0);
       await page.getByRole('button',{name:'Notifications',exact:true}).click();
       const notices=page.getByRole('navigation',{name:'Needs attention'});
-      await expect(notices.locator('[data-queue="pending"] b')).toHaveText(/^[1-9]\d*$/);
+      for(const name of [/Booking requests/,/Pending approvals/])
+        await expect(notices.getByRole('link',{name}).locator('b')).toHaveText(/^[1-9]\d*$/);
       await notices.getByRole('link',{name:/Pending approvals/}).click();
     }else await page.goto('/Reserve/Delete?view=pending');
     await page.getByRole('row').filter({hasText:'Quick Shift'}).getByRole('link',{name:'Review'}).click();
