@@ -164,6 +164,7 @@ public sealed class HotelRights
             "/Accommodation/Types" or "/Accommodation/Create" or "/Accommodation/Edit" or "/Accommodation/Units" or "/Accommodation/Facilities" or "/TypeRates" or "/Occasions"
                 =>name is "OnPostAsync" or "OnPostRoomTypeAsync" or "OnPostPreviewAsync",
             "/Reports" or "/Transactions" or "/Homepage/Index" or "/Reserve/Index" or "/Finalized/Index" or "/Reserve/Details" or "/Calender/CalenderView" or "/Availability/Index"=>false,
+            "/BookingRequests"=>name=="OnPostAsync" || name=="OnPostSimulateAsync" && Has("direct.policy"),
             _=>name=="OnPostAsync"
         };
     }

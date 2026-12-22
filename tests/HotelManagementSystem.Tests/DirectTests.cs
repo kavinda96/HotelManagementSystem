@@ -27,6 +27,15 @@ public class DirectTests
     }
 
     [Fact]
+    public void SimulatorRequiresPolicyRights()
+    {
+        var manager=new HotelRights(new StaffDirectory(),new StaffProfile("Manager",[],[]),false,DateTime.UtcNow,10);
+        var owner=new HotelRights(new StaffDirectory(),new StaffProfile("Manager",[],[]),true,DateTime.UtcNow,10);
+        Assert.False(manager.Handler("/BookingRequests","OnPostSimulateAsync",false));
+        Assert.True(owner.Handler("/BookingRequests","OnPostSimulateAsync",false));
+    }
+
+    [Fact]
     public void DefaultsAndLimits()
     {
         var p=new DirectPolicy();
@@ -127,6 +136,16 @@ public class DirectTests
         Assert.DoesNotContain("physical",response,StringComparison.OrdinalIgnoreCase);
         Assert.DoesNotContain("tenantId",response,StringComparison.OrdinalIgnoreCase);
         await root.Database.ExecuteSqlInterpolatedAsync($"DELETE dbo.DirectCommands WHERE Ticket={ticket}");
+        await Run(async d=>{
+            var key=DirectRecord.Hash("preview-only");
+            await d.Public(new("quotes",key,stay),simulation:true);
+            var result=await d.Public(new("booking-requests",key,Guest:new("Test Guest","local@example.invalid","0000000000")),simulation:true);
+            var reference=JsonSerializer.SerializeToElement(result.Data).GetProperty("reference").GetString()!;
+            var events=await d.Events(reference);
+            Assert.Equal(2,events.Count(e=>e.ActionName.StartsWith("Preview · ")));
+            Assert.All(events,e=>Assert.Null(e.Delivery));
+            Assert.Equal(404,(await d.Public(new("booking-requests/retrieve",key))).Status);
+        },rollback:true);
         var a=await Submit("first@example.invalid");
         var b=await Submit("second@example.invalid");
         await Assert.ThrowsAsync<UnauthorizedAccessException>(()=>Run(d=>d.Act(a.Ref,a.Version,"confirm",null),authorized:false));
