@@ -9,8 +9,101 @@ using System.Data;
 
 namespace RazorPagesMovie.Pages;
 
-public sealed class BookingRequestsModel(RazorPagesMovieContext db,DirectDesk desk):PageModel
+public sealed partial class BookingRequestsModel(RazorPagesMovieContext db,DirectDesk desk):PageModel
 {
+    public bool CanSimulate => Can("review") && Can("policy") && LocalSimulator.Allowed(HttpContext);
+    public bool ShowSimulator {get;private set;}
+    public DirectRecord? Journey {get;private set;}
+    public string HotelName {get;private set;}="";
+    public DateOnly FirstDate {get;private set;}
+    public Dictionary<string,string> Choices {get;private set;}=new();
+    const string SessionName="Keeper.LocalJourney";
+    string SessionKey()
+    {
+        if(!Request.Cookies.TryGetValue(SessionName,out var secret) || !Contract.ValidKey(secret))
+        {
+            secret=Convert.ToHexString(System.Security.Cryptography.RandomNumberGenerator.GetBytes(32));
+            Response.Cookies.Append(SessionName,secret,new CookieOptions{HttpOnly=true,Secure=Request.IsHttps,
+                SameSite=SameSiteMode.Strict,Path="/BookingRequests",MaxAge=TimeSpan.FromHours(8)});
+        }
+        return DirectRecord.Hash($"{db.ActiveTenantId}:{db.ActiveHotelId}:{db.Actor}:{secret}");
+    }
+
+    async Task<DirectRecord?> LocalRecord(string key)
+    {
+        var doc=await db.Database.SqlQuery<string>($"""
+            SELECT Document AS [Value] FROM dbo.BookingRequests
+            WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId} AND SecretHash={key}
+            """).SingleOrDefaultAsync();
+        var record=doc==null?null:JsonSerializer.Deserialize<DirectRecord>(doc);
+        return record?.Simulation==true?record:null;
+    }
+
+    async Task<IActionResult> SimulatorPage()
+    {
+        if(!CanSimulate)return NotFound();
+        Response.Headers.CacheControl="no-store";
+        ShowSimulator=true;
+        HotelName=await desk.Name();
+        FirstDate=DateOnly.FromDateTime(ReservationBookingGuard.HotelToday(db)).AddDays(Math.Max(1,Policy.NoticeDays));
+        Journey=await LocalRecord(SessionKey());
+        if(Journey!=null)History=await desk.Events(Journey.Ref);
+        else if(Policy.Enabled)
+        {
+            var result=await desk.Public(new("availability/search",SessionKey()),simulation:true);
+            foreach(var t in JsonSerializer.SerializeToElement(result.Data).GetProperty("types").EnumerateArray())
+                Choices[t.GetProperty("Code").GetString()!]=t.GetProperty("name").GetString()!;
+        }
+        return Page();
+    }
+
+    public async Task<IActionResult> OnPostSimulateAsync(string step,string? reference,int version,DateOnly? arrival,
+        DateOnly? departure,string? room,int adults,int quantity,string? ages,string? notes)
+    {
+        if(!CanSimulate)return NotFound();
+        if(step=="reset")
+        {
+            Response.Cookies.Delete(SessionName,new CookieOptions{Path="/BookingRequests"});
+            return RedirectToPage(new{simulator=true});
+        }
+        try
+        {
+            await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
+            await desk.Lock();
+            var key=SessionKey();
+            var current=await LocalRecord(key);
+            var policy=await desk.Policy();
+            if(!policy.Enabled || policy.VerifyEmail)throw new PricingUnavailable("Enable direct requests and turn off email verification in the local test policy.");
+            Command command;
+            if(step=="quote" && current==null && arrival.HasValue && departure.HasValue && room!=null &&
+                quantity>=1 && quantity<=policy.Rooms && ages?.Length is not >40)
+            {
+                var children=(ages??"").Split(',',StringSplitOptions.RemoveEmptyEntries)
+                    .Select(x=>int.TryParse(x,out var n)?n:-1).ToArray();
+                var rooms=Enumerable.Repeat(new RoomChoice(room,adults,children),quantity).ToArray();
+                command=new("quotes",key,new Selection(arrival.Value,departure.Value,policy.Currency,rooms));
+            }
+            else if(current!=null && current.Ref==reference && current.Version==version)
+            {
+                command=step switch {
+                    "hold"=>new("holds",key),
+                    "submit"=>new("booking-requests",key,Guest:new Visitor("Test Guest "+current.Ref[..6],
+                        $"test-{current.Ref}@example.invalid","0000000000",notes??"")),
+                    "accept"=>new("booking-requests/accept",key,Version:version),
+                    _=>throw new PricingUnavailable("Unknown simulator action.")
+                };
+            }
+            else throw new PricingUnavailable("Check your dates or refresh to see the latest offer.");
+            var result=await desk.Public(command,simulation:true);
+            if(result.Status!=200)throw new PricingUnavailable("Request unavailable. Check the hotel policy and try again.");
+            await tx.CommitAsync();
+        }
+        catch(PricingUnavailable ex){Notice=ex.Message;}
+        catch(Exception ex) when(ReservationBookingGuard.IsConcurrencyConflict(ex)||ex is DbUpdateConcurrencyException)
+        {Notice="Availability changed. Refresh your request.";}
+        return RedirectToPage(new{simulator=true});
+    }
+
     [BindProperty] public DirectPolicy Policy {get;set;}=new();
     public List<DirectRecord> All {get;private set;}=[];
     public List<DirectRecord> Results {get;private set;}=[];
@@ -21,10 +114,11 @@ public sealed class BookingRequestsModel(RazorPagesMovieContext db,DirectDesk de
     public bool Can(string action)=>db.Rights?.Has("direct."+action)==true;
     public string[] Types {get;private set;}=[];
     public int PageNumber {get;private set;}
-    public async Task<IActionResult> OnGetAsync(string? reference,string? status,string? search,DateTime? from,DateTime? to,int index=1)
+    public async Task<IActionResult> OnGetAsync(string? reference,string? status,string? search,DateTime? from,DateTime? to,int index=1,bool simulator=false)
     {
         if(!Can("review"))return Forbid();
         Policy=await desk.Policy();
+        if(simulator)return await SimulatorPage();
         from??=DateTime.UtcNow.Date.AddDays(-30);
         to??=DateTime.UtcNow.Date;
         if(to<from || to>new DateTime(9998,12,31) || (to-from).Value.TotalDays>366)return BadRequest();

@@ -23,7 +23,7 @@ public sealed partial class DirectDesk
         g.Phone.All(c=>char.IsAsciiDigit(c)||"+ -()".Contains(c)) && g.Phone.Count(char.IsAsciiDigit)>=6 &&
         g.Notes is {Length:<=500} && !g.Name.Any(char.IsControl);
 
-    internal async Task<Reply> Public(Command cmd)
+    internal async Task<Reply> Public(Command cmd,bool simulation=false)
     {
         if(!Contract.ValidKey(cmd.Key)||!Contract.Routes.Contains(cmd.Operation))return new(400,"Invalid request");
         var p=await Policy();
@@ -50,11 +50,11 @@ public sealed partial class DirectDesk
                 """).SingleAsync();
             if(recent>=300)return new(429,"Request limit reached.");
             var offer=await Price(cmd.Stay,p);
-            r=new(){Offers=[offer],Deadline=offer.ValidUntil};
+            r=new(){Simulation=simulation,Offers=[offer],Deadline=offer.ValidUntil};
             await Save(r,cmd.Key);
             await Log(r,"Quoted");
         }
-        if(r==null || now>r.Offers[0].Created.AddDays(30))return new(404,"Unavailable");
+        if(r==null || r.Simulation!=simulation || now>r.Offers[0].Created.AddDays(30))return new(404,"Unavailable");
         if(r.Deadline<=now && (r.Active()||r.State=="Quoted"))await Expire(r);
         if(r.StayId is int stayId)
         {

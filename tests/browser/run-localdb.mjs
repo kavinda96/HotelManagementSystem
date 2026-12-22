@@ -73,6 +73,7 @@ try {
   const browserEnv = {
     ...env,
     PropertyScope__ReservationsEnabled: String(scoped),
+    Direct__Simulator: String(scoped && !workload),
     Finance__AllowOpening: String(scoped && !workload),
   };
   browserEnv.KEEPER_WORKLOAD_DB = workload ? database : '';

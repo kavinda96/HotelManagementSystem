@@ -85,7 +85,7 @@ public sealed partial class DirectDesk(RazorPagesMovieContext db,MailQueue mail)
     {
         var p=await Policy();
         var to=recipient??r.Guest!.Email;
-        if(!mail.Live || db.Staff?.State.Mail.Enabled!=true || !manual && !p.Automatic)
+        if(!r.Simulation && (!mail.Live || db.Staff?.State.Mail.Enabled!=true || !manual && !p.Automatic))
         {
             await Log(r,action+" · email disabled");
             return;
@@ -97,6 +97,11 @@ public sealed partial class DirectDesk(RazorPagesMovieContext db,MailQueue mail)
         if(r.State=="AwaitingAdvancePayment")body+=$"Required: {o.Stay.Currency} {r.Due:N2} by {r.Deadline:u}\n";
         if(r.State=="Offered")body+=$"Offer {r.Version} · respond before {r.Deadline:u}\n{o.Policy.Cancellation}\n";
         body+=$"\n{o.Policy.Instructions}\nKind regards,\n{hotel}\n{p.Contact}";
+        if(r.Simulation)
+        {
+            await Log(r,"Preview · "+action,$"To: {to}\nSubject: {action} – {hotel}\n\n{body}");
+            return;
+        }
         var id=await mail.EnqueueDirect(db,new(action+" – "+hotel,to,body,r.Ref),r.Version);
         await Log(r,action,action=="Message from reservations"?text:"",id);
     }

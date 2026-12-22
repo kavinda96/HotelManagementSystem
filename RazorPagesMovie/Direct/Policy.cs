@@ -80,6 +80,7 @@ public record Offer(Selection Stay,DeskQuote Quote,DirectPolicy Policy,DateTime 
 
 public sealed class DirectRecord
 {
+    public bool Simulation {get;set;}
     public string Ref {get;set;}=Convert.ToHexString(RandomNumberGenerator.GetBytes(12));
     public string State {get;set;}="Quoted";
     public int Version {get;set;}

@@ -1,0 +1,65 @@
+@model RazorPagesMovie.Pages.BookingRequestsModel
+@{
+    var policy=Model.Policy;
+    var r=Model.Journey;
+}
+<article class="panel">
+<small>LOCAL SIMULATOR · @Model.HotelName</small>
+<h2>Try a direct booking</h2>
+<p>Test data stays in this local database. Confirmations consume rooms and verified payments affect local balances. Emails are previewed only.</p>
+<a asp-page="/BookingRequests">Staff inbox</a>
+@if(!policy.Enabled || policy.VerifyEmail){
+    <p>Open Direct booking policy in the inbox. Enable direct requests and turn off email verification for this rehearsal.</p>
+}else if(r==null){
+    <form method="post" asp-page-handler="Simulate">
+    <div class="fields">
+    <label>Arrival<input required type="date" name="arrival" value="@Model.FirstDate.ToString("yyyy-MM-dd")"></label>
+    <label>Departure<input required type="date" name="departure" value="@Model.FirstDate.AddDays(policy.Minimum).ToString("yyyy-MM-dd")"></label>
+    <label>Room type<select name="room" required>@foreach(var item in Model.Choices){<option value="@item.Key">@item.Value</option>}</select></label>
+    <label>Rooms<input type="number" name="quantity" min="1" max="@policy.Rooms" value="1" required></label>
+    <label>Adults per room<input type="number" name="adults" min="1" max="10" value="1" required></label>
+    <label>Child ages per room<input name="ages" placeholder="Optional, e.g. 4, 8" maxlength="40"></label>
+    </div>
+    <button class="btn btn-primary" name="step" value="quote">Check availability</button>
+    </form>
+}
+</article>
+@if(r!=null){
+    var o=r.Current;
+    <article class="panel">
+    <small>@r.Ref · @r.Label()</small>
+    <h2>@o.Stay.Currency @o.Quote.Total.ToString("N2")</h2>
+    @foreach(var offer in r.Offers.AsEnumerable().Reverse()){
+        <p><strong>@(offer==o?"Current":"Previous")</strong> · @offer.Stay.Arrival – @offer.Stay.Departure · @string.Join(", ",offer.Quote.Lines.Select(l=>l.Name)) · @offer.Stay.Currency @offer.Quote.Total.ToString("N2")</p>
+        <p>@offer.Quote.Request.Adults adults · @offer.Quote.Request.Ages.Length children · @offer.Policy.Cancellation</p>
+        <p>@offer.Policy.Instructions</p>
+    }
+    <p>@r.Message(Model.HotelName) @r.Reason</p>
+    @if(r.Due>0){<p>Payment required · @o.Stay.Currency @r.Due.ToString("N2")</p>}
+    @if(r.Active() || r.State=="Quoted"){<p>Deadline · @r.Deadline.ToString("u")</p>}
+    <form method="post" asp-page-handler="Simulate">
+    <input type="hidden" name="reference" value="@r.Ref"><input type="hidden" name="version" value="@r.Version">
+    @if(r.State=="Quoted"){
+        <p>@(o.Policy.Mode=="Request"?o.Policy.Intro:o.Policy.Mode=="Instant"?"This will confirm a local reservation.":"Payment must be verified before confirmation.")</p>
+        <label>Special requests<textarea maxlength="500" name="notes"></textarea></label>
+        @if(r.Hold==null){<button class="btn btn-outline-primary" name="step" value="hold">Hold briefly</button>}else{<span>Temporarily held</span>}
+        <button class="btn btn-primary" name="step" value="submit">@(o.Policy.Mode=="Instant"?"Confirm stay":"Request Booking")</button>
+    }else{
+        @if(r.State=="Offered"){<button class="btn btn-primary" name="step" value="accept">Accept revised offer</button>}
+        <a asp-page="/BookingRequests" asp-route-reference="@r.Ref" target="_blank" rel="noopener">Review as staff ↗</a>
+        <a asp-page="/BookingRequests" asp-route-simulator="true">Refresh status</a>
+    }
+    </form>
+    </article>
+    <article class="panel">
+    <h2>Email previews</h2>
+    <p>Sample content for each event, including when automatic delivery is off.</p>
+    @foreach(var e in Model.History.Where(x=>x.ActionName.StartsWith("Preview · "))){
+        <details><summary>@e.ActionName · @e.AtUtc.ToString("u")</summary><p style="white-space:pre-wrap;overflow-wrap:anywhere">@e.Detail</p></details>
+    }
+    </article>
+    <form method="post" asp-page-handler="Simulate">
+    <p>Starting over leaves this record in the local database. Finish any pending review first.</p>
+    <button class="btn btn-outline-primary" name="step" value="reset">Start another test</button>
+    </form>
+}
