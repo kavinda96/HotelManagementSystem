@@ -32,7 +32,8 @@ public sealed record GuestPaper(string Hotel, string Title, string Reference, st
             html.Append($"<table role='presentation' width='100%' style='table-layout:fixed;{style}'><tr><td style='padding:14px;vertical-align:top'>{left}</td><td style='padding:14px;vertical-align:top'>{right}</td></tr></table>");
         Pair($"<b style='font: bold 25px Georgia'>{E(Hotel)}</b><br>{E(Contact)}",
             $"<div style='text-align:right'><b style='color:#096966;text-transform:uppercase;letter-spacing:2px'>{E(Title)}</b><br><strong>{E(Reference)}</strong></div>","");
-        Pair($"<b style='color:#096966'>BILLED TO</b><br>{E(Guest)}",
+        var recipient=Total.Length>0?"BILLED TO":"GUEST";
+        Pair($"<b style='color:#096966'>{recipient}</b><br>{E(Guest)}",
             $"<b style='color:#096966'>STAY DATES</b><br>{E(Dates)}<br>{E(Rooms)}","background:#f2f7f8");
         void Table(string[] labels,List<string[]> rows,IEnumerable<string[]> totals)
         {
@@ -54,11 +55,11 @@ public sealed record GuestPaper(string Hotel, string Title, string Reference, st
             foreach(var row in totals)Row(row,"th",true);
             html.Append("</tfoot></table>");
         }
-        var chargeLabels=ChargeHeader;
-        if(Total.Length>0)Table(chargeLabels,Charges,[ChargeTotal]);
+        if(Total.Length>0)Table(ChargeHeader,Charges,[ChargeTotal]);
         html.Append("<h3>Payment history</h3>");
         if(Payments.Count==0)html.Append("<p>No payments recorded</p>");
         Table(PaymentHeader,Payments,Totals);
+        if(Total.Length==0)html.Append("<p>This receipt confirms payments to date.</p>");
         html.Append("<b>Terms and conditions</b><div style='font-size:12px;color:#4d6575'>");
         foreach(var term in Terms)html.Append(E(term)+"<br>");
         html.Append(E(Footer)+"</div><p style='text-align:center;color:#096966'>Thank you for staying with us.</p>");
@@ -147,7 +148,7 @@ public sealed record GuestPaper(string Hotel, string Title, string Reference, st
         Page();
         Row([Hotel,Title.ToUpperInvariant()],[300,215],large,ink,1);
         Row([Contact,Reference],[300,215],normal,ink,1);
-        Row(["BILLED TO","STAY DATES"],[250,265],bold,teal,4,true);
+        Row([Total.Length>0?"BILLED TO":"GUEST","STAY DATES"],[250,265],bold,teal,4,true);
         Row([Guest,Dates+"\n"+Rooms],[250,265],normal,ink,4,true);
         y+=12;
         if(Total.Length>0)Table(ChargeHeader,Charges,[ChargeTotal],[230,45,100,140],1);
@@ -155,6 +156,7 @@ public sealed record GuestPaper(string Hotel, string Title, string Reference, st
         Row(["Payment history"],[515],bold,ink);
         if(Payments.Count==0)Row(["No payments recorded"],[515],normal,ink);
         Table(PaymentHeader,Payments,Totals,[125,155,102,133],3);
+        if(Total.Length==0)Row(["This receipt confirms payments to date."],[515],normal,ink);
         if(y>670)Page();
         Row(["Terms and conditions"],[515],bold,ink);
         Row([string.Join("\n",Terms)+"\n"+Footer],[515],normal,ink);

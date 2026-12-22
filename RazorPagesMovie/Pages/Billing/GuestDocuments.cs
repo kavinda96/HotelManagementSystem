@@ -75,6 +75,21 @@ public partial class IndexModel
             }
             paper.Totals.Add([$"Net paid · {stay.SelectedCurrency}",bill.Received.ToString("N2")]);
             if(bill.OnAccount>0)paper.Totals.Add(["On account",$"{stay.SelectedCurrency} {bill.OnAccount:N2}"]);
+            if(stay.validity==1 && stay.status is 0 or 1 && !stay.IsThirdPartyBooking && bill.Received>0){
+                var booking=new ReservationViewModel {
+                    Id=stay.Id, CheckInDate=stay.CheckInDate, ExpectedCheckOutDate=stay.ExpectedCheckOutDate,
+                    SelectedCurrency=stay.SelectedCurrency, SelectedRooms=stay.SelectedRooms
+                };
+                await ReservationAmounts.LoadAsync(_context,[booking]);
+                if(booking.BookingValue is decimal value){
+                    var extras=_billingTransactionService.GetBillingTransactionsByReservationId(stay.Id)
+                        .Where(x=>x.tranStatus==1).Sum(x=>x.ItemPrice*x.ItemQty)??0m;
+                    var remaining=value+extras-bill.Received;
+                    paper.Totals.Add(["Booking including posted extras",$"{stay.SelectedCurrency} {value+extras:N2}"]);
+                    paper.Totals.Add([remaining<0?"Credit":remaining==0?"Paid in full for current booking":"Estimated remaining",
+                        $"{stay.SelectedCurrency} {Math.Abs(remaining):N2}"]);
+                }
+            }
             if(bill.Final){
                 bill=new PaymentStatement(bill.Desk,stay,stay.TotalFinalAmount);
                 paper.Totals.Add([$"{(bill.Due<0?"Credit":"Balance due")} · {bill.Status}",$"{stay.SelectedCurrency} {Math.Abs(bill.Due):N2}"]);

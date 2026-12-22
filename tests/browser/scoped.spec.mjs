@@ -1258,6 +1258,13 @@ test('finance reconciles a drawer and rejects changed replay and property mismat
   const proof=await page.request.get(single);
   expect(proof.ok()).toBeTruthy();
   expect(await proof.text()).toContain('LKR 10.00');
+  const printView=await page.context().newPage();
+  await printView.emulateMedia({media:'print'});
+  await printView.goto(new URL(single,page.url()).href);
+  await expect(printView.locator('.fo-paper [data-payment-lines] tbody tr')).toHaveCount(1);
+  await expect(printView.locator('.fo-paper [data-invoice-head]')).toBeVisible();
+  await expect(printView.locator('.fo-paper [data-invoice-terms]')).toBeVisible();
+  await printView.close();
   expect(await proof.text()).not.toContain('Private shift note');
   expect((await page.request.get(single.replace(/payment=[RJ]\d+/,'payment=R999999999'))).status()).toBe(404);
   await page.evaluate(()=>{ window.print=()=>document.body.dataset.printed='yes'; });
@@ -1534,6 +1541,10 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
       await page.goto('/Billing?id='+prepaidId+'&document='+kind);
       await expect(page.locator('article')).toContainText('Reservation #'+prepaidId);
       if(kind==='confirmation') await expect(page.locator('article')).toContainText('Welcome Quick Shift');
+      if(kind==='receipt'){
+        await expect(page.locator('article')).toContainText('Paid in full for current booking');
+        await expect(page.locator('article')).toContainText('Bank transfer');
+      }
       await expect(page.locator('article')).not.toContainText('Private shift note');
       await expect(page.getByRole('button',{name:'Send email',exact:true})).toHaveCount(0);
     }
