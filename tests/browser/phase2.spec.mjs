@@ -24,7 +24,8 @@ async function login(page, email, password) {
   }
   await authenticate(page);
   await expect(page).toHaveURL(/\/Homepage\/?$/i);
-  await expect(page.locator('h1#greetingMessage')).toBeVisible();
+  await expect(page.getByRole('heading',{name:'Overview',exact:true})).toBeVisible();
+  await expect(page.locator('.home-welcome')).toHaveCount(0);
 }
 
 const loginAdmin = page => login(page, adminEmail, process.env.HOTEL_BROWSER_ADMIN_PASSWORD);
