@@ -64,36 +64,109 @@ public sealed class MailQueue(IWebHostEnvironment env,IDataProtectionProvider pr
     public bool TryAdd(RazorPagesMovieContext db,MailJob job,string key){
         try{
             if(!Live || db.Staff?.State.Mail is not {Enabled:true} cfg || job.Auto && !cfg.Automatic.Contains(job.Kind))return false;
-            var folder=Directory.CreateDirectory(Folder(db)).FullName;
-            var path=Path.Combine(folder,Hash($"{job.Kind}/{job.Stay}/{key}")+".job");
-            if(File.Exists(path))return false;
-            Write(db,path,job,false);
-            return true;
+            Import(db);
+            return Insert(db,Hash($"{job.Kind}/{job.Stay}/{key}"),job);
         }catch(Exception ex){log.LogError("Mail enqueue failed ({Type})",ex.GetType().Name);return false;}
     }
-    public void Write(RazorPagesMovieContext db,string path,MailJob job,bool replace=true){
-        var temp=path+Guid.NewGuid().ToString("N")+".tmp";
-        try{
-            File.WriteAllText(temp,Box(db).Protect(JsonSerializer.Serialize(job)));
-            File.Move(temp,path,replace);
-        }finally{File.Delete(temp);}
+
+    bool Insert(RazorPagesMovieContext db,string key,MailJob job)
+    {
+        using var connection=OperationalStore.Connect(db);
+        using var cmd=connection.CreateCommand();
+        cmd.CommandText="""
+            INSERT dbo.EmailDeliveries(TenantId,HotelId,EventKey,JobId,Updated,State,Payload)
+            VALUES(@t,@h,@key,@id,@at,@state,@body)
+            """;
+        cmd.Parameters.AddWithValue("@t",db.ActiveTenantId!.Value);
+        cmd.Parameters.AddWithValue("@h",db.ActiveHotelId!.Value);
+        cmd.Parameters.AddWithValue("@key",key);
+        cmd.Parameters.AddWithValue("@id",job.Id);
+        cmd.Parameters.AddWithValue("@at",job.Updated);
+        cmd.Parameters.AddWithValue("@state",job.State);
+        cmd.Parameters.AddWithValue("@body",Box(db).Protect(JsonSerializer.Serialize(job)));
+        try { return cmd.ExecuteNonQuery()==1; }
+        catch(Microsoft.Data.SqlClient.SqlException ex) when(ex.Number is 2601 or 2627){return false;}
     }
-    public MailJob Read(RazorPagesMovieContext db,string path)=>JsonSerializer.Deserialize<MailJob>(Box(db).Unprotect(File.ReadAllText(path)))!;
-    public IEnumerable<string> Files(RazorPagesMovieContext db)=>Directory.Exists(Folder(db))
-        ?Directory.EnumerateFiles(Folder(db),"*.job"):[];
-    public List<MailJob> History(RazorPagesMovieContext db)=>Files(db).OrderByDescending(File.GetLastWriteTimeUtc).Take(100).Select(p=>Read(db,p)).ToList();
+
+    MailJob Decode(RazorPagesMovieContext db,string payload)=>
+        JsonSerializer.Deserialize<MailJob>(Box(db).Unprotect(payload))!;
+
+    // Keep an encrypted archive. The same unique event key survives interrupted imports.
+    void Import(RazorPagesMovieContext db)
+    {
+        if(!Directory.Exists(Folder(db)))return;
+        foreach(var file in Directory.EnumerateFiles(Folder(db),"*.job"))
+        {
+            var key=Path.GetFileNameWithoutExtension(file);
+            if(key.Length!=64 || !key.All(Uri.IsHexDigit))continue;
+            try
+            {
+                var job=Decode(db,File.ReadAllText(file));
+                Insert(db,key,job);
+                File.Move(file,file+".imported");
+            }
+            catch(FileNotFoundException){ }
+            catch(Exception ex) when(ex is IOException or CryptographicException or JsonException)
+            {
+                log.LogWarning("Mail import incomplete ({Type})",ex.GetType().Name);
+            }
+        }
+    }
+
+    internal sealed record Delivery(string EventKey,string Payload);
+    internal List<Delivery> Pending(RazorPagesMovieContext db)
+    {
+        Import(db);
+        var stale=DateTime.UtcNow.AddMinutes(-5);
+        return db.Database.SqlQuery<Delivery>($"""
+            SELECT TOP (100) EventKey,Payload FROM dbo.EmailDeliveries
+            WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId}
+            AND (State=N'Queued' OR (State=N'Sending' AND Updated<{stale})) ORDER BY Updated
+            """).ToList();
+    }
+    internal MailJob Read(RazorPagesMovieContext db,Delivery row)=>Decode(db,row.Payload);
+
+    // Compare the original protected payload before advancing the job. Only one worker may send.
+    internal Delivery Write(RazorPagesMovieContext db,Delivery row,MailJob job)
+    {
+        var body=Box(db).Protect(JsonSerializer.Serialize(job));
+        var count=db.Database.ExecuteSqlInterpolated($"""
+            UPDATE dbo.EmailDeliveries SET State={job.State},Updated={job.Updated},Payload={body}
+            WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId}
+            AND EventKey={row.EventKey} AND JobId={job.Id}
+            AND Payload COLLATE Latin1_General_100_BIN2={row.Payload}
+            """);
+        if(count!=1)throw new DbUpdateConcurrencyException();
+        return row with { Payload=body };
+    }
+
+    public List<MailJob> History(RazorPagesMovieContext db)=>NotificationJobs(db,DateTime.MaxValue);
     public List<MailJob> NotificationJobs(RazorPagesMovieContext db,DateTime day)
     {
+        Import(db);
         var cutoff=day.AddDays(-1);
-        return Files(db).Select(path=>(path,at:File.GetLastWriteTimeUtc(path))).OrderByDescending(x=>x.at)
-            .TakeWhile((x,i)=>i<100 || x.at>=cutoff).Select(x=>Read(db,x.path)).ToList();
+        var rows=db.Database.SqlQuery<Delivery>($"""
+            SELECT TOP (100) EventKey,Payload FROM dbo.EmailDeliveries
+            WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId}
+            ORDER BY Updated DESC,JobId
+            """).ToList();
+        if(day!=DateTime.MaxValue)
+            rows.AddRange(db.Database.SqlQuery<Delivery>($"""
+                SELECT EventKey,Payload FROM dbo.EmailDeliveries
+                WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId} AND Updated>={cutoff}
+                """));
+        return rows.DistinctBy(x=>x.EventKey).Select(x=>Read(db,x)).OrderByDescending(x=>x.Updated).ToList();
     }
-    public bool Retry(RazorPagesMovieContext db,Guid id){
-        foreach(var path in Files(db)){
-            var job=Read(db,path);
-            if(job.Id!=id || job.State is not ("Failed" or "Unconfirmed") || job.Kind=="invite")continue;
-            return TryAdd(db,new(job.Kind,job.Stay,db.Actor,job.Stamp,Auto:job.Auto){RequestedBy="Retry"},id.ToString());
-        }
-        return false;
+    public bool Retry(RazorPagesMovieContext db,Guid id)
+    {
+        Import(db);
+        var row=db.Database.SqlQuery<Delivery>($"""
+            SELECT EventKey,Payload FROM dbo.EmailDeliveries
+            WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId} AND JobId={id}
+            """).SingleOrDefault();
+        if(row==null)return false;
+        var job=Read(db,row);
+        if(job.Id!=id || job.State is not ("Failed" or "Unconfirmed") || job.Kind=="invite")return false;
+        return TryAdd(db,new(job.Kind,job.Stay,db.Actor,job.Stamp,Auto:job.Auto){RequestedBy="Retry"},id.ToString());
     }
 }

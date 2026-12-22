@@ -20,6 +20,7 @@ public sealed class StaffModel(RazorPagesMovieContext db,EmailService mail,IHost
     public Dictionary<int,string> Rooms {get;}=new();
     public IEnumerable<string> Roles=>HotelRights.Templates.Keys.Concat(Store.State.Roles.Keys);
     [TempData] public string? Notice{get;set;}
+    public HistoryPager Pager {get;private set;}=null!;
     public HotelActivity? Activity {get;private set;}
     public async Task OnGetAsync()
     {
@@ -34,15 +35,20 @@ public sealed class StaffModel(RazorPagesMovieContext db,EmailService mail,IHost
             People[u.Id]=u.Email??u.Id;
             if(await Store.Owner(u.Id))Owners.Add(u.Id);
         }
+        Pager=new(Request.Query);
         if(auditView){
             Activity=new();
-            await Activity.Read(env,db,Request);
+            await Activity.Read(env,db,Request,Pager);
             await Activity.ResolveReceipts(db);
+            return;
+        }
+        if(Request.Query["tab"]=="activity"){
+            History.AddRange(await Store.History(Pager));
             return;
         }
         foreach(var r in await db.Room.AsNoTracking().ToListAsync()) Rooms[r.Id]=$"{r.RoomNo}";
         Devices.AddRange(await Store.Sessions());
-        History.AddRange(await Store.History());
+
     }
     private async Task<IActionResult> Change(Func<Task> apply,bool review=false)
     {

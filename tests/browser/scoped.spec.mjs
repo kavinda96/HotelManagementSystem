@@ -1603,6 +1603,13 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await page.goto('/Staff');
     await page.getByRole('link',{name:'Audit log',exact:true}).click();
     const activity=page.getByRole('table',{name:'Hotel activity'});
+    const auditPages=page.getByRole('navigation',{name:'Audit log pages'});
+    await auditPages.getByRole('link',{name:'Next'}).click();
+    await expect(auditPages).toContainText('2 /');
+    await auditPages.getByRole('link',{name:'Previous'}).click();
+    await expect(auditPages).toContainText('1 /');
+    await page.getByLabel('Rows',{exact:true}).selectOption('50');
+    await expect(page).toHaveURL(/pageSize=50/);
     await expect(activity).toContainText('desk1@staff.invalid');
     await page.locator('select[name=kind]').selectOption('confirmed');
     await page.locator('input[name=find]').fill('Reservation #'+prepaidId);
@@ -1626,6 +1633,10 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await activity.locator('summary').first().click();
     await activity.getByText('Trace request').first().click();
     await expect(activity).toContainText('OnPostAsync');
+    await openSection('Access history');
+    await page.getByLabel('Rows',{exact:true}).selectOption('25');
+    await expect(page).toHaveURL(/pageSize=25/);
+    await expect(page.getByRole('table',{name:'Access history'})).toBeVisible();
     await guest.close();
   });
 }

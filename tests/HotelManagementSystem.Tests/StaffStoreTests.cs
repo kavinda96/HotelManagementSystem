@@ -84,6 +84,13 @@ public sealed class StaffStoreTests
             Assert.Equal(200,await Send(owner,"/Staff",async s=>{
                 await s.Revoke(desk.Id);
                 Assert.Contains(await s.History(),x=>x.EventName=="Approval used");
+                for(var i=0;i<=100;i++) await s.Audit("Synthetic",i.ToString(),"Paging test");
+                var request=new DefaultHttpContext().Request;
+                request.QueryString=new QueryString("?pageIndex=5&pageSize=25");
+                var pager=new HistoryPager(request.Query);
+                var older=await s.History(pager);
+                Assert.True(pager.Total>100);
+                Assert.Equal("0",older.First().Subject);
             }));
             Assert.Equal(403,await Send(desk,"/Finance"));
             session=Guid.NewGuid();

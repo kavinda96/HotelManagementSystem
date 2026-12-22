@@ -41,6 +41,23 @@ public sealed class SecurityAudit(IWebHostEnvironment environment, IHttpContextA
             tenant = db.ActiveTenantId, hotel = db.ActiveHotelId,
             page = http?.GetRouteValue("page"), verb = http?.Request.Method, action, resource, status
         });
+        try
+        {
+            using var connection=OperationalStore.Connect(db);
+            using var cmd=connection.CreateCommand();
+            cmd.CommandTimeout=3;
+            cmd.CommandText="INSERT dbo.AuditEvents(TenantId,HotelId,AtUtc,Document) VALUES(@tenant,@hotel,@at,@body)";
+            cmd.Parameters.Add("@tenant",System.Data.SqlDbType.UniqueIdentifier).Value=(object?)db.ActiveTenantId??DBNull.Value;
+            cmd.Parameters.Add("@hotel",System.Data.SqlDbType.UniqueIdentifier).Value=(object?)db.ActiveHotelId??DBNull.Value;
+            cmd.Parameters.Add("@at",System.Data.SqlDbType.DateTime2).Value=now.UtcDateTime;
+            cmd.Parameters.AddWithValue("@body",line);
+            cmd.ExecuteNonQuery();
+            return;
+        }
+        catch(Exception ex)
+        {
+            Console.Error.WriteLine($"SQL audit unavailable ({ex.GetType().Name}). Using local audit storage.");
+        }
         lock (Gate)
         {
             Directory.CreateDirectory(directory);

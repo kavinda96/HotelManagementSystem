@@ -76,10 +76,10 @@ public sealed class HotelActivity
             """).ToListAsync();
         foreach(var match in matches)receipts[match.RequestId]=match.Label;
     }
-    public bool More {get;private set;}
+
     private static readonly JsonSerializerOptions Options=new(JsonSerializerDefaults.Web);
 
-    public async Task Read(IHostEnvironment env,RazorPagesMovieContext db,HttpRequest request)
+    public async Task Read(IHostEnvironment env,RazorPagesMovieContext db,HttpRequest request,HistoryPager pager)
     {
         if(db.Rights?.Owner!=true || db.ActiveTenantId is not Guid tenant || db.ActiveHotelId is not Guid hotel)
             throw new UnauthorizedAccessException();
@@ -91,7 +91,7 @@ public sealed class HotelActivity
         if(Search.Length>100)Search=Search[..100];
         Kind=query["kind"].ToString();
         Person=query["person"].ToString();
-        int.TryParse(query["before"],out var before);
+        var matches=new List<(int Line,ActivityLine Item)>();
         if(Day.Year is <2 or >9998){Warning="Select a valid date.";return;}
         int line=0;
         var start=Day.ToDateTime(TimeOnly.MinValue);
@@ -100,18 +100,13 @@ public sealed class HotelActivity
         var last=end.Subtract(Zone.GetUtcOffset(end)).Date;
         for(var utcDay=first;utcDay<=last;utcDay=utcDay.AddDays(1))
         {
-        var file=Path.Combine(env.ContentRootPath,"App_Data","audit",utcDay.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture)+".jsonl");
-        try
-        {
-            using var stream=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);
-            using var reader=new StreamReader(stream);
-            while(await reader.ReadLineAsync(request.HttpContext.RequestAborted) is {} json)
+            await foreach(var json in Events(env,db,tenant,hotel,utcDay,request.HttpContext.RequestAborted))
             {
-                if(++line>=before && before>0)return;
+                line++;
                 ActivityLine? a;
                 try { a=JsonSerializer.Deserialize<ActivityLine>(json,Options); }
                 catch(JsonException){Warning="Some log records could not be read.";continue;}
-                if(a==null || a.Tenant!=tenant || a.Hotel!=hotel || (Person!="" && a.Actor!=Person))continue;
+                if(a==null || a.Utc.UtcDateTime>pager.Snapshot || a.Tenant!=tenant || a.Hotel!=hotel || (Person!="" && a.Actor!=Person))continue;
                 if(DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(a.Utc,Zone).DateTime)!=Day)continue;
                 bool match=Kind switch {
                     "confirmed"=>a.Action=="committed",
@@ -122,12 +117,44 @@ public sealed class HotelActivity
                     _=>a.Action is "committed" or "guest.mail" or "response" or "exception" or "handler.denied"
                 };
                 if(!match || !$"{a.Description} {a.Reference} {a.Role} {a.Page} {a.Handler} {a.RecordId} {a.Action} {a.Resource} {a.Correlation} {a.Actor}".Contains(Search,StringComparison.OrdinalIgnoreCase))continue;
-                Rows.Enqueue((line,a));
-                if(Rows.Count>50){Rows.Dequeue();More=true;}
+                matches.Add((line,a));
             }
         }
-        catch(FileNotFoundException){continue;}
-        catch(Exception ex) when(ex is IOException or UnauthorizedAccessException){Warning="Activity log unavailable. Check server storage and permissions.";}
+        pager.SetTotal(matches.Count);
+        foreach(var row in matches.OrderByDescending(x=>x.Item.Utc).ThenByDescending(x=>x.Line)
+            .Skip(pager.Offset).Take(pager.Size)) Rows.Enqueue(row);
+    }
+
+    private async IAsyncEnumerable<string> Events(IHostEnvironment env,RazorPagesMovieContext db,
+        Guid tenant,Guid hotel,DateTime day,[System.Runtime.CompilerServices.EnumeratorCancellation] CancellationToken token)
+    {
+        // Preserve access to the old daily files and any records written during SQL outages.
+        var file=Path.Combine(env.ContentRootPath,"App_Data","audit",day.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture)+".jsonl");
+        using var legacy=Legacy(file).GetEnumerator();
+        while(true)
+        {
+            try { if(!legacy.MoveNext())break; }
+            catch(Exception ex) when(ex is IOException or UnauthorizedAccessException)
+            {
+                Warning="Some local audit records could not be read.";
+                break;
+            }
+            yield return legacy.Current;
         }
+        var until=day.AddDays(1);
+        var rows=db.Database.SqlQuery<string>($"""
+            SELECT Document AS [Value] FROM dbo.AuditEvents
+            WHERE TenantId={tenant} AND HotelId={hotel} AND AtUtc>={day} AND AtUtc<{until}
+            ORDER BY AtUtc,Id
+            """);
+        await foreach(var row in rows.AsAsyncEnumerable().WithCancellation(token))yield return row;
+    }
+
+    private static IEnumerable<string> Legacy(string file)
+    {
+        if(!File.Exists(file))yield break;
+        using var stream=new FileStream(file,FileMode.Open,FileAccess.Read,FileShare.ReadWrite|FileShare.Delete);
+        using var reader=new StreamReader(stream);
+        while(reader.ReadLine() is {} json)yield return json;
     }
 }

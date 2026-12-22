@@ -43,10 +43,10 @@ public sealed class MailWorker(IServiceScopeFactory scopes,MailQueue queue,IConf
                 x.CheckInDate>=tomorrow && x.CheckInDate<tomorrow.AddDays(1) && x.Email!=null).Select(x=>x.Id).ToListAsync(stop);
             foreach(var id in arrivals)queue.TryAdd(db,new("arrival",id,"Scheduler",Auto:true),tomorrow.ToString("yyyyMMdd"));
         }
-        foreach(var path in queue.Files(db)){
+        foreach(var row in queue.Pending(db)){
             stop.ThrowIfCancellationRequested();
             try{
-                using var claim=new FileStream(path+".lock",FileMode.OpenOrCreate,FileAccess.Write,FileShare.None,1,FileOptions.DeleteOnClose);
+                var path=row;
                 var job=queue.Read(db,path);
                 if(job.State=="Sending" && job.Updated<DateTime.UtcNow.AddMinutes(-5))
                     queue.Write(db,path,job with{State="Unconfirmed",Updated=DateTime.UtcNow,Code=null});
@@ -67,7 +67,7 @@ public sealed class MailWorker(IServiceScopeFactory scopes,MailQueue queue,IConf
                     if(!HotelMail.Allowed(config,cfg.Host) || cfg.Port is not (587 or 2525))throw new InvalidOperationException();
                     using var client=new SmtpClient(cfg.Host,cfg.Port){EnableSsl=true,Credentials=new NetworkCredential(cfg.Sender,queue.Secret(db,cfg).Unprotect(cfg.Password))};
                     using var message=Build(cfg,letter,job.Stay);
-                    queue.Write(db,path,job with{State="Sending",Updated=DateTime.UtcNow,Code=null});
+                    path=queue.Write(db,path,job with{State="Sending",Updated=DateTime.UtcNow,Code=null});
                     using var timeout=CancellationTokenSource.CreateLinkedTokenSource(stop);
                     timeout.CancelAfter(TimeSpan.FromSeconds(20));
                     sending=true;

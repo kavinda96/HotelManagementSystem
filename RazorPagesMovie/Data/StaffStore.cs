@@ -6,7 +6,7 @@ using Microsoft.EntityFrameworkCore;
 namespace RazorPagesMovie.Data;
 
 public sealed class AccessConflict(string message):Exception(message);
-public sealed record DirectoryRow(long Revision,string Document);
+public sealed record DirectoryRow(long Revision,string Document,string Mail,string Terms);
 public sealed record StaffEvent(DateTime AtUtc,string Actor,string EventName,string Subject,string Reason);
 public sealed record LoginSession(Guid Id,string UserId,DateTime Started,DateTime Seen,bool Revoked);
 
@@ -33,9 +33,18 @@ public sealed partial class StaffStore(RazorPagesMovieContext db)
                 """);
         }
         var row=await db.Database.SqlQuery<DirectoryRow>($"""
-            SELECT Revision,Document FROM dbo.StaffControl WHERE TenantId={T} AND HotelId={H}
+            SELECT s.Revision,s.Document,m.Document AS Mail,c.Document AS Terms
+            FROM dbo.StaffControl s
+            LEFT JOIN dbo.HotelEmailSettings m ON m.TenantId=s.TenantId AND m.HotelId=s.HotelId
+            LEFT JOIN dbo.CancellationPolicies c ON c.TenantId=s.TenantId AND c.HotelId=s.HotelId
+            WHERE s.TenantId={T} AND s.HotelId={H}
             """).SingleOrDefaultAsync();
         State=row==null ? new() : JsonSerializer.Deserialize<StaffDirectory>(row.Document)!;
+        if(row!=null)
+        {
+            State.Mail=JsonSerializer.Deserialize<HotelMail>(row.Mail)!;
+            State.Terms=JsonSerializer.Deserialize<GuestTerms>(row.Terms)!;
+        }
         Version=row?.Revision??0;
     }
     public async Task Save(string action,string subject,string reason,bool policy=true)
@@ -47,6 +56,18 @@ public sealed partial class StaffStore(RazorPagesMovieContext db)
         if(Version==0)
             await db.Database.ExecuteSqlInterpolatedAsync($"INSERT dbo.StaffControl(HotelId,TenantId,Revision,Document) VALUES({H},{T},1,{document})");
         else Check(await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE dbo.StaffControl SET Revision=Revision+1,Document={document} WHERE TenantId={T} AND HotelId={H} AND Revision={Version}")==1);
+        var mail=JsonSerializer.Serialize(State.Mail);
+        var terms=JsonSerializer.Serialize(State.Terms);
+        if(Version==0)
+            await db.Database.ExecuteSqlInterpolatedAsync($"""
+                INSERT dbo.HotelEmailSettings(TenantId,HotelId,Document) VALUES({T},{H},{mail});
+                INSERT dbo.CancellationPolicies(TenantId,HotelId,Document) VALUES({T},{H},{terms});
+                """);
+        else
+        {
+            Check(await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE dbo.HotelEmailSettings SET Document={mail} WHERE TenantId={T} AND HotelId={H}")==1);
+            Check(await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE dbo.CancellationPolicies SET Document={terms} WHERE TenantId={T} AND HotelId={H}")==1);
+        }
         await Audit(action,subject,reason);
         Version++;
     }
@@ -68,10 +89,20 @@ public sealed partial class StaffStore(RazorPagesMovieContext db)
         ActivityCommit.Add(db,title,int.TryParse(subject,out var id)?$"Reservation #{id}":
             Guid.TryParse(subject,out var key)?$"Reference {key:D}":"");
     }
-    public Task<List<StaffEvent>> History()=>db.Database.SqlQuery<StaffEvent>($"""
-        SELECT TOP 100 AtUtc,Actor,EventName,Subject,Reason FROM dbo.StaffHistory
-        WHERE TenantId={T} AND HotelId={H} ORDER BY Id DESC
-        """).ToListAsync();
+    public async Task<List<StaffEvent>> History(HistoryPager? pager=null)
+    {
+        pager??=new HistoryPager(new QueryCollection());
+        var cutoff=pager.Snapshot;
+        pager.SetTotal(await db.Database.SqlQuery<int>($"""
+            SELECT COUNT(*) AS [Value] FROM dbo.StaffHistory
+            WHERE TenantId={T} AND HotelId={H} AND AtUtc<={cutoff}
+            """).SingleAsync());
+        return await db.Database.SqlQuery<StaffEvent>($"""
+            SELECT AtUtc,Actor,EventName,Subject,Reason FROM dbo.StaffHistory
+            WHERE TenantId={T} AND HotelId={H} AND AtUtc<={cutoff}
+            ORDER BY Id DESC OFFSET {pager.Offset} ROWS FETCH NEXT {pager.Size} ROWS ONLY
+            """).ToListAsync();
+    }
     public Task<List<LoginSession>> Sessions()=>db.Database.SqlQuery<LoginSession>($"""
         SELECT TOP 200 Id,UserId,Started,Seen,Revoked FROM dbo.StaffSessions
         WHERE TenantId={T} AND HotelId={H} ORDER BY Seen DESC
