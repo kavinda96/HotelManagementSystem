@@ -1,6 +1,6 @@
 @model RazorPagesMovie.Data.HistoryPager
 <label>Rows
-    <select name="pageSize" onchange="this.form.requestSubmit()">
+    <select aria-label="Rows" name="pageSize" onchange="this.form.requestSubmit()">
         @foreach(var size in new[]{10,25,50}){<option selected="@(size==Model.Size)">@size</option>}
     </select>
 </label>
