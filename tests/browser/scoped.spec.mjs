@@ -1404,8 +1404,9 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     const resend=page.locator('form').filter({has:page.getByRole('button',{name:'Resend'})});
     await resend.locator('[name=reason]').fill('Replace invitation');
     await resend.getByRole('button',{name:'Resend'}).click();
+    // Wait for the replacement without exposing either activation code in diagnostics.
+    await expect.poll(async () => (await token()) !== old).toBe(true);
     const code=await token();
-    expect(code!==old).toBeTruthy();
     const guest=await browser.newPage({baseURL});
     const join=async value=>{
       await guest.goto('/Join');

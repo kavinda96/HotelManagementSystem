@@ -307,6 +307,8 @@ with sync_playwright() as pw:
                         el.insertAdjacentHTML('afterbegin', '<form method="post" data-confirm="'+name+'?"><button class="btn btn-primary" disabled data-await-confirm>'+name+'</button></form>')
                     }
                 }""")
+                page.add_style_tag(path=assets.parent / "css/keeper-dialog.css")
+                page.add_script_tag(path=assets.parent / "js/keeper-dialog.js")
                 page.add_script_tag(path=assets.parent / "js/folio.js")
                 surface = page.locator(".fo-nav")
             else:
@@ -317,14 +319,14 @@ with sync_playwright() as pw:
                 color = "rgb(36, 32, 54)" if dark else "rgb(255, 255, 255)"
                 expect(surface).to_have_css("background-color", color)
                 if case == "/Billing/Index":
-                    dialogs = []
-                    def dismiss(dialog):
-                        dialogs.append(dialog.message)
-                        dialog.dismiss()
+                    dialog = page.locator("dialog.keeper-dialog")
                     for action in ("Check in", "Check out"):
-                        page.once("dialog", dismiss)
                         page.get_by_role("button", name=action, exact=True).click()
-                        assert dialogs[-1] == action + "?"
+                        expect(dialog).to_be_visible()
+                        expect(dialog).to_have_css("background-color", color)
+                        expect(dialog.locator("p")).to_have_text(action + "?")
+                        dialog.get_by_role("button", name="Cancel").click()
+                        expect(dialog).to_be_hidden()
                     for tab in ("overview", "folio", "guest", "notes", "history", "invoice"):
                         page.locator(f'.fo-nav a[href="#{tab}"]').click()
                         expect(page.locator("#" + tab)).to_be_visible()
