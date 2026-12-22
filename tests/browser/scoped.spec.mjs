@@ -89,11 +89,19 @@ test('hotel clock, branding and admin links follow the active property', async (
   await expect(name).toHaveValue('Updated hotel');
   await expect(page.locator('.navbar-brand')).toHaveText('Updated hotel');
   expect((await page.goto('/UserManagement')).status()).toBe(403);
+  await expect(page.getByRole('heading',{name:'Access denied'})).toBeVisible();
+  expect((await page.goto('/missing-keeper-page')).status()).toBe(404);
+  await expect(page.getByRole('heading',{name:'Page unavailable'})).toBeVisible();
   await page.close();
 });
 
 test('scoped booking reaches billing and the operational pages load', async ({ page }) => {
   await login(page);
+  await page.locator('[data-logout] button:visible').first().click();
+  const logout = page.getByRole('dialog',{name:'Log out of KEEPER?'});
+  await expect(logout).toBeVisible();
+  await logout.getByRole('button',{name:'Cancel'}).click();
+  await expect(logout).toBeHidden();
   if (process.env.Orchid__Shell === 'true') await checkRoomPlan(page);
   for (const route of ['/Availability', '/Calender/CalenderView', '/Finalized', '/ThirdParty', '/FoodData']) {
     expect((await page.goto(route)).status(), route).toBe(200);
@@ -257,8 +265,8 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   const post = await form.evaluate(f => Object.fromEntries(new FormData(f)));
   const changed = await page.request.post(action, { form: { ...post, extra: '0' } });
   expect(await changed.text()).toContain('early arrival quote changed');
-  page.once('dialog', dialog => dialog.accept());
   await approve.click();
+  await page.locator('dialog.keeper-dialog').getByRole('button',{name:'Continue'}).click();
   await expect(page.locator('#invoiceTable')).toContainText('Manager early arrival');
   await expect(approve).toHaveCount(0);
   await sections.getByText('Folio', { exact: true }).click();
@@ -294,8 +302,8 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
       expect((await replay.json()).success).toBe(false);
       await page.reload();
     }else{
-      page.once('dialog',dialog=>dialog.accept());
       await extraForm.locator('#saveAdditionalCharges').click();
+      await page.locator('dialog.keeper-dialog').getByRole('button',{name:'Continue'}).click();
     }
     await expect(page.locator('#invoiceTable tbody tr').filter({hasText:item})).toHaveCount(1);
   }
@@ -518,8 +526,8 @@ test('catalogue preview, replay, stale edits, overrides and retirement', async (
   await first.getByRole('button', { name: 'Save overrides' }).click();
   await expect(page.locator('main')).toContainText('Garden terrace');
   await first.locator('summary').click();
-  page.once('dialog', dialog => dialog.accept());
   await first.getByRole('button', { name: 'Retire room' }).click();
+  await page.locator('dialog.keeper-dialog').getByRole('button',{name:'Continue'}).click();
   await expect(page.locator('main')).toContainText('Release holds or reassign active stays');
   await page.goto('/Accommodation/Types');
   await page.getByLabel('Rename Courtyard Suite').fill('Updated Suite');
@@ -861,14 +869,14 @@ test('compare four adults, customise, hold and confirm two rooms',async({page})=
   await expect(group.locator('.kg-numbers abbr')).toHaveAttribute('title','Provisional room assignment');
   await group.getByRole('link',{name:'Move',exact:true}).click();
   await expect(page.locator('main')).toContainText('Room 007 · Confirmed and locked');
-  page.once('dialog',dialog=>dialog.accept());
   const [assignment] = await Promise.all([
     page.waitForResponse(response => {
       const request = response.request();
       return request.isNavigationRequest() && request.method() === 'POST' &&
         request.frame() === page.mainFrame();
     }, { timeout: 30_000 }),
-    page.getByRole('button', { name: 'Confirm assignment · 008' }).click({ noWaitAfter: true })
+    page.getByRole('button', { name: 'Confirm assignment · 008' }).click().then(() =>
+      page.locator('dialog.keeper-dialog').getByRole('button',{name:'Continue'}).click())
   ]);
   expect(assignment.status(), 'Room assignment should redirect to reservations').toBe(302);
   await expect(page.locator('#reservationGrid')).toBeVisible({ timeout: 30_000 });
@@ -941,8 +949,8 @@ test('preview, publish and retire a property occasion without copying defaults',
   await expect(row).toContainText('210.00');
   await page.getByRole('button',{name:'Publish occasion'}).click();
   await expect(page.locator('main')).toContainText('Published occasion for');
-  page.once('dialog',d=>d.accept());
   await page.getByRole('button',{name:'Retire occasion'}).click();
+  await page.locator('dialog.keeper-dialog').getByRole('button',{name:'Continue'}).click();
   await expect(page.locator('main')).toContainText('Retired occasion for');
 });
 
@@ -982,8 +990,8 @@ test('cancel one Standard room while preserving the remaining price',async({page
   const form=page.locator('form').filter({hasText:'Cancel room 008'});
   await expect(form).toContainText('Remaining USD 525.00');
   await form.getByRole('checkbox').check();
-  page.once('dialog',dialog=>dialog.accept());
   await form.getByRole('button',{name:'Cancel room 008'}).click();
+  await page.locator('dialog.keeper-dialog').getByRole('button',{name:'Continue'}).click();
   await expect(row).toContainText('007');
   await row.getByRole('link',{name:'Billing'}).click();
   await expect(page.locator('main')).toContainText('CancelLine');
@@ -1139,8 +1147,8 @@ test('finance reconciles a drawer and rejects changed replay and property mismat
     if (kind !== 'Open') await page.locator('#Entry_Amount').fill(amount);
     await page.locator('#Entry_Memo').fill('Synthetic '+kind);
     const payload = await form.evaluate(el => Object.fromEntries(new FormData(el)));
-    page.once('dialog', d => d.accept());
     await form.getByRole('button',{name:'Record transaction'}).click();
+    await page.locator('dialog.keeper-dialog').getByRole('button',{name:'Continue'}).click();
     await expect(page.getByRole('status').filter({hasText:kind+' recorded'})).toBeVisible();
     return payload;
   }
@@ -1150,8 +1158,8 @@ test('finance reconciles a drawer and rejects changed replay and property mismat
     await control.locator('summary').click();
     await control.locator('input[name="Entry.Memo"]').fill('Synthetic reconciliation');
     const request = await control.locator('form').evaluate(el => Object.fromEntries(new FormData(el)));
-    page.once('dialog', d => d.accept());
     await control.getByRole('button',{name:kind+' accounting'}).click();
+    await page.locator('dialog.keeper-dialog').getByRole('button',{name:'Continue'}).click();
     await expect(page.getByRole('status').filter({hasText:kind+' recorded'})).toBeVisible();
     return request;
   }

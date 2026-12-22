@@ -53,11 +53,7 @@
         form.addEventListener('submit',async event => {
             event.preventDefault();
             event.stopImmediatePropagation();
-            const answer = typeof window.Swal?.fire !== 'function'
-                ? { isConfirmed: window.confirm(form.dataset.confirm) }
-                : await Swal.fire({title:'Confirm action',text:form.dataset.confirm,
-                showCancelButton:true,confirmButtonText:'Yes, proceed!',icon:'question'});
-            if (answer.isConfirmed) {
+            if (await keeperConfirm(form.dataset.confirm, 'Yes, proceed!')) {
                 HTMLFormElement.prototype.submit.call(form);
                 pageProgress.begin();
             }
@@ -232,14 +228,14 @@
         event.stopImmediatePropagation();
         const form = event.currentTarget;
         const button = byId('saveAdditionalCharges');
-        if (button.disabled || !confirm(form.querySelector('[data-pay-choice]')?.value==='now'?'Record this charge and payment together?':'Post this charge to the guest folio?')) return;
+        if (button.disabled || !await keeperConfirm(form.querySelector('[data-pay-choice]')?.value==='now'?'Record this charge and payment together?':'Post this charge to the guest folio?')) return;
         button.disabled = true;
         try {
             const result = await send('AddAdditionalCharges',new FormData(form));
             if (result.success) return location.reload();
             button.disabled = false;
-            alert(result.error || 'Charge not saved.');
-        } catch { alert('Status unknown. Reload the folio before retrying.'); }
+            keeperNotice(result.error || 'Charge not saved.');
+        } catch { keeperNotice('Status unknown. Reload the folio before retrying.'); }
     },true);
     switchSection();
     // Build the attachment exclusively from the guest preview, never the staff ledger.
@@ -297,7 +293,7 @@
     byId('printInvoice')?.addEventListener('click',() => window.print());
     byId('sendBillButton')?.addEventListener('click',async event => {
         const button = event.currentTarget;
-        if (!confirm('Email this invoice to the lead guest?')) return;
+        if (!await keeperConfirm('Email this invoice to the lead guest?')) return;
         button.disabled = true;
         try {
             const data = new FormData();

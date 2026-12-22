@@ -9,6 +9,7 @@
     <header class="op-head">
         <div><span>Administration</span><h1>Property settings</h1></div>
     </header>
+    <div data-settings-index></div>
     @if(PropertyClock.Rights?.Owner==true && PropertyClock.Staff is {} store){
         var policy=store.State.Terms;
         var mail=Model.MailDraft??store.State.Mail;

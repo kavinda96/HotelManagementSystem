@@ -184,7 +184,7 @@ else
                                 @if (Model.ExtraNights > 0 && Model.ExtraRoomCharge > 0)
                                 {
                                     <form class="border rounded p-2 mt-2" method="post" asp-page-handler="EarlyCheckIn"
-                                          onsubmit="return confirm('Move arrival to @Model.HotelTime.ToString("yyyy-MM-dd") and add @Model.ExtraNights night(s) before check-in?')">
+                                          data-keeper-confirm="Move arrival to @Model.HotelTime.ToString("yyyy-MM-dd") and add @Model.ExtraNights night(s) before check-in?">
                                         <input type="hidden" name="sid" value="@Model.Reservation.Id" />
                                         <input type="hidden" name="nights" value="@Model.ExtraNights" />
                                         <input type="hidden" name="extra" value="@Model.ExtraRoomCharge" />

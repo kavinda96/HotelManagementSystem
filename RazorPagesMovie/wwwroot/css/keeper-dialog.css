@@ -1,0 +1,25 @@
+dialog.keeper-dialog {
+    width: min(26rem, 92vw); margin: auto; padding: 1.5rem;
+    background: var(--surface,#fff); color: var(--ink,#272443);
+    border: 1px solid var(--line,#e4def5); border-radius: 18px;
+    box-shadow: 0 20px 64px #13082d38;
+}
+.keeper-dialog::backdrop { background: #15102c88; }
+.keeper-dialog small { font-weight: 700; letter-spacing: .18em; color: var(--action,#6736b0); }
+.keeper-dialog h2 { color: inherit; margin: .65rem 0; font-size: 1.35rem; }
+.keeper-dialog p { overflow-wrap: anywhere; }
+.keeper-dialog footer { display:flex; justify-content:flex-end; gap:.6rem; margin-top:1.5rem; }
+.keeper-dialog button, .op-settings .nav .nav-link {
+    border: 1px solid transparent; border-radius: .6rem; padding: .6rem 1rem;
+    color: var(--action,#6736b0); background: transparent; font-weight:600;
+}
+.keeper-dialog button:first-child { border-color:var(--line,#e4def5); }
+.keeper-dialog button:first-child:hover, .op-settings .nav .nav-link:hover,
+.op-settings .nav.nav-tabs .nav-link.active {
+    background:var(--selected,#eee6ff); color:var(--action,#6736b0);
+}
+.op-settings .nav.nav-tabs { border:0; gap:.4rem; }
+.keeper-dialog button:last-child, body .op-settings .nav.nav-pills .nav-link.active {
+    background:var(--action,#6736b0) !important; color:var(--surface,#fff) !important;
+}
+[data-logout] svg { margin-inline-end:.35rem; vertical-align: -.2em; }

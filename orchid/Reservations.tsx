@@ -211,7 +211,7 @@ export function Reservations({ model }: { model: Workspace }) {
   }, [main, active, workspace]);
 
   if (!slot || !main || !active) return null;
-  if (management) return createPortal(<ManagementTools main={main} route={route} model={model}/>, slot);
+  if (management) return createPortal(<ManagementTools main={main} route={route} model={model}/>, main.querySelector("[data-settings-index]") ?? slot);
   if (workspace) return workspace === "guests" || workspace === "finance"
     ? createPortal(<SectionIndex main={main}/>, slot) : null;
   const state = main.querySelector<HTMLSelectElement>(".kg-tools select[name=state]");

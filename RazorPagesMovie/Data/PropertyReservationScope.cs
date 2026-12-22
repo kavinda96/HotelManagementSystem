@@ -13,6 +13,11 @@ public sealed class PropertyReservationScopeMiddleware(RequestDelegate next, boo
         var identity = area == "Identity";
         if(scoped && string.IsNullOrEmpty(area) && page=="/Join" && http.User.Identity?.IsAuthenticated==true && HttpMethods.IsGet(http.Request.Method))
         {
+            if (KeeperScreen.IsDocument(http.Request))
+            {
+                await KeeperScreen.Write(http, 200, joining: true);
+                return;
+            }
             http.Response.ContentType="text/plain; charset=utf-8";
             await http.Response.WriteAsync("You are signed in. Sign out or open a private browser window to activate a different staff account.");
             return;

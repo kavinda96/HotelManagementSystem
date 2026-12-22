@@ -4,7 +4,9 @@
     ViewData["Title"] = "Access denied";
 }
 
-<header>
-    <h1 class="text-danger">@ViewData["Title"]</h1>
-    <p class="text-danger">You do not have access to this resource.</p>
-</header>
+@{
+    Layout = null;
+    Response.StatusCode = 403;
+    Response.Headers.CacheControl = "no-store";
+}
+@Html.Raw(RazorPagesMovie.KeeperScreen.Render(HttpContext, 403))

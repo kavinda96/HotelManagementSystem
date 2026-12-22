@@ -52,7 +52,7 @@ return;
             </form>
         }
         <form method="post" asp-page="/Reserve/Edit" asp-page-handler="Move" class="mb-2"
-              onsubmit="return confirm('Lock this room for the stay? It cannot be moved afterwards.')">
+              data-keeper-confirm="Lock this room for the stay? It cannot be moved afterwards.">
             <input name="id" type="hidden" value="@Model.Booking"/>
             <input name="revision" type="hidden" value="@Model.Revision"/>
             <input name="source" type="hidden" value="@unit.RoomId"/>
@@ -93,8 +93,8 @@ return;
     <p>Room @unit.Number · Guests @string.Join(", ",removed[0].Allocation!.Guests.Select(x=>x.Slot)) · Remove @sale.Currency @gross.ToString("N2") · Remaining @sale.Currency @((sale.Nights.Sum(n=>n.Gross)-gross).ToString("N2"))</p>
     <label><input required type="checkbox" name="confirmed" value="true"/> I verified this room and its guests</label>
     <p>Separating creates a new reservation and bill immediately with the same lead, dates and accepted prices. Review its departure separately afterward.</p>
-    <button class="btn btn-outline-primary" name="separate" value="true" onclick="return confirm('Create an independent reservation now? This cannot be undone.')">Separate room @unit.Number</button>
-    <button class="btn btn-outline-danger" onclick="return confirm('Release this room without rebooking?')">Cancel room @unit.Number</button>
+    <button class="btn btn-outline-primary" name="separate" value="true" data-keeper-confirm="Create an independent reservation now? This cannot be undone.">Separate room @unit.Number</button>
+    <button class="btn btn-outline-danger" data-keeper-confirm="Release this room without rebooking?">Cancel room @unit.Number</button>
     </form>
 }
 </details>}

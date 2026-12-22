@@ -1,6 +1,6 @@
 ﻿@model RazorPagesMovie.Models.Reservations
 
-<form method="post" asp-page-handler="EditCheckoutDate" class="d-flex justify-content-between align-items-center" onsubmit="return confirmUpdateCheckOut();">
+<form method="post" asp-page-handler="EditCheckoutDate" class="d-flex justify-content-between align-items-center" data-keeper-confirm="Update the checkout date?">
     <div class="form-group flex-item">
         <input asp-for="ExpectedCheckOutDate" class="form-control mr-2" />
         <span asp-validation-for="ExpectedCheckOutDate" class="text-danger"></span>
@@ -23,15 +23,6 @@
     <input type="hidden" asp-for="GuestCount" />
     <input type="hidden" asp-for="NIN" />
 </form>
-
-@section Scripts {
-    <script>
-        function confirmUpdateCheckOut() {
-            alert("Function called");
-            return confirm("Are you sure you want to update the check-out date?");
-        }
-    </script>
-}
 
 <style>
     .d-flex {

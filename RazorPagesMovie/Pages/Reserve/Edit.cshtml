@@ -234,12 +234,12 @@
                       
                     },
                     error: function () {
-                        alert("Error fetching available rooms.");
+                        keeperNotice("Error fetching available rooms.");
                       
                     }
                 });
             } else {
-                alert("Please select both check-in and check-out dates.");
+                keeperNotice("Please select both check-in and check-out dates.");
             }
         }
 

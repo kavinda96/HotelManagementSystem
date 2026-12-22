@@ -218,11 +218,11 @@
             const read=id=>document.getElementById(id)?.value||'';
             const rooms=[...document.querySelectorAll('#availableRooms [name="SelectedRoomIds"]:checked')];
             if(!rooms.length || document.querySelector('[name="linkedOffer"]:checked,[name="Reservations.IsThirdPartyBooking"]:checked')){
-                alert('Select direct private rooms for a tentative booking. Use the builder for partner bookings.');return;
+                keeperNotice('Select direct private rooms for a tentative booking. Use the builder for partner bookings.');return;
             }
             const ages=read('ages').trim();
             const adults=Number(read('Reservations_GuestCount'))-(ages?ages.split(',').length:0);
-            if(adults<1){alert('Check the guest count and child ages.');return;}
+            if(adults<1){keeperNotice('Check the guest count and child ages.');return;}
             const args=new URLSearchParams({tentative:1,fromAvailability:1,arrival:read('checkInDate').slice(0,10),
                 departure:read('checkOutDate').slice(0,10),currency:read('Reservations_SelectedCurrency'),adults,plan:read('planId')});
             rooms.forEach(r=>args.append('unit',r.value));
@@ -272,7 +272,7 @@
                     }
                 });
             } else {
-                alert("Please select both check-in and check-out dates.");
+                keeperNotice("Please select both check-in and check-out dates.");
             }
         }
 

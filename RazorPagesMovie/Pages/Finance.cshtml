@@ -50,7 +50,7 @@
 <details class="op-panel">
 <summary>@(book.IsPaused ? "Resume accounting" : "Pause accounting") for this hotel</summary>
 <p>Close any day with activity and settle open balances before pausing. Before resuming, reconcile movements outside the journal. Resume starts today without importing past invoices.</p>
-<form method="post" onsubmit="return confirm('Change accounting for this hotel? Billing continues independently while paused.')">
+<form method="post" data-keeper-confirm="Change accounting for this hotel? Billing continues independently while paused.">
 <input type="hidden" name="Entry.TenantId" value="@Model.Entry.TenantId"/>
 <input type="hidden" name="Entry.HotelId" value="@Model.Entry.HotelId"/>
 <input type="hidden" name="Entry.RequestId" value="@Guid.NewGuid()"/>
@@ -63,7 +63,7 @@
 </details>
 }
 @if(!book.IsPaused && Model.Cashier && (book.Base!="" || Model.CanOpen)){
-<form method="post" class="op-panel" data-cash-controls onsubmit="return confirm('Record this financial action? Review the amount, currency and reservation first.')">
+<form method="post" class="op-panel" data-cash-controls data-keeper-confirm="Record this financial action? Review the amount, currency and reservation first.">
 <input asp-for="Entry.TenantId" type="hidden"/><input asp-for="Entry.HotelId" type="hidden"/>
 <input asp-for="Entry.Version" type="hidden"/><input asp-for="Entry.RequestId" type="hidden"/>
 <h2>@(book.Base==""?"Set up accounting":"Shift & cash controls")</h2>
