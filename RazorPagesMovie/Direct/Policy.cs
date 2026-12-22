@@ -63,10 +63,10 @@ public record Offer(Selection Stay,DeskQuote Quote,DirectPolicy Policy,DateTime 
 {
     public object Public()=>new {
         Stay,Quote.Total,Created,ValidUntil,serviceCharge=0,
-        rooms=Quote.Lines.Select(l=>new {l.Name,l.Total,allocation=l.Party.Select(p=>new {p}),
+        rooms=Quote.Lines.Select(l=>new {l.Name,l.Total,allocation=l.Party,
             nightly=l.Nights.Select(n=>new {n.Date,n.Gross,n.IncludedTax,n.TaxPercent,n.Supplement,plan=n.Plan?.Name??"Standard"})}),
         discount=Quote.Pricing is {} sale?Math.Max(0,sale.Original.Sum()-Quote.Total):0,
-        Policy.Mode,Policy.Cancellation,Policy.Instructions,Policy.ResponseHours,Policy.Contact,
+        Policy.Mode,Policy.Cancellation,Policy.Instructions,Policy.ResponseHours,Policy.Contact,Policy.VerifyEmail,Policy.PaymentHours,
         required=Policy.Mode is "Advance" or "Full"?Policy.Deposit(Quote.Total):0,
         action=Policy.Mode=="Request"?"Request Booking":Policy.Mode=="Instant"?"Confirm stay":"Request payment instructions",
         message=Policy.Mode=="Request"?Policy.Intro:Policy.Mode=="Instant"?"Pay at the hotel.":"Confirmation requires verified payment."

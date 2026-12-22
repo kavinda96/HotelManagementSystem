@@ -1,5 +1,6 @@
 using System.Text.Json;
 using System.Data;
+using Microsoft.Extensions.DependencyInjection;
 using Keeper.Direct;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.Extensions.Logging.Abstractions;
@@ -54,7 +55,7 @@ public class DirectTests
         var env=Microsoft.AspNetCore.Builder.WebApplication.CreateBuilder().Environment;
         var queue=new MailQueue(env,new EphemeralDataProtectionProvider(),new ConfigurationBuilder()
             .AddInMemoryCollection(new Dictionary<string,string?>{{"EmailSettings:Enabled","true"}}).Build(),NullLogger<MailQueue>.Instance);
-        async Task Run(Func<DirectDesk,Task> f,bool foreign=false,bool authorized=true)
+        async Task Run(Func<DirectDesk,Task> f,bool foreign=false,bool authorized=true,bool rollback=false)
         {
             await using var db=new RazorPagesMovieContext(options);
             var hotel=foreign?other:property;
@@ -66,7 +67,7 @@ public class DirectTests
             await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
             var desk=new DirectDesk(db,queue);
             await desk.Lock();await f(desk);
-            await tx.CommitAsync();
+            if(rollback)await tx.RollbackAsync();else await tx.CommitAsync();
         }
         var policy=new DirectPolicy{Enabled=true,Manual=true,Contact="hotel@example.invalid",Currency="USD",Automatic=true,LeadDays=730};
         var day=DateOnly.FromDateTime(start);
@@ -96,14 +97,16 @@ public class DirectTests
             INSERT dbo.DirectSites(PrincipalName,DomainName,TenantId,HotelId,Enabled)
             VALUES(N'DirectSynthetic','site.invalid',{property.TenantId},{property.Id},1);
             """);
+        await Run(d=>d.Configure(policy));
         var ticket=Guid.NewGuid();
+        var payload=JsonSerializer.Serialize(new Command("quotes",DirectRecord.Hash("transport"),stay),Contract.Json);
         await root.Database.ExecuteSqlInterpolatedAsync($"""
             EXECUTE AS USER='DirectSynthetic';
             BEGIN TRY
                 IF HAS_PERMS_BY_NAME('dbo.Reservations','OBJECT','SELECT')=1 OR
                    HAS_PERMS_BY_NAME('dbo.BookingRequests','OBJECT','UPDATE')=1
                    THROW 51002,'Unexpected booking API grant',1;
-                EXEC dbo.PublicBooking 'site.invalid',{ticket},N'[]';
+                EXEC dbo.PublicBooking 'site.invalid',{ticket},{payload};
                 REVERT;
             END TRY
             BEGIN CATCH
@@ -112,8 +115,18 @@ public class DirectTests
             END CATCH
             """);
         Assert.True(await root.Database.SqlQuery<int>($"SELECT 1 AS [Value] FROM dbo.DirectCommands WHERE TenantId={property.TenantId} AND HotelId={property.Id} AND Ticket={ticket}").AnyAsync());
+        await using var provider=new ServiceCollection()
+            .AddDbContext<RazorPagesMovieContext>(o=>o.UseSqlServer(connection))
+            .AddSingleton(queue).AddScoped<DirectDesk>().BuildServiceProvider();
+        using var dispatcher=new DirectDispatcher(provider.GetRequiredService<IServiceScopeFactory>(),
+            NullLogger<DirectDispatcher>.Instance,new ConfigurationBuilder().Build());
+        await dispatcher.Process(new(property.TenantId,property.Id,ticket,payload),default);
+        var response=await root.Database.SqlQuery<string>($"SELECT Result AS [Value] FROM dbo.DirectCommands WHERE Ticket={ticket}").SingleAsync();
+        var reply=JsonSerializer.Deserialize<Reply>(response,Contract.Json)!;
+        Assert.Equal(200,reply.Status);
+        Assert.DoesNotContain("physical",response,StringComparison.OrdinalIgnoreCase);
+        Assert.DoesNotContain("tenantId",response,StringComparison.OrdinalIgnoreCase);
         await root.Database.ExecuteSqlInterpolatedAsync($"DELETE dbo.DirectCommands WHERE Ticket={ticket}");
-        await Run(d=>d.Configure(policy));
         var a=await Submit("first@example.invalid");
         var b=await Submit("second@example.invalid");
         await Assert.ThrowsAsync<UnauthorizedAccessException>(()=>Run(d=>d.Act(a.Ref,a.Version,"confirm",null),authorized:false));
@@ -123,7 +136,7 @@ public class DirectTests
             catch(PricingUnavailable){return false;}
         }
         var outcomes=await Task.WhenAll(Confirm(a),Confirm(a),Confirm(b));
-        Assert.Single(outcomes.Where(x=>x));
+        Assert.Single(outcomes,x=>x);
         var loser=outcomes[2]?a:b;
         var winner=outcomes[2]?b:a;
         await Run(async d=>{
@@ -157,7 +170,7 @@ public class DirectTests
             var paid=(await d.Find(change.Ref))!;
             Assert.Equal("PartiallyPaid",paid.Payment());
             Assert.Equal("Confirmed",paid.State);
-        });
+        },rollback:true); // Keep the later finance-opening fixture free of outstanding advances.
         stay=stay with {Arrival=day.AddDays(2),Departure=day.AddDays(3)};
         var pending=await Submit("expiry@example.invalid");
         await Run(async d=>{
