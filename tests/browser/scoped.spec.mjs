@@ -1450,8 +1450,8 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     expect(choices.length).toBeGreaterThan(0);
     for(let i=0;i<choices.length;i++){
       await page.locator('select[name=room]').selectOption({index:i});
-      await page.locator('input[name=arrival]').fill(nextDay(85));
-      await page.locator('input[name=departure]').fill(nextDay(86));
+      await page.locator('input[name=arrival]').fill(nextDay(8));
+      await page.locator('input[name=departure]').fill(nextDay(9));
       const posted=page.waitForResponse(res=>res.request().method()==='POST' && res.url().includes('/BookingRequests'));
       await page.locator('button[value=quote]').click();
       const response=await posted;
@@ -1470,8 +1470,8 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     const staffUrl=await page.getByRole('link',{name:/Review as staff/}).getAttribute('href');
     await page.goto(staffUrl);
     await page.getByText('Change dates, offer alternative rooms or refresh pricing',{exact:true}).click();
-    await page.locator('input[name=arrival]').fill(nextDay(88));
-    await page.locator('input[name=departure]').fill(nextDay(89));
+    await page.locator('input[name=arrival]').fill(nextDay(10));
+    await page.locator('input[name=departure]').fill(nextDay(11));
     await page.locator('button[value=revise]').click();
     await expect(page.locator('.direct')).toContainText('Review new offer');
     await page.goto(simulator);
