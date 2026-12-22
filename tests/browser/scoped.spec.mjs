@@ -1459,6 +1459,8 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await page.locator('button[value=submit]').click();
     await expect(page.locator('.direct')).toContainText('Awaiting Confirmation');
     await expect(page.locator('.direct details summary')).toHaveCount(2);
+    await page.locator('.direct details summary').first().click();
+    await expect(page.locator('.direct iframe').first()).toHaveAttribute('srcdoc',/Reservations/);
     const staffUrl=await page.getByRole('link',{name:/Review as staff/}).getAttribute('href');
     await page.goto(staffUrl);
     await page.getByText('Change dates, offer alternative rooms or refresh pricing',{exact:true}).click();

@@ -61,7 +61,7 @@ public static class HotelEmail
             <tr><td style="background:#24183e;color:#ffffff;padding:22px 26px;font-size:19px;font-weight:bold;border-bottom:4px solid {color}">{Safe(letter.Hotel)}</td></tr>
             <tr><td style="padding:28px 26px;line-height:1.6;overflow-wrap:anywhere">
             <div style="font-size:12px;letter-spacing:1.4px;text-transform:uppercase;color:{color};font-weight:bold">{category}{(stay>0?$" &nbsp; · &nbsp; #{stay}":"")}</div>
-            <h1 style="font-size:27px;line-height:1.2;margin:10px 0 24px;color:#24183e">{headline}</h1>
+            <h1 style="font-size:27px;line-height:1.2;margin:10px 0 24px;color:#24183e">{Safe(headline)}</h1>
             {content}
             </td></tr><tr><td style="border-top:1px solid #ebe9f3;padding:20px 26px;color:#57526d;font-size:14px;line-height:1.6">{Safe(string.IsNullOrWhiteSpace(signature)?letter.Hotel:signature)}</td></tr>
             </table></td></tr></table></body></html>

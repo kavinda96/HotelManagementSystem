@@ -11,6 +11,15 @@ namespace RazorPagesMovie.Pages;
 
 public sealed partial class BookingRequestsModel(RazorPagesMovieContext db,DirectDesk desk):PageModel
 {
+    public string PreviewHtml(DirectEvent e)
+    {
+        if(!ShowSimulator || Journey?.Simulation!=true || !e.ActionName.StartsWith("Preview · "))return "";
+        var parts=e.Detail.Split('\n',4);
+        if(parts.Length!=4)return "";
+        return HotelEmail.Render(new RazorPagesMovie.Pages.Billing.IndexModel.Letter(
+            "direct",parts[1].Replace("Subject: ",""),HotelName,parts[3],parts[0].Replace("To: ","")),
+            0,db.Staff?.State.Mail.Signature);
+    }
     public bool CanSimulate => Can("review") && Can("policy") && LocalSimulator.Allowed(HttpContext);
     public bool ShowSimulator {get;private set;}
     public DirectRecord? Journey {get;private set;}

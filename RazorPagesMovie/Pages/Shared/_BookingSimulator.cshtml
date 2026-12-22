@@ -55,7 +55,9 @@
     <h2>Email previews</h2>
     <p>Sample content for each event, including when automatic delivery is off.</p>
     @foreach(var e in Model.History.Where(x=>x.ActionName.StartsWith("Preview · "))){
-        <details><summary>@e.ActionName · @e.AtUtc.ToString("u")</summary><p style="white-space:pre-wrap;overflow-wrap:anywhere">@e.Detail</p></details>
+        <details><summary>@e.ActionName · @e.AtUtc.ToString("u")</summary>
+        <iframe title="@e.ActionName" sandbox="" loading="lazy" srcdoc="@Model.PreviewHtml(e)" style="width:100%;height:28rem;border:0"></iframe>
+        <p style="white-space:pre-wrap;overflow-wrap:anywhere">@e.Detail</p></details>
     }
     </article>
     <form method="post" asp-page-handler="Simulate">
