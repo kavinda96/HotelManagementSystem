@@ -72,8 +72,8 @@ test('hotel clock, branding and admin links follow the active property', async (
   if (process.env.Orchid__Shell === 'true') await page.keyboard.press('Escape');
   await page.setViewportSize({ width: 390, height: 844 });
   const orchid = process.env.Orchid__Shell === 'true';
-  await page.getByRole('button', {
-    name: orchid ? 'Find a page' : 'Toggle navigation', exact: true
+  await page.locator('#mainnavbar').getByRole('button', {
+    name: orchid ? 'All pages' : 'Toggle navigation', exact: true
   }).click();
   const mobile = orchid
     ? page.getByRole('dialog', { name: 'All pages' })
@@ -1410,6 +1410,7 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     const guest=await browser.newPage({baseURL});
     const join=async value=>{
       await guest.goto('/Join');
+      await guest.getByLabel('Full name').fill('Alex Silva');
       await guest.locator('[name=code]').fill(value);
       await guest.locator('[name=password]').first().fill(process.env.HOTEL_BROWSER_STAFF_PASSWORD);
       await guest.getByRole('button',{name:'Activate account'}).click();
@@ -1431,6 +1432,8 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await guest.locator('#Input_Password').fill(process.env.HOTEL_BROWSER_STAFF_PASSWORD);
     await guest.locator('#login-submit').click();
     await expect(guest).toHaveURL(/\/Reserve\/Care/);
+    await expect(guest.locator('#mainnavbar')).toContainText('Hello, Alex Silva!');
+    await expect(guest.locator('#mainnavbar')).not.toContainText(email);
     expect((await guest.request.get('/Reserve/Care')).status()).toBe(200);
     await expect(guest.getByText(/No active rooms are assigned to you/)).toBeVisible();
     await expect(guest.locator('.care-unit')).toHaveCount(0);

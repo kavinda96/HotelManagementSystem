@@ -74,6 +74,10 @@ namespace RazorPagesMovie.Areas.Identity.Pages.Account
         /// </summary>
         public class InputModel
         {
+            [Required, StringLength(80), Display(Name = "Full name")]
+            [RegularExpression(@"[^@\p{Cc}]+", ErrorMessage = "Enter your name instead of an email address.")]
+            public string FullName { get; set; }
+
             /// <summary>
             ///     This API supports the ASP.NET Core Identity default UI infrastructure and is not intended to be used
             ///     directly from your code. This API may change or be removed in future releases.
@@ -131,8 +135,11 @@ namespace RazorPagesMovie.Areas.Identity.Pages.Account
 
                 if (result.Succeeded)
                 {
-                    var grant = await _userManager.AddClaimAsync(user,
-                        new System.Security.Claims.Claim("legacy:desk", "true"));
+                    var grant = await _userManager.AddClaimsAsync(user, new[]
+                    {
+                        new System.Security.Claims.Claim("keeper:display-name", Input.FullName.Trim()),
+                        new System.Security.Claims.Claim("legacy:desk", "true")
+                    });
                     if (!grant.Succeeded)
                         return StatusCode(500, "Account created without access. Review staff permissions.");
 

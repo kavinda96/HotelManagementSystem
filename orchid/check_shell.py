@@ -20,7 +20,7 @@ html = """
 <header><nav id="mainnavbar"><div class="container-fluid">
 <button class="navbar-toggler">Menu</button><a class="navbar-brand" href="/">Hotel Example</a>
 <div data-orchid-shell="1" data-notifications='{"scope":"demo","items":[{"kind":"checkout","id":"checkout-1","count":1,"title":"Checkout confirmation","description":"#1 · Demo","url":"/Billing?id=1"}]}' data-route="/Calender/CalenderView"></div>
-<form method="post"><button>Logout</button></form>
+<div class="navbar-nav"><form method="post"><button>Logout</button></form></div>
 </div></nav></header>
 <nav class="sidebar-left"><div data-orchid-rail></div>
 <div class="keeper-menu">
@@ -160,7 +160,7 @@ with sync_playwright() as pw:
         expect(bell.locator("b")).to_have_text("1")
         page.keyboard.press("Escape")
         expect(bell).to_be_focused()
-        find = page.get_by_role("button", name="Find a page")
+        find = page.locator("#mainnavbar").get_by_role("button", name="All pages" if width < 768 else "Find a page")
         find.click()
         search = page.get_by_role("searchbox")
         expect(search).to_be_focused()

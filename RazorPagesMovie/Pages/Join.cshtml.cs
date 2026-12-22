@@ -30,8 +30,14 @@ public sealed class JoinModel(RazorPagesMovieContext db,UserManager<ApplicationU
         await tx.CommitAsync();
         return LocalRedirect("~/Identity/Account/Login");
     }
-    public async Task<IActionResult> OnPostAsync(string code,string password)
+    public async Task<IActionResult> OnPostAsync(string code,string password,string? fullName)
     {
+        fullName = fullName?.Trim();
+        if (string.IsNullOrEmpty(fullName) || fullName.Length > 80 || fullName.Contains('@') || fullName.Any(char.IsControl))
+        {
+            ModelState.AddModelError("", "Enter your name, up to 80 characters.");
+            return Page();
+        }
         ModelState.AddModelError("","Check the invitation and use a strong password of at least 12 characters.");
         if(!db.RequiresPropertyScope || User.Identity?.IsAuthenticated==true || password?.Length is not (>=12 and <=128) ||
             code?.Split('.') is not [var tenant,var hotel,var ticket,_] || !Guid.TryParse(tenant,out var t) ||
@@ -48,6 +54,8 @@ public sealed class JoinModel(RazorPagesMovieContext db,UserManager<ApplicationU
         var user=new ApplicationUser{UserName=invitation.Email,Email=invitation.Email,EmailConfirmed=true,
             SecondaryUserId=(await db.Users.MaxAsync(x=>(int?)x.SecondaryUserId)??0)+1};
         if(!(await users.CreateAsync(user,password)).Succeeded)return Page();
+        if (!(await users.AddClaimAsync(user, new System.Security.Claims.Claim("keeper:display-name", fullName))).Succeeded)
+            return Page();
         await db.Database.ExecuteSqlInterpolatedAsync($"INSERT dbo.HotelMemberships(TenantId,HotelId,UserId,IsActive) VALUES({t},{h},{user.Id},1)");
         db.Actor=user.Id;
         store.State.Profiles[user.Id]=StaffStore.InvitedProfile(invitation.Role);

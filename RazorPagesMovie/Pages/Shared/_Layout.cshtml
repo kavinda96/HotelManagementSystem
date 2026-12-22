@@ -118,7 +118,7 @@
                     {
                         <li class="nav-item">
                             <span class="nav-link text-dark d-none d-md-block">
-                                Hello, @User.Identity?.Name!
+                                @(User.FindFirst("keeper:display-name")?.Value is { Length: > 0 } displayName ? $"Hello, {displayName}!" : "Hello!")
                             </span>
                         </li>
                         <li class="nav-item">

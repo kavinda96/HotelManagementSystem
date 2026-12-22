@@ -196,6 +196,7 @@ test('staff can sign in but cannot access account administration', async ({ page
   await loginAdmin(page);
   await page.goto('/Identity/Account/Register');
   const password = process.env.HOTEL_BROWSER_STAFF_PASSWORD;
+  await page.locator('#Input_FullName').fill('Front Desk');
   await page.locator('#Input_Email').fill(staffEmail);
   await page.locator('#Input_Password').fill(password);
   await page.locator('#Input_ConfirmPassword').fill(password);

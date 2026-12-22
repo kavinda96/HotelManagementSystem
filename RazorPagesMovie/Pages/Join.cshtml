@@ -3,6 +3,7 @@
 <h1>Activate staff account</h1>
 <form method="post">
 <div asp-validation-summary="All" role="alert"></div>
+<label>Full name<input class="form-control" name="fullName" required maxlength="80" autocomplete="name"></label>
 <label>Invitation code<input class="form-control" name="code" required autocomplete="off"></label>
 <label>New password<input class="form-control" name="password" type="password" required minlength="12" autocomplete="new-password"></label>
 <button class="btn btn-primary">Activate account</button>

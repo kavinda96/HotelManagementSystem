@@ -57,14 +57,17 @@ function Shell({ model, rail }: {
         <Icon name="more"/>All pages
       </button>
     </div>, rail)}
-    <button className="orchid-search" type="button" aria-haspopup="dialog"
-      aria-label="Find a page" onClick={openPages}><Icon name="search"/></button>
-    <Notifications/>
-    <ThemeSwitch/>
+    <button type="button" className="orchid-pages" aria-haspopup="dialog" onClick={openPages}>
+      <Icon name="more"/>All pages
+    </button>
     {model.booking && <button type="button" className="orchid-book" aria-haspopup="dialog"
       aria-label="New reservation" onClick={() => { setTerm(""); setPanel("booking"); }}>
       ＋ New<span> reservation</span>
     </button>}
+    <button className="orchid-search" type="button" aria-haspopup="dialog"
+      aria-label="Find a page" onClick={openPages}><Icon name="search"/></button>
+    <Notifications/>
+    <ThemeSwitch/>
     {panel && createPortal(<Drawer title={panel === "pages" ? "All pages" : "New reservation"}
       close={() => setPanel(null)}>
       {panel === "pages" && <input type="search" value={term} placeholder="Find a page"

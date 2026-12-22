@@ -19,3 +19,5 @@ Document each primitive with anatomy, variants, states, translations and keyboar
 ### Staff feedback and navigation
 
 Place Property settings section shortcuts below the heading. Use Orchid accent and surface colours for email navigation. Use data-keeper-confirm on a form or its submit button for conditional submission. Escape and Cancel must send no request. For scripted actions await keeperConfirm before sending. Use keeperNotice for informational messages. Browser error pages must preserve the status, hide internal details and include a support reference. Keep API responses independent of HTML navigation.
+
+On narrow screens the All pages button opens the same permission-filtered drawer as desktop search. New reservation precedes the utility buttons. Staff supply a full name at activation or registration. Use the keeper:display-name claim for greetings and a neutral greeting for older accounts. Keep sign-in and access checks independent of this label.
