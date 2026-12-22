@@ -2,8 +2,8 @@
 @{ var desk=Model; }
     <div class="mt-3 border rounded p-3" id="advanceBox"
          data-day="@(desk.Standalone?"":desk.Day.ToString("yyyy-MM-dd"))"
-         data-usd="@(desk.Standalone || desk.ShiftOpen("USD")?"open":"closed")"
-         data-lkr="@(desk.Standalone || desk.ShiftOpen("LKR")?"open":"closed")"
+         data-usd="@(desk.Standalone || (desk.AutomaticShifts && desk.MayOpenShift) || desk.ShiftOpen("USD")?"open":"closed")"
+         data-lkr="@(desk.Standalone || (desk.AutomaticShifts && desk.MayOpenShift) || desk.ShiftOpen("LKR")?"open":"closed")"
          data-fx="@(desk.NeedsRate("USD")?"USD":desk.NeedsRate("LKR")?"LKR":"")">
         <div class="d-flex flex-wrap gap-3 justify-content-between">
             <label><input type="checkbox" id="takeAdvance" name="TakeAdvance" value="true" /> Advance payment received</label>

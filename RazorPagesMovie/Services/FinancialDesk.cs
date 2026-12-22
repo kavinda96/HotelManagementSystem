@@ -57,6 +57,15 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
           AND j.Actor={db.Actor} AND j.Currency={currency} AND l.Account='Cash'
         """).SingleAsync();
 
+    internal static long[] ClosingShifts(IEnumerable<JournalRow> rows,DateTime day,bool scheduled,bool automatic)
+    {
+        var openings=rows.Where(x=>x.BusinessDate==day && x.Kind is "Float" or "Count")
+            .GroupBy(x=>(x.Actor,x.Currency)).Select(g=>g.MaxBy(x=>x.Id)!)
+            .Where(x=>x.Kind=="Float").Select(x=>x.Id).ToArray();
+        Require(openings.Length==0 || (scheduled && automatic),"Close every shift.");
+        return openings;
+    }
+
     internal bool ShiftOpen(string currency) =>
         Rows.LastOrDefault(x=>x.BusinessDate==Day && x.Actor==db.Actor && x.Currency==currency && x.Kind is "Float" or "Count")?.Kind=="Float";
 
@@ -377,9 +386,7 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
             case "Close":
                 Require(cmd.Currency==Base && Day<today,"Close a completed hotel day in base currency.");
                 var daily=Rows.Where(x=>x.BusinessDate==Day).ToList();
-                var openShifts=daily.Where(x=>x.Kind is "Float" or "Count").GroupBy(x=>(x.Actor,x.Currency))
-                    .Select(g=>g.Last()).Where(x=>x.Kind=="Float").Select(x=>x.Id).ToArray();
-                Require(openShifts.Length==0 || (audit && AutomaticShifts),"Close every shift.");
+                var openShifts=ClosingShifts(daily,Day,audit,AutomaticShifts);
                 Require(!daily.Any(x=>x.Kind=="Count" && Net([x],"Variance")!=0 &&
                     !daily.Any(a=>a.Kind=="ApproveVariance" && a.Original==x.Id)),"Resolve cashier variances.");
                 Require(!await db.Reservations.AnyAsync(r=>r.validity==1 &&

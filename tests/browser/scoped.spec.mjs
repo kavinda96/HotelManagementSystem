@@ -1594,6 +1594,9 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await guest.locator('#login-submit').click();
     await authenticate(guest,true);
     expect(prepaidId).toMatch(/^\d+$/);
+    await page.goto('/Reserve/Edit?id='+prepaidId+'&reschedule=true');
+    await expect(page.getByRole('heading',{name:'Reschedule reservation #'+prepaidId})).toBeVisible();
+    await expect(page.getByLabel('New arrival')).toBeVisible();
     await page.goto('/PropertySettings');
     const shifts=page.locator('#cashier-shifts');
     for(const mode of ['automatic','manual']){
@@ -1602,6 +1605,12 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
       await expect(page.locator('main')).toContainText('Shift settings saved.');
       await page.reload();
       await expect(shifts.getByRole('combobox')).toHaveValue(mode);
+      if(mode==='automatic'){
+        await page.goto('/Reserve/Create');
+        await expect(page.locator('#advanceBox')).toHaveAttribute('data-lkr','open');
+        await expect(page.locator('#advanceBox')).toHaveAttribute('data-usd','open');
+        await page.goto('/PropertySettings');
+      }
     }
     const settingsNav=page.getByRole('navigation',{name:'Settings sections'});
     await expect(settingsNav.getByRole('link')).toHaveText(['Property settings','Email settings','Cancellation policy','Online bookings']);
