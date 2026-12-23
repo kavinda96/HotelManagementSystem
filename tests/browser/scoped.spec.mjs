@@ -1511,7 +1511,7 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     }
     for(const [action,result] of [['Publish saved draft','Published for the configured website host.'],['Withdraw website','Website withdrawn.'],['Restore previous draft','Previous version copied to draft.']]){
       await page.getByRole('button',{name:action,exact:true}).click();
-      await page.getByRole('button',{name:'Yes, proceed!',exact:true}).click();
+      await page.getByRole('button',{name:'Continue',exact:true}).click();
       await expect(page.getByRole('status').filter({hasText:result})).toBeVisible();
     }
     await page.goto('/BookingRequests?customer=true');

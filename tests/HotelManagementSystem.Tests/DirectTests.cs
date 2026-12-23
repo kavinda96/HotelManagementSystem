@@ -106,6 +106,26 @@ public class DirectTests
             INSERT dbo.DirectSites(PrincipalName,DomainName,TenantId,HotelId,Enabled)
             VALUES(N'DirectSynthetic','site.invalid',{property.TenantId},{property.Id},1);
             """);
+        var projection=JsonSerializer.Serialize(HotelSite.Starter("Synthetic hotel",false));
+        await root.Database.ExecuteSqlInterpolatedAsync($"""
+            INSERT dbo.HotelWebsites(TenantId,HotelId,Published) VALUES({property.TenantId},{property.Id},{projection});
+            DECLARE @view TABLE(Published nvarchar(max));
+            EXECUTE AS USER='DirectSynthetic';
+            BEGIN TRY
+                IF HAS_PERMS_BY_NAME('dbo.HotelWebsites','OBJECT','SELECT')=1
+                    THROW 51003,'Unexpected direct website table access',1;
+                INSERT @view EXEC dbo.PublicWebsite 'another.invalid';
+                IF EXISTS(SELECT 1 FROM @view) THROW 51004,'Wrong domain received website',1;
+                INSERT @view EXEC dbo.PublicWebsite 'site.invalid';
+                IF NOT EXISTS(SELECT 1 FROM @view WHERE Published={projection}) THROW 51005,'Missing hotel publication',1;
+                REVERT;
+            END TRY
+            BEGIN CATCH
+                REVERT;
+                THROW;
+            END CATCH
+            DELETE dbo.HotelWebsites WHERE TenantId={property.TenantId} AND HotelId={property.Id};
+            """);
         await Run(d=>d.Configure(policy));
         var ticket=Guid.NewGuid();
         var payload=JsonSerializer.Serialize(new Command("quotes",DirectRecord.Hash("transport"),stay),Contract.Json);
