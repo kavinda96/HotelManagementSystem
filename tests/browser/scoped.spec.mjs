@@ -1509,6 +1509,11 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
       await expect(page.locator('html')).toHaveAttribute('lang','si');
       await page.goto('/PropertySettings?tab=website');
     }
+    for(const [action,result] of [['Publish saved draft','Published for the configured website host.'],['Withdraw website','Website withdrawn.'],['Restore previous draft','Previous version copied to draft.']]){
+      await page.getByRole('button',{name:action,exact:true}).click();
+      await page.getByRole('button',{name:'Yes, proceed!',exact:true}).click();
+      await expect(page.getByRole('status').filter({hasText:result})).toBeVisible();
+    }
     await page.goto('/BookingRequests?customer=true');
     await page.setViewportSize({width:390,height:844});
     await expect(page.locator('#booking #stay')).toBeVisible();
