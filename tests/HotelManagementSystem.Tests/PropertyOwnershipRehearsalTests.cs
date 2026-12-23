@@ -344,20 +344,20 @@ public sealed class PropertyOwnershipRehearsalTests
             Assert.Contains("independent restore", await LocalDbAudit.CatalogueRehearsal(connection.InitialCatalog));
             await migrator.MigrateAsync("20261215120000_CommercialDesk");
             Assert.Contains("independent restore", await LocalDbAudit.CatalogueRehearsal(connection.InitialCatalog));
-            Assert.Equal(new[]{"20261216090000_PropertyOperations","20261216120000_BedCare","20261216160000_TentativeStays","20261217090000_ShortHolds","20261218090000_FinancialJournal","20261220090000_StaffControl","20261221090000_StayReceipts","20261222090000_SourcePricing","20261223090000_AdvanceAssignments","20261224090000_OperationalStorage","20261225090000_DirectRequests"},
+            Assert.Equal(new[]{"20261216090000_PropertyOperations","20261216120000_BedCare","20261216160000_TentativeStays","20261217090000_ShortHolds","20261218090000_FinancialJournal","20261220090000_StaffControl","20261221090000_StayReceipts","20261222090000_SourcePricing","20261223090000_AdvanceAssignments","20261224090000_OperationalStorage","20261225090000_DirectRequests","20261226090000_HotelWebsites"},
                 (await db.Database.GetPendingMigrationsAsync()).ToArray());
             await migrator.MigrateAsync("20261216090000_PropertyOperations");
-            Assert.Equal(new[]{"20261216120000_BedCare","20261216160000_TentativeStays","20261217090000_ShortHolds","20261218090000_FinancialJournal","20261220090000_StaffControl","20261221090000_StayReceipts","20261222090000_SourcePricing","20261223090000_AdvanceAssignments","20261224090000_OperationalStorage","20261225090000_DirectRequests"},
+            Assert.Equal(new[]{"20261216120000_BedCare","20261216160000_TentativeStays","20261217090000_ShortHolds","20261218090000_FinancialJournal","20261220090000_StaffControl","20261221090000_StayReceipts","20261222090000_SourcePricing","20261223090000_AdvanceAssignments","20261224090000_OperationalStorage","20261225090000_DirectRequests","20261226090000_HotelWebsites"},
                 (await db.Database.GetPendingMigrationsAsync()).ToArray());
             await migrator.MigrateAsync("20261216120000_BedCare");
             Assert.Contains("independent restore",await LocalDbAudit.CatalogueRehearsal(connection.InitialCatalog));
-            Assert.Equal(new[]{"20261216160000_TentativeStays","20261217090000_ShortHolds","20261218090000_FinancialJournal","20261220090000_StaffControl","20261221090000_StayReceipts","20261222090000_SourcePricing","20261223090000_AdvanceAssignments","20261224090000_OperationalStorage","20261225090000_DirectRequests"},
+            Assert.Equal(new[]{"20261216160000_TentativeStays","20261217090000_ShortHolds","20261218090000_FinancialJournal","20261220090000_StaffControl","20261221090000_StayReceipts","20261222090000_SourcePricing","20261223090000_AdvanceAssignments","20261224090000_OperationalStorage","20261225090000_DirectRequests","20261226090000_HotelWebsites"},
                 (await db.Database.GetPendingMigrationsAsync()).ToArray());
             await migrator.MigrateAsync("20261216160000_TentativeStays");
             Assert.Contains("independent restore",await LocalDbAudit.CatalogueRehearsal(connection.InitialCatalog));
-            Assert.Equal(new[]{"20261217090000_ShortHolds","20261218090000_FinancialJournal","20261220090000_StaffControl","20261221090000_StayReceipts","20261222090000_SourcePricing","20261223090000_AdvanceAssignments","20261224090000_OperationalStorage","20261225090000_DirectRequests"},await db.Database.GetPendingMigrationsAsync());
+            Assert.Equal(new[]{"20261217090000_ShortHolds","20261218090000_FinancialJournal","20261220090000_StaffControl","20261221090000_StayReceipts","20261222090000_SourcePricing","20261223090000_AdvanceAssignments","20261224090000_OperationalStorage","20261225090000_DirectRequests","20261226090000_HotelWebsites"},await db.Database.GetPendingMigrationsAsync());
             await db.GetService<IMigrator>().MigrateAsync("20261217090000_ShortHolds");
-            Assert.Equal(new[]{"20261218090000_FinancialJournal","20261220090000_StaffControl","20261221090000_StayReceipts","20261222090000_SourcePricing","20261223090000_AdvanceAssignments","20261224090000_OperationalStorage","20261225090000_DirectRequests"},await db.Database.GetPendingMigrationsAsync());
+            Assert.Equal(new[]{"20261218090000_FinancialJournal","20261220090000_StaffControl","20261221090000_StayReceipts","20261222090000_SourcePricing","20261223090000_AdvanceAssignments","20261224090000_OperationalStorage","20261225090000_DirectRequests","20261226090000_HotelWebsites"},await db.Database.GetPendingMigrationsAsync());
             await migrator.MigrateAsync("20261223090000_AdvanceAssignments");
             var organization=new Tenant {Code="migration",Name="Synthetic"};
             db.Add(organization);

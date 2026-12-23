@@ -86,7 +86,7 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
     public async Task<IActionResult> OnGetAsync()
     {
         if (!database.CanManageProperty) return Forbid();
-        if(Request.Query["tab"]=="website"){
+        if(HttpContext?.Request.Query["tab"]=="website"){
             if(database.Rights?.Owner!=true || database.Staff is not {} owner)return Forbid();
             Website=await LoadSite(owner);
             if(Request.Query["preview"]=="1"){
