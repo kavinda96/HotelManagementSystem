@@ -17,15 +17,21 @@
         var history=Model.Request.Query["tab"]=="history" && Model.MailError==null;
         var emailTab=history || Model.Request.Query["tab"]=="email" || Model.MailError!=null;
         var policies = !emailTab && Model.Request.Query["tab"] == "policies";
+        var website=Model.Website!=null;
         var online=!emailTab && Model.Request.Query["tab"]=="online" && PropertyClock.Rights.Has("direct.policy") && PropertyClock.Rights.Has("direct.review");
         <nav class="nav nav-tabs mb-3" aria-label="Settings sections">
-          <a class="nav-link @(!emailTab && !policies && !online?"active":"")" aria-current="@(!emailTab && !policies && !online?"page":null)" asp-page="/PropertySettings">Property settings</a>
+          <a class="nav-link @(!emailTab && !policies && !online && !website?"active":"")" aria-current="@(!emailTab && !policies && !online && !website?"page":null)" asp-page="/PropertySettings">Property settings</a>
           <a class="nav-link @(emailTab?"active":"")" aria-current="@(emailTab?"page":null)" asp-page="/PropertySettings" asp-route-tab="email">Email settings</a>
           <a class="nav-link @(policies?"active":"")" aria-current="@(policies?"page":null)" asp-page="/PropertySettings" asp-route-tab="policies">Cancellation policy</a>
           @if(PropertyClock.Rights.Has("direct.policy") && PropertyClock.Rights.Has("direct.review")){
             <a class="nav-link @(online?"active":"")" aria-current="@(online?"page":null)" asp-page="/PropertySettings" asp-route-tab="online">Online bookings</a>
           }
+          <a class="nav-link @(website?"active":"")" aria-current="@(website?"page":null)" asp-page="/PropertySettings" asp-route-tab="website">Website</a>
         </nav>
+        @if(website){
+            <partial name="_Website" model="Model"/>
+            return;
+        }
         @if(online){
             var bookingForm=new RazorPagesMovie.Pages.BookingPolicyForm(await BookingDesk.Policy());
             <link rel="stylesheet" href="~/css/direct.css" asp-append-version="true">

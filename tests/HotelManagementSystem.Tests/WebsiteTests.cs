@@ -1,0 +1,23 @@
+using Keeper.Direct;
+using Xunit;
+
+public class WebsiteTests
+{
+    [Theory]
+    [InlineData("Hotel Blue Sky",false)]
+    [InlineData("Rita’s",true)]
+    public void LandingIsEncodedAndLinksToTheConfiguredHost(string name,bool garden)
+    {
+        var draft=HotelSite.Starter(name,garden) with {Title="<script>bad()</script>",
+            Rooms=[new("A+B","Suite","Two beds","Tea,Wi-Fi","/media/room.webp","Room")]};
+        Assert.True(draft.Valid());
+        var page=draft.Render(false,"example.invalid");
+        Assert.DoesNotContain("<script>",page);
+        Assert.Contains("/booking?room=A%2BB",page);
+        Assert.Contains("https://example.invalid/",page);
+        Assert.DoesNotContain("/BookingRequests",page);
+        Assert.Contains("noindex",draft.Render(true));
+        Assert.False((draft with {Cover="javascript:alert(1)",Caption="bad"}).Valid());
+        Assert.False((draft with {Cover="/media/../admin.jpg",Caption="bad"}).Valid());
+    }
+}

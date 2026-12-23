@@ -8,6 +8,9 @@ public record Decision(string Actor,string Action,string Summary,DateTime Until,
 public record ReleaseRequest(Guid Key,string Actor,string Reason,bool Missed,long Revision,DateTime Arrival,DateTime Departure,DateTime RequestedUtc,long Epoch);
 public sealed class StaffDirectory
 {
+    public Keeper.Direct.HotelSite? WebsiteDraft {get;set;}
+    public Keeper.Direct.HotelSite? WebsiteLive {get;set;}
+    public Keeper.Direct.HotelSite? WebsitePrevious {get;set;}
     public bool? AutomaticShifts {get;set;}
     public Dictionary<string,string[]> Roles {get;set;}=new();
     public Dictionary<string,StaffProfile> Profiles {get;set;}=new();

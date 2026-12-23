@@ -1,3 +1,4 @@
+using Keeper.Direct;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.DataProtection;
 using Microsoft.AspNetCore.Mvc;
@@ -20,9 +21,80 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
     public string? MailError {get;private set;}
     public bool CustomerOnly {get;private set;}
     public bool MailLive {get;private set;}
+    public HotelSite? Website {get;private set;}
+    public List<string> WebCodes {get;private set;}=[];
+    async Task<HotelSite> LoadSite(StaffStore directory)
+    {
+        var hotel=await database.Set<Hotel>().SingleAsync(x=>x.TenantId==database.ActiveTenantId && x.Id==database.ActiveHotelId);
+        WebCodes=await database.AccommodationTypes.Where(x=>!x.Retired).OrderBy(x=>x.Code).Select(x=>x.Code).Take(60).ToListAsync();
+        var garden=hotel.Code.StartsWith("rita",StringComparison.OrdinalIgnoreCase) || hotel.Name.StartsWith("Rita",StringComparison.OrdinalIgnoreCase);
+        return directory.State.WebsiteDraft??HotelSite.Starter(hotel.Name,garden);
+    }
+    async Task<IActionResult> SaveSite(Guid? property,long? revision,string? operation)
+    {
+        if(database.Rights?.Owner!=true || database.Staff is not {} owner || property!=database.ActiveHotelId)return Forbid();
+        if(operation is not ("save" or "publish" or "withdraw" or "restore"))return BadRequest();
+        await using var tx=await database.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+        await owner.Load(true);
+        if(!await owner.Owner(database.Actor) || !await owner.Member(database.Actor))return Forbid();
+        if(revision!=owner.Version)return StatusCode(409,"Website changed. Reload before editing.");
+        var state=owner.State;
+        var original=await LoadSite(owner);
+        IActionResult Back(string message){
+            PolicyNotice=message;
+            return RedirectToPage(new {tab="website"});
+        }
+        if(operation=="save"){
+            string F(string key)=>Request.Form["web"+key].ToString().Trim();
+            var rooms=new List<WebRoom>();
+            for(int i=0;i<WebCodes.Count;i++){
+                if(F("Code"+i)!=WebCodes[i])return StatusCode(409,"Room types changed. Refresh the website editor.");
+                if(F("Show"+i)!="yes")continue;
+                rooms.Add(new(WebCodes[i],F("Room"+i),F("Description"+i),F("Amenities"+i),F("Photo"+i),F("Caption"+i),
+                    F("SiRoom"+i),F("SiDescription"+i),F("SiAmenities"+i),F("SiCaption"+i)));
+            }
+            var draft=new HotelSite(F("Theme"),F("Name"),F("Location"),F("Title"),F("Intro"),F("Cover"),F("Alt"),
+                F("Phone"),F("Email"),rooms,F("SiTitle"),F("SiIntro"),F("SiAlt"));
+            if(!draft.Valid()){
+                Website=draft;
+                PolicyNotice="Check room names, contact information, photo addresses and image descriptions.";
+                return Page();
+            }
+            state.WebsiteDraft=draft;
+        }else if(operation=="restore"){
+            if(state.WebsitePrevious==null)return Back("No previous publication available.");
+            state.WebsiteDraft=state.WebsitePrevious;
+        }else{
+            if(operation=="publish" && (state.WebsiteDraft==null || !original.Valid() || original.Email=="" || original.Phone.Count(char.IsAsciiDigit)<7 ||
+                original.Rooms.Count==0 || original.Rooms.Any(x=>!WebCodes.Contains(x.Code))))
+                return Back("Save a draft with a phone number, email and at least one active room type before publishing.");
+            if(state.WebsiteLive!=null)state.WebsitePrevious=state.WebsiteLive;
+            state.WebsiteLive=operation=="publish"?original:null;
+            string? json=state.WebsiteLive==null?null:System.Text.Json.JsonSerializer.Serialize(state.WebsiteLive);
+            await database.Database.ExecuteSqlInterpolatedAsync($"""
+                DELETE dbo.HotelWebsites WHERE TenantId={database.ActiveTenantId} AND HotelId={property};
+                IF {json} IS NOT NULL INSERT dbo.HotelWebsites(TenantId,HotelId,Published)
+                    VALUES({database.ActiveTenantId},{property},{json});
+                """);
+        }
+        await owner.Save("Website "+operation,property.ToString()!,"Hotel website",false);
+        await tx.CommitAsync();
+        return Back(operation switch{"save"=>"Website draft saved.","publish"=>"Published for the configured website host.",
+            "restore"=>"Previous version copied to draft.",_=>"Website withdrawn."});
+    }
+
     public async Task<IActionResult> OnGetAsync()
     {
         if (!database.CanManageProperty) return Forbid();
+        if(Request.Query["tab"]=="website"){
+            if(database.Rights?.Owner!=true || database.Staff is not {} owner)return Forbid();
+            Website=await LoadSite(owner);
+            if(Request.Query["preview"]=="1"){
+                HotelSite.Headers(Response);
+                return Content(Website.Render(Request.Query["lang"]=="si"),"text/html; charset=utf-8");
+            }
+            return Page();
+        }
         if(database.Rights?.Owner==true && (MailError!=null || Request.Query["tab"]=="email" || Request.Query["tab"]=="history")){
             try{
                 var queue=HttpContext.RequestServices.GetRequiredService<MailQueue>();
@@ -46,6 +118,7 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
     public async Task<IActionResult> OnPostAsync(int id, string? value, GuestTerms? terms=null, Guid? property=null, long? revision=null,string? mailAction=null,HotelMail? delivery=null,Guid? retry=null)
     {
         if (!database.CanManageProperty) return Forbid();
+        if(id==-12)return await SaveSite(property,revision,value);
         if(id==-4){
             if(database.Staff is not {} controls || database.Rights?.Owner!=true ||
                 property!=database.ActiveHotelId)return Forbid();

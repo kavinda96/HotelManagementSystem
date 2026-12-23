@@ -1,0 +1,74 @@
+@model RazorPagesMovie.Pages.PropertySettingsModel
+@inject RazorPagesMovie.Data.RazorPagesMovieContext Db
+@{
+    var site=Model.Website!;
+    var owner=Db.Staff!;
+}
+<section class="op-panel">
+    <div class="op-head">
+        <h2>Hotel website</h2>
+        <a asp-page="/PropertySettings" asp-route-tab="website" asp-route-preview="1" target="_blank" rel="noopener">Preview saved draft ↗</a>
+    </div>
+    @if(Model.PolicyNotice!=null){<p role="status">@Model.PolicyNotice</p>}
+    <p>@(owner.State.WebsiteLive==null?"Unpublished":"Published copy saved") · Only owners can see drafts. Publishing requires a separately configured domain.</p>
+    <form method="post">
+        <input type="hidden" name="id" value="-12"/>
+        <input type="hidden" name="property" value="@Db.ActiveHotelId"/>
+        <input type="hidden" name="revision" value="@owner.Version"/>
+        <input type="hidden" name="value" value="save"/>
+        <div class="row g-3">
+        <label class="col-md-6">Hotel name<input required class="form-control" name="webName" value="@site.Name" maxlength="90"/></label>
+        <label class="col-md-6">Website style<select class="form-select" name="webTheme">
+        <option value="ocean" selected="@(site.Theme=="ocean")">Ocean · Blue Sky</option>
+        <option value="garden" selected="@(site.Theme=="garden")">Garden · Rita’s</option></select></label>
+        <label class="col-md-4">Location<input class="form-control" name="webLocation" value="@site.Location" maxlength="120"/></label>
+        <label class="col-md-4">Public phone<input class="form-control" name="webPhone" value="@site.Phone" maxlength="35"/></label>
+        <label class="col-md-4">Public email<input class="form-control" name="webEmail" type="email" value="@site.Email" maxlength="160"/></label>
+        <label class="col-12">Welcome heading<input required class="form-control" name="webTitle" value="@site.Title" maxlength="110"/></label>
+        <label class="col-12">Introduction and search description<textarea required class="form-control" name="webIntro" maxlength="600">@site.Description</textarea></label>
+        <label class="col-md-6">Cover photo<input class="form-control" name="webCover" value="@site.Cover" maxlength="650"/></label>
+        <label class="col-md-6">Cover description<input class="form-control" name="webAlt" value="@site.Caption" maxlength="140"/></label>
+        </div>
+        <p>Use an approved /media/ image path or an HTTPS images.unsplash.com/photo- URL. Describe every photo. Leave blank for an illustration.</p>
+        <details><summary>Sinhala · English fallback</summary>
+        <label>Heading<input class="form-control" name="webSiTitle" value="@site.LocalTitle" maxlength="110"/></label>
+        <label>Introduction<textarea class="form-control" name="webSiIntro" maxlength="600">@site.LocalDescription</textarea></label>
+        <label>Cover description<input class="form-control" name="webSiAlt" value="@site.LocalCaption" maxlength="140"/></label>
+        </details>
+        <h3 class="mt-4">Rooms and gallery</h3>
+        @for(int i=0;i<Model.WebCodes.Count;i++){
+            var code=Model.WebCodes[i];
+            var room=site.Rooms.FirstOrDefault(x=>x.Code==code);
+            <details class="mb-2" data-site-room>
+                <summary>@code · @(room?.Name??"Hidden")</summary>
+                <input type="hidden" name="webCode@(i)" value="@code"/>
+                <label><input type="checkbox" name="webShow@(i)" checked="@(room!=null)" value="yes"/> Show on website</label>
+                <div class="row g-3">
+                <label class="col-md-6">Room name<input class="form-control" name="webRoom@(i)" value="@(room?.Name??code)" maxlength="100"/></label>
+                <label class="col-md-6">Amenities, separated by commas<input class="form-control" name="webAmenities@(i)" value="@room?.Amenities" maxlength="240"/></label>
+                <label class="col-12">Description<textarea class="form-control" name="webDescription@(i)" maxlength="480">@room?.Description</textarea></label>
+                <label class="col-md-6">Photo<input class="form-control" name="webPhoto@(i)" value="@room?.Photo" maxlength="650"/></label>
+                <label class="col-md-6">Image description<input class="form-control" name="webCaption@(i)" value="@room?.Caption" maxlength="140"/></label>
+                </div>
+                <details><summary>Sinhala</summary>
+                <label>Name<input class="form-control" name="webSiRoom@(i)" value="@room?.LocalName" maxlength="100"/></label>
+                <label>Description<textarea class="form-control" name="webSiDescription@(i)" maxlength="480">@room?.LocalDescription</textarea></label>
+                <label>Amenities<input class="form-control" name="webSiAmenities@(i)" value="@room?.LocalAmenities" maxlength="240"/></label>
+                <label>Photo description<input class="form-control" name="webSiCaption@(i)" value="@room?.LocalCaption" maxlength="140"/></label>
+                </details>
+            </details>
+        }
+        <button class="btn btn-primary mt-3">Save website draft</button>
+    </form>
+</section>
+<section class="op-panel">
+    <h2>Publication</h2><p>These actions use saved versions. Save edits before continuing.</p>
+    <form method="post" class="d-flex gap-2 flex-wrap" data-keeper-confirm="Apply this website change for the current hotel?">
+        <input type="hidden" name="id" value="-12"/>
+        <input type="hidden" name="property" value="@Db.ActiveHotelId"/>
+        <input type="hidden" name="revision" value="@owner.Version"/>
+        <button class="btn btn-primary" name="value" value="publish">Publish saved draft</button>
+        @if(owner.State.WebsitePrevious!=null){<button class="btn btn-outline-primary" name="value" value="restore">Restore previous draft</button>}
+        @if(owner.State.WebsiteLive!=null){<button class="btn btn-outline-danger" name="value" value="withdraw">Withdraw website</button>}
+    </form>
+</section>

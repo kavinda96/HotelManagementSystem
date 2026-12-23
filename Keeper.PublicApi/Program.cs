@@ -23,6 +23,30 @@ app.MapGet("/booking", (HttpContext ctx) => GuestPage(ctx,null));
 app.MapGet("/guest/{file}", (HttpContext ctx,string file) => GuestPage(ctx,file));
 foreach(var route in Contract.Routes)
     app.MapPost("/api/public/v1/"+route,(HttpContext ctx,IHttpClientFactory clients)=>Handle(ctx,clients,route));
+app.MapGet("/", async (HttpContext ctx, IConfiguration cfg, ILoggerFactory logs) =>
+{
+    var domain=cfg["Public:Domain"];
+    if(!cfg.GetValue<bool>("Public:Enabled") || !cfg.GetValue<bool>("Public:Website") ||
+        !ctx.Request.IsHttps || string.IsNullOrEmpty(domain) || domain.Length>253 ||
+        Uri.CheckHostName(domain)!=UriHostNameType.Dns ||
+        !string.Equals(ctx.Request.Host.Host,domain,StringComparison.OrdinalIgnoreCase))return Results.NotFound();
+    HotelSite.Headers(ctx.Response);
+    using var timeout=CancellationTokenSource.CreateLinkedTokenSource(ctx.RequestAborted);
+    timeout.CancelAfter(TimeSpan.FromSeconds(5));
+    try{
+        await using var sql=new SqlConnection(cfg.GetConnectionString("BookingApi"));
+        await sql.OpenAsync(timeout.Token);
+        using var cmd=new SqlCommand("dbo.PublicWebsite",sql){CommandType=CommandType.StoredProcedure};
+        cmd.Parameters.Add("@Domain",SqlDbType.VarChar,253).Value=domain;
+        if(await cmd.ExecuteScalarAsync(timeout.Token) is not string json)return Results.NotFound();
+        var site=JsonSerializer.Deserialize<HotelSite>(json);
+        if(site==null || !site.Valid())return Results.NotFound();
+        return Results.Content(site.Render(ctx.Request.Query["lang"]=="si",domain),"text/html; charset=utf-8");
+    }catch(Exception ex){
+        logs.CreateLogger("Website").LogWarning("Website unavailable ({Type})",ex.GetType().Name);
+        return Results.StatusCode(503);
+    }
+});
 app.Run();
 
 static IResult GuestPage(HttpContext ctx,string? file)
@@ -33,7 +57,7 @@ static IResult GuestPage(HttpContext ctx,string? file)
         return Results.NotFound();
     if(file!=null)
     {
-        if(file is not ("booking.js" or "booking.css"))return Results.NotFound();
+        if(file is not ("booking.js" or "booking.css" or "site.css"))return Results.NotFound();
         return Results.Stream(typeof(Input).Assembly.GetManifestResourceStream(file)!,
             file=="booking.js"?"text/javascript; charset=utf-8":"text/css; charset=utf-8");
     }

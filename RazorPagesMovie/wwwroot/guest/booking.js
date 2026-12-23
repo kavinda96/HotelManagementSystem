@@ -169,7 +169,18 @@ run(async()=>{
   const a=$('#arrival'),d=$('#departure');
   a.min=plus(hotel.today,hotel.noticeDays);a.max=plus(hotel.today,hotel.leadDays);
   a.value=a.min;a.onchange=()=>{if(!a.value)return;d.min=plus(a.value,hotel.minimum);d.max=plus(a.value,hotel.maximum);d.value=d.min;};a.onchange();
-  addRoom();$('#stay').hidden=false;
+  addRoom();
+  const requested=new URLSearchParams(location.search).get('room');
+  if(requested){
+    const select=$('#rooms select');
+    select.value=requested;
+    if(!select.value){
+      select.insertBefore(new Option('Choose another room type',''),select.firstChild);
+      select.value='';
+      warn('This room is no longer listed. Choose another room type.');
+    }
+  }
+  $('#stay').hidden=false;
   if(root.dataset.site){
     const script=document.createElement('script');
     script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';

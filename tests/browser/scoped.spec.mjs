@@ -1485,6 +1485,30 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await page.goto(simulator);
     await expect(page.locator('.direct')).toContainText('Your reservation is confirmed.');
     await expect(page.locator('.direct')).toContainText('Preview · Booking confirmed');
+    await page.goto('/PropertySettings?tab=website');
+    const editor=page.locator('[data-site-room]').first();
+    await editor.locator('summary').first().click();
+    await editor.locator('[type=checkbox]').check();
+    await page.locator('[name=webRoom0]').fill('Courtyard Suite');
+    await page.locator('[name=webPhone]').fill('+94 77 123 4567');
+    await page.locator('[name=webEmail]').fill('site@example.invalid');
+    await page.locator('[name=webTitle]').fill('Coast & garden');
+    for(const theme of ['garden','ocean']){
+      await page.locator('[name=webTheme]').selectOption(theme);
+      await page.getByRole('button',{name:'Save website draft'}).click();
+      await expect(page.getByRole('status').filter({hasText:'Website draft saved'})).toBeVisible();
+      await page.goto('/PropertySettings?tab=website&preview=1');
+      await expect(page.locator('body')).toHaveClass(theme);
+      await expect(page.locator('h1')).toHaveText('Coast & garden');
+      await expect(page.locator('article h3').first()).toHaveText('Courtyard Suite');
+      for(const width of [320,390,820,1440]){
+        await page.setViewportSize({width,height:844});
+        expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+      }
+      await page.getByRole('link',{name:'සිංහල'}).click();
+      await expect(page.locator('html')).toHaveAttribute('lang','si');
+      await page.goto('/PropertySettings?tab=website');
+    }
     await page.goto('/BookingRequests?customer=true');
     await page.setViewportSize({width:390,height:844});
     await expect(page.locator('#booking #stay')).toBeVisible();
@@ -1613,7 +1637,7 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
       }
     }
     const settingsNav=page.getByRole('navigation',{name:'Settings sections'});
-    await expect(settingsNav.getByRole('link')).toHaveText(['Property settings','Email settings','Cancellation policy','Online bookings']);
+    await expect(settingsNav.getByRole('link')).toHaveText(['Property settings','Email settings','Cancellation policy','Online bookings','Website']);
     await expect(page.locator('.stay-index')).toHaveCount(0);
     await settingsNav.getByRole('link',{name:'Email settings',exact:true}).click();
     const emailSettings=page.locator('#email-configuration');
