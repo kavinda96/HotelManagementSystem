@@ -49,4 +49,26 @@ public class WebsiteTests
         Assert.Contains("නාරිගම",site.Render(true));
         Assert.DoesNotContain("Galle Old Town",(site with {Location="Paris"}).Render(false));
     }
+
+    [Theory]
+    [InlineData("www.Example.org","www.example.org")]
+    [InlineData("https://example.org",null)]
+    [InlineData("127.0.0.1",null)]
+    [InlineData("localhost",null)]
+    [InlineData("a.b:8080",null)]
+    [InlineData("a.b/path",null)]
+    public void WebsiteHostsAreBareDnsNames(string input,string? expected)
+        =>Assert.Equal(expected,RazorPagesMovie.Data.WebsiteDomain.Normalize(input));
+
+    [Fact]
+    public void DnsProofBindsBothHostAndToken()
+    {
+        var a=RazorPagesMovie.Data.WebsiteDomain.Create("www.example.org");
+        var dns=System.Text.Json.JsonSerializer.SerializeToElement(new {
+            Status=0,Answer=new[]{new {type=16,name=a.Record+".",data=a.Token}}
+        });
+        Assert.True(a.Matches(dns));
+        Assert.False((a with {Host="other.example.org"}).Matches(dns));
+        Assert.False(RazorPagesMovie.Data.WebsiteDomain.Create(a.Host).Matches(dns));
+    }
 }

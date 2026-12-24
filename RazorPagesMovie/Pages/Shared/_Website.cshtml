@@ -3,6 +3,10 @@
 @{
     var site=Model.Website!;
     var owner=Db.Staff!;
+    var domain=owner.SiteDomain;
+    var panel=Model.Request.Query["section"].ToString();
+    if(panel is not ("publish" or "domain" or "rooms"))panel="content";
+    var links=new[]{("content","Website content"),("rooms","Rooms & gallery"),("domain","Domain & hosting"),("publish","Publishing")};
 }
 <section class="op-panel">
     <div class="op-head">
@@ -11,11 +15,18 @@
     </div>
     @if(Model.PolicyNotice!=null){<p role="status">@Model.PolicyNotice</p>}
     <p>@(owner.State.WebsiteLive==null?"Unpublished":"Published copy saved") · Only owners can see drafts. Publishing requires a separately configured domain.</p>
-    <form method="post">
+    <nav class="nav nav-tabs mb-3" aria-label="Website sections" data-website-links>
+    @foreach(var link in links){
+        <a class="nav-link @(panel==link.Item1?"active":"")" aria-current="@(panel==link.Item1?"page":null)" asp-page="/PropertySettings" asp-route-tab="website" asp-route-section="@link.Item1" data-web-target="@link.Item1">@link.Item2</a>
+    }
+    </nav>
+    <script src="~/js/website-tabs.js" asp-append-version="true" defer></script>
+    <form method="post" data-site-editor hidden="@(panel is "domain" or "publish")">
         <input type="hidden" name="id" value="-12"/>
         <input type="hidden" name="property" value="@Db.ActiveHotelId"/>
         <input type="hidden" name="revision" value="@owner.Version"/>
         <input type="hidden" name="value" value="save"/>
+        <div data-web-panel="content" hidden="@(panel!="content")">
         <div class="row g-3">
         <label class="col-md-6">Hotel name<input required class="form-control" name="webName" value="@site.Name" maxlength="90"/></label>
         <label class="col-md-6">Website style<select class="form-select" name="webTheme">
@@ -35,6 +46,8 @@
         <label>Introduction<textarea class="form-control" name="webSiIntro" maxlength="600">@site.LocalDescription</textarea></label>
         <label>Cover description<input class="form-control" name="webSiAlt" value="@site.LocalCaption" maxlength="140"/></label>
         </details>
+        </div>
+        <div data-web-panel="rooms" hidden="@(panel!="rooms")">
         <h3 class="mt-4">Rooms and gallery</h3>
         <p>Open each room type to write its guest description. Selected rooms appear on the website and in the booking picker when available online. Save to preview, then publish when ready.</p>
         @for(int i=0;i<Model.WebCodes.Count;i++){
@@ -59,10 +72,42 @@
                 </details>
             </details>
         }
+        </div>
         <button class="btn btn-primary mt-3">Save website draft</button>
     </form>
+    <div data-web-panel="domain" hidden="@(panel!="domain")">
+        <h3>Custom domain</h3>
+        <p>Save your preferred hostname here. DNS, routing and certificate setup are managed by your hosting provider.</p>
+        <form method="post" class="row g-3 align-items-end">
+            <input type="hidden" name="id" value="-12"/>
+            <input type="hidden" name="property" value="@Db.ActiveHotelId"/>
+            <input type="hidden" name="revision" value="@owner.Version"/>
+            <label class="col-md-8">Website domain<input name="hostname" class="form-control" required maxlength="245" placeholder="www.example.com" value="@domain?.Host"/></label>
+            <div class="col-md-4"><button name="value" value="domain" class="btn btn-primary">Save domain</button></div>
+        </form>
+        @if(domain!=null){
+            <dl class="row mt-4">
+                <dt class="col-sm-4">DNS ownership</dt><dd class="col-sm-8">@(domain.Verified?"Verified":domain.CheckedUtc==null?"Not checked":"TXT record not matched")</dd>
+                <dt class="col-sm-4">Hosting configuration</dt><dd class="col-sm-8">@(Model.HostingTarget==domain.Host?"Hostname configured for checks":"Awaiting hosting setup")</dd>
+                <dt class="col-sm-4">HTTPS certificate</dt><dd class="col-sm-8">@(domain.Https==true?"Valid at last check":domain.Https==false?"Connection failed":"Not checked")</dd>
+                <dt class="col-sm-4">Last check</dt><dd class="col-sm-8">@(domain.CheckedUtc?.ToString("u")??"Never")</dd>
+            </dl>
+            <h4>Verify ownership</h4>
+            <p>Add this TXT record at your DNS provider. If your provider adds the domain suffix automatically, enter only the part before that suffix.</p>
+            <dl><dt>Name</dt><dd class="text-break"><code>@domain.Record</code></dd><dt>Value</dt><dd class="text-break"><code>@domain.Token</code></dd></dl>
+            <p>Verification looks up the public TXT record through Cloudflare. Ask your host to connect the domain and enable HTTPS, then check again.</p>
+            <form method="post" class="d-flex flex-wrap gap-2">
+                <input type="hidden" name="id" value="-12"/>
+                <input type="hidden" name="property" value="@Db.ActiveHotelId"/>
+                <input type="hidden" name="revision" value="@owner.Version"/>
+                <button class="btn btn-primary" name="value" value="verify">Check DNS and HTTPS</button>
+                <button class="btn btn-outline-danger" name="value" value="disconnect">Remove from setup</button>
+            </form>
+        }
+        <a class="nav-link mt-3" asp-page="/PropertySettings" asp-route-tab="online">Review online booking settings →</a>
+    </div>
 </section>
-<section class="op-panel">
+<section class="op-panel" data-web-panel="publish" hidden="@(panel!="publish")">
     <h2>Publication</h2><p>These actions use saved versions. Save edits before continuing.</p>
     <form method="post" class="d-flex gap-2 flex-wrap" data-keeper-confirm="Apply this website change for the current hotel?">
         <input type="hidden" name="id" value="-12"/>

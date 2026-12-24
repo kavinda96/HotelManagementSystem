@@ -15,6 +15,7 @@ public sealed partial class StaffStore(RazorPagesMovieContext db)
     Guid T=>db.ActiveTenantId??throw new UnauthorizedAccessException();
     Guid H=>db.ActiveHotelId??throw new UnauthorizedAccessException();
     public StaffDirectory State {get;private set;}=new();
+    public WebsiteDomain? SiteDomain {get;set;}
     public long Version {get;private set;}
     public static void Check(bool ok,string message="Access changed. Refresh and try again.")
     {
@@ -40,8 +41,12 @@ public sealed partial class StaffStore(RazorPagesMovieContext db)
             WHERE s.TenantId={T} AND s.HotelId={H}
             """).SingleOrDefaultAsync();
         State=row==null ? new() : JsonSerializer.Deserialize<StaffDirectory>(row.Document)!;
+        SiteDomain=null;
         if(row!=null)
         {
+            using var doc=JsonDocument.Parse(row.Document);
+            if(doc.RootElement.TryGetProperty("SiteDomain",out var domain))
+                SiteDomain=domain.Deserialize<WebsiteDomain>();
             State.Mail=JsonSerializer.Deserialize<HotelMail>(row.Mail)!;
             State.Terms=JsonSerializer.Deserialize<GuestTerms>(row.Terms)!;
         }
@@ -52,7 +57,9 @@ public sealed partial class StaffStore(RazorPagesMovieContext db)
         Check(db.Database.CurrentTransaction!=null);
         Check(!string.IsNullOrWhiteSpace(reason) && reason.Length<=250,"Give a short reason without guest or payment details.");
         if(policy){State.Epoch++;State.Decisions.Clear();}
-        var document=JsonSerializer.Serialize(State);
+        var directory=JsonSerializer.SerializeToNode(State)!.AsObject();
+        if(SiteDomain!=null)directory["SiteDomain"]=JsonSerializer.SerializeToNode(SiteDomain);
+        var document=directory.ToJsonString();
         if(Version==0)
             await db.Database.ExecuteSqlInterpolatedAsync($"INSERT dbo.StaffControl(HotelId,TenantId,Revision,Document) VALUES({H},{T},1,{document})");
         else Check(await db.Database.ExecuteSqlInterpolatedAsync($"UPDATE dbo.StaffControl SET Revision=Revision+1,Document={document} WHERE TenantId={T} AND HotelId={H} AND Revision={Version}")==1);

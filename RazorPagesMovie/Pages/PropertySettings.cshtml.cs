@@ -30,9 +30,51 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
         var garden=hotel.Code.StartsWith("rita",StringComparison.OrdinalIgnoreCase) || hotel.Name.StartsWith("Rita",StringComparison.OrdinalIgnoreCase);
         return directory.State.WebsiteDraft??HotelSite.Starter(hotel.Name,garden);
     }
+    public string? HostingTarget=>WebsiteDomain.Normalize(HttpContext.RequestServices.GetRequiredService<IConfiguration>()
+        [$"WebsiteHosts:{database.ActiveTenantId}:{database.ActiveHotelId}"]);
+
+    async Task<IActionResult> SaveDomain(StaffStore owner,long? revision,string operation)
+    {
+        IActionResult Back(string message){
+            PolicyNotice=message;
+            return RedirectToPage(new{tab="website",section="domain"});
+        }
+        if(revision!=owner.Version)return Back("Settings changed. Review the saved domain before trying again.");
+        var before=owner.SiteDomain;
+        WebsiteDomain? next=null;
+        if(operation=="domain"){
+            var host=WebsiteDomain.Normalize(Request.Form["hostname"].ToString());
+            if(host==null)return Back("Enter a hostname such as www.example.com without a protocol, port or path.");
+            if(host==before?.Host)return Back("This domain is already saved.");
+            next=WebsiteDomain.Create(host);
+        }else if(operation=="verify"){
+            if(before==null)return Back("Save a domain first.");
+            if(before.CheckedUtc>DateTime.UtcNow.AddSeconds(-30))return Back("Please wait 30 seconds before checking again.");
+            try{next=await before.Check(HostingTarget,HttpContext.RequestAborted);}
+            catch(Exception ex) when(ex is HttpRequestException or TaskCanceledException or System.Text.Json.JsonException or InvalidOperationException or KeyNotFoundException or FormatException){
+                return Back("DNS check unavailable. Previous check results are unchanged. Try again later.");
+            }
+        }
+        await using var tx=await database.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+        await owner.Load(true);
+        if(!await owner.Owner(database.Actor)||!await owner.Member(database.Actor))return Forbid();
+        if(revision!=owner.Version||owner.SiteDomain!=before)return Back("Settings changed. Review the saved domain before trying again.");
+        owner.SiteDomain=next;
+        await owner.Save("Website domain "+operation,database.ActiveHotelId.ToString()!,
+            next?.Host??before?.Host??"Website domain",false);
+        await tx.CommitAsync();
+        return Back(operation switch{
+            "domain"=>"Domain saved. Add the TXT record below.",
+            "disconnect"=>"Domain removed from setup. Hosting and DNS are unchanged.",
+            _=>next!.Verified?"Domain ownership verified.":"Matching TXT record not found. Check DNS and retry after propagation."
+        });
+    }
+
     async Task<IActionResult> SaveSite(Guid? property,long? revision,string? operation)
     {
         if(database.Rights?.Owner!=true || database.Staff is not {} owner || property!=database.ActiveHotelId)return Forbid();
+        if(operation is "domain" or "verify" or "disconnect")
+            return await SaveDomain(owner,revision,operation);
         if(operation is not ("save" or "publish" or "withdraw" or "restore"))return BadRequest();
         await using var tx=await database.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
         await owner.Load(true);
@@ -42,7 +84,7 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
         var original=await LoadSite(owner);
         IActionResult Back(string message){
             PolicyNotice=message;
-            return RedirectToPage(new {tab="website"});
+            return RedirectToPage(new {tab="website",section=operation=="save"?"content":"publish"});
         }
         if(operation=="save"){
             string F(string key)=>Request.Form["web"+key].ToString().Trim();

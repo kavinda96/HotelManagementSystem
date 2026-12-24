@@ -1486,10 +1486,19 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await expect(page.locator('.direct')).toContainText('Your reservation is confirmed.');
     await expect(page.locator('.direct')).toContainText('Preview · Booking confirmed');
     await page.goto('/PropertySettings?tab=website');
+    await page.locator('[data-web-target=domain]').click();
+    await page.locator('[name=hostname]').fill('https://bad.invalid/path');
+    await page.getByRole('button',{name:'Save domain'}).click();
+    await expect(page.getByText(/Enter a hostname such as/)).toBeVisible();
+    await page.locator('[name=hostname]').fill('WWW.Example.invalid');
+    await page.getByRole('button',{name:'Save domain'}).click();
+    await expect(page.getByText('_keeper.www.example.invalid',{exact:true})).toBeVisible();
+    await page.locator('[data-web-target=rooms]').click();
     const editor=page.locator('[data-site-room]').first();
     await editor.locator('summary').first().click();
     await editor.locator('[type=checkbox]').check();
     await page.locator('[name=webRoom0]').fill('Courtyard Suite');
+    await page.locator('[data-web-target=content]').click();
     await page.locator('[name=webPhone]').fill('+94 77 123 4567');
     await page.locator('[name=webEmail]').fill('site@example.invalid');
     await page.locator('[name=webTitle]').fill('Coast & garden');
@@ -1509,6 +1518,9 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
       await expect(page.locator('html')).toHaveAttribute('lang','si');
       await page.goto('/PropertySettings?tab=website');
     }
+    await page.locator('[data-web-target=domain]').click();
+    await expect(page.getByText('_keeper.www.example.invalid',{exact:true})).toBeVisible();
+    await page.locator('[data-web-target=publish]').click();
     for(const [action,result] of [['Publish saved draft','Published for the configured website host.'],['Withdraw website','Website withdrawn.'],['Restore previous draft','Previous version copied to draft.']]){
       await page.getByRole('button',{name:action,exact:true}).click();
       await page.getByRole('button',{name:'Continue',exact:true}).click();
