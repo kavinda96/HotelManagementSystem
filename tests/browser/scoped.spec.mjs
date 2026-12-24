@@ -1517,6 +1517,11 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await page.goto('/BookingRequests?customer=true');
     await page.setViewportSize({width:390,height:844});
     await expect(page.locator('#booking #stay')).toBeVisible();
+    await expect(page.locator('#rooms .option[aria-pressed=true]')).toHaveCount(1);
+    await page.locator('#rooms .counter button').nth(1).click();
+    await expect(page.locator('#details')).toContainText('2 guest');
+    await page.locator('#rooms .counter button').first().click();
+    expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
     await page.locator('#arrival').fill(nextDay(8));
     await page.locator('#departure').fill(nextDay(9));
     await page.getByRole('button',{name:'Check availability'}).click();

@@ -41,6 +41,7 @@ app.MapGet("/", async (HttpContext ctx, IConfiguration cfg, ILoggerFactory logs)
         if(await cmd.ExecuteScalarAsync(timeout.Token) is not string json)return Results.NotFound();
         var site=JsonSerializer.Deserialize<HotelSite>(json);
         if(site==null || !site.Valid())return Results.NotFound();
+        if(ctx.Request.Query["rooms"]=="1")return Results.Json(site.Rooms);
         return Results.Content(site.Render(ctx.Request.Query["lang"]=="si",domain),"text/html; charset=utf-8");
     }catch(Exception ex){
         logs.CreateLogger("Website").LogWarning("Website unavailable ({Type})",ex.GetType().Name);
@@ -66,7 +67,7 @@ static IResult GuestPage(HttpContext ctx,string? file)
     if(challenge && string.IsNullOrWhiteSpace(site))return Results.StatusCode(503);
     ctx.Response.Headers.CacheControl="no-store";
     ctx.Response.Headers["Referrer-Policy"]="no-referrer";
-    ctx.Response.Headers["Content-Security-Policy"]="default-src 'self'; base-uri 'none'; frame-ancestors 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com";
+    ctx.Response.Headers["Content-Security-Policy"]="default-src 'self'; img-src 'self' https://images.unsplash.com; base-uri 'none'; frame-ancestors 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com";
     return Results.Content($"""
         <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
         <title>Book your stay</title><link rel="stylesheet" href="/guest/booking.css"></head>

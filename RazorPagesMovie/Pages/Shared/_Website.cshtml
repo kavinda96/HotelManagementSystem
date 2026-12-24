@@ -36,6 +36,7 @@
         <label>Cover description<input class="form-control" name="webSiAlt" value="@site.LocalCaption" maxlength="140"/></label>
         </details>
         <h3 class="mt-4">Rooms and gallery</h3>
+        <p>Open each room type to write its guest description. Selected rooms appear on the website and in the booking picker when available online. Save to preview, then publish when ready.</p>
         @for(int i=0;i<Model.WebCodes.Count;i++){
             var code=Model.WebCodes[i];
             var room=site.Rooms.FirstOrDefault(x=>x.Code==code);
@@ -46,7 +47,7 @@
                 <div class="row g-3">
                 <label class="col-md-6">Room name<input class="form-control" name="webRoom@(i)" value="@(room?.Name??code)" maxlength="100"/></label>
                 <label class="col-md-6">Amenities, separated by commas<input class="form-control" name="webAmenities@(i)" value="@room?.Amenities" maxlength="240"/></label>
-                <label class="col-12">Description<textarea class="form-control" name="webDescription@(i)" maxlength="480">@room?.Description</textarea></label>
+                <label class="col-12">Description<textarea class="form-control" name="webDescription@(i)" placeholder="Describe the sleeping arrangement, who the room suits and what makes this room special." maxlength="480">@room?.Description</textarea></label>
                 <label class="col-md-6">Photo<input class="form-control" name="webPhoto@(i)" value="@room?.Photo" maxlength="650"/></label>
                 <label class="col-md-6">Image description<input class="form-control" name="webCaption@(i)" value="@room?.Caption" maxlength="140"/></label>
                 </div>

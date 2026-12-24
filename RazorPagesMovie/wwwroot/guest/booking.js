@@ -2,15 +2,16 @@
 const root=document.querySelector('#booking');
 const preview=root.dataset.preview==='true';
 root.innerHTML=`
-<header><div class="mark" aria-hidden="true">✳</div><strong id="hotel">Reservations</strong>
+<header><div class="mark" aria-hidden="true">☼</div><strong id="hotel">Reservations</strong>
 <small>DIRECT BOOKING</small></header>
 <div class="wrap">
+<ol class="progress" aria-label="Booking progress"><li aria-current="step">Stay</li><li>Review</li><li>Request</li></ol>
 <div class="intro"><small id="stage">01 / YOUR STAY</small><h1 tabindex="-1">Plan your stay</h1>
 <p id="guide">Choose your dates and guests to see available rates.</p></div>
 <div class="layout"><section>
 <div role="alert" hidden></div>
 <form id="stay" hidden>
-<div class="row"><label>Check-in<input type="date" required id="arrival"></label>
+<div class="row dates"><label>Check-in<input type="date" required id="arrival"></label>
 <label>Check-out<input type="date" required id="departure"></label></div>
 <div id="rooms"></div>
 <button type="button" class="link" id="add">+ Add another room</button>
@@ -32,7 +33,7 @@ root.innerHTML=`
 <button id="refresh" class="link">Refresh status</button></section>
 <div id="challenge"></div><p role="status">Loading hotel…</p>
 </section>
-<aside><small>STAY SUMMARY</small><h2 id="summary">Your visit</h2>
+<aside><div class="scenery" aria-hidden="true"></div><small>STAY SUMMARY</small><h2 id="summary">Your visit</h2>
 <div id="details">Select your stay to see a quote.</div>
 <p id="price"></p><p id="conditions"></p><p id="help"></p></aside></div></div>`;
 const $=selector=>root.querySelector(selector);
@@ -74,12 +75,80 @@ async function api(op,input={}){
 }
 function step(id,title,stage,guide){
   for(const part of ['stay','contact','result'])$('#'+part).hidden=part!==id;
+  root.querySelectorAll('.progress li').forEach((item,i)=>{
+    if(['stay','contact','result'][i]===id)item.setAttribute('aria-current','step');
+    else item.removeAttribute('aria-current');
+  });
   set('h1',title);set('#stage',stage);set('#guide',guide);$('h1').focus();
 }
+let descriptions=new Map();
+async function loadDescriptions(){
+  try{
+    const response=await fetch(preview?'/PropertySettings?tab=website&preview=1&rooms=1':'/?rooms=1',
+      {cache:'no-store',redirect:'error',signal:AbortSignal.timeout(4000)});
+    if(!response.ok)return;
+    const list=await response.json();
+    descriptions=new Map(list.map(x=>[x.code,x]));
+    root.querySelectorAll('#rooms fieldset').forEach(renderChoices);draft();
+  }catch{
+    // Optional website copy must never block a quote.
+    root.dataset.catalog='unavailable';
+  }
+}
+function roomHint(name){
+  if(/\btwin\b/i.test(name))return 'Travelling with a friend? Choose a twin for separate beds.';
+  if(/\bdouble\b/i.test(name))return 'A comfortable choice for a solo stay or two people sharing a bed.';
+  if(/\bfamily\b/i.test(name))return 'Travelling with children? Add their ages below to check this room for your family.';
+  if(/\bsingle\b/i.test(name))return 'A simple choice for a solo traveller.';
+  return '';
+}
+function renderChoices(room){
+  const select=room.querySelector('select'),area=room.querySelector('.choices');
+  area.replaceChildren();
+  if(!select.value)return;
+  for(const type of hotel.types){
+    const info=descriptions.get(type.code);
+    const option=document.createElement('button');
+    option.type='button';option.className='option';
+    option.setAttribute('aria-pressed',String(select.value===type.code));
+    if(info?.photo && /^(https:\/\/images\.unsplash\.com\/photo-|\/media\/)/.test(info.photo)){
+      const img=document.createElement('img');img.alt=info.caption||'';img.loading='lazy';
+      img.referrerPolicy='no-referrer';img.onerror=()=>img.remove();img.src=info.photo;option.append(img);
+    }
+    const copy=document.createElement('span');
+    for(const [tag,value] of [['strong',info?.name||type.name],['span',info?.description||roomHint(info?.name||type.name)],['em',info?.amenities]]){
+      if(!value)continue;
+      const el=document.createElement(tag);el.textContent=value;copy.append(el);
+    }
+    option.append(copy);
+    option.onclick=()=>{
+      select.value=type.code;
+      for(const el of area.children)el.setAttribute('aria-pressed',String(el===option));
+      draft();
+    };
+    area.append(option);
+  }
+}
+function draft(){
+  if($('#stay').hidden)return;
+  const start=$('#arrival').value,end=$('#departure').value;
+  const nights=(Date.parse(end)-Date.parse(start))/86400000;
+  const rows=[...root.querySelectorAll('#rooms fieldset')];
+  const party=rows.map(el=>{
+    const [adults,children]=el.querySelectorAll('input');
+    const sel=el.querySelector('select');
+    const count=+adults.value + +children.value;
+    return (descriptions.get(sel.value)?.name||sel.selectedOptions[0].text)+' · '+count+(count===1?' guest':' guests');
+  });
+  set('#summary',nights>0?nights+' night'+(nights===1?'':'s'):'Choose your dates');
+  set('#details',[start+' → '+end,...party].join('\n'));
+}
+$('#stay').addEventListener('input',()=>queueMicrotask(draft));
+$('#stay').addEventListener('change',()=>queueMicrotask(draft));
 function addRoom(){
   const area=$('#rooms');
   const room=document.createElement('fieldset');
-  room.innerHTML=`<legend></legend><label>Room type<select required></select></label>
+  room.innerHTML=`<legend></legend><label>Room type<select required></select></label><div class="choices"></div>
   <div class="row"><label>Adults<input type="number" min="1" max="10" required value="1"></label>
   <label>Children<input type="number" min="0" max="10" required value="0"></label></div>
   <div class="ages"></div><button type="button" class="link">Remove room</button>`;
@@ -96,12 +165,33 @@ function addRoom(){
   function update(){
     [...area.children].forEach((el,i)=>{
       el.querySelector('legend').textContent='Room '+(i+1);
-      el.querySelector('button').hidden=area.children.length===1;
+      el.querySelector('button.link').hidden=area.children.length===1;
     });
     $('#add').hidden=area.children.length>=hotel.rooms;
   }
-  room.querySelector('button').onclick=()=>{room.remove();update();};
+  room.querySelector('button.link').onclick=()=>{room.remove();update();draft();};
   area.append(room);update();
+  room.querySelector('select').onchange=()=>{renderChoices(room);room.querySelector('.option[aria-pressed=true]')?.focus();};
+  renderChoices(room);
+  room.querySelectorAll('.row input').forEach(input=>{
+    const holder=document.createElement('span');holder.className='counter';
+    const label=input.parentElement;
+    const name=label.textContent;
+    input.setAttribute('aria-label',name);
+    label.after(holder);label.htmlFor=input.id='count-'+newKey();
+    const group=document.createElement('div');holder.before(group);group.append(label,holder);
+    for(const direction of [-1,1]){
+      const change=document.createElement('button');change.type='button';
+      change.setAttribute('aria-label',(direction>0?'Add ':'Reduce ')+name);
+      change.textContent=direction>0?'+':'−';
+      change.onclick=()=>{
+        if(direction>0)input.stepUp();else input.stepDown();
+        input.dispatchEvent(new Event('input',{bubbles:true}));
+      };
+      if(direction<0)holder.append(change,input);else holder.append(change);
+    }
+  });
+  draft();
 }
 function summary(data){
   const q=data.quote;
@@ -144,7 +234,7 @@ $('#stay').onsubmit=e=>{
 };
 $('#edit').onclick=()=>{
   step('stay','Plan your stay','01 / YOUR STAY','Choose dates and guests to check current rates.');
-  set('#summary','Your visit');set('#details','Check availability again to update your quote.');set('#price','');set('#conditions','');
+  set('#summary','Your visit');set('#details','Check availability again to update your quote.');set('#price','');set('#conditions','');draft();
 };
 function guest(){
   const name=$('#full').value.trim(),email=$('#email').value.trim(),phone=$('#phone').value.trim();
@@ -181,6 +271,7 @@ run(async()=>{
     }
   }
   $('#stay').hidden=false;
+  renderChoices($('#rooms fieldset'));draft();loadDescriptions();
   if(root.dataset.site){
     const script=document.createElement('script');
     script.src='https://challenges.cloudflare.com/turnstile/v0/api.js?render=explicit';

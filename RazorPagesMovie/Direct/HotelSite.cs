@@ -33,7 +33,7 @@ public sealed record HotelSite(string Theme,string Name,string Location,string T
         response.Headers.CacheControl="no-store";
         response.Headers["Referrer-Policy"]="no-referrer";
         response.Headers["X-Content-Type-Options"]="nosniff";
-        response.Headers["Content-Security-Policy"]="default-src 'none'; style-src 'self'; img-src 'self' https://images.unsplash.com; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
+        response.Headers["Content-Security-Policy"]="default-src 'none'; style-src 'self'; img-src 'self' https://images.unsplash.com https://thumb.wikimedia.org; base-uri 'none'; frame-ancestors 'none'; form-action 'none'";
     }
 
     public string Render(bool si,string? domain=null)
@@ -62,6 +62,14 @@ public sealed record HotelSite(string Theme,string Name,string Location,string T
           <div class="lead"><small>{L("A day on the south coast","දකුණු වෙරළේ දවසක්")}</small>
           <h2>{L("Hikkaduwa to Galle Fort","හික්කඩුවේ සිට ගාලු කොටුවට")}</h2>
           <p>{L("Follow the coast south from Hikkaduwa. Spend the cooler hours by the sea, pause for a rice and curry lunch, then head into the old town on foot.","හික්කඩුවෙන් දකුණට වෙරළ දිගේ යන්න. උදෑසන මුහුද අසල ගත කර දහවල බත් හා ව්‍යංජන රස විඳ පැරණි නගරය පා ගමනින් බලන්න.")}</p></div>
+          <div class="coast-grid">
+            <a href="https://commons.wikimedia.org/wiki/File:Hikkaduwa_beach_beauty.jpg"><img loading="lazy" src="https://thumb.wikimedia.org/wikipedia/commons/thumb/6/68/Hikkaduwa_beach_beauty.jpg/960px-Hikkaduwa_beach_beauty.jpg" alt="{L("Hikkaduwa Beach","හික්කඩුව වෙරළ")}"><span>{L("Hikkaduwa Beach","හික්කඩුව වෙරළ")}</span></a>
+            <a href="https://commons.wikimedia.org/wiki/File:Hikkaduwa_under_water.jpg"><img loading="lazy" src="https://thumb.wikimedia.org/wikipedia/commons/thumb/2/22/Hikkaduwa_under_water.jpg/960px-Hikkaduwa_under_water.jpg" alt="{L("Hikkaduwa reef","හික්කඩුව කොරල් පරය")}"><span>{L("Hikkaduwa reef","හික්කඩුව කොරල් පරය")}</span></a>
+            <a href="https://commons.wikimedia.org/wiki/File:Drone-view-thiranagama-beach-narigama.jpg"><img loading="lazy" src="https://thumb.wikimedia.org/wikipedia/commons/thumb/b/bc/Drone-view-thiranagama-beach-narigama.jpg/960px-Drone-view-thiranagama-beach-narigama.jpg" alt="{L("Narigama Beach","නාරිගම වෙරළ")}"><span>{L("Narigama Beach","නාරිගම වෙරළ")}</span></a>
+            <a href="https://commons.wikimedia.org/wiki/File:Galle_Fort_wall_and_lighthouse.jpg"><img loading="lazy" src="https://thumb.wikimedia.org/wikipedia/commons/thumb/7/78/Galle_Fort_wall_and_lighthouse.jpg/960px-Galle_Fort_wall_and_lighthouse.jpg" alt="{L("Galle Fort","ගාලු කොටුව")}"><span>{L("Galle Fort","ගාලු කොටුව")}</span></a>
+          </div>
+          <details class="credits"><summary>{L("Photo credits","ඡායාරූප හිමිකම්")}</summary>
+          <p>Wikimedia Commons · Hikkaduwa Beach — Dinusha Chathuranga · Reef — Janindu wijesoorya · Galle Fort — Jan Kranendonk (<a href="https://www.jankranendonk.nl/">portfolio</a>) · <a href="https://creativecommons.org/licenses/by-sa/4.0/">CC BY-SA 4.0</a>. Narigama — Mapstero · <a href="https://creativecommons.org/publicdomain/zero/1.0/">CC0</a>. Images cropped to fit. Select a photo for its source.</p></details>
           <div class="spread">
           <svg class="print" aria-hidden="true" viewBox="0 0 420 520">
             <rect width="420" height="520" fill="#eedec2"/><circle cx="156" cy="202" r="84" fill="#df8054"/>

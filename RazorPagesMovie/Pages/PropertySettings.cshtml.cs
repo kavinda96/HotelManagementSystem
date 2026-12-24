@@ -91,6 +91,7 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
             Website=await LoadSite(owner);
             if(Request.Query["preview"]=="1"){
                 HotelSite.Headers(Response);
+                if(Request.Query["rooms"]=="1")return new JsonResult(Website.Rooms);
                 return Content(Website.Render(Request.Query["lang"]=="si"),"text/html; charset=utf-8");
             }
             return Page();

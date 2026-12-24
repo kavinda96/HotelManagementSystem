@@ -43,6 +43,9 @@ public class WebsiteTests
         var site=HotelSite.Starter(name,false) with {Description="Our own introduction"};
         Assert.Contains("Our own introduction",site.Render(false));
         Assert.Contains("Galle Old Town",site.Render(false));
+        Assert.Contains("Hikkaduwa_under_water.jpg",site.Render(false));
+        Assert.Contains("Drone-view-thiranagama-beach-narigama.jpg",site.Render(false));
+        Assert.Contains("CC BY-SA 4.0",site.Render(false));
         Assert.Contains("නාරිගම",site.Render(true));
         Assert.DoesNotContain("Galle Old Town",(site with {Location="Paris"}).Render(false));
     }

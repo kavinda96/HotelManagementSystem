@@ -102,3 +102,21 @@ h1{max-width:15ch;line-height:1.03}
 .garden .explore{margin-inline:auto}
 nav{row-gap:10px}
 }
+
+.coast-grid{display:grid;grid-template-columns:1.2fr .85fr 1fr;grid-template-rows:repeat(2,clamp(180px,19vw,285px));gap:12px;margin-top:32px}
+.coast-grid a{position:relative;isolation:isolate;overflow:hidden;background:var(--ink);color:white;border-radius:var(--radius);display:flex;align-items:end}
+.coast-grid a:first-child,.coast-grid a:last-child{grid-row:span 2}
+.coast-grid a:last-child{grid-column:3;grid-row:1/3}
+.coast-grid span{font:normal clamp(20px,2vw,32px) Georgia,serif;background:linear-gradient(transparent,#001720df);width:100%;padding:60px 6% 22px}
+.credits{margin-top:12px;font-size:13px}
+.credits summary{cursor:pointer;color:var(--accent);width:fit-content}
+.credits a{text-decoration:underline}
+@media(prefers-reduced-motion:no-preference){
+.coast-grid img{transition:transform .55s}
+.coast-grid a:is(:hover,:focus-visible) img{transform:scale(1.06)}
+}
+@media(max-width:720px){
+.coast-grid{grid-template-columns:1fr 1fr;grid-template-rows:repeat(2,54vw);gap:7px}
+.coast-grid a:first-child,.coast-grid a:last-child{grid-area:auto}
+.coast-grid span{font-size:18px;padding-bottom:14px}
+}
