@@ -33,7 +33,7 @@ root.innerHTML=`
 <button id="refresh" class="link">Refresh status</button></section>
 <div id="challenge"></div><p role="status">Loading hotel…</p>
 </section>
-<aside><div class="scenery" aria-hidden="true"></div><small>STAY SUMMARY</small><h2 id="summary">Your visit</h2>
+<aside><div class="scenery" aria-hidden="true"></div><small>STAY SUMMARY</small><h2 id="summary" aria-live="polite">Your visit</h2>
 <div id="details">Select your stay to see a quote.</div>
 <p id="price"></p><p id="conditions"></p><p id="help"></p></aside></div></div>`;
 const $=selector=>root.querySelector(selector);
@@ -79,6 +79,7 @@ function step(id,title,stage,guide){
     if(['stay','contact','result'][i]===id)item.setAttribute('aria-current','step');
     else item.removeAttribute('aria-current');
   });
+  error.hidden=true;
   set('h1',title);set('#stage',stage);set('#guide',guide);$('h1').focus();
 }
 let descriptions=new Map();
@@ -134,6 +135,9 @@ function draft(){
   const start=$('#arrival').value,end=$('#departure').value;
   const nights=(Date.parse(end)-Date.parse(start))/86400000;
   const rows=[...root.querySelectorAll('#rooms fieldset')];
+  if(!Number.isFinite(nights)||nights<=0){
+    set('#summary','Choose your dates');set('#details','Select a check-out after check-in.');return;
+  }
   const party=rows.map(el=>{
     const [adults,children]=el.querySelectorAll('input');
     const sel=el.querySelector('select');
@@ -141,7 +145,8 @@ function draft(){
     return (descriptions.get(sel.value)?.name||sel.selectedOptions[0].text)+' · '+count+(count===1?' guest':' guests');
   });
   set('#summary',nights>0?nights+' night'+(nights===1?'':'s'):'Choose your dates');
-  set('#details',[start+' → '+end,...party].join('\n'));
+  const display=date=>new Intl.DateTimeFormat('en-GB',{day:'numeric',month:'short',year:'numeric',timeZone:'UTC'}).format(new Date(date));
+  set('#details',[display(start)+' → '+display(end),...party].join('\n'));
 }
 $('#stay').addEventListener('input',()=>queueMicrotask(draft));
 $('#stay').addEventListener('change',()=>queueMicrotask(draft));
@@ -155,10 +160,13 @@ function addRoom(){
   for(const type of hotel.types)room.querySelector('select').add(new Option(type.name,type.code));
   const child=room.querySelectorAll('input')[1];
   child.oninput=()=>{
-    const ages=room.querySelector('.ages');ages.replaceChildren();
+    const ages=room.querySelector('.ages');
+    const previous=Array.from(ages.querySelectorAll('input'),x=>x.value);
+    ages.replaceChildren();
     for(let i=1;i<=Math.min(10,+child.value);i++){
       const label=document.createElement('label');label.textContent='Child '+i+' age';
       const input=document.createElement('input');input.type='number';input.min=0;input.max=17;input.required=true;
+      input.value=previous[i-1]??'';
       label.append(input);ages.append(label);
     }
   };
@@ -258,7 +266,7 @@ run(async()=>{
   if(!hotel.types.length)throw new RangeError('No accommodation is available online. Please contact the hotel.');
   const a=$('#arrival'),d=$('#departure');
   a.min=plus(hotel.today,hotel.noticeDays);a.max=plus(hotel.today,hotel.leadDays);
-  a.value=a.min;a.onchange=()=>{if(!a.value)return;d.min=plus(a.value,hotel.minimum);d.max=plus(a.value,hotel.maximum);d.value=d.min;};a.onchange();
+  a.value=a.min;a.onchange=()=>{if(!a.value)return;d.min=plus(a.value,hotel.minimum);d.max=plus(a.value,hotel.maximum);if(!d.value||d.value<d.min||d.value>d.max)d.value=d.min;};a.onchange();
   addRoom();
   const requested=new URLSearchParams(location.search).get('room');
   if(requested){

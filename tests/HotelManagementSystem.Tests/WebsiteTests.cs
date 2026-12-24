@@ -71,4 +71,23 @@ public class WebsiteTests
         Assert.False((a with {Host="other.example.org"}).Matches(dns));
         Assert.False(RazorPagesMovie.Data.WebsiteDomain.Create(a.Host).Matches(dns));
     }
+
+    [Fact]
+    public void GuestInformationUsesSafeLinksAndPublishedImagesOnly()
+    {
+        var site=HotelSite.Starter("Sample",false) with {
+            Facilities="Tea, Tea, Pool",GuestInfo="<script>unsafe()</script>",LocalGuestInfo="Local instructions",
+            WhatsApp="+94770000000",MapAddress="North & South",Cover="/media/cover.jpg",Caption="Pool"
+        };
+        Assert.True(site.Valid());
+        var page=site.Render(false,"sample.invalid");
+        Assert.Contains("https://sample.invalid/media/cover.jpg",page);
+        Assert.Contains("https://wa.me/94770000000",page);
+        Assert.Contains("North%20%26%20South",page);
+        Assert.DoesNotContain("<script>",page);
+        Assert.Contains("Local instructions",site.Render(true));
+        Assert.DoesNotContain("og:image",site.Render(false));
+        Assert.False((site with {WhatsApp="+123456789?text=x"}).Valid());
+        Assert.DoesNotContain("wa.me/",HotelSite.Starter("Sample",false).Render(false));
+    }
 }

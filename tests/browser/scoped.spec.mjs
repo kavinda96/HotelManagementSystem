@@ -1502,6 +1502,10 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await page.locator('[name=webPhone]').fill('+94 77 123 4567');
     await page.locator('[name=webEmail]').fill('site@example.invalid');
     await page.locator('[name=webTitle]').fill('Coast & garden');
+    await page.locator('[name=webFacilities]').fill('Bike storage, Reading room');
+    await page.locator('[name=webGuestInfo]').fill('Ask for directions at reception.');
+    await page.locator('[name=webMapAddress]').fill('Sample Road & Lane');
+    await page.locator('[name=webWhatsApp]').fill('+94770000000');
     for(const theme of ['garden','ocean']){
       await page.locator('[name=webTheme]').selectOption(theme);
       await page.getByRole('button',{name:'Save website draft'}).click();
@@ -1509,6 +1513,10 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
       await page.goto('/PropertySettings?tab=website&preview=1');
       await expect(page.locator('body')).toHaveClass(theme);
       await expect(page.locator('h1')).toHaveText('Coast & garden');
+      await expect(page.locator('.visit')).toContainText('Bike storage');
+      await expect(page.locator('.visit')).toContainText('Ask for directions');
+      await expect(page.locator('.visit a').last()).toHaveAttribute('href','https://wa.me/94770000000');
+      await expect(page.locator('.visit a').first()).toHaveAttribute('href',/Sample%20Road%20%26%20Lane/);
       await expect(page.locator('article h3').first()).toHaveText('Courtyard Suite');
       for(const width of [320,390,820,1440]){
         await page.setViewportSize({width,height:844});
@@ -1534,7 +1542,16 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await expect(page.locator('#details')).toContainText('2 guest');
     await page.locator('#rooms .counter button').first().click();
     expect(await page.evaluate(()=>document.documentElement.scrollWidth<=innerWidth)).toBeTruthy();
+    const childButtons=page.locator('#rooms .counter').nth(1).locator('button');
+    await childButtons.last().click();
+    await page.locator('.ages input').first().fill('6');
+    await childButtons.last().click();
+    await expect(page.locator('.ages input').first()).toHaveValue('6');
+    await childButtons.first().click();
+    await childButtons.first().click();
+    await page.locator('#departure').fill(nextDay(10));
     await page.locator('#arrival').fill(nextDay(8));
+    await expect(page.locator('#departure')).toHaveValue(nextDay(10));
     await page.locator('#departure').fill(nextDay(9));
     await page.getByRole('button',{name:'Check availability'}).click();
     await expect(page.locator('#contact')).toBeVisible();

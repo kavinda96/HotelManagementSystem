@@ -18,6 +18,14 @@ builder.Services.AddRateLimiter(o=>{
             c.Connection.RemoteIpAddress?.ToString()??"unknown",_=>new(){PermitLimit=24,Window=TimeSpan.FromMinutes(1)})));
 });
 var app=builder.Build();
+app.Use(async (context,next)=>{
+    context.Response.Headers["X-Content-Type-Options"]="nosniff";
+    context.Response.Headers["Referrer-Policy"]="no-referrer";
+    context.Response.Headers["Permissions-Policy"]="camera=(), microphone=(), geolocation=()";
+    if(context.Request.Path.StartsWithSegments("/api") || context.Request.Path.StartsWithSegments("/booking"))
+        context.Response.Headers["X-Robots-Tag"]="noindex, nofollow";
+    await next();
+});
 app.UseRateLimiter();
 app.MapGet("/booking", (HttpContext ctx) => GuestPage(ctx,null));
 app.MapGet("/guest/{file}", (HttpContext ctx,string file) => GuestPage(ctx,file));
@@ -59,6 +67,7 @@ static IResult GuestPage(HttpContext ctx,string? file)
     if(file!=null)
     {
         if(file is not ("booking.js" or "booking.css" or "site.css"))return Results.NotFound();
+        ctx.Response.Headers.CacheControl="public, max-age=300";
         return Results.Stream(typeof(Input).Assembly.GetManifestResourceStream(file)!,
             file=="booking.js"?"text/javascript; charset=utf-8":"text/css; charset=utf-8");
     }
@@ -67,7 +76,7 @@ static IResult GuestPage(HttpContext ctx,string? file)
     if(challenge && string.IsNullOrWhiteSpace(site))return Results.StatusCode(503);
     ctx.Response.Headers.CacheControl="no-store";
     ctx.Response.Headers["Referrer-Policy"]="no-referrer";
-    ctx.Response.Headers["Content-Security-Policy"]="default-src 'self'; img-src 'self' https://images.unsplash.com; base-uri 'none'; frame-ancestors 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com";
+    ctx.Response.Headers["Content-Security-Policy"]="default-src 'self'; object-src 'none'; form-action 'self'; img-src 'self' https://images.unsplash.com; base-uri 'none'; frame-ancestors 'self'; script-src 'self' https://challenges.cloudflare.com; frame-src https://challenges.cloudflare.com";
     return Results.Content($"""
         <!doctype html><html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
         <title>Book your stay</title><link rel="stylesheet" href="/guest/booking.css"></head>

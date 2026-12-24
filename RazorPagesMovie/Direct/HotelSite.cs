@@ -7,6 +7,15 @@ public sealed record WebRoom(string Code,string Name,string Description,string A
 public sealed record HotelSite(string Theme,string Name,string Location,string Title,string Description,string Cover,
     string Caption,string Phone,string Email,List<WebRoom> Rooms,string LocalTitle="",string LocalDescription="",string LocalCaption="")
 {
+    public string MapAddress {get;init;}="";
+    public string WhatsApp {get;init;}="";
+    public string Facilities {get;init;}="";
+    public string GuestInfo {get;init;}="";
+    public string LocalFacilities {get;init;}="";
+    public string LocalGuestInfo {get;init;}="";
+    public static bool ValidWhatsApp(string number)=>number=="" ||
+        (number.Length is >=9 and <=16 && number[0]=='+' && number[1]!='0' && number.Skip(1).All(char.IsAsciiDigit));
+
     public static HotelSite Starter(string name,bool garden)=>new(garden?"garden":"ocean",name,"Sri Lanka",
         garden?"A slower stay at Rita’s":"Stay at Hotel Blue Sky",
         "Explore the rooms and check your dates directly with our reservations team.",
@@ -18,6 +27,8 @@ public sealed record HotelSite(string Theme,string Name,string Location,string T
             url.All(c=>char.IsAsciiLetterOrDigit(c)||"/._-".Contains(c)) &&
             new[]{".jpg",".jpeg",".webp",".avif",".png"}.Any(x=>url.EndsWith(x,StringComparison.OrdinalIgnoreCase)));
     public bool Valid()=>Theme is "garden" or "ocean" && Name.Length is >0 and <=90 &&
+        MapAddress.Length<=250 && ValidWhatsApp(WhatsApp) && Facilities.Length<=400 && LocalFacilities.Length<=400 &&
+        GuestInfo.Length<=1200 && LocalGuestInfo.Length<=1200 &&
         Title.Length is >0 and <=110 && Description.Length is >0 and <=600 && Location.Length<=120 &&
         LocalTitle.Length<=110 && LocalDescription.Length<=600 && LocalCaption.Length<=140 &&
         Caption.Length<=140 && Photo(Cover) && (Cover=="" || Caption.Length>0) &&
@@ -122,33 +133,64 @@ public sealed record HotelSite(string Theme,string Name,string Location,string T
         """));
         if(preview && Rooms.Count==0 && Cover=="")
             gallery=string.Join("",Enumerable.Range(1,3).Select(i=>$"<figure>{Image("","",i)}</figure>"));
+        var list=(si && LocalFacilities!=""?LocalFacilities:Facilities)
+            .Split(',',StringSplitOptions.TrimEntries|StringSplitOptions.RemoveEmptyEntries)
+            .Distinct(StringComparer.OrdinalIgnoreCase);
+        var features=string.Concat(list.Select(x=>$"<li>{E(x)}</li>"));
+        var notes=L(GuestInfo,LocalGuestInfo);
+        var directions=MapAddress==""?"":$"""
+            <a class="more" target="_blank" rel="noopener noreferrer" href="https://www.google.com/maps/search/?api=1&amp;query={Uri.EscapeDataString(MapAddress)}">{L("Directions on Google Maps","Google Maps මාර්ගය")} ↗</a>
+            """;
+        var chat=WhatsApp==""?"":$"""
+            <a class="more" target="_blank" rel="noopener noreferrer" href="https://wa.me/{WhatsApp[1..]}">{L("Chat on WhatsApp","WhatsApp ඔස්සේ අමතන්න")} ↗</a>
+            """;
+        var info=features+notes+directions+chat==""?"":$"""
+        <section class="visit">
+          <div><small>{L("At the hotel","හෝටලයේදී")}</small>
+          <h2>{L("Before you arrive","ඔබ පැමිණීමට පෙර")}</h2>
+          <ul>{features}</ul></div>
+          <div><p class="notes">{notes}</p><address>{E(MapAddress)}</address>
+          <div class="connections">{directions}{chat}</div></div>
+        </section>
+        """;
+        var canonical=$"https://{domain}/{(si?"?lang=si":"")}";
+        var share=Cover.StartsWith("/media/",StringComparison.Ordinal)?$"https://{domain}{Cover}":Cover;
+        var social=share==""?"":$"""
+        <meta property="og:image" content="{E(share)}"><meta property="og:image:alt" content="{L(Caption,LocalCaption)}">
+        <meta name="twitter:card" content="summary_large_image">
+        """;
         var seo=preview?"<meta name=\"robots\" content=\"noindex,nofollow\">":$"""
         <link rel="canonical" href="https://{E(domain!)}/{(si?"?lang=si":"")}">
         <link rel="alternate" hreflang="si" href="https://{E(domain!)}/?lang=si">
         <link rel="alternate" hreflang="en" href="https://{E(domain!)}/">
+        <meta property="og:url" content="{E(canonical)}"><meta property="og:type" content="website">
+        <meta property="og:site_name" content="{E(Name)}">{social}
+        <link rel="alternate" hreflang="x-default" href="https://{E(domain!)}/">
         <meta property="og:title" content="{E(Name)} · {title}"><meta property="og:description" content="{intro}">
         """;
         return $"""
         <!doctype html><html lang="{language}"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1">
         <title>{E(Name)} · {title}</title><meta name="description" content="{intro}">{seo}
-        <link rel="stylesheet" href="/guest/site.css"></head><body class="{E(Theme)}">
+        <link rel="stylesheet" href="/guest/site.css"></head><body class="{E(Theme)}" itemscope itemtype="https://schema.org/Hotel">
         {(preview?"<aside>Owner preview · Local booking requests can create real records and send email.</aside>":"")}
         <div class="mast">{Image(Cover,L(Caption,LocalCaption),0,true)}
         <header><strong><svg width="38" height="35" viewBox="0 0 40 36" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 21a14 14 0 0 1 28 0M1 22q10 -5 19 0t19 0M1 28q10 -5 19 0t19 0M20 1v4M4 6l4 4M36 6l-4 4"/></svg>{E(Name)}</strong><nav><a href="#rooms">{L("Rooms","කාමර")}</a>{(gallery==""?"":$"<a href='#gallery'>{L("Gallery","ඡායාරූප")}</a>")}{(coast?$"<a href='#coast'>{L("Local guide","සංචාරක මඟපෙන්වීම")}</a>":"")}<a href="#contact">{L("Contact","අමතන්න")}</a>
         <a href="{home}{target}lang={(si?"en":"si")}">{(si?"English":"සිංහල")}</a></nav></header>
-        <section class="hero"><div><small>{(coast?L("Hikkaduwa · Sri Lanka","හික්කඩුව · ශ්‍රී ලංකාව"):E(Location))}</small><h1>{title}</h1><p>{intro}</p>
+        <section class="hero"><div><small>{(coast?L("Hikkaduwa · Sri Lanka","හික්කඩුව · ශ්‍රී ලංකාව"):E(Location))}</small><h1>{title}</h1><p itemprop="description">{intro}</p>
         <a class="cta" href="{book}">{cta} ↗</a>{(coast?$"<a class='explore' href='#coast'>{L("Discover the coast","වෙරළ ගවේෂණය කරන්න")} ↓</a>":"")}</div>
         </section></div><main>
         <section id="rooms"><small>{L("Accommodation","නවාතැන්")}</small><h2>{L("Find your room","ඔබේ කාමරය තෝරන්න")}</h2>
         <div class="cards">{cards}</div><p>{L("Select dates and guests to see current prices and booking terms.","මිල සහ වෙන්කිරීමේ කොන්දේසි බැලීමට දින සහ අමුත්තන් තෝරන්න.")}</p>
         <a class="more" href="{book}">{cta} ↗</a></section>
         {(gallery==""?"":$"<section id='gallery'><h2>{L("Gallery","ඡායාරූප")}</h2><div class=\"gallery\">{gallery}</div></section>")}
+        {info}
         {guide}
         <section class="end"><small>{E(Name)}</small><h2>{L("Plan your stay","ඔබේ නවාතැන සැලසුම් කරන්න")}</h2>
         <p>{L("Choose your dates and tell us who’s travelling. You can review room options, prices and booking conditions before you submit your details.","දින සහ අමුත්තන් ගණන තෝරන්න. විස්තර යැවීමට පෙර කාමර, මිල ගණන් සහ කොන්දේසි බලන්න.")}</p>
         <a class="cta" href="{book}">{cta} ↗</a></section>
-        </main><footer id="contact"><strong>{E(Name)}</strong><span>{E(Location)}</span><a href="tel:{Uri.EscapeDataString(Phone)}">{E(Phone)}</a>
-        <a href="mailto:{Uri.EscapeDataString(Email)}">{E(Email)}</a></footer></body></html>
+        </main><footer id="contact"><strong itemprop="name">{E(Name)}</strong><span>{E(Location)}</span><a itemprop="telephone" href="tel:{Uri.EscapeDataString(Phone)}">{E(Phone)}</a>
+        <a itemprop="email" href="mailto:{Uri.EscapeDataString(Email)}">{E(Email)}</a></footer>
+        <a class="mobile-book" href="{book}">{cta} ↗</a></body></html>
         """;
     }
 }

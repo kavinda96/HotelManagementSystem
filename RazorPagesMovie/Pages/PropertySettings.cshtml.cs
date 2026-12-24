@@ -96,10 +96,13 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
                     F("SiRoom"+i),F("SiDescription"+i),F("SiAmenities"+i),F("SiCaption"+i)));
             }
             var draft=new HotelSite(F("Theme"),F("Name"),F("Location"),F("Title"),F("Intro"),F("Cover"),F("Alt"),
-                F("Phone"),F("Email"),rooms,F("SiTitle"),F("SiIntro"),F("SiAlt"));
+                F("Phone"),F("Email"),rooms,F("SiTitle"),F("SiIntro"),F("SiAlt")){
+                    MapAddress=F("MapAddress"),WhatsApp=F("WhatsApp"),Facilities=F("Facilities"),
+                    GuestInfo=F("GuestInfo"),LocalFacilities=F("LocalFacilities"),LocalGuestInfo=F("LocalGuestInfo")
+                };
             if(!draft.Valid()){
                 Website=draft;
-                PolicyNotice="Check room names, contact information, photo addresses and image descriptions.";
+                PolicyNotice=!HotelSite.ValidWhatsApp(draft.WhatsApp)?"Enter WhatsApp as + followed by 8 to 15 digits.":"Check room names, contact information, photo addresses and image descriptions.";
                 return Page();
             }
             state.WebsiteDraft=draft;

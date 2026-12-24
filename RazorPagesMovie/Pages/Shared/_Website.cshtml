@@ -41,7 +41,17 @@
         <label class="col-md-6">Cover description<input class="form-control" name="webAlt" value="@site.Caption" maxlength="140"/></label>
         </div>
         <p>Use an approved /media/ image path or an HTTPS images.unsplash.com/photo- URL. Describe every photo. Leave blank for an illustration.</p>
+        <h3 class="mt-4">Guest information</h3>
+        <p>Leave optional fields empty to hide them. The cover photo also appears in social previews when publicly accessible.</p>
+        <div class="row g-3 mb-3">
+        <label class="col-md-7">Google Maps address<input name="webMapAddress" maxlength="250" class="form-control" value="@site.MapAddress" placeholder="Full street address, town and country"/></label>
+        <label class="col-md-5">Public WhatsApp number<input type="tel" name="webWhatsApp" maxlength="16" pattern="[+][1-9][0-9]{7,14}" class="form-control" value="@site.WhatsApp" placeholder="+94771234567"/>Use + and the country code, without spaces.</label>
+        <label class="col-12">Hotel facilities, separated by commas<input name="webFacilities" maxlength="400" class="form-control" value="@site.Facilities"/></label>
+        <label class="col-12">Before you arrive<textarea name="webGuestInfo" rows="4" maxlength="1200" class="form-control" placeholder="Check-in times, transport, accessibility and arrival instructions">@site.GuestInfo</textarea></label>
+        </div>
         <details><summary>Sinhala · English fallback</summary>
+        <label>Hotel facilities<input name="webLocalFacilities" class="form-control" maxlength="400" value="@site.LocalFacilities"/></label>
+        <label>Before you arrive<textarea name="webLocalGuestInfo" class="form-control" maxlength="1200">@site.LocalGuestInfo</textarea></label>
         <label>Heading<input class="form-control" name="webSiTitle" value="@site.LocalTitle" maxlength="110"/></label>
         <label>Introduction<textarea class="form-control" name="webSiIntro" maxlength="600">@site.LocalDescription</textarea></label>
         <label>Cover description<input class="form-control" name="webSiAlt" value="@site.LocalCaption" maxlength="140"/></label>
