@@ -48,18 +48,34 @@ public sealed record HotelSite(string Theme,string Name,string Location,string T
         var cta=L("Check availability","කාමර බලන්න");
         var title=L(Title,LocalTitle);
         var intro=L(Description,LocalDescription);
+        bool garden=Theme=="garden";
+        string[] samples=garden
+            ? ["https://images.unsplash.com/photo-1520250497591-112f2f40a3f4?w=1000&q=85","https://images.unsplash.com/photo-1611892440504-42a792e24d32?w=1000&q=85","https://images.unsplash.com/photo-1582719478250-c89cae4dc85b?w=1000&q=85","https://images.unsplash.com/photo-1566073771259-6a8506099945?w=1920&q=85"]
+            : ["https://images.unsplash.com/photo-1571896349842-33c89424de2d?w=1920&q=85","https://images.unsplash.com/photo-1618773928121-c32242e63f39?w=1000&q=85","https://images.unsplash.com/photo-1540518614846-7eded433c457?w=1000&q=85","https://images.unsplash.com/photo-1540541338287-41700207dee6?w=1000&q=85"];
+        string sampleLabel=L("Sample photo","ආදර්ශ ඡායාරූපය");
+        string Image(string photo,string caption,int index,bool cover=false)
+        {
+            bool sample=photo=="";
+            if(sample && !preview) return "";
+            var src=sample?samples[index]:photo;
+            var load=cover?"fetchpriority='high'":"loading='lazy'";
+            return $"<img {load} src='{E(src)}' alt='{(sample?sampleLabel:caption)}'>"
+                +(sample?$"<span class='sample'>{sampleLabel}</span>":"");
+        }
         var cards=string.Join("",Rooms.Select((r,i)=>$"""
         <article>
-        <div class="picture">{(r.Photo==""?"":$"<a href=\"#photo{i}\"><img loading=\"lazy\" src=\"{E(r.Photo)}\" alt=\"{L(r.Caption,r.LocalCaption)}\"></a>")}</div>
+        <div class="picture">{(preview||r.Photo!=""?$"<a href='#photo{i}'>{Image(r.Photo,L(r.Caption,r.LocalCaption),1+i%2)}</a>":"")}</div>
         <div class="copy"><small>{(i+1):00} / {Rooms.Count:00}</small>
         <h3>{L(r.Name,r.LocalName)}</h3><p>{L(r.Description,r.LocalDescription)}</p>
         <ul>{string.Join("",(si && r.LocalAmenities!=""?r.LocalAmenities:r.Amenities).Split(',',StringSplitOptions.TrimEntries|StringSplitOptions.RemoveEmptyEntries).Select(a=>$"<li>{E(a)}</li>"))}</ul>
         <a class="more" href="{book}{target}room={Uri.EscapeDataString(r.Code)}">{cta} ↗</a></div>
         </article>
         """));
-        var gallery=string.Join("",Rooms.Select((r,i)=>r.Photo==""?"":$"""
-        <figure id="photo{i}"><img loading="lazy" src="{E(r.Photo)}" alt="{L(r.Caption,r.LocalCaption)}"><figcaption>{L(r.Name,r.LocalName)} · {L(r.Caption,r.LocalCaption)}</figcaption></figure>
+        var gallery=string.Join("",Rooms.Select((r,i)=>!preview && r.Photo==""?"":$"""
+        <figure id="photo{i}">{Image(r.Photo,L(r.Caption,r.LocalCaption),1+i%2)}<figcaption>{L(r.Name,r.LocalName)}</figcaption></figure>
         """));
+        if(preview && Rooms.Count==0 && Cover=="")
+            gallery=string.Join("",Enumerable.Range(1,3).Select(i=>$"<figure>{Image("","",i)}</figure>"));
         var seo=preview?"<meta name=\"robots\" content=\"noindex,nofollow\">":$"""
         <link rel="canonical" href="https://{E(domain!)}/{(si?"?lang=si":"")}">
         <link rel="alternate" hreflang="si" href="https://{E(domain!)}/?lang=si">
@@ -71,15 +87,16 @@ public sealed record HotelSite(string Theme,string Name,string Location,string T
         <title>{E(Name)} · {title}</title><meta name="description" content="{intro}">{seo}
         <link rel="stylesheet" href="/guest/site.css"></head><body class="{E(Theme)}">
         {(preview?"<aside>Owner preview · Local booking requests can create real records and send email.</aside>":"")}
-        <header><strong>{E(Name)}</strong><nav><a href="#rooms">{L("Rooms","කාමර")}</a><a href="#contact">{L("Contact","අමතන්න")}</a>
+        <div class="mast">{Image(Cover,L(Caption,LocalCaption),0,true)}
+        <header><strong><svg width="38" height="35" viewBox="0 0 40 36" fill="none" stroke="currentColor" stroke-width="1.6" aria-hidden="true"><path d="M6 21a14 14 0 0 1 28 0M1 22q10 -5 19 0t19 0M1 28q10 -5 19 0t19 0M20 1v4M4 6l4 4M36 6l-4 4"/></svg>{E(Name)}</strong><nav><a href="#rooms">{L("Rooms","කාමර")}</a>{(gallery==""?"":$"<a href='#gallery'>{L("Gallery","ඡායාරූප")}</a>")}<a href="#contact">{L("Contact","අමතන්න")}</a>
         <a href="{home}{target}lang={(si?"en":"si")}">{(si?"English":"සිංහල")}</a></nav></header>
-        <main><section class="hero"><div><small>{E(Location)}</small><h1>{title}</h1><p>{intro}</p>
+        <section class="hero"><div><small>{E(Location)}</small><h1>{title}</h1><p>{intro}</p>
         <a class="cta" href="{book}">{cta} ↗</a></div>
-        <div class="picture">{(Cover==""?"":$"<img fetchpriority=\"high\" alt=\"{L(Caption,LocalCaption)}\" src=\"{E(Cover)}\">")}</div></section>
+        </section></div><main>
         <section id="rooms"><small>{L("Accommodation","නවාතැන්")}</small><h2>{L("Find your room","ඔබේ කාමරය තෝරන්න")}</h2>
         <div class="cards">{cards}</div><p>{L("Select dates and guests to see current prices and booking terms.","මිල සහ වෙන්කිරීමේ කොන්දේසි බැලීමට දින සහ අමුත්තන් තෝරන්න.")}</p>
         <a class="more" href="{book}">{cta} ↗</a></section>
-        {(gallery==""?"":$"<section><h2>{L("Gallery","ඡායාරූප")}</h2><div class=\"gallery\">{gallery}</div></section>")}
+        {(gallery==""?"":$"<section id='gallery'><h2>{L("Gallery","ඡායාරූප")}</h2><div class=\"gallery\">{gallery}</div></section>")}
         </main><footer id="contact"><strong>{E(Name)}</strong><span>{E(Location)}</span><a href="tel:{Uri.EscapeDataString(Phone)}">{E(Phone)}</a>
         <a href="mailto:{Uri.EscapeDataString(Email)}">{E(Email)}</a></footer></body></html>
         """;

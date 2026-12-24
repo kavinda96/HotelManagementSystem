@@ -20,4 +20,18 @@ public class WebsiteTests
         Assert.False((draft with {Cover="javascript:alert(1)",Caption="bad"}).Valid());
         Assert.False((draft with {Cover="/media/../admin.jpg",Caption="bad"}).Valid());
     }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void StockPhotosAreOnlyForEmptyPreviewSlots(bool garden)
+    {
+        var site=HotelSite.Starter("Example",garden);
+        Assert.Contains("Sample photo",site.Render(false));
+        Assert.DoesNotContain("images.unsplash.com",site.Render(false,"example.invalid"));
+        var configured=site with {Cover="/media/cover.jpg",Caption="Pool",
+            Rooms=[new("D","Double","Bedroom","Tea","/media/room.jpg","Bed")]};
+        Assert.DoesNotContain("images.unsplash.com",configured.Render(false));
+        Assert.Contains("/media/cover.jpg",configured.Render(false));
+    }
 }
