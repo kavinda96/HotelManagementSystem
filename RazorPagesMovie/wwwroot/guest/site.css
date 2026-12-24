@@ -58,3 +58,47 @@ footer{flex-direction:column;align-items:start}
 .picture img{transition:transform .5s}
 .picture:hover img{transform:scale(1.05)}
 }
+/* Coastal edition */
+body{--paper:#faf8f2;--radius:3px}
+.garden{--paper:#f6f2e8;--radius:12px}
+.hero{min-height:clamp(500px,72vh,880px)}
+h1,h2,h3{text-wrap:balance}
+h1{max-width:15ch;line-height:1.03}
+.hero p{line-height:1.65;text-shadow:0 1px 6px #0009}
+.cta{border-radius:3px;padding:17px 28px;font-size:15px}
+.explore{display:inline-block;margin:22px 0 0 26px;border-bottom:1px solid #fffb;padding:5px 0;font-size:15px}
+.garden .cta{border-radius:30px}
+.garden .hero{text-align:center;justify-items:center}
+.garden .hero p,.garden h1{margin-inline:auto}
+.garden .hero small,.end small{justify-content:center}
+.garden .hero small:before,.end small:before{display:none}
+.garden .mast:after{background:linear-gradient(#0b241dbd,#0c211ba8,#102e24a6)}
+#rooms:has(.cards:empty){display:grid;grid-template-columns:1fr 1fr;gap:0 6%;align-items:start}
+#rooms:has(.cards:empty) h2{grid-column:1;margin-bottom:0}
+#rooms:has(.cards:empty) p{grid-column:2;grid-row:1/3;margin:0}
+#rooms:has(.cards:empty) .more{grid-column:2;justify-self:start}
+.gallery{gap:12px}
+#coast{border-top:1px solid #8885}
+.lead,.spread{display:grid;grid-template-columns:44% 1fr;gap:0 9%}
+.lead p{grid-row:1/3;grid-column:2;align-self:center}
+.lead h2{grid-column:1}
+.spread{margin-top:42px;align-items:start}
+.print{width:100%;border-radius:240px 240px 3px 3px;position:sticky;top:24px}
+.garden .print{border-radius:3px 46% 3px 3px}
+.route small{font-size:12px}
+.route small:not(:first-child){margin-top:32px;border-top:1px solid #8885;padding-top:28px}
+.route p,.lead p,.end p{line-height:1.85;margin:0}
+.end{text-align:center;background:var(--ink);color:white;margin-bottom:6vw;padding-inline:6%}
+.end small{color:var(--gold)}
+.end p{margin:0 auto 20px}
+@media(min-width:980px){
+.gallery:has(figure:nth-child(3):last-child):not(:has(:target)){grid-template-columns:1.35fr 1fr 1fr}
+}
+@media(max-width:850px){
+.lead,.spread,#rooms:has(.cards:empty){display:block}
+#rooms:has(.cards:empty) p{margin-top:16px}
+.print{position:static;display:block;max-width:360px;margin:0 auto 40px}
+.explore{display:table;margin:20px 0 0}
+.garden .explore{margin-inline:auto}
+nav{row-gap:10px}
+}
