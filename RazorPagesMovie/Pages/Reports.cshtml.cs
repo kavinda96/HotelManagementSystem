@@ -40,7 +40,7 @@ public sealed class ReportsModel(RazorPagesMovieContext db):ReportPeriod
         await owner.Save("Daily manager report",property.ToString(),enabled?"Delivery enabled":"Delivery disabled",false);
         await tx.CommitAsync();
         Note="Report schedule saved.";
-        return RedirectToPage(new{analytics=true,view="delivery"});
+        return RedirectToPage(new{analytics="true",view="delivery"});
     }
 
     public string Q(string key)=>Request.Query[key].ToString().Trim();
@@ -113,7 +113,7 @@ public sealed class ReportsModel(RazorPagesMovieContext db):ReportPeriod
     public async Task<IActionResult> OnGetAsync(DateTime? from,DateTime? to,CancellationToken token)
     {
         if(!db.RequiresPropertyScope || !db.CanManageProperty || db.ActiveHotelId==null || db.ActiveTenantId==null) return Forbid();
-        if(Q("analytics")=="true"||Q("download")!="")return await Explore(from,to,token);
+        if(Q("analytics").Equals("true",StringComparison.OrdinalIgnoreCase)||Q("download")!="")return await Explore(from,to,token);
         if(!SetDates(db,from,to)) return BadRequest("Choose up to 366 consecutive days.");
         var tomorrow=Today.AddDays(1);
         var live=db.Reservations.Where(s=>s.validity==1);

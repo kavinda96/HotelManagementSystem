@@ -1429,7 +1429,8 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
   await page.locator('[data-reports] [name=recipient]').fill('manager@example.invalid');
   await page.locator('[data-reports] [name=hour]').selectOption('7');
   await page.locator('[data-reports] [name=enabled]').check();
-  await page.getByRole('button',{name:'Save schedule'}).click();
+  const [scheduleResponse]=await Promise.all([page.waitForResponse(r=>r.request().method()==='POST'&&r.url().includes('/Reports')),page.getByRole('button',{name:'Save schedule'}).click()]);
+  expect(scheduleResponse.status(),'Schedule save '+scheduleResponse.status()+' '+(scheduleResponse.headers().location||'')).toBe(302);
   await expect(page.locator('[data-reports] [name=enabled]')).toBeChecked();
   await page.locator('[data-reports] [name=enabled]').uncheck();
   await page.getByRole('button',{name:'Save schedule'}).click();
