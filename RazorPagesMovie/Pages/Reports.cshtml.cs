@@ -1,4 +1,5 @@
 using Microsoft.AspNetCore.Mvc;
+using Microsoft.AspNetCore.Http;
 using Microsoft.EntityFrameworkCore;
 using RazorPagesMovie.Data;
 using RazorPagesMovie.Services;
@@ -7,6 +8,93 @@ namespace RazorPagesMovie.Pages;
 
 public sealed class ReportsModel(RazorPagesMovieContext db):ReportPeriod
 {
+    public ManagementReports? Analytics {get;private set;}
+    public ReportTable? Current {get;private set;}
+    public string Selected="";
+    public int Number,Size;
+    public bool Owner=>db.Rights?.Owner==true;
+    public bool Access(string key)=>db.Rights is {} rights && rights.Has("reports") && rights.Profile.Rooms==null &&
+        key switch {
+            "delivery"=>rights.Owner,
+            "guests"=>rights.Has("guest.view")&&rights.Has("finance.read"),
+            "operations"=>rights.Has("housekeeping")&&rights.Has("approve"),
+            "daily"=>rights.Has("housekeeping")&&rights.Has("finance.read")&&rights.Has("guest.view")&&rights.Has("direct.review"),
+            "sources"=>rights.Has("partners")&&rights.Has("finance.read")&&rights.Has("direct.review")&&rights.Has("guest.view"),
+            "stays"=>rights.Has("guest.view")&&rights.Has("direct.review")&&rights.Has("finance.read"),
+            "overview"=>rights.Has("finance.read")&&rights.Has("guest.view"),
+            "revenue" or "forecast"=>rights.Has("finance.read"),
+            _=>false
+        };
+    public string? Address=>db.Staff?.State.DailyReportTo;
+    public int Hour=>db.Staff?.State.DailyReportHour??7;
+    [TempData]public string? Note {get;set;}
+    public async Task<IActionResult> OnPostScheduleAsync(Guid property,long revision,string? recipient,int hour,bool enabled){
+        if(!Owner||!db.RequiresPropertyScope||db.ActiveHotelId!=property||db.Staff is not {} owner)return Forbid();
+        if(!ModelState.IsValid||hour is <0 or >23||enabled&&(string.IsNullOrWhiteSpace(recipient)||recipient.Length>160||!HotelMail.Address(recipient)))return BadRequest();
+        await using var tx=await db.Database.BeginTransactionAsync();
+        await owner.Load(true);
+        if(!await owner.Owner(db.Actor)||!await owner.Member(db.Actor))return Forbid();
+        if(revision!=owner.Version)return StatusCode(409);
+        owner.State.DailyReportHour=hour;
+        owner.State.DailyReportTo=enabled?recipient:null;
+        await owner.Save("Daily manager report",property.ToString(),enabled?"Delivery enabled":"Delivery disabled",false);
+        await tx.CommitAsync();
+        Note="Report schedule saved.";
+        return RedirectToPage(new{analytics=true,view="delivery"});
+    }
+
+    public string Q(string key)=>Request.Query[key].ToString().Trim();
+    string? Filter(string key)=>Q(key)==""?null:Q(key);
+    public string Link(params (string Key,string? Value)[] changes){
+        var values=Request.Query.Where(x=>x.Key!="download").ToDictionary(x=>x.Key,x=>(string?)x.Value.ToString(),StringComparer.OrdinalIgnoreCase);
+        values["analytics"]="true";values["number"]="1";
+        foreach(var pair in changes)values[pair.Key]=pair.Value;
+        return Url.Page("/Reports")+QueryString.Create(values).ToString();
+    }
+    async Task<IActionResult> Explore(DateTime? from,DateTime? to,CancellationToken token){
+        var view=Filter("view")??"overview";
+        if(!Access(view))return Forbid();
+        if(!SetDates(db,from,to))return BadRequest();
+        var start=Today.AddDays(1-Today.Day);
+        var end=Today;
+        switch(Q("range")){
+            case "today":start=Today;break;
+            case "yesterday":start=end=Today.AddDays(-1);break;
+            case "week":start=Today.AddDays(-((int)Today.DayOfWeek+6)%7);break;
+            case "lastweek":end=Today.AddDays(-((int)Today.DayOfWeek+6)%7-1);start=end.AddDays(-6);break;
+            case "lastmonth":end=start.AddDays(-1);start=start.AddMonths(-1);break;
+            case "year":start=new(Today.Year,1,1);break;
+            case "lastyear":start=new(Today.Year-1,1,1);end=start.AddYears(1).AddDays(-1);break;
+            case "7":case "30":case "60":case "90":start=Today;end=Today.AddDays(int.Parse(Q("range"))-1);break;
+            case "custom":start=From;end=To;break;
+            case "" when view=="forecast":start=Today;end=Today.AddDays(29);break;
+        }
+        if(!SetDates(db,start,end))return BadRequest();
+        var report=Analytics=new ManagementReports(db);
+        var filter=view is "daily" or "delivery"?new ReportFilter():new ReportFilter(Filter("currency"),Filter("source"),Filter("room"),Filter("type"),Filter("partner"),
+            view=="revenue"?Filter("method"):null,view=="revenue"?Filter("staff"):null,Filter("status"));
+        await report.Build(view,start,end,filter,token);
+        if(report.Warning!=null)return Page();
+        if(report.Tables.Count==0)return Page();
+        Selected=report.Tables.ContainsKey(Q("table"))?Q("table"):report.Tables.First().Key;
+        var table=Current=report.Tables[Selected];
+        if(Filter("search") is {} term)table.Rows.RemoveAll(x=>!x.Any(v=>ReportTable.Display(v).Contains(term,StringComparison.OrdinalIgnoreCase)));
+        if(int.TryParse(Q("sort"),out int column)&&column>=0&&column<table.Headers.Length){
+            table.Rows.Sort((x,y)=>System.Collections.Comparer.DefaultInvariant.Compare(x[column],y[column]));
+            if(Q("dir")=="desc")table.Rows.Reverse();
+        }
+        Size=Q("size") switch{"25"=>25,"50"=>50,"100"=>100,_=>10};
+        Number=int.TryParse(Q("number"),out int n)?Math.Clamp(n,1,Math.Max(1,(table.Rows.Count+Size-1)/Size)):1;
+        var name=$"KEEPER-{Selected}-{start:yyyyMMdd}";
+        if(Q("download")=="csv")return File(ReportFiles.Csv(table),"text/csv",name+".csv");
+        if(Q("download")=="xlsx")return File(ReportFiles.Workbook(table),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",name+".xlsx");
+        if(Q("download")=="pdf"){
+            IEnumerable<ReportTable> tables=view=="daily"?report.Tables.Values:new[]{table};
+            if(tables.Sum(t=>t.Rows.Count)>2000)return BadRequest("Choose a smaller period or download Excel.");
+            return File(ReportFiles.Pdf(report,tables),"application/pdf",name+".pdf");
+        }
+        return Page();
+    }
     public int Arrivals, Departures, Guests, Occupied, Capacity;
     public List<(DateTime Date,int Rooms)> Outlook {get;}=[];
     public record Sales(string Currency,int Count,decimal Room,decimal Food,decimal Drinks,decimal Extras,decimal Total);
@@ -14,6 +102,7 @@ public sealed class ReportsModel(RazorPagesMovieContext db):ReportPeriod
     public async Task<IActionResult> OnGetAsync(DateTime? from,DateTime? to,CancellationToken token)
     {
         if(!db.RequiresPropertyScope || !db.CanManageProperty || db.ActiveHotelId==null || db.ActiveTenantId==null) return Forbid();
+        if(Q("analytics")=="true"||Q("download")!="")return await Explore(from,to,token);
         if(!SetDates(db,from,to)) return BadRequest("Choose up to 366 consecutive days.");
         var tomorrow=Today.AddDays(1);
         var live=db.Reservations.Where(s=>s.validity==1);

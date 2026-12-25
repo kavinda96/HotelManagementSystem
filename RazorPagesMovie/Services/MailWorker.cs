@@ -37,6 +37,11 @@ public sealed class MailWorker(IServiceScopeFactory scopes,MailQueue queue,IConf
         await db.Staff.Load();
         var cfg=db.Staff.State.Mail;
         if(!cfg.Enabled && !queue.CustomerOnly)return;
+        if(queue.Live && cfg.Enabled && db.Staff.State.DailyReportTo is {} target && HotelMail.Address(target)){
+            var clock=ReservationBookingGuard.HotelLocalTime(DateTime.UtcNow,db.HotelTimeZoneId);
+            if(clock.Hour>=db.Staff.State.DailyReportHour)
+                queue.TryAdd(db,new("manager",0,"Scheduler",Code:target),clock.ToString("yyyyMMdd"));
+        }
         if(!queue.CustomerOnly && cfg.Automatic.Contains("arrival")){
             var tomorrow=ReservationBookingGuard.HotelToday(db).Date.AddDays(1);
             var arrivals=await db.Reservations.AsNoTracking().Where(x=>x.validity==1 && x.status==0 &&
@@ -87,6 +92,23 @@ public sealed class MailWorker(IServiceScopeFactory scopes,MailQueue queue,IConf
 
     static async Task<BillingPage.Letter?> Prepare(RazorPagesMovieContext db,IServiceProvider services,MailJob job){
         var hotel=await services.GetRequiredService<IHotelInfoService>().GetHotelNameAsync();
+        if(job.Kind=="manager"){
+            if(job.Code==null||db.Staff!.State.DailyReportTo!=job.Code)return null;
+            var today=ReservationBookingGuard.HotelToday(db).Date;
+            if(ReservationBookingGuard.HotelLocalTime(job.Created,db.HotelTimeZoneId).Date!=today)return null;
+            var report=new ManagementReports(db);
+            await report.Build("daily",today,today,new(),CancellationToken.None);
+            if(report.Warning!=null)return null;
+            var body=new StringBuilder("Daily Manager Report · "+today.ToString("dd MMM yyyy")+"\\nYesterday’s sales and receipts · today’s desk\\n".Replace("\\n","\n"));
+            foreach(var card in report.Cards)body.AppendLine(card.Label+"  "+card.Value);
+            foreach(var key in new[]{"totals","methods","occupancy","requests"}){
+                var table=report.Tables[key];
+                body.AppendLine().AppendLine(table.Title).AppendLine(string.Join(" · ",table.Headers));
+                foreach(var row in table.Rows)body.AppendLine(string.Join(" · ",row.Select(ReportTable.Display)));
+            }
+            foreach(var state in report.Tables["care"].Rows.GroupBy(x=>x[2]))body.AppendLine("Housekeeping · "+state.Key+"  "+state.Count());
+            return new("direct","Daily Manager Report · "+today.ToString("dd MMM yyyy"),hotel,body.ToString(),job.Code);
+        }
         if((job.Kind is "direct" or "customer") && job.Direct is {} direct)
             return new("direct",direct.Title,hotel,direct.Text,direct.To);
         if(job.Kind=="test")return new("test","Email configuration test",hotel,"Your hotel can send email from KEEPER. Check the sender name and signature below before turning on automatic guest messages.",db.Staff!.State.Mail.Sender);

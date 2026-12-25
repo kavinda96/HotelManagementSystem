@@ -1,0 +1,22 @@
+.insights{max-width:100%;overflow-wrap:anywhere}
+.insights :is(.tools,.filters){display:flex;flex-wrap:wrap;align-items:center;gap:.7rem;margin-block:1rem}
+.insights .filters{align-items:end}
+.insights label{display:grid;gap:.3rem;font-size:.875rem;font-weight:600;max-width:100%}
+.insights label:has(input[type=checkbox]){display:flex;align-items:center;min-height:42px}
+.insights :is(select,input:not([type=checkbox])){background:var(--surface,#fff);color:var(--ink,#272443);border:1px solid var(--line,#ded8ef);border-radius:.65rem;padding:.55rem;min-height:44px;max-width:min(100%,18rem)}
+.insights .tools a,.insights summary{padding:.55rem .8rem;border:1px solid var(--line,#ded8ef);border-radius:.65rem;text-decoration:none;cursor:pointer}
+.insights .tools a[aria-current]{background:var(--action,#6736b0);color:white}
+.insights .rp-grid{grid-template-columns:repeat(auto-fit,minmax(min(100%,215px),1fr))}
+.insights .rp-grid a{display:grid;align-content:start;gap:.3rem;text-decoration:none}
+.insights .rp-grid small{font-size:.8rem;font-weight:400;color:inherit;text-transform:none;letter-spacing:normal}
+.insights .trends{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,240px),1fr));gap:12px 26px}
+.insights .trends a{display:grid;grid-template-columns:4rem 1fr 4rem;align-items:center;gap:.5rem;text-decoration:none}
+.insights progress{width:100%;height:.85rem;accent-color:var(--action,#6736b0)}
+.insights .grid-scroll{overflow:auto;max-height:65vh;border:1px solid var(--line,#ded8ef);border-radius:14px}
+.insights table{width:100%;font-size:.91rem;white-space:nowrap}
+.insights :is(td,th){padding:.9rem;border-bottom:1px solid var(--line,#ded8ef)}
+.insights th{position:sticky;top:0;background:var(--surface,#faf9ff)}
+.insights td.numeric{text-align:right;font-weight:600}
+.insights tbody tr:hover{background:#8460bf12}
+.insights #results{scroll-margin-top:7rem}
+@media print{.insights .grid-scroll{max-height:none;overflow:visible}.insights table{white-space:normal;font-size:8pt}.insights :is(td,th){padding:3px}.insights :is(nav,.tools,.filters),.keeper-menu{display:none!important}}

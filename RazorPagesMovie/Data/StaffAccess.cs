@@ -100,6 +100,7 @@ public sealed class StaffAuthorization : IPageFilter
             "/RatePlans" or "/Inventory" => db.RequiresPropertyScope && db.CanManageProperty && method is "OnGetAsync" or "OnPostAsync",
             "/Catalogue" => db.RequiresPropertyScope &&
                 (method == "OnGetAsync" || method == "OnPostAsync" && db.CanManageProperty),
+            "/Reports" when method=="OnPostScheduleAsync"=>db.RequiresPropertyScope && db.Rights?.Owner==true,
             "/Reports" or "/Transactions" => db.RequiresPropertyScope && StaffPolicy.Allows(db.Access,page) && method=="OnGetAsync",
             "/Finance" => db.RequiresPropertyScope && StaffPolicy.Allows(db.Access,page) && method is "OnGetAsync" or "OnPostAsync",
             "/Billing/Index" => StaffPolicy.Billing(db.Access, method),

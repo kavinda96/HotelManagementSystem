@@ -1,13 +1,18 @@
 @page
 @model ReportsModel
 @{
+    if(Model.Analytics!=null){
+        ViewData["Title"]="Reports & analytics";
+        <partial name="_Analytics" model="Model"/>
+        return;
+    }
     ViewData["Title"]="Management overview";
     var peak=Math.Max(1,Model.Outlook.Max(d=>d.Rooms));
 }
 <link rel="stylesheet" href="~/css/management.css" asp-append-version="true"/>
 <section class="rp">
     <header><small>Hotel operations · @Model.Today.ToString("ddd, dd MMM yyyy")</small>
-        <h1>Management overview</h1></header>
+        <h1>Management overview</h1><a asp-page="/Reports" asp-route-analytics="true">Reports & analytics →</a></header>
     <div class="rp-grid">
         <article><span>Arrivals still due today</span><strong>@Model.Arrivals</strong></article>
         <article><span>Departures still due today</span><strong>@Model.Departures</strong></article>

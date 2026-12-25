@@ -31,6 +31,7 @@
         ("Finance","/Billing/Index","Outstanding balances","balances",true),
         ("Finance","/Finance","Cashier and accounts",null,true),
         ("Finance","/Transactions","Transactions by type",null,true),
+        ("Reports","/Reports","Reports & analytics","analytics",true),
         ("Reports","/Reports","Management overview",null,true),
         ("Reports","/Reserve/Day","Daily reconciliation",null,true),
         ("Accommodation","/Catalogue","Overview",null,true),
@@ -45,6 +46,7 @@
     };
     if(current=="/Inventory" && Context.Request.Query["maintenance"]=="true") filter="maintenance";
     if(current=="/Billing/Index" && Context.Request.Query["balances"]=="true") filter="balances";
+    if(current=="/Reports" && Context.Request.Query["analytics"]=="true") filter="analytics";
     var visible=items.Where(i=>(!i.Scoped || Db.RequiresPropertyScope) && Db.CanVisit(i.Page) &&
         (i.Filter!="balances" || new RazorPagesMovie.Services.FinancialDesk(Db).CanTakePayments())).ToList();
     var highlight=current switch {

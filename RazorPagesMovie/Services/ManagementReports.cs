@@ -122,7 +122,9 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
             var latest=rev.FirstOrDefault();
             var release=rev.FirstOrDefault(x=>x.Action is "Cancel" or "NoShow");
             var lines=assignments[r.Id].Where(x=>x.Status==1||r.validity==2).ToArray();
-            decimal? value=latest==null?ReservationAmounts.Legacy(r,lines):ReservationAmounts.Accepted(r,latest.Snapshot);
+            var row=new ReservationViewModel{Id=r.Id,CheckInDate=r.CheckInDate,ExpectedCheckOutDate=r.ExpectedCheckOutDate,
+                SelectedCurrency=r.SelectedCurrency,SelectedRooms=r.SelectedRooms};
+            decimal? value=latest==null?ReservationAmounts.Legacy(row,lines):ReservationAmounts.Accepted(row,latest.Snapshot);
             var partner=r.ThirdPartyHandlerId is int id?partners.GetValueOrDefault(id,"Unlisted partner"):"Direct";
             var bill=desk.Statement(r,r.status==3?r.TotalFinalAmount:charges[r.Id].Sum(x=>x.ItemPrice*x.ItemQty)??0m,
                 ledger[r.Id],receipts[r.Id].Select(x=>new StayReceipt{Id=x.Id,Original=x.Original,Currency=x.Currency,Kind=x.Kind,

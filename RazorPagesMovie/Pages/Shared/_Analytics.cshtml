@@ -1,0 +1,120 @@
+@model RazorPagesMovie.Pages.ReportsModel
+@using RazorPagesMovie.Services
+@inject RazorPagesMovie.Data.RazorPagesMovieContext Db
+@{
+    var report=Model.Analytics!;
+    var key=report.View;
+    var title=ManagementReports.Sections[key];
+    var periods=new Dictionary<string,string>{{"today","Today"},{"yesterday","Yesterday"},{"week","This week"},{"lastweek","Last week"},{"month","This month"},{"lastmonth","Last month"},{"year","This year"},{"lastyear","Last year"},{"7","Next 7 days"},{"30","Next 30 days"},{"60","Next 60 days"},{"90","Next 90 days"},{"custom","Custom dates"}};
+    var range=Model.Q("range")==""?(key=="forecast"?"30":"month"):Model.Q("range");
+    string Detail(string name)=>Model.Link(("table",name),("sort",null),("search",null))+"#results";
+}
+<link rel="stylesheet" href="~/css/management.css" asp-append-version="true"/>
+<link rel="stylesheet" href="~/css/analytics.css" asp-append-version="true"/>
+<section class="rp insights" data-reports="@Db.ActiveHotelId-@key">
+<header><small>@report.Hotel · @Db.HotelTimeZoneId</small>
+<h1>@title</h1></header>
+<nav class="nav nav-tabs" aria-label="Report sections">
+@foreach(var entry in ManagementReports.Sections.Where(x=>Model.Access(x.Key))){
+    <a asp-page="/Reports" asp-route-analytics="true" asp-route-view="@entry.Key" class="nav-link @(key==entry.Key?"active":"")" aria-current="@(key==entry.Key?"page":null)">@entry.Value</a>
+}
+</nav>
+@if(key=="delivery"){
+    <article>
+    <h2>Daily Manager Report</h2>
+    @if(Model.Note!=null){<p role="status">@Model.Note</p>}
+    <p>Send a confidential summary once per hotel day to an authorized address. Requires enabled hotel email and an active mail worker. No guest contact details are sent.</p>
+    <form method="post" asp-page-handler="Schedule" class="filters">
+        <input type="hidden" name="property" value="@Db.ActiveHotelId"/>
+        <input type="hidden" name="revision" value="@(Db.Staff!.Version)"/>
+        <label>Recipient<input type="email" name="recipient" value="@Model.Address" maxlength="160"/></label>
+        <label>Local hour<select name="hour">@for(int hour=0;hour<24;hour++){<option value="@hour" selected="@(Model.Hour==hour)">@hour.ToString("00"):00</option>}</select></label>
+        <label><input type="checkbox" name="enabled" value="true" checked="@(Model.Address!=null)"/> Enable daily email</label>
+        <button class="btn btn-primary">Save schedule</button>
+    </form>
+    <a asp-page="/PropertySettings" asp-route-tab="history">Email delivery history →</a>
+    </article>
+    <article><h2>Download a report</h2><p>Open any report and choose PDF, Excel or CSV. Downloads include all matching pages. The daily PDF includes every section.</p></article>
+    return;
+}
+@if(report.Warning!=null){<p role="alert">@report.Warning</p>}
+@if(key!="daily"){
+    <form method="get" class="filters">
+        <input type="hidden" name="analytics" value="true"/><input type="hidden" name="view" value="@key"/>
+        <input type="hidden" name="table" value="@Model.Selected"/>
+        <label>Period<select name="range">@foreach(var item in periods){<option selected="@(range==item.Key)" value="@item.Key">@item.Value</option>}</select></label>
+        <label>From<input type="date" name="from" value="@Model.From.ToString("yyyy-MM-dd")"/></label>
+        <label>To<input type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")"/></label>
+        <details><summary>Filters</summary><div class="filters">
+        @foreach(var option in report.Options){
+            <label>@System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(option.Key)
+            <select name="@option.Key"><option value="">All</option>
+            @foreach(var item in option.Value){<option selected="@(item==Model.Q(option.Key))" value="@item">@item</option>}
+            </select></label>
+        }
+        </div></details>
+        <button class="btn btn-primary">Apply</button>
+        <a asp-page="/Reports" asp-route-analytics="true" asp-route-view="@key">Reset</a>
+    </form>
+}
+<div class="tools"><strong>@report.Start.ToString("dd MMM yyyy") – @report.End.AddDays(-1).ToString("dd MMM yyyy")</strong>
+<button type="button" class="btn btn-outline-primary" data-save>Save favourite</button>
+<a data-favourite hidden>Open favourite</a></div>
+<p>@report.Caption</p>
+<div class="rp-grid">
+@foreach(var card in report.Cards){
+    <a href="@Detail(card.Report)" title="@card.Help"><span>@card.Label</span><strong>@card.Value</strong><small>@card.Help</small></a>
+}
+</div>
+@if(report.Bars.Count>0){
+    <article><h2>Rooms on the books · first @report.Bars.Count nights</h2>
+    <div class="trends">@foreach(var bar in report.Bars){
+        <a href="@Detail(bar.Report)"><small>@bar.Label</small><progress value="@bar.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)" max="100"></progress><b>@bar.Value.ToString("0.#")%</b></a>
+    }</div></article>
+}
+@if(Model.Current is {} table){
+    <article id="results">
+    <nav class="tools" aria-label="Report tables">
+    @foreach(var sectionItem in report.Tables){
+        <a href="@Detail(sectionItem.Key)" aria-current="@(Model.Selected==sectionItem.Key?"page":null)">@sectionItem.Value.Title</a>
+    }</nav>
+    <h2>@table.Title</h2>
+    <div class="tools">
+    <form method="get" class="filters">
+        @foreach(var pair in Context.Request.Query.Where(x=>x.Key is not ("search" or "number" or "size" or "download"))){
+            <input type="hidden" name="@pair.Key" value="@pair.Value"/>
+        }
+        <label>Search this table<input type="search" name="search" maxlength="100" value="@Model.Q("search")"/></label>
+        <label>Rows<select name="size">@foreach(var count in new[]{10,25,50,100}){<option selected="@(Model.Size==count)">@count</option>}</select></label>
+        <button class="btn btn-primary">Search</button>
+    </form>
+    <a href="@Model.Link(("download","pdf"))">PDF</a><a href="@Model.Link(("download","xlsx"))">Excel</a><a href="@Model.Link(("download","csv"))">CSV</a>
+    <button type="button" class="btn btn-outline-primary" data-print>Print</button>
+    </div>
+    <div class="grid-scroll" tabindex="0">
+    <table aria-label="@table.Title"><thead><tr>
+    @for(int i=0;i<table.Headers.Length;i++){
+        var sorted=Model.Q("sort")==i.ToString();
+        var desc=sorted&&Model.Q("dir")=="desc";
+        <th><a href="@Model.Link(("sort",i.ToString()),("dir",sorted&&!desc?"desc":"asc"))#results">@table.Headers[i] @(sorted?(desc?"↓":"↑"):"↕")</a></th>
+    }
+    </tr></thead><tbody>
+    @foreach(var row in table.Rows.Skip((Model.Number-1)*Model.Size).Take(Model.Size)){
+        <tr>@foreach(var cell in row){<td class="@(cell is decimal?"numeric":"")">@ReportTable.Display(cell)</td>}</tr>
+    }
+    </tbody></table></div>
+    @if(table.Rows.Count==0){<p>No matching records for this period.</p>}
+    <div class="tools"><span>@table.Rows.Count results · Page @Model.Number of @Math.Max(1,(table.Rows.Count+Model.Size-1)/Model.Size)</span>
+    @if(Model.Number>1){<a href="@Model.Link(("number",(Model.Number-1).ToString()))#results">Previous</a>}
+    @if(Model.Number*Model.Size<table.Rows.Count){<a href="@Model.Link(("number",(Model.Number+1).ToString()))#results">Next</a>}
+    </div>
+    </article>
+}
+<div class="tools">
+@if(Db.CanVisit("/Reserve/Day")){<a asp-page="/Reserve/Day">Daily reconciliation →</a>}
+@if(Db.CanVisit("/Finance")){<a asp-page="/Finance">Shifts and night audit →</a>}
+@if(Db.CanVisit("/Transactions")){<a asp-page="/Transactions">Journal activity →</a>}
+@if(Model.Owner){<a asp-page="/Staff">Staff audit →</a>}
+</div>
+</section>
+<script src="~/js/analytics.js" asp-append-version="true" defer></script>

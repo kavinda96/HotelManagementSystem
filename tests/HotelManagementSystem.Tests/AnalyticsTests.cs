@@ -1,0 +1,26 @@
+using RazorPagesMovie.Services;
+using System.IO.Compression;
+using Xunit;
+public sealed class AnalyticsTests
+{
+    [Fact] public void RatiosHandleClosedInventoryAndRoomNights(){
+        Assert.Null(ManagementReports.Percent(0,0));
+        Assert.Equal(33.33m,ManagementReports.Percent(1,3));
+        Assert.Equal(12500m,ManagementReports.Divide(50000m,4));
+        var date=new DateTime(2026,1,1);
+        Assert.True(ManagementReports.Inside(date,date,date.AddDays(1)));
+        Assert.False(ManagementReports.Inside(date.AddDays(1),date,date.AddDays(1)));
+    }
+    [Fact] public void SpreadsheetCellsNeverEvaluateGuestContent(){
+        Assert.StartsWith("\"'",ReportFiles.Cell(" =1+2"));
+        Assert.Equal("\"-25\"",ReportFiles.Cell(-25m));
+        var t=new ReportTable("Test","Guest","Net");
+        t.Add("=1+2",-25m);
+        using var book=new ZipArchive(new MemoryStream(ReportFiles.Workbook(t)));
+        using var input=new StreamReader(book.GetEntry("xl/worksheets/sheet1.xml")!.Open());
+        var xml=input.ReadToEnd();
+        Assert.Contains("inlineStr",xml);
+        Assert.DoesNotContain("<f>",xml);
+        Assert.Contains("-25",xml);
+    }
+}

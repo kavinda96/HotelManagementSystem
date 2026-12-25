@@ -1167,6 +1167,17 @@ test('finance reconciles a drawer and rejects changed replay and property mismat
   await page.goto('/Reports');
   await expect(page.getByRole('heading',{name:'Management overview'})).toBeVisible();
   await expect(page.locator('.rp-bars > div')).toHaveCount(7);
+  for(const view of ['overview','daily','stays','revenue','sources','guests','operations','forecast','delivery']){
+    const response=await page.goto('/Reports?analytics=true&view='+view);
+    expect(response.status(),view).toBe(200);
+    await expect(page.locator('[data-reports] h1')).toBeVisible();
+    if(view!=='delivery')await expect(page.locator('#results table')).toBeVisible();
+  }
+  for(const format of ['csv','xlsx','pdf']){
+    const response=await page.request.get('/Reports?analytics=true&view=daily&download='+format);
+    expect(response.status(),format).toBe(200);
+    expect(response.headers()['content-disposition']).toContain('.'+format);
+  }
   await page.goto('/Finance');
   const form = page.locator('form:has(#Entry_Kind)');
   async function submit(kind, amount='0') {
