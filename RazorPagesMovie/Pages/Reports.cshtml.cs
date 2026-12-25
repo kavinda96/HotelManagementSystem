@@ -53,6 +53,8 @@ public sealed class ReportsModel(RazorPagesMovieContext db):ReportPeriod
     }
     async Task<IActionResult> Explore(DateTime? from,DateTime? to,CancellationToken token){
         var view=Filter("view")??"overview";
+        if(!Access(view)&&Filter("view")==null&&Filter("download")==null)
+            view=ManagementReports.Sections.Keys.FirstOrDefault(Access)??view;
         if(!Access(view))return Forbid();
         if(!SetDates(db,Q("range")=="custom"?from:null,Q("range")=="custom"?to:null))return BadRequest();
         var start=Today.AddDays(1-Today.Day);
