@@ -48,3 +48,7 @@ Each milestone needs a reviewable diff, tests and rollback notes. Exit requires 
 ## Phase 04 implementation scope
 
 Historical upgrade details and evidence live in [upgrade notes](DOTNET_10_UPGRADE.md).
+
+## Owner-approved sequencing update
+
+[Phase 13A–H operational reporting](PHASE_13_ANALYTICS.md) brings forward management analytics from 20C after Phase 12. Gateway and other future integrations retain their own prerequisites.

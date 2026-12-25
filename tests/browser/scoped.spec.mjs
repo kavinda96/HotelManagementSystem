@@ -1167,17 +1167,6 @@ test('finance reconciles a drawer and rejects changed replay and property mismat
   await page.goto('/Reports');
   await expect(page.getByRole('heading',{name:'Management overview'})).toBeVisible();
   await expect(page.locator('.rp-bars > div')).toHaveCount(7);
-  for(const view of ['overview','daily','stays','revenue','sources','guests','operations','forecast','delivery']){
-    const response=await page.goto('/Reports?analytics=true&view='+view);
-    expect(response.status(),view).toBe(200);
-    await expect(page.locator('[data-reports] h1')).toBeVisible();
-    if(view!=='delivery')await expect(page.locator('#results table')).toBeVisible();
-  }
-  for(const format of ['csv','xlsx','pdf']){
-    const response=await page.request.get('/Reports?analytics=true&view=daily&download='+format);
-    expect(response.status(),format).toBe(200);
-    expect(response.headers()['content-disposition']).toContain('.'+format);
-  }
   await page.goto('/Finance');
   const form = page.locator('form:has(#Entry_Kind)');
   async function submit(kind, amount='0') {
@@ -1431,6 +1420,18 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-File',
       fileURLToPath(new URL('./enable-owner.ps1',import.meta.url)),process.env.KEEPER_ACCESS_FIXTURE]);
     await page.goto('/Staff');
+  for(const view of ['overview','daily','stays','revenue','sources','guests','operations','forecast','delivery']){
+    const response=await page.goto('/Reports?analytics=true&view='+view);
+    expect(response.status(),view).toBe(200);
+    await expect(page.locator('[data-reports] h1')).toBeVisible();
+    if(view!=='delivery')await expect(page.locator('#results table')).toBeVisible();
+  }
+  for(const format of ['csv','xlsx','pdf']){
+    const response=await page.request.get('/Reports?analytics=true&view=daily&download='+format);
+    expect(response.status(),format).toBe(200);
+    expect(response.headers()['content-disposition']).toContain('.'+format);
+  }
+    await page.goto('/Staff');
     const accessTabs=page.getByRole('navigation',{name:'Access sections'});
     const openSection=async name=>{
       await accessTabs.getByRole('link',{name,exact:true}).click();
@@ -1627,7 +1628,7 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     expect((await guest.request.get('/Reserve/Care')).status()).toBe(200);
     await expect(guest.getByText(/No active rooms are assigned to you/)).toBeVisible();
     await expect(guest.locator('.care-unit')).toHaveCount(0);
-    for(const path of ['/Staff','/Finance','/Reserve','/Reports','/PropertySettings','/Billing'])
+    for(const path of ['/Staff','/Finance','/Reserve','/Reports','/Reports?analytics=true&view=revenue&download=xlsx','/PropertySettings','/Billing'])
       expect((await guest.request.get(path,{maxRedirects:0})).status(),path).toBe(403);
     // The legacy admin role policy runs before hotel middleware for non-admins.
     const denied=await guest.request.get('/UserManagement',{maxRedirects:0});

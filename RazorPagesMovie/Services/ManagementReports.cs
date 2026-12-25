@@ -42,6 +42,7 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
     public string Hotel="";
     public DateTime Today,Start,End;
     public string View="";
+    public static bool IsCollection(StayReceipt line)=>line.Tender is "Bank" or "Cash" or "Card" && line.Kind is not ("MoveDeposit" or "ReceiveDeposit" or "OpeningLine");
     public static decimal? Divide(decimal value,int count)=>count==0?null:decimal.Round(value/count,2,MidpointRounding.AwayFromZero);
     public static decimal? Percent(int n,int total)=>Divide(100m*n,total);
     public static bool Inside(DateTime date,DateTime start,DateTime end)=>date>=start&&date<end;
@@ -51,11 +52,12 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
     static bool Match(string? filter,string? value)=>string.IsNullOrWhiteSpace(filter)||filter==value;
     void Choices(string key,IEnumerable<string?> values)=>Options[key]=values.Where(x=>!string.IsNullOrWhiteSpace(x)).Select(x=>x!).Distinct().Order().ToArray();
     public sealed record Manual(int StayId,long Id,long? Original,string Currency,string Kind,string Tender,decimal Amount,DateTime RecordedUtc,string? Memo,string Actor);
+    public sealed record CareEvent(int RoomId,DateTime RecordedUtc,string Actor,string State);
     public sealed record Commission(int StayId,decimal? Fee);
     public sealed record Registration(int ReservationId,Guid GuestId);
     sealed record Unit(int Id,string Number,string Type);
     sealed record Stay(Reservations R,Unit[] Units,string Source,string Partner,string Status,string Currency,
-        decimal Value,PaymentStatement Bill,DateTime Released,string Actor,StaySnapshot? Snapshot)
+        decimal? Value,PaymentStatement Bill,DateTime Released,string Actor,StaySnapshot? Snapshot)
     {
         public bool Live=>R.validity==1;
         public DateTime Arrival=>R.CheckInDate.Date;
@@ -132,7 +134,7 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
             var state=r.validity==2?(release?.Action=="NoShow"?"No-show":"Cancelled"):
                 r.status switch{0=>"Booked",1=>"Checked in",2=>"Checked out",3=>"Finalized",_=>"Other"};
             stays.Add(new(r,lines.Select(x=>x.RoomId).Distinct().Where(units.ContainsKey).Select(i=>units[i]).ToArray(),
-                labels.GetValueOrDefault(r.Id,partner),partner,state,r.SelectedCurrency??"Unspecified",value??0m,bill,
+                labels.GetValueOrDefault(r.Id,partner),partner,state,r.SelectedCurrency??"Unspecified",value,bill,
                 release==null?DateTime.MinValue:Local(release.RecordedUtc),rev.LastOrDefault()?.Actor??r.UserId??"Unknown",
                 latest==null?null:JsonSerializer.Deserialize<StaySnapshot>(latest.Snapshot)));
         }
@@ -147,7 +149,7 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
         bool Selected(Unit u)=>Match(filter.Room,u.Number)&&Match(filter.Type,u.Type);
         stays=stays.Where(x=>Match(filter.Currency,x.Currency)&&Match(filter.Source,x.Source)&&Match(filter.Partner,x.Partner)
             &&Match(filter.Status,x.Status)&&(filter.Room==null&&filter.Type==null||x.Units.Any(Selected))).ToList();
-        var payments=stays.SelectMany(s=>s.Bill.Lines.Where(l=>l.Row.Tender is "Cash" or "Bank" or "Card")
+        var payments=stays.SelectMany(s=>s.Bill.Lines.Where(l=>IsCollection(l.Row))
             .Select(l=>new Money(s,Local(l.Row.RecordedUtc),l.Number,l.Row))).Where(x=>Inside(x.Date,previous,End)).ToList();
         if(view=="revenue"){
             Choices("method",payments.Select(x=>x.Row.Tender));
@@ -194,6 +196,7 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
                 var room=Category(x,"3");var food=Category(x,"1");var drink=Category(x,"2");
                 inv.Add(x.Ref,x.R.RealCheckOutDate,x.Source,x.Currency,room,food,drink,x.R.TotalFinalAmount-room-food-drink,x.R.TotalFinalAmount);
             }
+            if(view=="overview")Table("mix","Revenue per available room · checkout basis","Currency","Room nights available","Invoiced total","TRevPAR");
             var detail=Table("payments","Guest payments","Receipt","Reference","Date","Method","Activity","Currency","Net","Staff");
             foreach(var x in cash.OrderByDescending(x=>x.Date))detail.Add(x.Ref,x.Stay.Ref,x.Date,x.Row.Tender,x.Row.Kind,x.Row.Currency,x.Row.Amount,x.Row.Actor);
             var methods=Table("methods","Payment methods","Currency","Tender","Entries","Net");
@@ -211,6 +214,23 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
         }
         if(view=="revenue"){
             Caption+=" Tender and cashier filters apply to collections only. Advances held are current pre-arrival net receipts.";
+            var shifts=Table("shifts","Cash counts by accounting day","Day","Journal","Cashier","Currency","Expected","Counted","Short / (over)");
+            var audit=Table("audit","Closing and reconciliation events","Day","Journal","Actor","Activity","Currency");
+            var entries=await db.Database.SqlQuery<JournalRow>($"""
+                SELECT Id,RequestId,Fingerprint,BusinessDate,RecordedUtc,Actor,Kind,StayId,Original,Currency,Rate,Memo,[Statistics],Entries
+                FROM dbo.FinancialJournal WHERE TenantId={tenant} AND HotelId={hotel}
+                AND BusinessDate>={Start} AND BusinessDate<{End} AND Kind IN ('Count','Float','Close','ApproveVariance','Reconcile')
+                """).ToListAsync(ct);
+            foreach(var entry in entries.Where(x=>Match(filter.Currency,x.Currency)&&Match(filter.Staff,x.Actor))){
+                audit.Add(entry.BusinessDate,"J"+entry.Id,entry.Actor,entry.Kind,entry.Currency);
+                if(entry.Kind=="Count")shifts.Add(entry.BusinessDate,"J"+entry.Id,entry.Actor,entry.Currency,
+                    -JournalRules.Net([entry],"Cash"),JournalRules.Net([entry],"Safe"),JournalRules.Net([entry],"Variance"));
+            }
+            var retained=Table("fees","Suggested fees at release","Reference","Type","Release","Currency","Advance","Suggested fee");
+            foreach(var x in released){
+                if(db.Staff?.State.ReleaseQuotes.TryGetValue(x.R.Id,out var q)==true)
+                    retained.Add(x.Ref,x.Status,x.Released,q.Currency,q.Paid,q.Fee);
+            }
             var deposits=Table("deposits","Advances held before arrival","Reference","Arrival","Currency","Booking","Net held","Estimated remaining");
             foreach(var x in live.Where(x=>x.R.status==0&&x.Bill.Received>0))
                 deposits.Add(x.Ref,x.Arrival,x.Currency,x.Value,x.Bill.Received,x.Value-x.Bill.Received);
@@ -242,7 +262,7 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
                 Register("missed","No-shows",released.Where(x=>x.Status=="No-show"));
                 var stats=Table("metrics","Booking cohort","Currency","Created","Cancelled","Cancellation %","Average booking","Average lead days","Lost planned nights");
                 foreach(var g in bookings.GroupBy(x=>x.Currency))
-                    stats.Add(g.Key,g.Count(),g.Count(x=>!x.Live),Percent(g.Count(x=>!x.Live),g.Count()),Divide(g.Sum(x=>x.Value),g.Count()),
+                    stats.Add(g.Key,g.Count(),g.Count(x=>!x.Live),Percent(g.Count(x=>!x.Live),g.Count()),g.All(x=>x.Value.HasValue)?Divide(g.Sum(x=>x.Value!.Value),g.Count()):null,
                         Divide(g.Sum(x=>(x.Arrival-x.R.CreatedDate.Date).Days),g.Count()),g.Where(x=>!x.Live).Sum(x=>x.Nights*x.Units.Length));
             }
         }
@@ -290,7 +310,7 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
             if(view is "daily" or "forecast"){
                 var forecast=Table("forecast","Expected arrivals","Arrival","Reference","Source","Rooms","Guests","Currency","Booking value","Net received","Estimated remaining");
                 foreach(var x in live.Where(x=>x.R.status==0&&Inside(x.Arrival,first,limit)).OrderBy(x=>x.Arrival))
-                    forecast.Add(x.Arrival,x.Ref,x.Source,x.Rooms,x.R.GuestCount,x.Currency,x.Value,x.Bill.Received,Math.Max(0,x.Value-x.Bill.Received));
+                    forecast.Add(x.Arrival,x.Ref,x.Source,x.Rooms,x.R.GuestCount,x.Currency,x.Value,x.Bill.Received,x.Value.HasValue?Math.Max(0,x.Value.Value-x.Bill.Received):null);
                 var expected=Table("expected","On-book room value by night","Date","Currency","Room lines","Quoted gross");
                 foreach(var g in live.Where(x=>x.R.status is 0 or 1).SelectMany(x=>(x.Snapshot?.Nights??[]).Where(n=>Inside(n.Date,first,limit)).Select(n=>(n.Date,x.Currency,n.Gross)))
                     .GroupBy(n=>(n.Date,n.Currency)).OrderBy(g=>g.Key.Date))
@@ -298,6 +318,10 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
                 Caption+=" Forecasts use recorded nightly quotes for active bookings only. Legacy stays without nightly quotes are excluded from projected gross.";
             }
             if(view=="overview"){
+                foreach(var g in sales.GroupBy(x=>x.Currency)){
+                    var amount=g.Sum(x=>x.R.TotalFinalAmount);
+                    Tables["mix"].Add(g.Key,supply,amount,Divide(amount,supply));
+                }
                 var perf=Table("performance","Room KPIs · stayed nights","Currency","Recorded nights","Gross nightly rates","ADR","RevPAR","ALOS");
                 foreach(var g in overlap.Where(x=>x.Sold).GroupBy(x=>x.Currency)){
                     var prices=g.SelectMany(s=>s.Snapshot?.Nights??[]).Where(x=>Period(x.Date)&&x.Date<=Today).ToList();
@@ -318,11 +342,14 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
                 var tab=Table(group,group+" performance by arrival",group,"Currency","Live","Cancelled","Cancel %","Booking value","Recorded commission","Net booked","Avg. booking");
                 foreach(var g in stays.Where(x=>Period(x.Arrival)).GroupBy(x=>(Label:group=="Source"?x.Source:x.Partner,x.Currency))){
                     var active=g.Where(x=>x.Live).ToList();
-                    var total=active.Sum(x=>x.Value);
+                    decimal? total=active.All(x=>x.Value.HasValue)?active.Sum(x=>x.Value):null;
                     decimal? fee=active.All(x=>fees.GetValueOrDefault(x.R.Id)!=null)?active.Sum(x=>fees[x.R.Id]):null;
-                    tab.Add(g.Key.Label,g.Key.Currency,active.Count,g.Count()-active.Count,Percent(g.Count()-active.Count,g.Count()),total,fee,total-fee,Divide(total,active.Count));
+                    tab.Add(g.Key.Label,g.Key.Currency,active.Count,g.Count()-active.Count,Percent(g.Count()-active.Count,g.Count()),total,fee,total-fee,total.HasValue?Divide(total.Value,active.Count):null);
                 }
             }
+            var accounts=Table("partnerdues","Partner departures with balances","Partner","Reference","Currency","Guest due","On account");
+            foreach(var x in open.Where(x=>x.R.ThirdPartyHandlerId!=null && Period(x.R.RealCheckOutDate)))
+                accounts.Add(x.Partner,x.Ref,x.Currency,x.Bill.Due,x.Bill.OnAccount);
             Register("channel","Bookings by arrival",arrivals);
             Caption+=" Commission and net booked value are blank for groups missing a recorded fee.";
         }
@@ -345,7 +372,7 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
             var countries=Table("countries","Country of residence","Country","Currency","Arrivals","Guests","Booked value","Average party spend on finalized stays");
             foreach(var g in arrivals.GroupBy(x=>(Country:string.IsNullOrWhiteSpace(x.R.Country)?"Unknown":x.R.Country,x.Currency))){
                 var done=g.Where(x=>x.R.status==3).ToArray();
-                countries.Add(g.Key.Country,g.Key.Currency,g.Count(),g.Sum(x=>x.R.GuestCount),g.Sum(x=>x.Value),Divide(done.Sum(x=>x.R.TotalFinalAmount),done.Length));
+                countries.Add(g.Key.Country,g.Key.Currency,g.Count(),g.Sum(x=>x.R.GuestCount),g.All(x=>x.Value.HasValue)?g.Sum(x=>x.Value):null,Divide(done.Sum(x=>x.R.TotalFinalAmount),done.Length));
             }
             var registrations=(await db.Database.SqlQuery<Registration>($"""
                 SELECT ReservationId,GuestId FROM dbo.GuestRegistration WHERE TenantId={tenant} AND HotelId={hotel}
@@ -362,6 +389,13 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
             foreach(var room in inventory.Where(x=>x.IsAvailable==1&&Selected(units[x.Id])))
                 care.Add(room.RoomNo,room.RoomType,latest.GetValueOrDefault(room.Id)?.State??"Not recorded");
             if(view=="operations"){
+                var tasks=Table("service","Room cleaning and inspections","Date","Room","State","Staff");
+                var history=await db.Database.SqlQuery<CareEvent>($"""
+                    SELECT RoomId,RecordedUtc,Actor,State FROM dbo.UnitCare
+                    WHERE TenantId={tenant} AND HotelId={hotel} AND RecordedUtc>={min} AND RecordedUtc<{max}
+                    """).ToListAsync(ct);
+                foreach(var ev in history.Where(x=>Period(Local(x.RecordedUtc))&&units.ContainsKey(x.RoomId)&&Selected(units[x.RoomId])))
+                    tasks.Add(Local(ev.RecordedUtc),units[ev.RoomId].Number,ev.State,ev.Actor);
                 var activity=Table("activity","Stay changes","Date","Staff","Action","Reference");
                 foreach(var s in stays)
                     foreach(var e in revisions[s.R.Id].Where(x=>Period(Local(x.RecordedUtc))))activity.Add(Local(e.RecordedUtc),e.Actor,e.Action,s.Ref);

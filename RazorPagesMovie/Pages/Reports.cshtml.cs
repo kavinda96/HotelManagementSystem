@@ -54,7 +54,7 @@ public sealed class ReportsModel(RazorPagesMovieContext db):ReportPeriod
     async Task<IActionResult> Explore(DateTime? from,DateTime? to,CancellationToken token){
         var view=Filter("view")??"overview";
         if(!Access(view))return Forbid();
-        if(!SetDates(db,from,to))return BadRequest();
+        if(!SetDates(db,Q("range")=="custom"?from:null,Q("range")=="custom"?to:null))return BadRequest();
         var start=Today.AddDays(1-Today.Day);
         var end=Today;
         switch(Q("range")){
@@ -85,7 +85,7 @@ public sealed class ReportsModel(RazorPagesMovieContext db):ReportPeriod
         }
         Size=Q("size") switch{"25"=>25,"50"=>50,"100"=>100,_=>10};
         Number=int.TryParse(Q("number"),out int n)?Math.Clamp(n,1,Math.Max(1,(table.Rows.Count+Size-1)/Size)):1;
-        var name=$"KEEPER-{Selected}-{start:yyyyMMdd}";
+        var name=$"KEEPER-{Selected}-{report.Start:yyyyMMdd}";
         if(Q("download")=="csv")return File(ReportFiles.Csv(table),"text/csv",name+".csv");
         if(Q("download")=="xlsx")return File(ReportFiles.Workbook(table),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",name+".xlsx");
         if(Q("download")=="pdf"){

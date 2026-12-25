@@ -23,4 +23,14 @@ public sealed class AnalyticsTests
         Assert.DoesNotContain("<f>",xml);
         Assert.Contains("-25",xml);
     }
+
+    [Fact] public void AdvancesCountOnceEvenWhenTransferred(){
+        var rows=new[]{
+            new StayReceipt{Kind="Deposit",Tender="Cash",Amount=10000m},
+            new StayReceipt{Kind="MoveDeposit",Tender="Credit",Amount=-10000m},
+            new StayReceipt{Kind="ReceiveDeposit",Tender="Cash",Amount=10000m},
+            new StayReceipt{Kind="Pay",Tender="Card",Amount=40000m},
+            new StayReceipt{Kind="Refund",Tender="Bank",Amount=-2500m}};
+        Assert.Equal(47500m,rows.Where(ManagementReports.IsCollection).Sum(x=>x.Amount));
+    }
 }

@@ -99,7 +99,7 @@ public sealed class MailWorker(IServiceScopeFactory scopes,MailQueue queue,IConf
             var report=new ManagementReports(db);
             await report.Build("daily",today,today,new(),CancellationToken.None);
             if(report.Warning!=null)return null;
-            var body=new StringBuilder("Daily Manager Report · "+today.ToString("dd MMM yyyy")+"\\nYesterday’s sales and receipts · today’s desk\\n".Replace("\\n","\n"));
+            var body=new StringBuilder("Daily Manager Report · "+today.ToString("dd MMM yyyy")+"\nYesterday’s sales and receipts · today’s desk\n");
             foreach(var card in report.Cards)body.AppendLine(card.Label+"  "+card.Value);
             foreach(var key in new[]{"totals","methods","occupancy","requests"}){
                 var table=report.Tables[key];
@@ -141,5 +141,5 @@ public sealed class MailWorker(IServiceScopeFactory scopes,MailQueue queue,IConf
         return mail;
     }
 
-    static readonly Lazy<bool> Fonts=new(()=>{PdfSharp.Fonts.GlobalFontSettings.UseWindowsFontsUnderWindows=true;return true;});
+    internal static readonly Lazy<bool> Fonts=new(()=>{PdfSharp.Fonts.GlobalFontSettings.UseWindowsFontsUnderWindows=true;return true;});
 }
