@@ -1426,6 +1426,14 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await expect(page.locator('[data-reports] h1')).toBeVisible();
     if(view!=='delivery')await expect(page.locator('#results table')).toBeVisible();
   }
+  await page.locator('[data-reports] [name=recipient]').fill('manager@example.invalid');
+  await page.locator('[data-reports] [name=hour]').selectOption('7');
+  await page.locator('[data-reports] [name=enabled]').check();
+  await page.getByRole('button',{name:'Save schedule'}).click();
+  await expect(page.locator('[data-reports] [name=enabled]')).toBeChecked();
+  await page.locator('[data-reports] [name=enabled]').uncheck();
+  await page.getByRole('button',{name:'Save schedule'}).click();
+  await expect(page.locator('[data-reports] [name=enabled]')).not.toBeChecked();
   for(const format of ['csv','xlsx','pdf']){
     const response=await page.request.get('/Reports?analytics=true&view=daily&download='+format);
     expect(response.status(),format).toBe(200);

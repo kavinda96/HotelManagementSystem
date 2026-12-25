@@ -20,3 +20,6 @@
 .insights tbody tr:hover{background:#8460bf12}
 .insights #results{scroll-margin-top:7rem}
 @media print{.insights .grid-scroll{max-height:none;overflow:visible}.insights table{white-space:normal;font-size:8pt}.insights :is(td,th){padding:3px}.insights :is(nav,.tools,.filters),.keeper-menu{display:none!important}}
+.insights a.trend-item{display:grid;grid-template-columns:1fr auto;gap:.2rem .6rem;margin:.65rem 0;background:none;font-size:.89rem}
+.insights a.trend-item progress{grid-column:1/-1;height:.62rem}
+.insights .rp-grid article{max-height:24rem;overflow:auto}

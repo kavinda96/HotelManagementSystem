@@ -37,6 +37,7 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
     public readonly Dictionary<string,string[]> Options=new();
     public readonly List<(string Label,string Value,string Report,string Help)> Cards=[];
     public readonly List<(string Label,decimal Value,string Report)> Bars=[];
+    public readonly List<(string Chart,string Currency,string Label,decimal Total,string Report)> Trends=[];
     public string? Warning;
     public string Caption="";
     public string Hotel="";
@@ -52,9 +53,10 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
     static bool Match(string? filter,string? value)=>string.IsNullOrWhiteSpace(filter)||filter==value;
     void Choices(string key,IEnumerable<string?> values)=>Options[key]=values.Where(x=>!string.IsNullOrWhiteSpace(x)).Select(x=>x!).Distinct().Order().ToArray();
     public sealed record Manual(int StayId,long Id,long? Original,string Currency,string Kind,string Tender,decimal Amount,DateTime RecordedUtc,string? Memo,string Actor);
+    public sealed record GuestCard(Guid Id,string FullName,string Preferences);
     public sealed record CareEvent(int RoomId,DateTime RecordedUtc,string Actor,string State);
     public sealed record Commission(int StayId,decimal? Fee);
-    public sealed record Registration(int ReservationId,Guid GuestId);
+    public sealed record Registration(int ReservationId,Guid GuestId,int Slot);
     sealed record Unit(int Id,string Number,string Type);
     sealed record Stay(Reservations R,Unit[] Units,string Source,string Partner,string Status,string Currency,
         decimal? Value,PaymentStatement Bill,DateTime Released,string Actor,StaySnapshot? Snapshot)
@@ -208,6 +210,12 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
             var daily=Table("daily","Daily sales and monthly breakdown","Month","Date","Currency","Invoices","Sales");
             foreach(var g in sales.GroupBy(x=>(Day:x.R.RealCheckOutDate.Date,x.Currency)).OrderBy(x=>x.Key.Day))
                 daily.Add(g.Key.Day.ToString("yyyy-MM"),g.Key.Day,g.Key.Currency,g.Count(),g.Sum(x=>x.R.TotalFinalAmount));
+            foreach(var g in sales.GroupBy(x=>(x.Currency,x.Source)))
+                Trends.Add(("Revenue by channel",g.Key.Currency,g.Key.Source,g.Sum(x=>x.R.TotalFinalAmount),"invoices"));
+            foreach(var g in cash.GroupBy(x=>(x.Row.Currency,x.Row.Tender)))
+                Trends.Add(("Net collections",g.Key.Currency,g.Key.Tender,g.Sum(x=>x.Row.Amount),"payments"));
+            foreach(var g in sales.GroupBy(x=>(x.Currency,Date:x.R.RealCheckOutDate.ToString(days>31?"yyyy-MM":"yyyy-MM-dd"))).OrderBy(x=>x.Key.Date))
+                Trends.Add(("Finalized sales",g.Key.Currency,g.Key.Date,g.Sum(x=>x.R.TotalFinalAmount),"daily"));
             var monthly=Table("monthly","Monthly sales","Month","Currency","Invoices","Sales");
             foreach(var g in sales.GroupBy(x=>(Month:x.R.RealCheckOutDate.ToString("yyyy-MM"),x.Currency)).OrderBy(x=>x.Key.Month))
                 monthly.Add(g.Key.Month,g.Key.Currency,g.Count(),g.Sum(x=>x.R.TotalFinalAmount));
@@ -305,6 +313,13 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
             foreach(var g in counts.GroupBy(x=>units[x.Key].Type))
                 byType.Add(g.Key,g.Sum(x=>x.Value[0]),g.Sum(x=>x.Value[1]),g.Sum(x=>x.Value[2]),Percent(g.Sum(x=>x.Value[1]),g.Sum(x=>x.Value[0])));
             int supply=counts.Values.Sum(x=>x[0]),used=counts.Values.Sum(x=>x[1]),reserved=counts.Values.Sum(x=>x[2]);
+            if(view=="forecast"){
+                var pressure=Table("pressure","High and low occupancy dates","Night","Booked %","Free","Signal");
+                foreach(var row in occupancy.Rows){
+                    if(row[6] is decimal pct && (pct>=85||pct<=35))
+                        pressure.Add(row[0],pct,row[4],pct>=85?"High demand":"Low occupancy");
+                }
+            }
             Card("On books %",Percent(used+reserved,supply),"occupancy","Distinct stayed and reserved physical room nights divided by current sellable capacity. Excludes pending requests.");
             Caption+=" Capacity is reconstructed from current inventory and active blocks. Free rooms are indicative, before provisional holds.";
             if(view is "daily" or "forecast"){
@@ -347,6 +362,12 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
                     tab.Add(g.Key.Label,g.Key.Currency,active.Count,g.Count()-active.Count,Percent(g.Count()-active.Count,g.Count()),total,fee,total-fee,total.HasValue?Divide(total.Value,active.Count):null);
                 }
             }
+            var booked=Table("channelSales","Finalized channel sales","Channel","Currency","Invoices","Room lines","Finalized sales","Stored commission","Estimated net");
+            foreach(var g in sales.GroupBy(x=>(x.Source,x.Currency))){
+                decimal? fee=g.All(s=>fees.GetValueOrDefault(s.R.Id)!=null)?g.Sum(s=>fees[s.R.Id]):null;
+                var total=g.Sum(s=>s.R.TotalFinalAmount);
+                booked.Add(g.Key.Source,g.Key.Currency,g.Count(),g.Sum(x=>Category(x,"3")),total,fee,total-fee);
+            }
             var accounts=Table("partnerdues","Partner departures with balances","Partner","Reference","Currency","Guest due","On account");
             foreach(var x in open.Where(x=>x.R.ThirdPartyHandlerId!=null && Period(x.R.RealCheckOutDate)))
                 accounts.Add(x.Partner,x.Ref,x.Currency,x.Bill.Due,x.Bill.OnAccount);
@@ -375,11 +396,27 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
                 countries.Add(g.Key.Country,g.Key.Currency,g.Count(),g.Sum(x=>x.R.GuestCount),g.All(x=>x.Value.HasValue)?g.Sum(x=>x.Value):null,Divide(done.Sum(x=>x.R.TotalFinalAmount),done.Length));
             }
             var registrations=(await db.Database.SqlQuery<Registration>($"""
-                SELECT ReservationId,GuestId FROM dbo.GuestRegistration WHERE TenantId={tenant} AND HotelId={hotel}
+                SELECT ReservationId,GuestId,Slot FROM dbo.GuestRegistration WHERE TenantId={tenant} AND HotelId={hotel}
                 """).Where(x=>ids.Contains(x.ReservationId)).ToListAsync(ct)).ToLookup(x=>x.ReservationId);
-            var visits=Table("visits","Linked guest visits","Guest","Visits","Last arrival","References");
+            var profileIds=registrations.SelectMany(x=>x).Select(x=>x.GuestId).Distinct().ToArray();
+            var profiles=await db.Database.SqlQuery<GuestCard>($"""
+                SELECT Id,FullName,Preferences FROM dbo.GuestCards WHERE TenantId={tenant} AND HotelId={hotel} AND MergedInto IS NULL
+                """).Where(x=>profileIds.Contains(x.Id)).ToListAsync(ct);
+            var profilesById=profiles.ToDictionary(x=>x.Id);
+            var visits=Table("visits","Linked guest visits","Guest","Visits in period","Last arrival","Preferences","References");
             foreach(var g in arrivals.Where(x=>x.Sold).SelectMany(x=>registrations[x.R.Id].Select(y=>(y.GuestId,Stay:x))).GroupBy(x=>x.GuestId).OrderByDescending(g=>g.Count()))
-                visits.Add(g.Key.ToString("N")[..10],g.Count(),g.Max(x=>x.Stay.Arrival),string.Join(", ",g.Select(x=>x.Stay.Ref)));
+                visits.Add(profilesById.GetValueOrDefault(g.Key)?.FullName??"Unlinked",g.Count(),g.Max(x=>x.Stay.Arrival),
+                    profilesById.GetValueOrDefault(g.Key)?.Preferences,string.Join(", ",g.Select(x=>x.Stay.Ref)));
+            var spending=Table("spending","Finalized spend by lead guest","Guest","Currency","Finalized stays","Guests on bookings","Finalized total","Average per stay");
+            foreach(var g in sales.GroupBy(x=>(Lead:registrations[x.R.Id].OrderBy(r=>r.Slot).FirstOrDefault()?.GuestId,x.Currency,
+                Fallback:registrations.Contains(x.R.Id)?0:x.R.Id)).OrderByDescending(g=>g.Sum(x=>x.R.TotalFinalAmount))){
+                var sum=g.Sum(x=>x.R.TotalFinalAmount);
+                spending.Add(g.Key.Lead is Guid id?profilesById.GetValueOrDefault(id)?.FullName??g.First().R.CustomerName:g.First().R.CustomerName,
+                    g.Key.Currency,g.Count(),g.Sum(x=>x.R.GuestCount),sum,Divide(sum,g.Count()));
+            }
+            var season=Table("season","Seasonal arrivals","Month","Country","Stays","Guests");
+            foreach(var g in arrivals.GroupBy(x=>(Month:x.Arrival.ToString("yyyy-MM"),x.R.Country)).OrderBy(g=>g.Key.Month))
+                season.Add(g.Key.Month,g.Key.Country,g.Count(),g.Sum(x=>x.R.GuestCount));
             Register("gueststays","Guest register by arrival",arrivals);
             Caption+=" Visits count verified guest links within this period. Country is the recorded booking field.";
         }
@@ -404,6 +441,29 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
                 var maintenance=Table("maintenance","Inventory blocks overlapping period","Room","Start","End","Released");
                 foreach(var b in await db.InventoryBlocks.Where(b=>b.Start<End&&b.End>Start).ToListAsync(ct))
                     maintenance.Add(b.RoomId,b.Start,b.End,b.ReleasedUtc);
+            }
+        }
+        if(view=="operations" && db.Rights?.Owner==true){
+            var logs=Table("auditlog","Staff submissions","Time","Staff","Area","Action","Reference","HTTP status");
+            var fromUtc=Utc(Start);
+            var untilUtc=Utc(End);
+            var actions=await db.Database.SqlQuery<string>($"""
+                SELECT Document AS [Value] FROM dbo.AuditEvents WHERE TenantId={tenant} AND HotelId={hotel}
+                AND AtUtc>={fromUtc} AND AtUtc<{untilUtc} AND JSON_VALUE(Document,'$.verb')='POST' ORDER BY AtUtc DESC
+                """).ToListAsync(ct);
+            foreach(var json in actions){
+                var e=JsonSerializer.Deserialize<ActivityLine>(json,JsonSerializerOptions.Web);
+                if(e==null||e.Tenant!=tenant||e.Hotel!=hotel||e.Action!="response")continue;
+                logs.Add(Local(e.Utc.UtcDateTime).ToString("yyyy-MM-dd HH:mm"),e.Actor,e.Area,e.Description,e.RecordId,e.Status);
+            }
+        }
+        if(view=="operations" || view=="revenue"){
+            var names=await (from u in db.Users join m in db.Set<HotelMembership>() on u.Id equals m.UserId
+                where m.TenantId==tenant&&m.HotelId==hotel select new{u.Id,u.Email}).ToDictionaryAsync(x=>x.Id,x=>x.Email,ct);
+            foreach(var tab in Tables.Values){
+                var col=Array.FindIndex(tab.Headers,h=>h is "Actor" or "Staff" or "Cashier");
+                if(col>=0)foreach(var row in tab.Rows)
+                    if(row[col] is string user&&names.TryGetValue(user,out var name))row[col]=name??user;
             }
         }
         if(view=="daily")Caption="Yesterday’s sales, collections and releases. Today’s arrivals, departures and housekeeping. Seven nights on the books starting today. "+Caption;

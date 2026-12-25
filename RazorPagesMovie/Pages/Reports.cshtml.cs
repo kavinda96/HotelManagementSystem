@@ -53,6 +53,7 @@ public sealed class ReportsModel(RazorPagesMovieContext db):ReportPeriod
     }
     async Task<IActionResult> Explore(DateTime? from,DateTime? to,CancellationToken token){
         var view=Filter("view")??"overview";
+        if(db.Rights==null)return Forbid();
         if(!Access(view)&&Filter("view")==null&&Filter("download")==null)
             view=ManagementReports.Sections.Keys.FirstOrDefault(Access)??view;
         if(!Access(view))return Forbid();
@@ -77,10 +78,18 @@ public sealed class ReportsModel(RazorPagesMovieContext db):ReportPeriod
             view=="revenue"?Filter("method"):null,view=="revenue"?Filter("staff"):null,Filter("status"));
         await report.Build(view,start,end,filter,token);
         if(report.Warning!=null)return Page();
+        if(view=="operations"&&Owner){
+            var tab=report.Tables["deliveryHistory"]=new("Email delivery · latest 100","Updated","Type","State","Attempts");
+            var queue=HttpContext.RequestServices.GetRequiredService<MailQueue>();
+            foreach(var job in queue.History(db)){
+                var day=ReservationBookingGuard.HotelLocalTime(job.Updated,db.HotelTimeZoneId);
+                if(ManagementReports.Inside(day,report.Start,report.End))tab.Add(day.ToString("yyyy-MM-dd HH:mm"),job.Kind,job.State,job.Attempts);
+            }
+        }
         if(report.Tables.Count==0)return Page();
         Selected=report.Tables.ContainsKey(Q("table"))?Q("table"):report.Tables.First().Key;
         var table=Current=report.Tables[Selected];
-        if(Filter("search") is {} term)table.Rows.RemoveAll(x=>!x.Any(v=>ReportTable.Display(v).Contains(term,StringComparison.OrdinalIgnoreCase)));
+        if(!(view=="daily"&&Q("download")=="pdf")&&Filter("search") is {} term)table.Rows.RemoveAll(x=>!x.Any(v=>ReportTable.Display(v).Contains(term,StringComparison.OrdinalIgnoreCase)));
         if(int.TryParse(Q("sort"),out int column)&&column>=0&&column<table.Headers.Length){
             table.Rows.Sort((x,y)=>System.Collections.Comparer.DefaultInvariant.Compare(x[column],y[column]));
             if(Q("dir")=="desc")table.Rows.Reverse();

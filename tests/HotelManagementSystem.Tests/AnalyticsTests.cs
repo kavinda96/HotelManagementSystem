@@ -33,4 +33,10 @@ public sealed class AnalyticsTests
             new StayReceipt{Kind="Refund",Tender="Bank",Amount=-2500m}};
         Assert.Equal(47500m,rows.Where(ManagementReports.IsCollection).Sum(x=>x.Amount));
     }
+
+    [Fact] public void BlankHistoryIsNotZeroRevenueAndNegativeRefundsStayNumeric(){
+        Assert.Equal("—",ReportTable.Display(null));
+        Assert.Equal("-42.50",ReportTable.Display(-42.50m));
+        Assert.Null(ManagementReports.Divide(120m,0));
+    }
 }

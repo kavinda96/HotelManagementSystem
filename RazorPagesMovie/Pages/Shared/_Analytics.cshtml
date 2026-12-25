@@ -69,8 +69,22 @@
 @if(report.Bars.Count>0){
     <article><h2>Rooms on the books · first @report.Bars.Count nights</h2>
     <div class="trends">@foreach(var bar in report.Bars){
-        <a href="@Detail(bar.Report)"><small>@bar.Label</small><progress value="@bar.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)" max="100"></progress><b>@bar.Value.ToString("0.#")%</b></a>
+        <a href="@Detail(bar.Report)"><small>@bar.Label</small><progress aria-label="@bar.Label" value="@bar.Value.ToString(System.Globalization.CultureInfo.InvariantCulture)" max="100"></progress><b>@bar.Value.ToString("0.#")%</b></a>
     }</div></article>
+}
+@if(report.Trends.Count>0){
+<div class="rp-grid">
+@foreach(var series in report.Trends.GroupBy(x=>(x.Chart,x.Currency))){
+    var peak=Math.Max(1m,series.Max(x=>Math.Abs(x.Total)));
+    <article><h3>@series.Key.Chart · @series.Key.Currency</h3>
+    @foreach(var bar in series){
+        <a class="trend-item" href="@Detail(bar.Report)"><span>@bar.Label</span>
+            <b>@bar.Total.ToString("N2")</b>
+            <progress aria-label="@bar.Label" max="100" value="@((Math.Abs(bar.Total)/peak*100).ToString(System.Globalization.CultureInfo.InvariantCulture))"></progress></a>
+    }
+    </article>
+}
+</div>
 }
 @if(Model.Current is {} table){
     <article id="results">
