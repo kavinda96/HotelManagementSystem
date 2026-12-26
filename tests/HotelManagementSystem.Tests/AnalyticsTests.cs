@@ -3,6 +3,18 @@ using System.IO.Compression;
 using Xunit;
 public sealed class AnalyticsTests
 {
+    [Fact] public void PdfPaginatesWideTablesAndLongCells(){
+        if(!OperatingSystem.IsWindows())return;
+        var report=new ManagementReports(null!){Hotel="Test Hotel",View="daily",Start=new DateTime(2026,1,1),End=new DateTime(2026,1,2)};
+        var table=new ReportTable("Guest payments","Receipt","Reference","Date","Method","Activity","Currency","Net","Staff");
+        for(int i=0;i<90;i++)table.Add(i,"#25",report.Start,"Cash","Payment","LKR",125.50m,"Test User");
+        table.Add(91,"#25",report.Start,"Card","Payment","LKR",-12m,new string('a',2200));
+        using var input=new MemoryStream(ReportFiles.Pdf(report,new[]{table,new ReportTable("Empty","Guest")}));
+        using var pdf=PdfSharp.Pdf.IO.PdfReader.Open(input,PdfSharp.Pdf.IO.PdfDocumentOpenMode.Import);
+        Assert.True(pdf.PageCount>=5);
+        Assert.True(pdf.Pages[0].Width.Point>pdf.Pages[0].Height.Point);
+    }
+
     [Fact] public void StaffReportsPreferNamesAndFallBackToEmail(){
         Assert.Equal("Sam",ManagementReports.StaffLabel(" Sam ","desk@example.invalid"));
         Assert.Equal("desk@example.invalid",ManagementReports.StaffLabel(null,"desk@example.invalid"));

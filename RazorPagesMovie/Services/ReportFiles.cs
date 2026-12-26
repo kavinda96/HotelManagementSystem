@@ -60,35 +60,120 @@ public static class ReportFiles
     public static byte[] Pdf(ManagementReports report,IEnumerable<ReportTable> tables){
         _=MailWorker.Fonts.Value;
         using var doc=new PdfDocument();
-        var normal=new XFont("Arial",9);
-        var bold=new XFont("Arial",11,XFontStyleEx.Bold);
-        var purple=new XSolidBrush(XColor.FromArgb(85,46,136));
-        XGraphics? g=null;
-        double y=0;
-        void Line(string line,bool title=false){
-            if(g==null||y>790){
-                g?.Dispose();
-                var page=doc.AddPage();page.Size=PdfSharp.PageSize.A4;
-                g=XGraphics.FromPdfPage(page);
-                g.DrawString($"KEEPER   /   {report.Hotel}    •    {doc.PageCount}",bold,purple,30,36);
-                g.DrawString($"{ManagementReports.Sections[report.View]}    {report.Start:dd MMM yyyy} – {report.End.AddDays(-1):dd MMM yyyy}",normal,XBrushes.Black,30,54);
-                y=80;
+        var sections=tables.ToList();
+        var wide=sections.Any(t=>t.Headers.Length>7);
+        var normal=new XFont("Arial",8.5);
+        var heading=new XFont("Arial",8.5,XFontStyleEx.Bold);
+        var title=new XFont("Arial",12,XFontStyleEx.Bold);
+        var purple=new XSolidBrush(XColor.FromArgb(83,43,135));
+        var ink=new XSolidBrush(XColor.FromArgb(36,32,60));
+        var stripe=new XSolidBrush(XColor.FromArgb(246,244,251));
+        var edge=new XPen(XColor.FromArgb(215,209,232),.5);
+        const double left=28,line=12,pad=5;
+        double width=0,bottom=0,y=0;
+        XGraphics g=null!;
+        void NewPage(){
+            g?.Dispose();
+            var page=doc.AddPage();
+            page.Size=PdfSharp.PageSize.A4;
+            if(wide)page.Orientation=PdfSharp.PageOrientation.Landscape;
+            width=page.Width.Point-left*2;
+            bottom=page.Height.Point-42;
+            g=XGraphics.FromPdfPage(page);
+            g.DrawString("KEEPER   /   "+ManagementReports.Sections[report.View],title,purple,left,31);
+            var dates=$"{report.Start:dd MMM yyyy} – {report.End.AddDays(-1):dd MMM yyyy}";
+            g.DrawString(dates,heading,ink,left+width-g.MeasureString(dates,heading).Width,31);
+            y=47;
+            foreach(var part in Wrap(report.Hotel,normal,width)){
+                g.DrawString(part,normal,ink,left,y);
+                y+=line;
             }
-            g.DrawString(line,title?bold:normal,title?purple:XBrushes.Black,30,y);y+=title?22:14;
+            g.DrawLine(edge,left,bottom+10,left+width,bottom+10);
+            g.DrawString($"KEEPER     /     Page {doc.PageCount}",normal,purple,left,bottom+25);
+            y+=10;
         }
-        foreach(var table in tables){
-            Line(table.Title,true);
-            if(table.Rows.Count==0)Line("No matching records");
-            foreach(var row in table.Rows){
-                var text=string.Join("    ",table.Headers.Select((h,i)=>h+"  "+ReportTable.Display(row[i]))).Replace('\n',' ').Replace('\r',' ');
-                while(text.Length>0){
-                    var count=Math.Min(text.Length,100);
-                    while(count>1&&count*10>520&&(g==null||g.MeasureString(text[..count],normal).Width>527))count--;
-                    Line(text[..count]);text=text[count..];
+
+        string[] Wrap(string value,XFont font,double available){
+            var lines=new List<string>();
+            var current="";
+            foreach(var word in value.Split((char[]?)null,StringSplitOptions.RemoveEmptyEntries)){
+                var next=current.Length==0?word:current+" "+word;
+                if(g.MeasureString(next,font).Width<=available){current=next;continue;}
+                if(current.Length>0)lines.Add(current);
+                current="";
+                foreach(var rune in word.EnumerateRunes()){
+                    var candidate=current+rune.ToString();
+                    if(current.Length>0 && g.MeasureString(candidate,font).Width>available){
+                        lines.Add(current);
+                        current="";
+                    }
+                    current+=rune.ToString();
                 }
-                y+=6;
             }
+            if(current.Length>0||lines.Count==0)lines.Add(current);
+            return lines.ToArray();
         }
-        g?.Dispose();using var stream=new MemoryStream();doc.Save(stream,false);return stream.ToArray();
+
+        NewPage();
+        foreach(var table in sections){
+            var columns=Enumerable.Range(0,table.Headers.Length).ToArray();
+            var numeric=columns.Select(i=>table.Rows.Any(r=>r[i] is decimal or int or long)).ToArray();
+            var weights=columns.Select(i=>Math.Clamp(
+                Math.Max(g.MeasureString(table.Headers[i],heading).Width,
+                    table.Rows.Take(60).Select(r=>g.MeasureString(ReportTable.Display(r[i]).Replace('\n',' ').Replace('\r',' '),normal).Width).DefaultIfEmpty().Max())
+                    +2*pad,50,145)).ToArray();
+            var spare=width-40*columns.Length;
+            var widths=weights.Select(w=>40+spare*w/weights.Sum()).ToArray();
+            var labels=columns.Select(i=>Wrap(table.Headers[i],heading,widths[i]-2*pad)).ToArray();
+            var headerHeight=labels.Max(a=>a.Length)*line+2*pad;
+
+            void Grid(string[][] cells,int offset,int count,bool header,bool shaded){
+                var h=count*line+2*pad;
+                var font=header?heading:normal;
+                var x=left;
+                g.DrawRectangle(header?purple:shaded?stripe:XBrushes.White,left,y,width,h);
+                foreach(var i in columns){
+                    g.DrawRectangle(edge,x,y,widths[i],h);
+                    for(int j=0;j<count && offset+j<cells[i].Length;j++){
+                        var text=cells[i][offset+j];
+                        if(text.Length==0)continue;
+                        var pos=numeric[i]?x+widths[i]-pad-g.MeasureString(text,font).Width:x+pad;
+                        g.DrawString(text,font,header?XBrushes.White:ink,pos,y+pad+9+j*line);
+                    }
+                    x+=widths[i];
+                }
+                y+=h;
+            }
+            void Header(bool continued){
+                g.DrawString(table.Title+(continued?" (continued)":""),title,purple,left,y+12);
+                y+=21;
+                Grid(labels,0,labels.Max(a=>a.Length),true,false);
+            }
+            if(y+21+headerHeight+line+2*pad>bottom)NewPage();
+            Header(false);
+            if(table.Rows.Count==0){
+                g.DrawString("No matching records",normal,ink,left+pad,y+14);
+                y+=22;
+            }
+            for(int index=0;index<table.Rows.Count;index++){
+                var row=table.Rows[index];
+                var cells=columns.Select(i=>Wrap(ReportTable.Display(row[i]),normal,widths[i]-2*pad)).ToArray();
+                var lines=cells.Max(a=>a.Length);
+                if(index>0 && y+lines*line+2*pad>bottom){NewPage();Header(true);}
+                for(int offset=0;offset<lines;){
+                    var fit=(int)((bottom-y-2*pad)/line);
+                    if(fit<1)throw new InvalidOperationException("Report header exceeds page capacity.");
+                    var count=Math.Min(fit,lines-offset);
+                    Grid(cells,offset,count,false,index%2==1);
+                    offset+=count;
+                    if(offset<lines){NewPage();Header(true);}
+                }
+            }
+            y+=16;
+        }
+        g.Dispose();
+        using var stream=new MemoryStream();
+        doc.Save(stream,false);
+        return stream.ToArray();
     }
 }
