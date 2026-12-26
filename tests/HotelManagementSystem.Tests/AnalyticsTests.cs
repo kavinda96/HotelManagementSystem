@@ -3,6 +3,15 @@ using System.IO.Compression;
 using Xunit;
 public sealed class AnalyticsTests
 {
+    [Fact] public void BothCountryReportsUseConsistentNames(){
+        Assert.Equal(249,GuestCountries.Names.Distinct().Count());
+        Assert.All(GuestCountries.Names,name=>Assert.Equal(name,GuestCountries.ReportingName(name)));
+        Assert.Equal("Sri Lanka",GuestCountries.ReportingName(" lk "));
+        Assert.Equal("United Kingdom",GuestCountries.ReportingName("UK"));
+        Assert.Equal("Unknown",GuestCountries.ReportingName(null));
+        Assert.Equal("Historical entry",GuestCountries.ReportingName("Historical entry"));
+    }
+
     [Fact] public void RatiosHandleClosedInventoryAndRoomNights(){
         Assert.Null(ManagementReports.Percent(0,0));
         Assert.Equal(33.33m,ManagementReports.Percent(1,3));

@@ -397,7 +397,7 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
         }
         if(view=="guests"){
             var countries=Table("countries","Country of residence","Country","Currency","Arrivals","Guests","Booked value","Average party spend on finalized stays");
-            foreach(var g in arrivals.GroupBy(x=>(Country:string.IsNullOrWhiteSpace(x.R.Country)?"Unknown":x.R.Country,x.Currency))){
+            foreach(var g in arrivals.GroupBy(x=>(Country:GuestCountries.ReportingName(x.R.Country),x.Currency))){
                 var done=g.Where(x=>x.R.status==3).ToArray();
                 countries.Add(g.Key.Country,g.Key.Currency,g.Count(),g.Sum(x=>x.R.GuestCount),g.All(x=>x.Value.HasValue)?g.Sum(x=>x.Value):null,Divide(done.Sum(x=>x.R.TotalFinalAmount),done.Length));
             }
@@ -421,7 +421,7 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
                     g.Key.Currency,g.Count(),g.Sum(x=>x.R.GuestCount),sum,Divide(sum,g.Count()));
             }
             var season=Table("season","Seasonal arrivals","Month","Country","Stays","Guests");
-            foreach(var g in arrivals.GroupBy(x=>(Month:x.Arrival.ToString("yyyy-MM"),x.R.Country)).OrderBy(g=>g.Key.Month))
+            foreach(var g in arrivals.GroupBy(x=>(Month:x.Arrival.ToString("yyyy-MM"),Country:GuestCountries.ReportingName(x.R.Country))).OrderBy(g=>g.Key.Month))
                 season.Add(g.Key.Month,g.Key.Country,g.Count(),g.Sum(x=>x.R.GuestCount));
             Register("gueststays","Guest register by arrival",arrivals);
             Caption+=" Visits count verified guest links within this period. Country is the recorded booking field.";

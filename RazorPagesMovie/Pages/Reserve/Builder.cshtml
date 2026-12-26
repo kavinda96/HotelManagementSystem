@@ -84,7 +84,12 @@
 <p id="guestHint"></p><div class="row g-2">
 <label class="col-md-4">Guest name<input class="form-control" id="leadName"/></label>
 <label class="col-md-4">Document<input class="form-control" id="leadDocument"/></label>
-<label class="col-md-4">Country<input class="form-control" id="leadCountry"/></label>
+<label class="col-md-4">Country<select class="form-select" id="leadCountry" autocomplete="country-name">
+<option value="">Select country</option>
+@foreach(var country in RazorPagesMovie.Services.GuestCountries.Names){
+    <option value="@country">@country</option>
+}
+</select></label>
 <label class="col-md-4">Address<input class="form-control" id="leadAddress"/></label>
 <label class="col-md-4">Mobile<input class="form-control" id="leadMobile"/></label>
 <label class="col-md-4">Email (optional)<input class="form-control" id="leadEmail"/></label>

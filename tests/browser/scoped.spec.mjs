@@ -742,6 +742,11 @@ test('shared booking fields use the same labels',async({page})=>{
   ];
   async function labels(path,index){
     await page.goto('/Reserve/'+path);
+    const country=page.locator(index===0?'#Reservations_Country':'#leadCountry');
+    await expect(country.locator('option')).toHaveCount(250);
+    await expect(country).toHaveValue('');
+    await country.selectOption('Sri Lanka');
+    await expect(country).toHaveValue('Sri Lanka');
     return page.evaluate(ids=>ids.map(id=>{
       const label=document.getElementById(id)?.labels?.[0];
       if(!label) throw Error('Missing label for '+id);
@@ -848,8 +853,9 @@ test('compare four adults, customise, hold and confirm two rooms',async({page})=
   await expect(page.locator('#review')).toContainText('Exact 007');
   await expect(page.locator('#review')).toContainText('USD 168.00');
   await expect(page.locator('#review')).toContainText('Agreed USD 1050.00');
-  for(const [key,value] of Object.entries({Name:'Desk Party',Document:'TEST12',Address:'1 Road',Country:'LK',Mobile:'1234567890'}))
+  for(const [key,value] of Object.entries({Name:'Desk Party',Document:'TEST12',Address:'1 Road',Mobile:'1234567890'}))
     await page.locator('#lead'+key).fill(value);
+  await page.locator('#leadCountry').selectOption('Sri Lanka');
   await page.locator('#takeAdvance').check();
   await page.locator('#advanceAmount').fill('10');
   await page.locator('#advanceMethod').selectOption('Card');

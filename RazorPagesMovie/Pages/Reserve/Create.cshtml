@@ -122,7 +122,12 @@
 
         <div class="form-group">
             <label asp-for="Reservations.Country" class="control-label">Country</label>
-            <input asp-for="Reservations.Country" class="form-control" />
+            <select asp-for="Reservations.Country" class="form-select" autocomplete="country-name">
+                <option value="">Select country</option>
+                @foreach(var country in RazorPagesMovie.Services.GuestCountries.Names){
+                    <option value="@country">@country</option>
+                }
+            </select>
             <span asp-validation-for="Reservations.Country" class="text-danger"></span>
         </div>
         <div class="form-group">
