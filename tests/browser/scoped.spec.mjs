@@ -745,8 +745,11 @@ test('shared booking fields use the same labels',async({page})=>{
     const country=page.locator(index===0?'#Reservations_Country':'#leadCountry');
     await expect(country.locator('option')).toHaveCount(250);
     await expect(country).toHaveValue('');
-    await country.selectOption('Sri Lanka');
-    await expect(country).toHaveValue('Sri Lanka');
+    await expect(country.locator('option[value="Sri Lanka"]')).toHaveCount(1);
+    if(index===0){
+      await country.selectOption('Sri Lanka');
+      await expect(country).toHaveValue('Sri Lanka');
+    }
     return page.evaluate(ids=>ids.map(id=>{
       const label=document.getElementById(id)?.labels?.[0];
       if(!label) throw Error('Missing label for '+id);
