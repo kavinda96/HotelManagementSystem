@@ -1466,6 +1466,9 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
   for(const [label] of typeRows)expect(typeLabels).toContain(label);
   const inventory=await readReport('forecast','occupancy');
   expect(inventory).toHaveLength(30);
+  // A filter excluding every sales record must never create extra inventory.
+  const filteredInventory=await readReport('forecast','occupancy&source=__unmatched_test_source__');
+  expect(filteredInventory).toEqual(inventory);
   for(const [,capacity,stayed,held,free] of inventory)
     expect(Number(stayed)+Number(held)+Number(free)).toBe(Number(capacity));
   for(const view of ['overview','daily','stays','revenue','sources','guests','operations','forecast','delivery']){

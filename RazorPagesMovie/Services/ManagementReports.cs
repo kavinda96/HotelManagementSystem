@@ -172,6 +172,10 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
         TypeLabels=units.Values.Select(x=>x.Type).Distinct().ToDictionary(k=>k,k=>RoomTypeLabel(roomNames,k));
         Options["type"]=TypeLabels.Keys.Where(k=>!string.IsNullOrWhiteSpace(k)).OrderBy(k=>TypeLabels[k]).ToArray();
         bool Selected(Unit u)=>Match(filter.Room,u.Number)&&Match(filter.Type,u.Type);
+        // Physical inventory includes competing reservations even when a sales filter hides them.
+        var inventoryStays=stays.Where(s=>s.Live).ToArray();
+        bool SelectedNight(Night night)=>(filter.Room==null && filter.Type==null) ||
+            (units.TryGetValue(night.RoomId,out var unit) && Selected(unit));
         stays=stays.Where(x=>Match(filter.Currency,x.Currency)&&Match(filter.Source,x.Source)&&Match(filter.Partner,x.Partner)
             &&Match(filter.Status,x.Status)&&(filter.Room==null&&filter.Type==null||x.Units.Any(Selected))).ToList();
         var payments=stays.SelectMany(s=>s.Bill.Lines.Where(l=>IsCollection(l.Row))
@@ -196,7 +200,7 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
             foreach(var x in source.OrderBy(x=>x.Arrival))
                 table.Add(x.Ref,x.R.CustomerName,x.Arrival,x.Departure,x.Rooms,x.R.GuestCount,x.Status,x.Source,x.Currency,x.Value,x.Nights,(x.Arrival-x.R.CreatedDate.Date).Days);
         }
-        Caption="Dates use hotel time. Booking value is separate from finalized sales and cash. Filters on rooms select whole reservations.";
+        Caption="Dates use hotel time. Booking value is separate from finalized sales and cash. Room filters select whole reservations for invoices and booking totals. Nightly rates use only matching rooms.";
         if(view is "overview" or "daily" or "revenue"){
             var summary=Table("totals","Financial summary","Currency","Finalized sales","Collections","Refunds & corrections","Net received","Open balances now","Credit now");
             var compare=Table("compare","Previous equal period","Currency","Prior sales","Sales change","Prior net receipts","Net change");
@@ -244,7 +248,7 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
                 monthly.Add(g.Key.Month,g.Key.Currency,g.Count(),g.Sum(x=>x.R.TotalFinalAmount));
         }
         if(view=="revenue"){
-            Caption+=" Tender and cashier filters apply to collections only. Advances held are current pre-arrival net receipts.";
+            Caption+=" Tender filters apply to collections. Staff filters apply to collections and shift events. Advances held are current pre-arrival net receipts.";
             var shifts=Table("shifts","Cash counts by accounting day","Day","Journal","Cashier","Currency","Expected","Counted","Short / (over)");
             var audit=Table("audit","Closing and reconciliation events","Day","Journal","Actor","Activity","Currency");
             var entries=await db.Database.SqlQuery<JournalRow>($"""
@@ -308,7 +312,7 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
             var byType=Table("types","Room type performance","Type","Capacity nights","Stayed nights","Booked nights","Occupied %");
             var counts=new Dictionary<int,int[]>();
             var nights=new Dictionary<(int,DateTime),bool>();
-            foreach(var x in live)
+            foreach(var x in inventoryStays)
                 foreach(var a in assignments[x.R.Id].Where(a=>a.Status==1))
                     for(var date=a.CheckInDate.Date<Start?Start:a.CheckInDate.Date;date<a.CheckOutDate.Date&&date<limit;date=date.AddDays(1)){
                         var k=(a.RoomId,date);
@@ -344,13 +348,13 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
                 }
             }
             Card("On books %",Percent(used+reserved,supply),"occupancy","Distinct stayed and reserved physical room nights divided by current sellable capacity. Excludes pending requests.");
-            Caption+=" Capacity is reconstructed from current inventory and active blocks. Free rooms are indicative, before provisional holds.";
+            Caption+=" Occupancy and free rooms include all booking sources, currencies and statuses for the selected rooms. Capacity is reconstructed from current inventory and active blocks. Free rooms are indicative, before provisional holds.";
             if(view is "daily" or "forecast"){
                 var forecast=Table("forecast","Expected arrivals","Arrival","Reference","Source","Rooms","Guests","Currency","Booking value","Net received","Estimated remaining");
                 foreach(var x in live.Where(x=>x.R.status==0&&Inside(x.Arrival,first,limit)).OrderBy(x=>x.Arrival))
                     forecast.Add(x.Arrival,x.Ref,x.Source,x.Rooms,x.R.GuestCount,x.Currency,x.Value,x.Bill.Received,x.Value.HasValue?Math.Max(0,x.Value.Value-x.Bill.Received):null);
                 var expected=Table("expected","On-book room value by night","Date","Currency","Room lines","Quoted gross");
-                foreach(var g in live.Where(x=>x.R.status is 0 or 1).SelectMany(x=>(x.Snapshot?.Nights??[]).Where(n=>Inside(n.Date,first,limit)).Select(n=>(n.Date,x.Currency,n.Gross)))
+                foreach(var g in live.Where(x=>x.R.status is 0 or 1).SelectMany(x=>(x.Snapshot?.Nights??[]).Where(n=>SelectedNight(n)&&Inside(n.Date,first,limit)).Select(n=>(n.Date,x.Currency,n.Gross)))
                     .GroupBy(n=>(n.Date,n.Currency)).OrderBy(g=>g.Key.Date))
                     expected.Add(g.Key.Date,g.Key.Currency,g.Count(),g.Sum(n=>n.Gross));
                 Caption+=" Forecasts use recorded nightly quotes for active bookings only. Legacy stays without nightly quotes are excluded from projected gross.";
@@ -362,7 +366,7 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
                 }
                 var perf=Table("performance","Room KPIs · stayed nights","Currency","Recorded nights","Gross nightly rates","ADR","RevPAR","ALOS");
                 foreach(var g in overlap.Where(x=>x.Sold).UnionBy(sales,x=>x.R.Id).GroupBy(x=>x.Currency)){
-                    var prices=g.SelectMany(s=>s.Snapshot?.Nights??[]).Where(x=>Period(x.Date)&&x.Date<=Today).ToList();
+                    var prices=g.SelectMany(s=>s.Snapshot?.Nights??[]).Where(x=>SelectedNight(x)&&Period(x.Date)&&x.Date<=Today).ToList();
                     var completed=sales.Where(s=>s.Currency==g.Key).ToList();
                     var gross=prices.Sum(n=>n.Gross);
                     perf.Add(g.Key,prices.Count,gross,Divide(gross,prices.Count),prices.Count==0||filter.Room!=null||filter.Type!=null?null:Divide(gross,supply),
@@ -404,7 +408,7 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
                 AND GuestHash IS NOT NULL AND Created>={min} AND Created<{max} AND JSON_VALUE(Document,'$.Submitted') IS NOT NULL
                 """).ToListAsync(ct);
             var direct=docs.Select(s=>JsonSerializer.Deserialize<DirectRecord>(s)!).Where(x=>!x.Simulation && x.Submitted!=null &&
-                Period(Local(x.Submitted.Value))&&x.Offers.Count>0).ToList();
+                Period(Local(x.Submitted.Value))&&x.Offers.Count>0&&Match(filter.Currency,x.Current.Stay.Currency)).ToList();
             var requests=Table("requests","Website submissions · all channels and rooms","State","Currency","Requests","Quoted value","Average response hours");
             foreach(var g in direct.GroupBy(x=>(x.State,x.Current.Stay.Currency))){
                 var answered=g.Where(x=>x.Answered.HasValue).ToArray();
