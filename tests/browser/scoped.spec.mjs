@@ -1420,6 +1420,37 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-File',
       fileURLToPath(new URL('./enable-owner.ps1',import.meta.url)),process.env.KEEPER_ACCESS_FIXTURE]);
     await page.goto('/Staff');
+  // Compare the displayed amounts in cents, independently of server-side totals.
+  const readReport=async(view,table)=>{
+    const rows=[];
+    for(let number=1;number<=20;number++){
+      const response=await page.goto('/Reports?analytics=true&view='+view+'&table='+table+'&size=100&number='+number);
+      expect(response.status()).toBe(200);
+      await expect(page.locator('#results table')).toBeVisible();
+      rows.push(...await page.locator('#results tbody tr').evaluateAll(trs=>trs.map(tr=>Array.from(tr.cells,c=>c.textContent.trim()))));
+      if(!await page.locator('#results').getByRole('link',{name:'Next',exact:true}).count())return rows;
+    }
+    throw Error('Unexpectedly large synthetic report');
+  };
+  const cents=s=>Math.round(Number(s.replaceAll(',',''))*100);
+  const totals=await readReport('overview','totals');
+  expect(await readReport('revenue','totals')).toEqual(totals);
+  console.log('Report currencies checked:',totals.length);
+  const invoices=await readReport('revenue','invoices');
+  const receipts=await readReport('revenue','payments');
+  const balances=await readReport('revenue','balances');
+  for(const [currency,sales,collected,refunds,net,debt,credit] of totals){
+    const sum=(rows,idx,f)=>rows.filter(r=>r[idx]===currency).reduce((v,r)=>v+f(r),0);
+    expect(sum(invoices,3,r=>cents(r[8]))).toEqual(cents(sales));
+    expect(sum(receipts,5,r=>cents(r[6]))).toEqual(cents(net));
+    expect(cents(collected)+cents(refunds)).toEqual(cents(net));
+    expect(sum(balances,2,r=>Math.max(0,cents(r[3]))+Math.max(0,cents(r[4])))).toEqual(cents(debt));
+    expect(sum(balances,2,r=>Math.max(0,-cents(r[3])))).toEqual(cents(credit));
+  }
+  const inventory=await readReport('forecast','occupancy');
+  expect(inventory).toHaveLength(30);
+  for(const [,capacity,stayed,held,free] of inventory)
+    expect(Number(stayed)+Number(held)+Number(free)).toBe(Number(capacity));
   for(const view of ['overview','daily','stays','revenue','sources','guests','operations','forecast','delivery']){
     const response=await page.goto('/Reports?analytics=true&view='+view);
     expect(response.status(),view).toBe(200);

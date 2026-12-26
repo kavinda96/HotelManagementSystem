@@ -1,15 +1,23 @@
 @page
 @model RazorPagesMovie.Pages.Reserve.DayModel
 @{ ViewData["Title"]="Daily reconciliation"; }
-<a asp-page="Index">All reservations</a>
-<h1>Daily reconciliation</h1>
+<link rel="stylesheet" href="~/css/management.css" asp-append-version="true"/>
+<link rel="stylesheet" href="~/css/analytics.css" asp-append-version="true"/>
+<section class="rp insights">
+<header class="report-banner"><small>Room nights and pricing checks</small><h1>Daily reconciliation</h1></header>
+<div class="tools"><a asp-page="Index">All reservations</a></div>
 @if(Model.Notice!=null){<p role="status" class="alert alert-info">@Model.Notice</p>}
-<form method="get" class="mb-3">
+<form method="get" class="filters">
 <label asp-for="BusinessDate">Property date</label>
 <input asp-for="BusinessDate" type="date" required />
 <button class="btn btn-primary">Review day</button>
 </form>
-<p>Scheduled arrivals @Model.Rows.Count(x=>x.Arrival) · Departures @Model.Rows.Count(x=>x.Departure) · Assigned room nights @Model.Rows.Sum(x=>x.Nights) · Exceptions @Model.Rows.Count(x=>x.Warning!=null)</p>
+<div class="rp-grid metrics">
+<div><span>Scheduled arrivals</span><strong>@Model.Rows.Count(x=>x.Arrival)</strong></div>
+<div><span>Departures</span><strong>@Model.Rows.Count(x=>x.Departure)</strong></div>
+<div><span>Assigned room nights</span><strong>@Model.Rows.Sum(x=>x.Nights)</strong></div>
+<div><span>Exceptions</span><strong>@Model.Rows.Count(x=>x.Warning!=null)</strong></div>
+</div><article>
 <p>Accepted prices before booking discounts. Desk sales are checked against sold lines, assignments, supplements and included tax. Exceptions are excluded from totals. These figures do not represent payments.</p>
 @foreach(var group in Model.Rows.Where(x=>x.Warning==null).GroupBy(x=>x.Currency)){
 <p><strong>@group.Key @group.Sum(x=>x.Gross).GetValueOrDefault().ToString("N2")</strong> gross · @group.Sum(x=>x.Tax).GetValueOrDefault().ToString("N2") included tax</p>
@@ -30,3 +38,5 @@
 </td></tr>
 }
 </tbody></table></div>
+
+</article></section>

@@ -31,10 +31,10 @@
 .insights .nav-tabs{gap:.25rem;border:0;padding:.35rem;background:var(--surface,#fff);border-radius:14px}
 .insights .nav-tabs .nav-link{border:0;border-radius:10px;color:inherit;font-weight:600}
 .insights .nav-tabs .active{background:var(--action,#6736b0);color:white}
-.insights .metrics>a{border-top:3px solid #9860e3;box-shadow:0 4px 14px #32155509}
-.insights .metrics>a:nth-child(3n+2){border-top-color:#1aa696}
-.insights .metrics>a:nth-child(3n){border-top-color:#ed9c49}
-.insights .metrics>a:is(:hover,:focus-visible){box-shadow:0 5px 18px #50248626}
+.insights .metrics>:is(a,div){border-top:3px solid #9860e3;box-shadow:0 4px 14px #32155509}
+.insights .metrics>:is(a,div):nth-child(3n+2){border-top-color:#1aa696}
+.insights .metrics>:is(a,div):nth-child(3n){border-top-color:#ed9c49}
+.insights .metrics>:is(a,div):is(:hover,:focus-visible){box-shadow:0 5px 18px #50248626}
 .insights .metrics strong{font-size:clamp(1.25rem,2vw,1.65rem);line-height:1.3}
 .insights .metrics small{opacity:.85}
 .insights .table-actions{align-items:flex-end;justify-content:space-between}
