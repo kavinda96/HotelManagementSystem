@@ -3,6 +3,12 @@ using System.IO.Compression;
 using Xunit;
 public sealed class AnalyticsTests
 {
+    [Fact] public void StaffReportsPreferNamesAndFallBackToEmail(){
+        Assert.Equal("Sam",ManagementReports.StaffLabel(" Sam ","desk@example.invalid"));
+        Assert.Equal("desk@example.invalid",ManagementReports.StaffLabel(null,"desk@example.invalid"));
+        Assert.Equal("Unknown staff",ManagementReports.StaffLabel(Guid.NewGuid().ToString(),null));
+    }
+
     [Fact] public void RoomTypesUseTheHotelLabelAndHideUnmappedIdentifiers(){
         var key=Guid.NewGuid().ToString("N");
         var names=new Dictionary<string,string>{{key,"Deluxe Twin"}};

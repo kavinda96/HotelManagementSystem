@@ -47,6 +47,13 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
             code.Length>=32 && Guid.TryParse(code[^32..],out _)))return "Unclassified";
         return name;
     }
+    public Dictionary<string,string> StaffLabels {get;}=new(StringComparer.OrdinalIgnoreCase);
+    public static string StaffLabel(string? display,string? email){
+        if(!string.IsNullOrWhiteSpace(display)&&!Guid.TryParse(display,out _))return display.Trim();
+        return !string.IsNullOrWhiteSpace(email)&&email.Contains('@')?email.Trim():"Unknown staff";
+    }
+    public string StaffText(string actor)=>StaffLabels.TryGetValue(actor,out var label)?label:
+        actor switch {"System" or "system" or "SYSTEM"=>"System","Anonymous" or "anonymous"=>"Anonymous",_=>"Unknown staff"};
     public string? Warning;
     public string Caption="";
     public string Hotel="";
@@ -474,13 +481,23 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
                 logs.Add(Local(e.Utc.UtcDateTime).ToString("yyyy-MM-dd HH:mm"),e.Actor,e.Area,e.Description,e.RecordId,e.Status);
             }
         }
-        if(view=="operations" || view=="revenue"){
-            var names=await (from u in db.Users join m in db.Set<HotelMembership>() on u.Id equals m.UserId
-                where m.TenantId==tenant&&m.HotelId==hotel select new{u.Id,u.Email}).ToDictionaryAsync(x=>x.Id,x=>x.Email,ct);
+        if(view is "operations" or "revenue" or "daily" or "overview"){
+            var members=await (from u in db.Users join m in db.Set<HotelMembership>() on u.Id equals m.UserId
+                where m.TenantId==tenant&&m.HotelId==hotel
+                select new{u.Id,u.Email,Display=db.UserClaims.Where(c=>c.UserId==u.Id && c.ClaimType=="keeper:display-name")
+                    .OrderByDescending(c=>c.Id).Select(c=>c.ClaimValue).FirstOrDefault()}).ToListAsync(ct);
+            foreach(var group in members.GroupBy(m=>StaffLabel(m.Display,m.Email),StringComparer.OrdinalIgnoreCase)){
+                foreach(var member in group){
+                    var label=group.Count()>1?StaffLabel(null,member.Email):group.Key;
+                    StaffLabels[member.Id]=label;
+                    if(!string.IsNullOrWhiteSpace(member.Email))StaffLabels[member.Email]=label;
+                }
+            }
+            if(Options.TryGetValue("staff",out var actors))Options["staff"]=actors.OrderBy(StaffText).ToArray();
             foreach(var tab in Tables.Values){
                 var col=Array.FindIndex(tab.Headers,h=>h is "Actor" or "Staff" or "Cashier");
                 if(col>=0)foreach(var row in tab.Rows)
-                    if(row[col] is string user&&names.TryGetValue(user,out var name))row[col]=name??user;
+                    if(row[col] is string user)row[col]=StaffText(user);
             }
         }
         if(view=="daily")Caption="Yesterday’s sales, collections and releases. Today’s arrivals, departures and housekeeping. Seven nights on the books starting today. "+Caption;

@@ -1447,6 +1447,9 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
   console.log('Report currencies checked:',totals.length);
   const invoices=await readReport('revenue','invoices');
   const receipts=await readReport('revenue','payments');
+  const staffOptions=await page.locator('[data-reports] select[name=staff] option').allTextContents();
+  for(const name of [...staffOptions,...receipts.map(row=>row[7])])
+    expect(name).not.toMatch(/[a-f0-9]{32}|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}/i);
   const balances=await readReport('revenue','balances');
   for(const [currency,sales,collected,refunds,net,debt,credit] of totals){
     const sum=(rows,idx,f)=>rows.filter(r=>r[idx]===currency).reduce((v,r)=>v+f(r),0);

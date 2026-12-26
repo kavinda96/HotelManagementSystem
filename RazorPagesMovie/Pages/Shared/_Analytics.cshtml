@@ -49,7 +49,7 @@
         @foreach(var option in report.Options){
             <label>@System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(option.Key=="type"?"room type":option.Key)
             <select name="@option.Key"><option value="">All</option>
-            @foreach(var item in option.Value){<option selected="@(item==Model.Q(option.Key))" value="@item">@(option.Key=="type"?report.TypeLabels[item]:item)</option>}
+            @foreach(var item in option.Value){<option selected="@(item==Model.Q(option.Key))" value="@item">@(option.Key=="type"?report.TypeLabels[item]:option.Key=="staff"?report.StaffText(item):item)</option>}
             </select></label>
         }
         </div></details>
