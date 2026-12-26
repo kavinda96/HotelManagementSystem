@@ -141,6 +141,15 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
             }
 
             await new StayBook(context).RecordCurrent(reservation, action.ToString());
+            // Publish only after a successful transition, including non-Billing entry points.
+            var notice=action switch {
+                ReservationAction.CheckIn=>"Guest checked in",
+                ReservationAction.EarlyCheckIn=>"Guest checked in early",
+                ReservationAction.CheckOut=>"Guest checked out",
+                _=>null
+            };
+            if(notice!=null && context.RequiresPropertyScope)
+                ActivityCommit.Add(context,notice,$"Reservation #{id}");
             await transaction.CommitAsync();
             return null;
         }

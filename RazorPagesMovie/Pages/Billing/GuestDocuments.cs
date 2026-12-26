@@ -32,6 +32,7 @@ public partial class IndexModel
         var title=kind switch {
             "invoice" when stay.validity==1 && stay.status==ReservationLifecycle.Finalized=>$"Invoice #{stay.CheckInDate:yyyyMMdd}-{stay.Id}",
             "confirmation" when stay.validity==1 && stay.status==0=>"Booking confirmation",
+            "checkin" when stay.validity==1 && stay.status==ReservationLifecycle.CheckedIn=>"Check-in confirmation",
             "arrival" when stay.validity==1 && stay.status==0 && stay.CheckInDate.Date>=ReservationBookingGuard.HotelToday(_context)=>"Arrival reminder",
             "checkout" when stay.validity==1 && stay.status is 2 or 3=>"Checkout confirmation",
             "refund" when bill.Lines.Any(x=>x.Row.IsRefund)=>"Refund receipt",
@@ -44,6 +45,7 @@ public partial class IndexModel
         var message=kind switch {
             "invoice"=>"Thank you for staying with us. Here is your finalized invoice.",
             "confirmation"=>rules.Welcome??"We’ve reserved your stay. Keep your reservation number handy for check-in. If your plans change, contact reception so we can help.",
+            "checkin"=>"Your check-in is complete. Your planned departure is {departure}. If you need anything during your stay, please contact reception.",
             "arrival"=>rules.Reminder??"We look forward to welcoming you on {arrival}. Please bring a photo ID and let reception know if you expect to arrive late.",
             "checkout"=>rules.Departure??"Thank you for staying with us. We hope you enjoyed your visit and wish you a safe journey home.",
             "refund"=>"We’ve recorded your refund. Check the amount and payment method below. Your bank may take additional time to show the credit.",

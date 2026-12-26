@@ -1758,7 +1758,9 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     const emailSettings=page.locator('#email-configuration');
     await expect(emailSettings).toContainText('Sending is disabled');
     await expect(emailSettings.locator('[name="delivery.Password"]')).toHaveValue('');
-    await expect(emailSettings.locator('[name="delivery.Automatic"]')).toHaveCount(7);
+    await expect(emailSettings.locator('[name="delivery.Automatic"]')).toHaveCount(9);
+    for(const kind of ['checkin','checkout'])
+      await expect(emailSettings.locator('[name="delivery.Automatic"][value="'+kind+'"]')).not.toBeChecked();
     await expect(emailSettings.locator('[name="delivery.Host"]')).toHaveValue('smtp.gmail.com');
     const bookingMail=emailSettings.getByLabel('Send booking request emails');
     await expect(bookingMail).not.toBeChecked();

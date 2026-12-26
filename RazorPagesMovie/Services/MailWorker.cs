@@ -53,13 +53,15 @@ public sealed class MailWorker(IServiceScopeFactory scopes,MailQueue queue,IConf
             try{
                 var path=row;
                 var job=queue.Read(db,path);
-                if((job.Kind=="customer")!=queue.CustomerOnly)continue;
+                if(queue.CustomerOnly){
+                    if(job.Kind!="customer" && !(job.Auto && MailQueue.StayNotice(job.Kind)))continue;
+                }else if(job.Kind=="customer")continue;
                 if(job.State=="Sending" && job.Updated<DateTime.UtcNow.AddMinutes(-5))
                     queue.Write(db,path,job with{State="Unconfirmed",Updated=DateTime.UtcNow,Code=null});
                 if(job.State!="Queued")continue;
                 await db.Staff.Load();
                 cfg=db.Staff.State.Mail;
-                if(queue.CustomerOnly && !queue.CustomerEnabled(cfg)){
+                if(queue.CustomerOnly && (job.Kind=="customer" ? !queue.CustomerEnabled(cfg) : !cfg.Enabled)){
                     queue.Write(db,path,job with{State="Skipped",Updated=DateTime.UtcNow});continue;
                 }
                 if(!cfg.Enabled)return;
@@ -119,6 +121,12 @@ public sealed class MailWorker(IServiceScopeFactory scopes,MailQueue queue,IConf
         }
         var stay=await db.Reservations.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==job.Stay);
         if(stay==null || !HotelMail.Address(stay.Email?.Trim()))return null;
+        if(MailQueue.StayNotice(job.Kind) && await db.Database.SqlQuery<int>($"""
+            SELECT 1 AS [Value] FROM dbo.BookingRequests
+            WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId}
+            AND JSON_VALUE(Document,'$.Simulation')='true'
+            AND TRY_CONVERT(int,JSON_VALUE(Document,'$.StayId'))={job.Stay}
+            """).AnyAsync())return null;
         if(job.Kind=="arrival" && stay.CheckInDate.Date!=ReservationBookingGuard.HotelToday(db).Date.AddDays(1) && job.Auto)return null;
         var desk=new FinancialDesk(db);
         await desk.LoadPayments(stay.Id);

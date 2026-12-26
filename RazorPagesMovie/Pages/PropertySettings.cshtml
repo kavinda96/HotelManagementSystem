@@ -52,7 +52,7 @@
           <section class="op-panel mb-3" id="email-configuration">
           <h2>Email configuration · @(store.State.Mail.Enabled?"Enabled":"Off")</h2>
           @if(Model.MailError!=null){<p class="alert alert-warning" role="alert">@Model.MailError Re-enter any new app password before saving.</p>}
-          @if(Model.CustomerOnly){<p role="status">Only customer booking page emails can be sent in this session. Other hotel emails are paused.</p>}
+          @if(Model.CustomerOnly){<p role="status">This local session can send real customer booking emails and the check-in and checkout confirmations you enable below. Other hotel emails are paused.</p>}
           else if(!Model.MailLive){<p role="status">Sending is disabled on this server. No emails will be queued.</p>}
           <form method="post">
             <input type="hidden" name="id" value="-2"/>
@@ -72,6 +72,7 @@
             <p>Applies to new requests on the local customer page. The reservations address in Direct booking policy receives the request. Guests receive an acknowledgement and updates at the email they enter. Enable email for this hotel above and save. The synthetic simulator stays preview-only.</p>
             @if(!Model.CustomerOnly){<p>Start the local booking launcher to use this setting.</p>}
             <h3>Send automatically</h3>
+            <p>Check-in and checkout confirmations go to the reservation email after each action. Checkout can show a balance due. The finalized invoice is a separate email.</p>
             <div class="row g-2 mb-3">
               @foreach(var item in HotelMail.Choices){
                 <label class="col-md-6"><input type="checkbox" name="delivery.Automatic" value="@item.Key" checked="@mail.Automatic.Contains(item.Key)"/> @item.Value</label>

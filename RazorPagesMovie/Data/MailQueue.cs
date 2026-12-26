@@ -19,6 +19,7 @@ public sealed class HotelMail
     public string? Signature {get;set;}
     public static readonly Dictionary<string,string> Choices=new(){
         ["confirmation"]="Booking confirmation",["receipt"]="Advance and payment receipts",
+        ["checkin"]="Check-in confirmation",["checkout"]="Checkout confirmation",
         ["arrival"]="Arrival reminder · one day before",["cancel"]="Cancellation and no-show",
         ["refund"]="Refund receipt",["invoice"]="Finalized invoice",["invite"]="Staff invitation"
     };
@@ -57,7 +58,9 @@ public sealed class MailQueue(IWebHostEnvironment env,IDataProtectionProvider pr
         protection.CreateProtector("keeper.smtp",Key(db),cfg.Host,cfg.Sender,cfg.Port.ToString());
     IDataProtector Box(RazorPagesMovieContext db)=>protection.CreateProtector("keeper.delivery",Key(db));
     string Folder(RazorPagesMovieContext db)=>Path.Combine(env.ContentRootPath,"App_Data","delivery",Key(db));
+    public static bool StayNotice(string kind)=>kind is "checkin" or "checkout";
     public static string? EventKind(string title)=>title switch{
+        "Guest checked in" or "Guest checked in early"=>"checkin","Guest checked out"=>"checkout",
         "Reservation created"=>"confirmation","Advance received" or "Payment received" or "Balance collected"=>"receipt",
         "Payment refunded" or "Advance refunded"=>"refund","Reservation cancelled" or "No-show confirmed"=>"cancel",
         "Invoice finalized" or "Invoice posted"=>"invoice",_=>null
@@ -69,9 +72,14 @@ public sealed class MailQueue(IWebHostEnvironment env,IDataProtectionProvider pr
     }
     public bool TryAdd(RazorPagesMovieContext db,MailJob job,string key){
         try{
-            if(!Live || db.Staff?.State.Mail is not {Enabled:true} cfg || job.Auto && !cfg.Automatic.Contains(job.Kind))return false;
+            if(db.Staff?.State.Mail is not {Enabled:true} cfg || job.Auto && !cfg.Automatic.Contains(job.Kind))return false;
+            var eventKey=Hash($"{job.Kind}/{job.Stay}/{key}");
+            if(!Live){
+                if(!CustomerOnly || !job.Auto || !StayNotice(job.Kind) || job.Stay<=0)return false;
+                return Insert(db,CustomerPrefix+eventKey[CustomerPrefix.Length..],job);
+            }
             Import(db);
-            return Insert(db,Hash($"{job.Kind}/{job.Stay}/{key}"),job);
+            return Insert(db,eventKey,job);
         }catch(Exception ex){log.LogError("Mail enqueue failed ({Type})",ex.GetType().Name);return false;}
     }
 

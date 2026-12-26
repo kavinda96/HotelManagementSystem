@@ -30,6 +30,19 @@ public class HotelMailTests
     }
 
     [Theory]
+    [InlineData("Guest checked in","checkin")]
+    [InlineData("Guest checked in early","checkin")]
+    [InlineData("Guest checked out","checkout")]
+    public void StayEventsAreIndependentOfInvoices(string action,string kind){
+        Assert.Equal(kind,MailQueue.EventKind(action));
+        Assert.True(HotelMail.Choices.ContainsKey(kind));
+        Assert.True(MailQueue.StayNotice(kind));
+        Assert.False(MailQueue.StayNotice("invoice"));
+        Assert.Null(MailQueue.EventKind("Checkout date changed"));
+    }
+
+    [Theory]
+    [InlineData("checkin","You’re checked in")]
     [InlineData("confirmation","Your stay is confirmed")]
     [InlineData("arrival","welcome you")]
     [InlineData("receipt","Payment received")]
