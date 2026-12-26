@@ -45,6 +45,11 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
     public string View="";
     public static bool IsCollection(StayReceipt line)=>line.Tender is "Bank" or "Cash" or "Card" && line.Kind is not ("MoveDeposit" or "ReceiveDeposit" or "OpeningLine");
     public static decimal? Divide(decimal value,int count)=>count==0?null:decimal.Round(value/count,2,MidpointRounding.AwayFromZero);
+    public static (decimal Receipts,decimal Refunds,decimal Net) CashTotals(IEnumerable<decimal> values){
+        decimal received=0,returned=0;
+        foreach(var amount in values)if(amount>0)received+=amount;else returned+=amount;
+        return (received,returned,received+returned);
+    }
     public static decimal? Percent(int n,int total)=>Divide(100m*n,total);
     public static bool Inside(DateTime date,DateTime start,DateTime end)=>date>=start&&date<end;
     static string F(object? x)=>ReportTable.Display(x);
@@ -104,7 +109,7 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
         var related=paidIds.Distinct().ToArray();
         var data=await scope.Where(s=>s.CheckInDate<limit && s.ExpectedCheckOutDate>=previous ||
             s.CreatedDate>=previous&&s.CreatedDate<limit || s.RealCheckOutDate>=previous&&s.RealCheckOutDate<limit ||
-            related.Contains(s.Id) || (view=="daily"||view=="revenue") && s.validity==1)
+            related.Contains(s.Id) || s.validity==1 && (view=="daily"||view=="revenue"||view=="overview"||view=="stays" && (s.status==0||s.status==1)))
             .OrderBy(s=>s.Id).Take(15001).ToListAsync(ct);
         if(data.Count>15000){Warning="This report exceeds 15,000 stays. No partial totals are shown.";return;}
         var ids=data.Select(x=>x.Id).ToArray();
@@ -182,11 +187,11 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
             foreach(var c in currencies){
                 var sold=sales.Where(x=>x.Currency==c).Sum(x=>x.R.TotalFinalAmount);
                 var values=cash.Where(x=>x.Row.Currency==c).Select(x=>x.Row.Amount).ToArray();
-                var net=values.Sum();
+                var (received,returned,net)=CashTotals(values);
                 var balance=open.Where(x=>x.Currency==c).Sum(x=>Math.Max(0,x.Bill.Due)+Math.Max(0,x.Bill.OnAccount));
                 var prior=live.Where(x=>x.Currency==c&&x.R.status==3&&Inside(x.R.RealCheckOutDate,previous,Start)).Sum(x=>x.R.TotalFinalAmount);
                 var priorPaid=money.Where(x=>x.Row.Currency==c&&x.Date<Start).Sum(x=>x.Row.Amount);
-                summary.Add(c,sold,values.Where(x=>x>0).Sum(),values.Where(x=>x<0).Sum(),net,balance,
+                summary.Add(c,sold,received,returned,net,balance,
                     open.Where(x=>x.Currency==c).Sum(x=>Math.Max(0,-x.Bill.Due)));
                 compare.Add(c,prior,sold-prior,priorPaid,net-priorPaid);
                 Card("Sales · "+c,sold,"invoices","Finalized invoices by checkout date");
@@ -335,16 +340,17 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
             if(view=="overview"){
                 foreach(var g in sales.GroupBy(x=>x.Currency)){
                     var amount=g.Sum(x=>x.R.TotalFinalAmount);
-                    Tables["mix"].Add(g.Key,supply,amount,Divide(amount,supply));
+                    Tables["mix"].Add(g.Key,supply,amount,filter.Room!=null||filter.Type!=null?null:Divide(amount,supply));
                 }
                 var perf=Table("performance","Room KPIs · stayed nights","Currency","Recorded nights","Gross nightly rates","ADR","RevPAR","ALOS");
-                foreach(var g in overlap.Where(x=>x.Sold).GroupBy(x=>x.Currency)){
+                foreach(var g in overlap.Where(x=>x.Sold).UnionBy(sales,x=>x.R.Id).GroupBy(x=>x.Currency)){
                     var prices=g.SelectMany(s=>s.Snapshot?.Nights??[]).Where(x=>Period(x.Date)&&x.Date<=Today).ToList();
                     var completed=sales.Where(s=>s.Currency==g.Key).ToList();
                     var gross=prices.Sum(n=>n.Gross);
-                    perf.Add(g.Key,prices.Count,gross,Divide(gross,prices.Count),prices.Count==0?null:Divide(gross,supply),
+                    perf.Add(g.Key,prices.Count,gross,Divide(gross,prices.Count),prices.Count==0||filter.Room!=null||filter.Type!=null?null:Divide(gross,supply),
                         Divide(completed.Sum(x=>x.Nights),completed.Count));
                 }
+                if(filter.Room!=null||filter.Type!=null)Caption+=" Revenue per available room is hidden for room filters because invoices can cover multiple rooms.";
                 Caption+=" ADR and RevPAR use gross nightly snapshots by currency. Average stay uses finalized visits.";
             }
         }
@@ -404,7 +410,7 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
                 """).Where(x=>profileIds.Contains(x.Id)).ToListAsync(ct);
             var profilesById=profiles.ToDictionary(x=>x.Id);
             var visits=Table("visits","Linked guest visits","Guest","Visits in period","Last arrival","Preferences","References");
-            foreach(var g in arrivals.Where(x=>x.Sold).SelectMany(x=>registrations[x.R.Id].Select(y=>(y.GuestId,Stay:x))).GroupBy(x=>x.GuestId).OrderByDescending(g=>g.Count()))
+            foreach(var g in arrivals.Where(x=>x.Sold).SelectMany(x=>registrations[x.R.Id].DistinctBy(y=>y.GuestId).Select(y=>(y.GuestId,Stay:x))).GroupBy(x=>x.GuestId).OrderByDescending(g=>g.Count()))
                 visits.Add(profilesById.GetValueOrDefault(g.Key)?.FullName??"Unlinked",g.Count(),g.Max(x=>x.Stay.Arrival),
                     profilesById.GetValueOrDefault(g.Key)?.Preferences,string.Join(", ",g.Select(x=>x.Stay.Ref)));
             var spending=Table("spending","Finalized spend by lead guest","Guest","Currency","Finalized stays","Guests on bookings","Finalized total","Average per stay");

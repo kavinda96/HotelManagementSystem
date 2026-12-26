@@ -48,7 +48,8 @@
     if(current=="/Billing/Index" && Context.Request.Query["balances"]=="true") filter="balances";
     if(current=="/Reports" && Context.Request.Query["analytics"]=="true") filter="analytics";
     var visible=items.Where(i=>(!i.Scoped || Db.RequiresPropertyScope) && Db.CanVisit(i.Page) &&
-        (i.Filter!="analytics" || Db.Rights?.Has("reports")==true) &&
+        (i.Filter!="analytics" || Db.Rights?.Has("reports")==true && Db.Rights.Profile.Rooms==null) &&
+        !(i.Page=="/Reports" && i.Filter==null && Db.Rights?.Has("reports")==true && Db.Rights.Profile.Rooms==null && Db.Rights.Has("finance.read") && Db.Rights.Has("guest.view")) &&
         (i.Filter!="balances" || new RazorPagesMovie.Services.FinancialDesk(Db).CanTakePayments())).ToList();
     var highlight=current switch {
         "/Billing/Index" when filter=="balances"=>current,

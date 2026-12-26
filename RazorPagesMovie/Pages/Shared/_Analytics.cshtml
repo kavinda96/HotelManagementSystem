@@ -12,7 +12,7 @@
 <link rel="stylesheet" href="~/css/management.css" asp-append-version="true"/>
 <link rel="stylesheet" href="~/css/analytics.css" asp-append-version="true"/>
 <section class="rp insights" data-reports="@Db.ActiveHotelId-@key">
-<header><small>@report.Hotel · @Db.HotelTimeZoneId</small>
+<header class="report-banner"><small>@report.Hotel · @Db.HotelTimeZoneId</small>
 <h1>@title</h1></header>
 <nav class="nav nav-tabs" aria-label="Report sections">
 @foreach(var entry in ManagementReports.Sections.Where(x=>Model.Access(x.Key))){
@@ -61,7 +61,7 @@
 <button type="button" class="btn btn-outline-primary" data-save>Save favourite</button>
 <a data-favourite hidden>Open favourite</a></div>
 <p>@report.Caption</p>
-<div class="rp-grid">
+<div class="rp-grid metrics">
 @foreach(var card in report.Cards){
     <a href="@Detail(card.Report)" title="@card.Help"><span>@card.Label</span><strong>@card.Value</strong><small>@card.Help</small></a>
 }
@@ -93,7 +93,7 @@
         <a href="@Detail(sectionItem.Key)" aria-current="@(Model.Selected==sectionItem.Key?"page":null)">@sectionItem.Value.Title</a>
     }</nav>
     <h2>@table.Title</h2>
-    <div class="tools">
+    <div class="tools table-actions">
     <form method="get" class="filters">
         @foreach(var pair in Context.Request.Query.Where(x=>x.Key is not ("search" or "number" or "size" or "download"))){
             <input type="hidden" name="@pair.Key" value="@pair.Value"/>
@@ -102,8 +102,10 @@
         <label>Rows<select name="size">@foreach(var count in new[]{10,25,50,100}){<option selected="@(Model.Size==count)">@count</option>}</select></label>
         <button class="btn btn-primary">Search</button>
     </form>
+    <div class="exports" role="group" aria-label="Export and print">
     <a href="@Model.Link(("download","pdf"))">PDF</a><a href="@Model.Link(("download","xlsx"))">Excel</a><a href="@Model.Link(("download","csv"))">CSV</a>
     <button type="button" class="btn btn-outline-primary" data-print>Print</button>
+    </div>
     </div>
     <div class="grid-scroll" tabindex="0">
     <table aria-label="@table.Title"><thead><tr>

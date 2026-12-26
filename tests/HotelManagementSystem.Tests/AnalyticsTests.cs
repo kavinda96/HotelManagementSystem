@@ -34,6 +34,12 @@ public sealed class AnalyticsTests
         Assert.Equal(47500m,rows.Where(ManagementReports.IsCollection).Sum(x=>x.Amount));
     }
 
+    [Fact] public void CollectionsSeparateRefundsFromReceipts(){
+        Assert.Equal((4500m,-650m,3850m),ManagementReports.CashTotals(new[]{2000m,2500m,-500m,-150m,0m}));
+        Assert.Equal((0m,-50m,-50m),ManagementReports.CashTotals(new[]{-50m}));
+        Assert.Equal((0m,0m,0m),ManagementReports.CashTotals(Array.Empty<decimal>()));
+    }
+
     [Fact] public void BlankHistoryIsNotZeroRevenueAndNegativeRefundsStayNumeric(){
         Assert.Equal("—",ReportTable.Display(null));
         Assert.Equal("-42.50",ReportTable.Display(-42.50m));

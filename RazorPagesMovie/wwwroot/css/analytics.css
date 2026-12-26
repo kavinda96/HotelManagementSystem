@@ -23,3 +23,31 @@
 .insights a.trend-item{display:grid;grid-template-columns:1fr auto;gap:.2rem .6rem;margin:.65rem 0;background:none;font-size:.89rem}
 .insights a.trend-item progress{grid-column:1/-1;height:.62rem}
 .insights .rp-grid article{max-height:24rem;overflow:auto}
+
+@media screen {
+.insights .report-banner{padding:1.3rem 1.55rem;border-radius:18px;background:radial-gradient(circle at 95% 160%,#9881ee66 0 20%,transparent 20.2%),radial-gradient(circle at 87% 130%,#cdb4ff21 0 26%,transparent 26.2%),linear-gradient(110deg,#281742,#6336aa);color:white;margin-bottom:1rem}
+.insights .report-banner small{color:#eee5ff}
+.insights .report-banner h1{margin:.35rem 0 0;color:white}
+.insights .nav-tabs{gap:.25rem;border:0;padding:.35rem;background:var(--surface,#fff);border-radius:14px}
+.insights .nav-tabs .nav-link{border:0;border-radius:10px;color:inherit;font-weight:600}
+.insights .nav-tabs .active{background:var(--action,#6736b0);color:white}
+.insights .metrics>a{border-top:3px solid #9860e3;box-shadow:0 4px 14px #32155509}
+.insights .metrics>a:nth-child(3n+2){border-top-color:#1aa696}
+.insights .metrics>a:nth-child(3n){border-top-color:#ed9c49}
+.insights .metrics>a:is(:hover,:focus-visible){box-shadow:0 5px 18px #50248626}
+.insights .metrics strong{font-size:clamp(1.25rem,2vw,1.65rem);line-height:1.3}
+.insights .metrics small{opacity:.85}
+.insights .table-actions{align-items:flex-end;justify-content:space-between}
+.insights .table-actions form.filters{margin:0;min-width:0;align-items:flex-end}
+.insights .exports{display:flex;flex-wrap:wrap;gap:.45rem;align-items:center}
+.insights .table-actions :is(.btn,.exports a,input,select){box-sizing:border-box;height:44px;min-height:44px;margin:0}
+.insights .table-actions :is(.btn,.exports a){display:inline-flex;align-items:center;justify-content:center;padding:0 .85rem;line-height:1;font-size:.94rem;font-weight:600;border-radius:.65rem}
+.insights .exports a{background:color-mix(in srgb,var(--action,#6736b0) 8%,transparent);color:inherit}
+.insights .exports a:hover{background:var(--action,#6736b0);color:white}
+.insights th:has(+ th){white-space:nowrap}
+.insights tbody tr:nth-child(even){background:#8761bc09}
+}
+@media screen and (max-width:560px){
+.insights .exports{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));width:100%}
+.insights .table-actions form.filters,.insights .table-actions label:first-child,.insights .table-actions input[type=search]{width:100%;max-width:100%}
+}

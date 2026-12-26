@@ -1424,7 +1424,14 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     const response=await page.goto('/Reports?analytics=true&view='+view);
     expect(response.status(),view).toBe(200);
     await expect(page.locator('[data-reports] h1')).toBeVisible();
-    if(view!=='delivery')await expect(page.locator('#results table')).toBeVisible();
+    if(view!=='delivery'){
+      await expect(page.locator('#results table')).toBeVisible();
+      const buttons=page.locator('.table-actions .exports > *');
+      await expect(buttons).toHaveCount(4);
+      const boxes=await buttons.evaluateAll(nodes=>nodes.map(n=>n.getBoundingClientRect().toJSON()));
+      expect(boxes.every(b=>b.height===44),view).toBeTruthy();
+      if(page.viewportSize()?.width>=1024)expect(new Set(boxes.map(b=>Math.round(b.top))).size,view).toBe(1);
+    }
   }
   await page.locator('[data-reports] [name=recipient]').fill('manager@example.invalid');
   await page.locator('[data-reports] [name=hour]').selectOption('7');
