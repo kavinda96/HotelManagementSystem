@@ -38,6 +38,15 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
     public readonly List<(string Label,string Value,string Report,string Help)> Cards=[];
     public readonly List<(string Label,decimal Value,string Report)> Bars=[];
     public readonly List<(string Chart,string Currency,string Label,decimal Total,string Report)> Trends=[];
+    public IReadOnlyDictionary<string,string> TypeLabels {get;private set;} = new Dictionary<string,string>();
+    public static string RoomTypeLabel(IReadOnlyDictionary<string,string> labels,string code)
+    {
+        var name=RoomTypeNames.Display(labels,code);
+        if(string.IsNullOrWhiteSpace(name))return "Unclassified";
+        if(name==code && (Guid.TryParse(code,out _) || long.TryParse(code,out _) ||
+            code.Length>=32 && Guid.TryParse(code[^32..],out _)))return "Unclassified";
+        return name;
+    }
     public string? Warning;
     public string Caption="";
     public string Hotel="";
@@ -152,7 +161,9 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
         Choices("partner",stays.Select(x=>x.Partner));
         Choices("status",stays.Select(x=>x.Status));
         Choices("room",units.Values.Select(x=>x.Number));
-        Choices("type",units.Values.Select(x=>x.Type));
+        var roomNames=await RoomTypeNames.Load(db);
+        TypeLabels=units.Values.Select(x=>x.Type).Distinct().ToDictionary(k=>k,k=>RoomTypeLabel(roomNames,k));
+        Options["type"]=TypeLabels.Keys.Where(k=>!string.IsNullOrWhiteSpace(k)).OrderBy(k=>TypeLabels[k]).ToArray();
         bool Selected(Unit u)=>Match(filter.Room,u.Number)&&Match(filter.Type,u.Type);
         stays=stays.Where(x=>Match(filter.Currency,x.Currency)&&Match(filter.Source,x.Source)&&Match(filter.Partner,x.Partner)
             &&Match(filter.Status,x.Status)&&(filter.Room==null&&filter.Type==null||x.Units.Any(Selected))).ToList();
@@ -313,10 +324,10 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
             }
             foreach(var pair in counts){
                 var u=units[pair.Key];var c=pair.Value;
-                byRoom.Add(u.Number,u.Type,c[0],c[1],c[2],Percent(c[1],c[0]));
+                byRoom.Add(u.Number,TypeLabels[u.Type],c[0],c[1],c[2],Percent(c[1],c[0]));
             }
             foreach(var g in counts.GroupBy(x=>units[x.Key].Type))
-                byType.Add(g.Key,g.Sum(x=>x.Value[0]),g.Sum(x=>x.Value[1]),g.Sum(x=>x.Value[2]),Percent(g.Sum(x=>x.Value[1]),g.Sum(x=>x.Value[0])));
+                byType.Add(TypeLabels[g.Key],g.Sum(x=>x.Value[0]),g.Sum(x=>x.Value[1]),g.Sum(x=>x.Value[2]),Percent(g.Sum(x=>x.Value[1]),g.Sum(x=>x.Value[0])));
             int supply=counts.Values.Sum(x=>x[0]),used=counts.Values.Sum(x=>x[1]),reserved=counts.Values.Sum(x=>x[2]);
             if(view=="forecast"){
                 var pressure=Table("pressure","High and low occupancy dates","Night","Booked %","Free","Signal");
@@ -430,7 +441,7 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
             var care=Table("care","Current housekeeping","Room","Type","Status");
             var latest=(await new Housekeeping(db).Current()).ToDictionary(x=>x.RoomId);
             foreach(var room in inventory.Where(x=>x.IsAvailable==1&&Selected(units[x.Id])))
-                care.Add(room.RoomNo,room.RoomType,latest.GetValueOrDefault(room.Id)?.State??"Not recorded");
+                care.Add(room.RoomNo,TypeLabels[units[room.Id].Type],latest.GetValueOrDefault(room.Id)?.State??"Not recorded");
             if(view=="operations"){
                 var tasks=Table("service","Room cleaning and inspections","Date","Room","State","Staff");
                 var history=await db.Database.SqlQuery<CareEvent>($"""

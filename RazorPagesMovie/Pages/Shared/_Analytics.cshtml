@@ -47,9 +47,9 @@
         <label>To<input type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")"/></label>
         <details><summary>Filters</summary><div class="filters">
         @foreach(var option in report.Options){
-            <label>@System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(option.Key)
+            <label>@System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(option.Key=="type"?"room type":option.Key)
             <select name="@option.Key"><option value="">All</option>
-            @foreach(var item in option.Value){<option selected="@(item==Model.Q(option.Key))" value="@item">@item</option>}
+            @foreach(var item in option.Value){<option selected="@(item==Model.Q(option.Key))" value="@item">@(option.Key=="type"?report.TypeLabels[item]:item)</option>}
             </select></label>
         }
         </div></details>

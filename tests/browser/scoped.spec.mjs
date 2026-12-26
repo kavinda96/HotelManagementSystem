@@ -1456,6 +1456,11 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     expect(sum(balances,2,r=>Math.max(0,cents(r[3]))+Math.max(0,cents(r[4])))).toEqual(cents(debt));
     expect(sum(balances,2,r=>Math.max(0,-cents(r[3])))).toEqual(cents(credit));
   }
+  const typeRows=await readReport('overview','types');
+  const typeLabels=await page.locator('[data-reports] select[name=type] option').allTextContents();
+  expect(typeLabels.length).toBeGreaterThan(1);
+  for(const label of typeLabels)expect(label).not.toMatch(/[a-f0-9]{32}|[a-f0-9]{8}-(?:[a-f0-9]{4}-){3}[a-f0-9]{12}/i);
+  for(const [label] of typeRows)expect(typeLabels).toContain(label);
   const inventory=await readReport('forecast','occupancy');
   expect(inventory).toHaveLength(30);
   for(const [,capacity,stayed,held,free] of inventory)

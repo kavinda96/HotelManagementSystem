@@ -3,6 +3,14 @@ using System.IO.Compression;
 using Xunit;
 public sealed class AnalyticsTests
 {
+    [Fact] public void RoomTypesUseTheHotelLabelAndHideUnmappedIdentifiers(){
+        var key=Guid.NewGuid().ToString("N");
+        var names=new Dictionary<string,string>{{key,"Deluxe Twin"}};
+        Assert.Equal("Deluxe Twin",ManagementReports.RoomTypeLabel(names,key));
+        Assert.Equal("Unclassified",ManagementReports.RoomTypeLabel(new Dictionary<string,string>(),key));
+        Assert.Equal("Beach villa",ManagementReports.RoomTypeLabel(names,"Beach villa"));
+    }
+
     [Fact] public void BothCountryReportsUseConsistentNames(){
         Assert.Equal(249,GuestCountries.Names.Distinct().Count());
         Assert.All(GuestCountries.Names,name=>Assert.Equal(name,GuestCountries.ReportingName(name)));
