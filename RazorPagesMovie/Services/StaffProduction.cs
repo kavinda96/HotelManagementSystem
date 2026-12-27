@@ -32,6 +32,8 @@ internal static class StaffProduction
     {
         string[] forbidden=["DevelopmentSetup:Enabled","DevelopmentSetup:SeedDemoData","Direct:Simulator",
             "Direct:CustomerMail","Direct:Dispatcher","Finance:AllowOpening","Finance:BlueSkyLocal"];
+        if(config.GetValue<bool>("FORWARDEDHEADERS_ENABLED") || config.GetValue<bool>("ASPNETCORE_FORWARDEDHEADERS_ENABLED"))
+            throw new InvalidOperationException("Disable automatic forwarding and configure a trusted proxy explicitly.");
         if(!config.GetValue<bool>("Production:StaffEnabled") || !config.GetValue<bool>("PropertyScope:ReservationsEnabled")
             || forbidden.Any(k=>config.GetValue<bool>(k)) || config["EmailSettings:Enabled"]==null)
             throw new InvalidOperationException("Explicit scoped staff and email settings required. Disable demo and local options.");
@@ -73,7 +75,7 @@ internal static class StaffProduction
         if(!cert.HasPrivateKey || cert.NotAfter.ToUniversalTime()<=DateTime.UtcNow || cert.NotBefore.ToUniversalTime()>DateTime.UtcNow)
             throw new InvalidOperationException("Check the key encryption certificate.");
         services.AddDataProtection().SetApplicationName("KEEPER.Staff."+c["Production:Database"])
-            .PersistKeysToFileSystem(new DirectoryInfo(path!)).ProtectKeysWithCertificate(cert);
+            .PersistKeysToFileSystem(new DirectoryInfo(path!)).ProtectKeysWithCertificate(cert).UnprotectKeysWithAnyCertificate(cert);
         if(c["Production:ProxyIp"] is { Length:>0 } proxy){
             var trusted=IPAddress.Parse(proxy);
             services.Configure<ForwardedHeadersOptions>(o=>{
@@ -136,11 +138,20 @@ internal static class StaffProduction
             throw new InvalidOperationException("Check owner MFA and property membership.");
     }
 
+    internal static Task RequireHttps(HttpContext context,RequestDelegate next)
+    {
+        if(context.Request.IsHttps)return next(context);
+        context.Response.StatusCode=StatusCodes.Status400BadRequest;
+        context.Response.Headers.CacheControl="no-store";
+        return Task.CompletedTask;
+    }
+
     internal static void Use(WebApplication app)
     {
         if(!string.IsNullOrWhiteSpace(app.Configuration["Production:ProxyIp"]))app.UseForwardedHeaders();
+        // Fail closed even if Kestrel cannot infer an HTTPS redirect port.
+        app.Use(RequireHttps);
         app.UseCookiePolicy();
-        app.UseRateLimiter();
         app.Use(async (ctx,next)=>{
             ctx.Response.OnStarting(()=>{
                 var headers=ctx.Response.Headers;

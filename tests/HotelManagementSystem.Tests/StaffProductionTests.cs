@@ -1,4 +1,9 @@
 using Microsoft.AspNetCore.Http;
+using Microsoft.AspNetCore.Builder;
+using Microsoft.AspNetCore.DataProtection;
+using Microsoft.Extensions.DependencyInjection;
+using System.Security.Cryptography;
+using System.Security.Cryptography.X509Certificates;
 using Microsoft.Extensions.Configuration;
 using Microsoft.Data.SqlClient;
 using RazorPagesMovie.Services;
@@ -12,6 +17,47 @@ public sealed class StaffProductionTests
         ["AllowedHosts"]="staff.example.invalid",["EmailSettings:Enabled"]="false",
         ["ConnectionStrings:RazorPagesMovieContext"]="Server=unused;TrustServerCertificate=true"
     }).Build();
+
+    [Fact] public async Task ProductionRequiresTrustedHttpsBeforeHandlingStaffRequests(){
+        var http=new DefaultHttpContext();
+        bool handled=false;
+        Task Next(HttpContext c){handled=true;return Task.CompletedTask;}
+        http.Request.Scheme="http";
+        http.Request.Headers["X-Forwarded-Proto"]="https";
+        await StaffProduction.RequireHttps(http,Next);
+        Assert.False(handled);
+        Assert.Equal(400,http.Response.StatusCode);
+        http.Request.Scheme="https";
+        await StaffProduction.RequireHttps(http,Next);
+        Assert.True(handled);
+    }
+
+    [Fact] public async Task ProtectedDataSurvivesStaffHostRestart(){
+        var folder=Directory.CreateTempSubdirectory("keeper-keys-");
+        try{
+            using var rsa=RSA.Create(2048);
+            var request=new CertificateRequest("CN=keeper.invalid",rsa,HashAlgorithmName.SHA256,RSASignaturePadding.Pkcs1);
+            using var cert=request.CreateSelfSigned(DateTimeOffset.UtcNow.AddMinutes(-5),DateTimeOffset.UtcNow.AddDays(1));
+            var file=Path.Combine(folder.FullName,"fixture.pfx");
+            var password=Convert.ToHexString(RandomNumberGenerator.GetBytes(24));
+            File.WriteAllBytes(file,cert.Export(X509ContentType.Pfx,password));
+            var keys=folder.CreateSubdirectory("keys");
+            async Task<string> Cycle(string? payload){
+                var builder=WebApplication.CreateBuilder();
+                builder.Configuration["Production:Database"]="Synthetic";
+                builder.Configuration["Production:CertificatePath"]=file;
+                builder.Configuration["Production:CertificatePassword"]=password;
+                builder.Configuration["Production:KeyDirectory"]=keys.FullName;
+                StaffProduction.Configure(builder);
+                await using var host=builder.Build();
+                var protector=host.Services.GetRequiredService<IDataProtectionProvider>().CreateProtector("fixture");
+                return payload==null?protector.Protect("sample"):protector.Unprotect(payload);
+            }
+            var token=await Cycle(null);
+            Assert.Contains("encryptedSecret",File.ReadAllText(Assert.Single(keys.GetFiles("key-*.xml")).FullName));
+            Assert.Equal("sample",await Cycle(token));
+        }finally{folder.Delete(true);}
+    }
 
     [Fact] public void ReadinessDetectsStalledJobsAndHonorsPause(){
         var config=Settings();
@@ -43,6 +89,8 @@ public sealed class StaffProductionTests
     [InlineData("PropertyScope:ReservationsEnabled","false")]
     [InlineData("EmailSettings:Enabled",null)]
     [InlineData("AllowedHosts","*")]
+    [InlineData("FORWARDEDHEADERS_ENABLED","true")]
+    [InlineData("ASPNETCORE_FORWARDEDHEADERS_ENABLED","true")]
     [InlineData("Production:Database","HotelBlueSkyDev")]
     [InlineData("Production:Database","master")]
     [InlineData("Production:SqlServer","localhost,1433")]

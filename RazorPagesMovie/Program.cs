@@ -172,6 +172,7 @@ app.UseHttpsRedirection();
 app.UseStaticFiles();
 
 app.UseRouting();
+if(hosted)app.UseRateLimiter();
 
 app.UseSession(); // Enable session management
 app.UseAuthentication();  // Enable authentication
