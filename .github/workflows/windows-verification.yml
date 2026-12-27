@@ -2,7 +2,7 @@ name: Windows verification
 
 on:
   push:
-    branches: [codex/phase-04-dotnet-10, codex/phase-05-data-audit, codex/phase-06-security, codex/phase-07-inventory, codex/phase-07a-catalogue, codex/phase-07b-linked-inventory, codex/phase-07c-pricing, codex/phase-07d1-reservation-foundation, codex/phase-07d-commercial-reservations, codex/phase-07-operations, codex/phase-08b-automatic-accounting, codex/hms-management-reports, codex/phase-10a-access, codex/phase-10d-payments, codex/phase-10bc-pricing, codex/phase-10d2-settlement, codex/database-refinement, codex/phase-11-direct-booking, codex/phase-12-hotel-websites, codex/phase-13-analytics, codex/phase-14-expenses, codex/phase-15-stock]
+    branches: [codex/phase-04-dotnet-10, codex/phase-05-data-audit, codex/phase-06-security, codex/phase-07-inventory, codex/phase-07a-catalogue, codex/phase-07b-linked-inventory, codex/phase-07c-pricing, codex/phase-07d1-reservation-foundation, codex/phase-07d-commercial-reservations, codex/phase-07-operations, codex/phase-08b-automatic-accounting, codex/hms-management-reports, codex/phase-10a-access, codex/phase-10d-payments, codex/phase-10bc-pricing, codex/phase-10d2-settlement, codex/database-refinement, codex/phase-11-direct-booking, codex/phase-12-hotel-websites, codex/phase-13-analytics, codex/phase-14-expenses, codex/phase-15-stock, codex/phase-16-production-readiness]
   workflow_dispatch:
 
 permissions:
@@ -65,6 +65,23 @@ jobs:
             }
           }
           exit $testExit
+      - name: Verify staff release packaging and fail-closed startup
+        shell: pwsh
+        run: |
+          $out = Join-Path $env:RUNNER_TEMP 'keeper-staff'
+          dotnet publish RazorPagesMovie/RazorPagesMovie.csproj -c Release -o $out
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          if (Test-Path "$out/appsettings.Development.json") { throw 'Development settings in release' }
+          $env:ASPNETCORE_ENVIRONMENT = 'Production'
+          $env:DOTNET_ENVIRONMENT = 'Production'
+          $env:Production__StaffEnabled = 'false'
+          $env:ConnectionStrings__RazorPagesMovieContext = 'synthetic-private-marker'
+          $p = Start-Process dotnet -ArgumentList 'RazorPagesMovie.dll' -WorkingDirectory $out -RedirectStandardError "$out/errors.txt" -PassThru
+          if (!$p.WaitForExit(20000)) { $p.Kill(); throw 'Unconfigured host started' }
+          $p.WaitForExit()
+          $errors = Get-Content "$out/errors.txt" -Raw
+          if ($p.ExitCode -eq 0 -or $errors -notmatch 'Explicit scoped staff' -or $errors -match 'synthetic-private-marker') { throw 'Unexpected startup outcome' }
+          Write-Host 'Production startup refusal passed'
       - name: Install Playwright and Chromium
         working-directory: tests/browser
         shell: pwsh
@@ -78,7 +95,7 @@ jobs:
         run: npm.cmd test
 
   extended:
-    if: github.ref == 'refs/heads/codex/phase-10a-access' || github.ref == 'refs/heads/codex/phase-10d-payments' || github.ref == 'refs/heads/codex/phase-10bc-pricing' || github.ref == 'refs/heads/codex/phase-10d2-settlement' || github.ref == 'refs/heads/codex/database-refinement' || github.ref == 'refs/heads/codex/phase-11-direct-booking' || github.ref == 'refs/heads/codex/phase-12-hotel-websites' || github.ref == 'refs/heads/codex/phase-13-analytics' || github.ref == 'refs/heads/codex/phase-14-expenses' || github.ref == 'refs/heads/codex/phase-15-stock'
+    if: github.ref == 'refs/heads/codex/phase-10a-access' || github.ref == 'refs/heads/codex/phase-10d-payments' || github.ref == 'refs/heads/codex/phase-10bc-pricing' || github.ref == 'refs/heads/codex/phase-10d2-settlement' || github.ref == 'refs/heads/codex/database-refinement' || github.ref == 'refs/heads/codex/phase-11-direct-booking' || github.ref == 'refs/heads/codex/phase-12-hotel-websites' || github.ref == 'refs/heads/codex/phase-13-analytics' || github.ref == 'refs/heads/codex/phase-14-expenses' || github.ref == 'refs/heads/codex/phase-15-stock' || github.ref == 'refs/heads/codex/phase-16-production-readiness'
     runs-on: windows-2025
     timeout-minutes: 35
     strategy:

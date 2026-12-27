@@ -10,7 +10,7 @@ public sealed class NightAuditWorker(IServiceScopeFactory scopes, ILogger<NightA
     {
         while (!token.IsCancellationRequested)
         {
-            try { await Sweep(token); }
+            try { await Sweep(token); StaffProduction.Beat(nameof(NightAuditWorker)); }
             catch (Exception ex) when (!token.IsCancellationRequested)
             {
                 log.LogError("Night audit discovery failed ({Failure}). Retrying next minute.",ex.GetType().Name);

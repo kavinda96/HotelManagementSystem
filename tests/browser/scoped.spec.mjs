@@ -1989,3 +1989,21 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await guest.close();
   });
 }
+
+test('staff login has accessible controls and private reports require authentication', async ({page})=>{
+  await page.setViewportSize({width:390,height:844});
+  await page.goto('/Identity/Account/Login');
+  for(const selector of ['#Input_Email','#Input_Password','#login-submit']){
+    const control=page.locator(selector);
+    await expect(control).toBeVisible();
+    await expect(control).toHaveAccessibleName(/\S/);
+  }
+  await page.locator('#Input_Email').focus();
+  await page.keyboard.press('Tab');
+  await expect(page.locator('#Input_Password')).toBeFocused();
+  for(const path of ['/Finance','/Reports','/Staff','/Expenses','/Stock']){
+    const response=await page.request.get(path,{maxRedirects:0});
+    expect([302,401,403]).toContain(response.status());
+    if(response.status()===302)expect(response.headers().location).toContain('/Identity/Account/Login');
+  }
+});

@@ -16,6 +16,8 @@ public sealed class FinanceModel(RazorPagesMovieContext db, IConfiguration confi
     public bool CanOpen { get; private set; }
     private async Task<bool> AllowOpeningAsync() => Manager &&
         (configuration.GetValue<bool>("Finance:AllowOpening") ||
+         (configuration.GetValue<bool>("Production:StaffEnabled") && configuration.GetValue<bool>("Production:AllowFinanceOpening")
+          && db.Rights?.Owner==true && db.Database.GetDbConnection().DataSource.EndsWith(".database.windows.net,1433",StringComparison.OrdinalIgnoreCase)) ||
          (configuration.GetValue<bool>("Finance:BlueSkyLocal") &&
           await db.Set<Hotel>().AnyAsync(h=>h.TenantId==db.ActiveTenantId && h.Id==db.ActiveHotelId &&
               h.Code=="blue-sky" && h.TimeZoneId=="Asia/Colombo")));

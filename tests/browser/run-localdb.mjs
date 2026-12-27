@@ -69,6 +69,8 @@ try {
     run('powershell.exe', ['-NoProfile', '-NonInteractive', '-File',
       fileURLToPath(new URL('./seed-scope.ps1', import.meta.url)), database]);
   }
+  if (workload) run('powershell.exe', ['-NoProfile','-NonInteractive','-File',
+    fileURLToPath(new URL('./recover-localdb.ps1', import.meta.url)), database]);
   // Only the scoped browser host may open books. EF, seeding and cleanup run unscoped.
   const browserEnv = {
     ...env,

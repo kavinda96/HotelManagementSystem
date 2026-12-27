@@ -252,6 +252,7 @@ public sealed class ExpenseWorker(IServiceScopeFactory scopes, ILogger<ExpenseWo
                         await new ExpenseStore(db).Generate();
                     }catch(Exception ex) when(!stop.IsCancellationRequested){log.LogWarning("Expense generation delayed ({Type})",ex.GetType().Name);}
                 }
+                StaffProduction.Beat(nameof(ExpenseWorker));
             }catch(Exception ex) when(!stop.IsCancellationRequested){log.LogWarning("Expense discovery delayed ({Type})",ex.GetType().Name);}
             await Task.Delay(TimeSpan.FromMinutes(15),stop);
         }

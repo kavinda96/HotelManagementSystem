@@ -9,10 +9,14 @@ using RazorPagesMovie.Models;
 using RazorPagesMovie.Services;
 
 var builder = WebApplication.CreateBuilder(args);
-var connection = new SqlConnectionStringBuilder(builder.Configuration.GetConnectionString("RazorPagesMovieContext"));
+var hosted=!builder.Environment.IsDevelopment();
+var sql=hosted ? StaffProduction.Connection(builder.Configuration)
+    : builder.Configuration.GetConnectionString("RazorPagesMovieContext")
+        ?? throw new InvalidOperationException("Connection string 'RazorPagesMovieContext' not found.");
+var connection = new SqlConnectionStringBuilder(sql);
 var blueSky = string.Equals(connection.InitialCatalog.Trim(), "HotelBlueSkyDev", StringComparison.OrdinalIgnoreCase);
 var useScopedReservations = blueSky || builder.Configuration.GetValue<bool>("PropertyScope:ReservationsEnabled");
-if (useScopedReservations)
+if (!hosted && useScopedReservations)
 {
     if (!builder.Environment.IsDevelopment() ||
         !string.Equals(connection.DataSource, @"(localdb)\MSSQLLocalDB", StringComparison.OrdinalIgnoreCase) ||
@@ -50,24 +54,23 @@ builder.Services.AddScoped<SecurityAudit>();
 builder.Services.AddScoped<ActivityCommit>();
 builder.Services.AddScoped<AccommodationCatalogue>();
 builder.Services.AddDbContext<RazorPagesMovieContext>((services, options) =>
-    options.AddInterceptors(services.GetRequiredService<SecurityAudit>(), services.GetRequiredService<ActivityCommit>()).UseSqlServer(
-        builder.Configuration.GetConnectionString("RazorPagesMovieContext")
-        ?? throw new InvalidOperationException("Connection string 'RazorPagesMovieContext' not found.")));
+    options.AddInterceptors(services.GetRequiredService<SecurityAudit>(), services.GetRequiredService<ActivityCommit>()).UseSqlServer(sql));
 
 // Register other services
 builder.Services.AddSingleton<InvoiceNoGenerator>();
 builder.Services.AddScoped<ReservationService>();
 builder.Services.AddScoped<PropertyRateJob>();
-if (useScopedReservations && builder.Configuration.GetValue("Finance:NightAudit", true))
+var workers=!hosted || builder.Configuration.GetValue<bool>("Production:WorkersEnabled");
+if (workers && useScopedReservations && builder.Configuration.GetValue("Finance:NightAudit", true))
     builder.Services.AddHostedService<NightAuditWorker>();
 builder.Services.AddScoped<BillingTransactionService>();
 builder.Services.AddSingleton<PaginationService>();
 builder.Services.AddScoped<EmailService>();
 builder.Services.AddSingleton<MailQueue>();
 builder.Services.AddScoped<DirectDesk>();
-if(useScopedReservations) builder.Services.AddHostedService<DirectDispatcher>();
-if(useScopedReservations) builder.Services.AddHostedService<ExpenseWorker>();
-if(useScopedReservations && (builder.Configuration.GetValue<bool>("EmailSettings:Enabled") ||
+if(!hosted && useScopedReservations) builder.Services.AddHostedService<DirectDispatcher>();
+if(workers && useScopedReservations) builder.Services.AddHostedService<ExpenseWorker>();
+if(workers && useScopedReservations && (builder.Configuration.GetValue<bool>("EmailSettings:Enabled") ||
     blueSky && builder.Configuration.GetValue<bool>("Direct:Simulator") &&
     builder.Configuration.GetValue<bool>("Direct:CustomerMail") && !builder.Configuration.GetValue<bool>("Direct:Dispatcher")))
     builder.Services.AddHostedService<MailWorker>();
@@ -124,7 +127,16 @@ builder.Logging.ClearProviders();
 builder.Logging.AddConsole();
 builder.Logging.AddDebug();
 
+if(hosted)StaffProduction.Configure(builder);
 var app = builder.Build();
+if(hosted){
+    try { await StaffProduction.Verify(app); }
+    catch(Exception ex){
+        app.Logger.LogCritical("Staff startup rejected ({Type}). Check SQL, schema and key storage.",ex.GetType().Name);
+        throw new InvalidOperationException("Staff production preflight failed.");
+    }
+    StaffProduction.Use(app);
+}
 
 if (blueSky)
 {

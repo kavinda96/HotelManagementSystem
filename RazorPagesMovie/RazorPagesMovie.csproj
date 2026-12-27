@@ -25,4 +25,8 @@
     <Folder Include="Migrations\" />
   </ItemGroup>
 
+  <ItemGroup>
+    <Content Update="appsettings.Development.json" CopyToPublishDirectory="Never" />
+    <Content Update="App_Data/**/*" CopyToPublishDirectory="Never" />
+  </ItemGroup>
 </Project>

@@ -21,6 +21,7 @@ public sealed class MailWorker(IServiceScopeFactory scopes,MailQueue queue,IConf
                     try{await RunHotel(h.TenantId,h.Id,stop);}
                     catch(Exception e) when(!stop.IsCancellationRequested){log.LogError("Hotel mail unavailable ({Type})",e.GetType().Name);}
                 }
+                StaffProduction.Beat(nameof(MailWorker));
             }catch(Exception e) when(!stop.IsCancellationRequested){log.LogError("Mail discovery failed ({Type})",e.GetType().Name);}
             await Task.Delay(TimeSpan.FromSeconds(30),stop);
         }
