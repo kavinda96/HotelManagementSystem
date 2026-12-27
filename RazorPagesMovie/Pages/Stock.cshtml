@@ -1,0 +1,177 @@
+@page
+@removeTagHelper Microsoft.AspNetCore.Mvc.TagHelpers.OptionTagHelper, Microsoft.AspNetCore.Mvc.TagHelpers
+@model RazorPagesMovie.Pages.StockModel
+@using RazorPagesMovie.Services
+@{
+    ViewData["Title"]="Inventory & stock";
+    var b=Model.Book;
+    var day=Model.Today;
+    var levels=b.Available(day);
+    var low=b.Low(day).ToList();
+    var due=b.Expiring(day).ToList();
+    var open=b.Orders.Values.Where(o=>b.Remaining(o.Id)>0).ToList();
+    var tabs=new List<string>{"Items","Lots","Orders","Movements","Reports"};
+    if(Model.Can("Item"))tabs.Add("Setup");
+    var tab=Request.Query["tab"].ToString();
+    if(!tabs.Contains(tab))tab="Items";
+    var q=Request.Query["q"].ToString().Trim();
+    bool Match(string? s)=>s?.Contains(q,StringComparison.OrdinalIgnoreCase)==true;
+    string Qty(decimal n)=>n.ToString("0.###");
+    void Fields(string action,Guid target=default){
+        <input type="hidden" name="Action" value="@action"/>
+        @if(action!="Order"){<input type="hidden" name="Target" value="@target"/>}
+        <input type="hidden" name="property" value="@Model.Hotel"/>
+        <input type="hidden" name="revision" value="@b.History.Count"/>
+        <input type="hidden" name="command" value="@Guid.NewGuid()"/>
+        <input type="hidden" name="tab" value="@tab"/>
+    }
+    void Amount(string label="Quantity",decimal min=.001m,decimal? max=null){
+        <label>@label<input type="number" name="Quantity" min="@min" max="@max" step=".001" required/></label>
+    }
+    void Reason(){
+        <label>Reason or reference<input name="Note" maxlength="160" required/></label>
+    }
+}
+<link rel="stylesheet" href="~/css/stock.css" asp-append-version="true"/>
+<section class="stock">
+<header><div><small>Operations · @day.ToString("dd MMM yyyy")</small><h1>Inventory &amp; stock</h1></div>
+@if(Model.Can("Order")){<a asp-page="/Expenses" asp-route-tab="Suppliers">Manage suppliers →</a>}</header>
+@if(Model.Notice!=null){<p class="notice" role="status">@Model.Notice</p>}
+<div class="meters">
+<a asp-route-tab="Items">Stock items<strong>@b.Products.Count</strong></a>
+<a asp-route-tab="Orders">Open orders<strong>@open.Count</strong></a>
+<a asp-route-tab="Items" asp-route-low="true">Low stock<strong>@low.Count</strong></a>
+<a asp-route-tab="Lots" asp-route-due="true">Expiry alerts<strong>@due.Count</strong></a>
+</div>
+<nav aria-label="Inventory">
+@foreach(var t in tabs){<a asp-route-tab="@t" aria-current="@(t==tab?"page":null)">@t</a>}
+</nav>
+@if(tab=="Setup"){
+    <h2>Stock settings</h2>
+    foreach(var type in new[]{"Category","Unit","Location"}){
+        var names=type=="Category"?b.Categories:type=="Unit"?b.Units:b.Locations;
+        <article><h3>@(type=="Location"?"Departments and stores":type=="Unit"?"Measurement units":"Categories")</h3>
+        @foreach(var name in names){<span class="tag">@name</span>}
+        <form method="post">@{Fields(type);}<label>@type name<input name="Name" maxlength="160" required/></label><button>Add @type.ToLowerInvariant()</button></form></article>
+    }
+}
+@if(tab=="Items"&&Model.Can("Item")){
+    <details class="add"><summary>＋ Add item</summary>
+    <form method="post">@{Fields("Item");}
+    <label>Item name<input name="Name" required maxlength="160"/></label>
+    <label>Category<select name="Category">@foreach(var name in b.Categories){<option>@name</option>}</select></label>
+    <label>Unit<select name="Unit">@foreach(var name in b.Units){<option>@name</option>}</select></label>
+    @{Amount("Minimum stock",0);}
+    <button>Save item</button></form><small>Use one unit for every purchase and movement of this item.</small></details>
+}
+@if(tab=="Orders"&&Model.Can("Order")){
+    <details class="add"><summary>＋ Purchase order</summary>
+    <p>Choose a supplier registered in Expenses. Record the supplier bill once in Expenses before receiving goods.</p>
+    <form method="post">@{Fields("Order");}
+    <label>Item<select name="Target" required>@foreach(var p in b.Products.Values){<option value="@p.Id">@p.Input.Name (@p.Input.Unit)</option>}</select></label>
+    <label>Supplier<select name="Supplier" required>@foreach(var name in Model.Costs.Suppliers){<option>@name</option>}</select></label>
+    @{Amount();}
+    <label>Currency<select name="Currency"><option>LKR</option><option>USD</option></select></label>
+    <label>Unit cost<input name="Price" required type="number" step=".0001" min=".0001"/></label>
+    <button>Create order</button></form></details>
+}
+@if(tab is "Items" or "Lots" or "Orders" or "Movements"){
+    <form method="get" class="find"><input type="hidden" name="tab" value="@tab"/>
+    <input name="q" value="@q" aria-label="Search inventory" placeholder="Search @tab.ToLowerInvariant()"/>
+    <button>Search</button><a asp-route-tab="@tab">Reset</a></form>
+}
+@if(tab=="Items"){
+    var products=(Request.Query["low"]=="true"?low:b.Products.Values.ToList()).Where(e=>Match(e.Input.Name+" "+e.Input.Category)).OrderBy(e=>e.Input.Name).ToList();
+    <h2>@(Request.Query["low"]=="true"?"Low stock":"Item directory") · @products.Count</h2>
+    <p>Available quantities exclude expired lots. Open Lots to issue, count or transfer stock.</p>
+    @if(!products.Any()){<article>No matching items.</article>}
+    foreach(var item in products){
+        var qty=levels.GetValueOrDefault(item.Id);
+        <details><summary><span>@item.Input.Name<small>@item.Input.Category</small></span>
+        <span>@Qty(qty) @item.Input.Unit<small>Minimum @Qty(item.Input.Quantity)</small></span>
+        <span class="tag @(qty<=item.Input.Quantity?"warn":"ok")">@(qty<=item.Input.Quantity?"Reorder":"In stock")</span></summary>
+        <a asp-route-tab="Lots" asp-route-q="@item.Input.Name">View lots →</a>
+        @if(Model.Can("Minimum")){<form method="post">@{Fields("Minimum",item.Id);Amount("Minimum stock",0);}<button>Update minimum</button></form>}
+        </details>
+    }
+}
+@if(tab=="Orders"){
+    <h2>Purchase orders</h2>
+    @if(!b.Orders.Any()){<article>No purchase orders yet.</article>}
+    @foreach(var o in b.Orders.Values.Reverse().Where(e=>Match(Model.Ref(e)+" "+e.Input.Supplier+" "+Model.Product(e.Product)))){
+        var remaining=b.Remaining(o.Id);
+        var bills=Model.Costs.Bills.Where(p=>!p.Value.Void&&p.Value.Review==""&&p.Value.Data.Supplier==o.Input.Supplier&&p.Value.Data.Currency==o.Currency&&p.Value.Data.Amount>b.Allocated(p.Key)).ToList();
+        <details><summary><span>@Model.Ref(o) · @Model.Product(o.Product)<small>@o.Input.Supplier · @o.Day.ToString("dd MMM yyyy")</small></span>
+        <span>@Qty(o.Input.Quantity) @Model.Unit(o.Product)<small>@Qty(remaining) outstanding</small></span>
+        <span class="tag">@b.OrderState(o.Id)</span></summary>
+        @if(Model.Finance){<p>@o.Currency @StockBook.Round(o.Input.Quantity*o.Input.Price).ToString("N2") · Unit cost @o.Input.Price</p>}
+        @foreach(var lot in b.Lots.Values.Where(l=>l.Input.Target==o.Id)){
+            <p>@Model.Ref(lot) · @lot.Input.Note · @Qty(lot.Delta) @Model.Unit(lot.Product) @(b.History.Any(h=>h.Input.Target==lot.Id&&h.Input.Action=="Return")?"· Returned":"")</p>
+        }
+        @if(remaining>0&&Model.Can("Receive")){
+            @if(bills.Count>0){
+                <form method="post">@{Fields("Receive",o.Id);Amount("Received quantity",.001m,remaining);}
+                <label>Approved purchase bill<select name="Bill" required>@foreach(var pair in bills){<option value="@pair.Key">@pair.Value.Data.Name @pair.Value.Data.Reference · @o.Currency @((pair.Value.Data.Amount-b.Allocated(pair.Key)).ToString("N2")) left</option>}</select></label>
+                <label>Batch / delivery reference<input required name="Note" maxlength="160"/></label>
+                <label>Expiry (optional)<input type="date" name="Expiry"/></label><button>Receive goods</button></form>
+            }else{<p><a asp-page="/Expenses">Enter or approve a matching supplier bill →</a></p>}
+            <form method="post">@{Fields("Close",o.Id);Reason();}<button class="minor">Cancel remaining order</button></form>
+        }</details>
+    }
+}
+@if(tab=="Lots"){
+    var alert=Request.Query["due"]=="true";
+    var rows=b.Active.Where(p=>!alert||due.Contains(b.Lots[p.Key.Lot])).OrderBy(p=>b.Lots[p.Key.Lot].Input.Expiry??DateTime.MaxValue);
+    <h2>@(alert?"Expired or due within 30 days":"On hand by location")</h2>
+    @if(!rows.Any()){<article>No lots to display.</article>}
+    @foreach(var pair in rows){
+        var lot=b.Lots[pair.Key.Lot];
+        var place=pair.Key.Location;
+        if(!Match(Model.Product(lot.Product)+" "+place+" "+Model.Ref(lot)+" "+lot.Input.Note))continue;
+        <details><summary><span>@Model.Product(lot.Product)<small>@Model.Ref(lot) · @lot.Input.Note</small></span>
+        <span>@Qty(pair.Value.Quantity) @Model.Unit(lot.Product)<small>@place</small></span>
+        <span class="tag @(lot.Input.Expiry<=day.AddDays(30)?"warn":"")">@(lot.Input.Expiry<day?"Expired · ":"")@(lot.Input.Expiry?.ToString("dd MMM yyyy")??"No expiry")</span></summary>
+        @if(Model.Finance){<p>Lot value · @lot.Currency @pair.Value.Value.ToString("N2")</p>}
+        @foreach(var op in new[]{"Issue","Transfer","Count","Waste","Return"}){
+            if(!Model.Can(op)||op=="Return"&&!b.Returnable(lot.Id)||lot.Input.Expiry<day&&(op=="Issue"||op=="Transfer"))continue;
+            <form method="post">@{Fields(op,lot.Id);}
+            <input type="hidden" name="Location" value="@place"/>
+            @if(op!="Return"){Amount(op=="Count"?"Physical count":op+" quantity",op=="Count"?0:.001m,op=="Count"?null:pair.Value.Quantity);}
+            @if(op=="Transfer"){<label>Destination<select name="Destination">@foreach(var name in b.Locations.Where(n=>n!=place)){<option>@name</option>}</select></label>}
+            @{Reason();}<button class="@(op=="Issue"?"":"minor")">@(op switch{"Count"=>"Record count","Return"=>"Return entire receipt","Waste"=>"Record waste",_=>op})</button>
+            </form>
+        }</details>
+    }
+}
+@if(tab=="Movements"){
+    var events=b.History.AsEnumerable().Reverse().Where(e=>Match(Model.Ref(e)+" "+Model.Source(e)+" "+e.Input.Action+" "+e.Input.Note+" "+Model.Product(e.Product)+" "+e.Input.Location)).ToList();
+    var n=Math.Clamp(int.TryParse(Request.Query["n"],out int i)?i:1,1,Math.Max(1,(events.Count+19)/20));
+    <h2>Activity · @events.Count</h2>
+    @foreach(var e in events.Skip((n-1)*20).Take(20)){
+        <article class="row-stock"><span>@Model.Ref(e) · @e.Input.Action<small>@e.Utc.ToString("dd MMM yyyy HH:mm") UTC · @Model.Actor(e.Actor)</small></span>
+        <span>@(e.Product==Guid.Empty?e.Input.Name:Model.Product(e.Product)) · @Model.Source(e)<small>@e.Input.Note</small></span>
+        <span>@Qty(e.Delta) @Model.Unit(e.Product)<small>@e.Input.Location @(e.Input.Action=="Transfer"?"→ "+e.Input.Destination:"")</small></span></article>
+    }
+    @if(n>1){<a asp-route-tab="@tab" asp-route-q="@q" asp-route-n="@(n-1)">← Previous</a>}
+    @if(n*20<events.Count){<a asp-route-tab="@tab" asp-route-q="@q" asp-route-n="@(n+1)">Next →</a>}
+}
+@if(tab=="Reports"){
+    <h2>Stock on hand</h2>
+    @if(Model.Export){<a asp-route-export="xlsx">Download stock ledger · Excel ↓</a>}
+    @if(Model.Finance){
+        <p>At purchase cost, including expired lots until written off. Supplier bills already count towards expenses.</p>
+        <div class="meters">@foreach(var currency in new[]{"LKR","USD"}){
+            <article>@currency · On hand<strong>@b.Active.Where(p=>b.Lots[p.Key.Lot].Currency==currency).Sum(p=>p.Value.Value).ToString("N2")</strong></article>
+        }</div>
+    }
+    @foreach(var group in b.Active.GroupBy(p=>(p.Key.Location,b.Lots[p.Key.Lot].Product,b.Lots[p.Key.Lot].Currency))){
+        <article class="row-stock"><span>@group.Key.Location · @Model.Product(group.Key.Product)</span><span>@Qty(group.Sum(p=>p.Value.Quantity)) @Model.Unit(group.Key.Product)</span>
+        @if(Model.Finance){<strong>@group.Key.Currency @group.Sum(p=>p.Value.Value).ToString("N2")</strong>}</article>
+    }
+    <h2>Consumption and adjustments · month to date</h2>
+    @foreach(var group in b.History.Where(e=>e.Day>=day.AddDays(1-day.Day)&&e.Day<=day&&e.Input.Action is "Issue" or "Waste" or "Count").GroupBy(e=>(e.Input.Action,e.Input.Location,e.Product,e.Currency))){
+        <article class="row-stock"><span>@group.Key.Action · @group.Key.Location<small>@Model.Product(group.Key.Product)</small></span><span>@Qty(group.Sum(e=>e.Delta)) @Model.Unit(group.Key.Product)</span>
+        @if(Model.Finance){<strong>@group.Key.Currency @group.Sum(e=>e.Value).ToString("N2")</strong>}</article>
+    }
+}
+</section>

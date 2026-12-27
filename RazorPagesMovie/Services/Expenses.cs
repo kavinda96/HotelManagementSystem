@@ -157,7 +157,7 @@ public sealed class ExpenseStore(RazorPagesMovieContext db)
         return book;
     }
     public async Task<byte[]?> File(Guid id)=>await db.Database.SqlQuery<byte[]>($"SELECT Receipt AS [Value] FROM dbo.ExpenseEvents WHERE TenantId={T} AND HotelId={H} AND CommandId={id} AND Receipt IS NOT NULL").SingleOrDefaultAsync();
-    async Task Lock(){
+    internal async Task Lock(){
         var key=$"Costs/{T}/{H}";
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             DECLARE @rc int;
@@ -179,6 +179,8 @@ public sealed class ExpenseStore(RazorPagesMovieContext db)
         var book=await Load();
         if(book.History.Any(e=>e.Id==id))return;
         if(version!=book.History.Count)throw new AccessConflict("Expenses changed. Review the latest balances and try again.");
+        if(input.Action=="Reverse" && (await new StockStore(db).Load()).Allocated(input.Target)>0)
+            throw new AccessConflict("Return linked goods in Inventory before reversing this bill.");
         var item=book.Create(id,input,db.Actor,ReservationBookingGuard.HotelToday(db).Date,rights.Has("approve"),rights.Owner,receipt!=null);
         if(!rights.Owner && (input.Currency!=rights.Profile.Currency||input.Amount>rights.Profile.Expense)){
             if(input.Action=="Bill"&&item.Review=="")item=item with {Review="Manager"};

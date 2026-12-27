@@ -19,13 +19,18 @@ public static class DeskNotifications
             var messages=db.CanVisit("/Reserve/Index") && db.CanVisit("/Billing/Index") &&
                 (db.Rights?.Has("guest.view")??db.CanManageProperty);
             var owner=db.Rights?.Owner==true && db.CanVisit("/PropertySettings");
-            if(db.Rights?.Page("/Expenses")!=true && !review && !messages && !owner && !db.CanVisit("/BookingRequests"))return "";
+            if(db.Rights?.Page("/Stock")!=true && db.Rights?.Page("/Expenses")!=true && !review && !messages && !owner && !db.CanVisit("/BookingRequests"))return "";
             var today=ReservationBookingGuard.HotelToday(db).Date;
             var tomorrow=today.AddDays(1);
             var active=db.Reservations.AsNoTracking().Where(r=>r.validity==1);
             var items=new List<Item>();
             string QueueKey(string kind,IEnumerable<int> ids) =>
                 $"{kind}-{today:yyyyMMdd}-"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join(",",ids.Order()))));
+            if(db.Rights?.Page("/Stock")==true){
+                var stock=await new StockStore(db).Alerts(today,services.GetService<Microsoft.Extensions.Caching.Memory.IMemoryCache>());
+                if(stock.Low>0)items.Add(new($"stock-{today:yyyyMMdd}-{stock.Version}","pending","Low stock","Review minimum levels",url.Page("/Stock",new{tab="Items",low=true})!,stock.Low));
+                if(stock.Due>0)items.Add(new($"expiry-{today:yyyyMMdd}-{stock.Version}","late","Stock expiry","Expired or due within 30 days",url.Page("/Stock",new{tab="Lots",due=true})!,stock.Due));
+            }
             if(db.Rights?.Page("/Expenses")==true){
                 var alerts=await new ExpenseStore(db).Attention(today,services.GetService<Microsoft.Extensions.Caching.Memory.IMemoryCache>());
                 if(alerts.Pending>0)items.Add(new($"costs-{alerts.Version}","pending","Expense approvals","Review submitted bills",url.Page("/Expenses",new{tab="Approvals"})!,alerts.Pending));

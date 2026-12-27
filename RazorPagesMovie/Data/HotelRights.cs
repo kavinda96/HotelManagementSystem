@@ -32,7 +32,7 @@ public sealed class HotelRights
 {
     public static readonly string[] Catalogue=("calendar availability reservations create edit move cancel holds groups guest.view guest.edit guest.merge " +
         "bill.view checkin checkout finalize charge void notes discount early dates receipts refund shifts expense finance.read finance.close finance.adjust " +
-        "housekeeping inspect inventory rates partners menu reports settings approve occupancy amend day price.external price.negotiate price.increase price.free price.contract price.unlisted price.amend direct.review direct.approve direct.decline direct.revise direct.deposit direct.verify direct.policy").Split(' ');
+        "housekeeping inspect inventory stock.view stock.move stock.buy stock.manage rates partners menu reports settings approve occupancy amend day price.external price.negotiate price.increase price.free price.contract price.unlisted price.amend direct.review direct.approve direct.decline direct.revise direct.deposit direct.verify direct.policy").Split(' ');
     public static readonly Dictionary<string,string[]> Templates=new()
     {
         ["Manager"]=Catalogue.Except(["settings","finance.adjust","direct.policy"]).ToArray(),
@@ -66,6 +66,7 @@ public sealed class HotelRights
         "/BookingRequests"=>Has("direct.review"),
         "/Staff"=>Owner || Has("approve"),
         "/Homepage/Index"=>Has("reports"),
+        "/Stock"=>Profile.Rooms==null && Has("stock.view"),
         "/Expenses"=>Profile.Rooms==null && Has("expense") && Has("finance.read"),
         "/Reports"=>Has("reports"),
         "/Finalized/Index"=>Has("reports") || Has("finance.read"),
@@ -170,7 +171,7 @@ public sealed class HotelRights
             "/Reserve/Tentative"=>name=="OnPostAsync" && (operation!="confirm" || Has("create")) && (operation!="limit" || Has("settings")),
             "/Accommodation/Types" or "/Accommodation/Create" or "/Accommodation/Edit" or "/Accommodation/Units" or "/Accommodation/Facilities" or "/TypeRates" or "/Occasions"
                 =>name is "OnPostAsync" or "OnPostRoomTypeAsync" or "OnPostPreviewAsync",
-            "/Expenses"=>name=="OnPostAsync",
+            "/Stock" or "/Expenses"=>name=="OnPostAsync",
             "/Reports"=>Owner && name=="OnPostScheduleAsync",
             "/Transactions" or "/Homepage/Index" or "/Reserve/Index" or "/Finalized/Index" or "/Reserve/Details" or "/Calender/CalenderView" or "/Availability/Index"=>false,
             "/BookingRequests"=>name=="OnPostAsync" || (name is "OnPostSimulateAsync" or "OnPostCustomerAsync") && Has("direct.policy"),

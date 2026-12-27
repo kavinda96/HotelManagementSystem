@@ -31,7 +31,7 @@ public static class StaffPolicy
             "/Reserve/Mixed" or "/Reserve/Care" or "/Reserve/Guests" or "/Reserve/Holds" or "/Reserve/Tentative" or "/Reserve/Builder" or "/Reserve/Create" or "/Reserve/Edit" or "/Reserve/Delete" or
                 "/Catalogue" or "/Availability/Index" or "/Calender/CalenderView" => StaffAccess.Desk,
             "/Billing/Index" => StaffAccess.Cashier,
-            "/Expenses" or "/Reports" or "/Staff" => StaffAccess.Manager,
+            "/Stock" or "/Expenses" or "/Reports" or "/Staff" => StaffAccess.Manager,
             "/Transactions" => StaffAccess.Finance,
             "/Finance" => StaffAccess.Cashier | StaffAccess.Finance,
             "/Accommodation/Occupancy" or "/Accommodation/Legacy" or "/Accommodation/Types" or "/Accommodation/Edit" or "/Accommodation/Create" or "/Accommodation/Units" or "/Accommodation/Facilities" or "/Reserve/Amend" or "/Reserve/Agreements" or "/Reserve/Blocks" or "/Reserve/Day" or "/Occasions" or "/TypeRates" or "/RatePlans" or "/Inventory" or "/PropertySettings" => StaffAccess.Manager,
@@ -102,7 +102,7 @@ public sealed class StaffAuthorization : IPageFilter
                 (method == "OnGetAsync" || method == "OnPostAsync" && db.CanManageProperty),
             "/Reports" when method=="OnPostScheduleAsync"=>db.RequiresPropertyScope && db.Rights?.Owner==true,
             "/Reports" or "/Transactions" => db.RequiresPropertyScope && StaffPolicy.Allows(db.Access,page) && method=="OnGetAsync",
-            "/Expenses" => db.RequiresPropertyScope && db.Rights?.Page(page)==true && method is "OnGetAsync" or "OnPostAsync",
+            "/Stock" or "/Expenses" => db.RequiresPropertyScope && db.Rights?.Page(page)==true && method is "OnGetAsync" or "OnPostAsync",
             "/Finance" => db.RequiresPropertyScope && StaffPolicy.Allows(db.Access,page) && method is "OnGetAsync" or "OnPostAsync",
             "/Billing/Index" => StaffPolicy.Billing(db.Access, method),
             "/Reserve/Edit" when method is "OnPostReleaseLineAsync" or "OnPostOptimizeAsync" =>

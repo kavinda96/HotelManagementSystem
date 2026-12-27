@@ -56,3 +56,7 @@ Historical upgrade details and evidence live in [upgrade notes](DOTNET_10_UPGRAD
 ## Revised Phase 14
 
 [Expenses and profitability](PHASE_14.md) follows Phase 13 analytics. Channel integration remains deferred.
+
+## Phase 15 revision · owner decision after Phase 14
+
+[15A–H Inventory and stock management](PHASE_15.md) supersedes the original Phase 15 slot. Original R15 guest portal scope moves to proposed Phase 17 after restaurant POS. Historical identifiers above remain for traceability.

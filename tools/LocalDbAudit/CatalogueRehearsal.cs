@@ -31,9 +31,10 @@ public static partial class LocalDbAudit
                 "20261224090000_OperationalStorage",
                 "20261225090000_DirectRequests",
                 "20261226090000_HotelWebsites",
-                "20261227090000_ExpenseEvents"
+                "20261227090000_ExpenseEvents",
+                "20261228090000_StockLedger"
             ];
-            if (applied.Length is <3 or >23 || !known.Take(applied.Length).SequenceEqual(applied) ||
+            if (applied.Length is <3 or >24 || !known.Take(applied.Length).SequenceEqual(applied) ||
                 !known.TakeLast(expectedTail.Length).SequenceEqual(expectedTail))
                 throw new InvalidOperationException("Unexpected migration history.");
             var before = await Capture(target);

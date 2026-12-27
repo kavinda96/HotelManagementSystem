@@ -93,6 +93,30 @@ public sealed class StaffStoreTests
                 Assert.NotNull(await b.File(latest.History.Last().Id));
                 Assert.Null(await c.File(latest.History.Last().Id));
                 Assert.Empty((await c.Load()).History);
+                var stock=new StockStore(left);
+                var parallel=new StockStore(right);
+                var isolated=new StockStore(second);
+                var item=Guid.NewGuid();
+                var input=new StockInput("Item","Rice","Food","kg");
+                await Task.WhenAll(stock.Save(item,0,input),parallel.Save(item,0,input));
+                Assert.Single((await stock.Load()).Products);
+                Assert.Empty((await isolated.Load()).Products);
+                await Assert.ThrowsAsync<AccessConflict>(()=>isolated.Save(Guid.NewGuid(),0,input));
+                await a.Save(Guid.NewGuid(),3,new("Supplier","Rice supplier"),null);
+                var invoice=Guid.NewGuid();
+                await a.Save(invoice,4,new("Bill","Rice","Food","Rice supplier",Amount:10,Date:start),null);
+                var order=Guid.NewGuid();
+                await stock.Save(order,1,new("Order",Supplier:"Rice supplier",Target:item,Quantity:1,Price:10,Currency:"LKR"));
+                var lot=Guid.NewGuid();
+                await stock.Save(lot,2,new("Receive",Target:order,Quantity:1,Bill:invoice,Note:"Fixture"));
+                await Assert.ThrowsAsync<AccessConflict>(()=>a.Save(Guid.NewGuid(),5,new("Reverse","Correction",Target:invoice),null));
+                async Task<bool> Issue(StockStore store){
+                    try{await store.Save(Guid.NewGuid(),3,new("Issue",Target:lot,Location:"Main store",Quantity:1,Note:"Kitchen"));return true;}
+                    catch(AccessConflict){return false;}
+                }
+                Assert.Single((await Task.WhenAll(Issue(stock),Issue(parallel))).Where(ok=>ok));
+                Assert.Empty((await stock.Load()).Active);
+                Assert.Empty((await isolated.Load()).History);
             }
             Assert.Equal(200,await Send(owner,"/Staff",async s=>{
                 s.State.Profiles[desk.Id]=new("Manager",[],[],Discount:5,Refund:100);

@@ -1442,11 +1442,17 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     throw Error('Unexpectedly large synthetic report');
   };
   const cents=s=>Math.round(Number(s.replaceAll(',',''))*100);
+  await page.goto('/Expenses?tab=Suppliers');
+  const supplier15=page.locator('.costs form').filter({has:page.locator('input[value="Supplier"]')});
+  await supplier15.locator('[name=Name]').fill('Synthetic supply');
+  await supplier15.locator('button').click();
+  await expect(page.locator('.costs')).toContainText('Synthetic supply');
   // Check accrual and cash independently on the disposable property.
   await page.goto('/Expenses');
   await page.getByText('＋ Add expense',{exact:true}).click();
   const costForm=page.locator('.cost-panel form').first();
   await costForm.locator('[name=Name]').fill('Synthetic utilities');
+  await costForm.locator('[name=Supplier]').selectOption({label:'Synthetic supply'});
   await costForm.locator('[name=Amount]').fill('123.45');
   await costForm.getByText('Save expense').click();
   const billPanel=page.locator('details.cost-panel').filter({hasText:'Synthetic utilities'}).last();
@@ -1462,6 +1468,34 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     expect(await billPanel.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy();
   }
   if(priorSize) await page.setViewportSize(priorSize);
+  await page.goto('/Stock');
+  const stock15=page.locator('.stock');
+  async function recordStock15(op, fields){
+    const form=stock15.locator('form').filter({has:page.locator('input[name=Action][value="'+op+'"]')}).first();
+    for(const [name,val] of Object.entries(fields))await form.locator('[name="'+name+'"]').fill(val);
+    await form.locator('button').click();
+    await expect(stock15.locator('[role=status]')).toHaveText('Stock record saved.');
+  }
+  await stock15.locator('.add summary').click();
+  await recordStock15('Item',{Name:'Test towels',Quantity:'2'});
+  await page.goto('/Stock?tab=Orders');
+  await stock15.locator('.add summary').click();
+  await recordStock15('Order',{Quantity:'3',Price:'41.15'});
+  await stock15.locator('summary').filter({hasText:'Test towels'}).click();
+  await recordStock15('Receive',{Quantity:'3',Note:'Batch A'});
+  await page.goto('/Stock?tab=Lots');
+  await stock15.locator('summary').filter({hasText:'Batch A'}).click();
+  await recordStock15('Transfer',{Quantity:'1',Note:'Kitchen'});
+  await expect(stock15.locator('summary')).toHaveCount(2);
+  await page.goto('/Stock?tab=Reports');
+  await expect(stock15).toContainText('123.45');
+  const original15=page.viewportSize();
+  for(const width of [390,820,1440]){
+    await page.setViewportSize({width,height:900});
+    expect(await stock15.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy();
+  }
+  if(original15)await page.setViewportSize(original15);
+  expect((await page.request.get('/Stock?export=xlsx')).headers()['content-type']).toContain('spreadsheetml');
   const expenseRows=await readReport('profit','breakdown');
   expect(expenseRows.some(row=>row.includes('123.45')&&row.includes('23.45'))).toBeTruthy();
   const totals=await readReport('overview','totals');
