@@ -65,7 +65,7 @@ internal static class Owner
         await store.SetAuthenticatorKeyAsync(user,key,CancellationToken.None);
         Check(await users.UpdateAsync(user));
         if (!await users.VerifyTwoFactorTokenAsync(user,TokenOptions.DefaultAuthenticatorProvider,code))
-            throw new InvalidOperationException("Invalid MFA");
+            throw new CodeRejectedException();
         Check(await users.SetTwoFactorEnabledAsync(user,true));
         var codes = (await users.GenerateNewTwoFactorRecoveryCodesAsync(user,10))?.ToArray();
         if (codes?.Length != 10) throw new InvalidOperationException("Recovery codes missing");

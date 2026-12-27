@@ -42,25 +42,36 @@ try
     if (!MailAddress.TryCreate(email,out var address) || address.Address!=email || email.Length>256)
         return 1;
     Console.Write("Repeat owner login email: ");
-    if (Console.ReadLine()?.Trim()!=email) return 1;
+    if (Console.ReadLine()?.Trim()!=email) { Console.WriteLine("Email addresses did not match. Setup cancelled."); return 1; }
     Console.WriteLine($"Grant first owner access to {email}. Verify the address with the owner.");
     Console.Write($"Type CREATE {args[1]} to continue: ");
-    if (Console.ReadLine()!=$"CREATE {args[1]}") return 1;
+    if (Console.ReadLine()!=$"CREATE {args[1]}")
+    {
+        Console.WriteLine("Confirmation did not match exactly. Setup cancelled.");
+        return 1;
+    }
     stage = "password confirmation";
-    var password = Hidden("Password (16+ characters with upper, lower, digit and symbol): ");
-    if (password!=Hidden("Repeat password: ")) return 1;
     var users = services.GetRequiredService<UserManager<ApplicationUser>>();
     var sample = new ApplicationUser { Email=email, UserName=email };
-    foreach (var validator in users.PasswordValidators)
-        if (!(await validator.ValidateAsync(users,sample,password)).Succeeded)
-            throw new InvalidOperationException();
+    var password = await Enrolment.Password(users,sample,Hidden,Console.WriteLine);
     var key = users.GenerateNewAuthenticatorKey();
+    await db.Database.CloseConnectionAsync();
     Console.Clear();
-    Console.WriteLine($"Authenticator > Other account > Enter manually. Time-based, 6 digits.\nAccount: KEEPER {args[1]}\nKey: {key}");
-    var code = Hidden("Enter a fresh six-digit code: ");
-    Console.Clear();
+    stage = "QR enrolment";
+    Console.WriteLine("Scan the QR in the private KEEPER window. Do not save or share it.");
+    if (!PairingWindow.Show(args[1],key))
+    {
+        Console.WriteLine("Cancelled. Remove any newly scanned entry before restarting.");
+        return 1;
+    }
     stage = "owner enrolment";
-    var recovery = await Owner.Enrol(services,target,args[0],args[1],email,password,key,code);
+    var recovery = await Enrolment.Verify(Hidden,Console.WriteLine,async code =>
+    {
+        // Invalid MFA rolls back. Discard EF tracking and reacquire a fresh transaction per attempt.
+        await using var attempt = provider.CreateAsyncScope();
+        return await Owner.Enrol(attempt.ServiceProvider,target,args[0],args[1],email,password,key,code);
+    });
+    if (recovery==null) return 1;
     stage = "recovery display after commit";
     Console.WriteLine("Owner created. Save these single-use codes in a secure separate location.");
     foreach (var item in recovery) Console.WriteLine(item);

@@ -44,6 +44,8 @@ jobs:
           }
           sqllocaldb start MSSQLLocalDB
           if ($LASTEXITCODE -ne 0) { exit $LASTEXITCODE }
+      - name: Build private owner enrolment console
+        run: dotnet build tools/KeeperOwner/KeeperOwner.csproj -c Release
       - name: Build solution
         run: dotnet build RazorPagesMovie.sln
       - name: Run xUnit and SQL Server integration tests

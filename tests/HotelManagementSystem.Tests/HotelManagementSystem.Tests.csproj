@@ -8,10 +8,11 @@
   </PropertyGroup>
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="18.13.0" />
+    <PackageReference Include="ZXing.Net" Version="0.16.11" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" PrivateAssets="all" />
     <ProjectReference Include="../../tools/LocalDbAudit/LocalDbAudit.csproj" />
     <ProjectReference Include="../../RazorPagesMovie/RazorPagesMovie.csproj" />
-    <ProjectReference Include="../../tools/KeeperOwner/KeeperOwner.csproj" />
+    <ProjectReference Include="../../tools/KeeperOwner/Core/KeeperOwner.Core.csproj" />
   </ItemGroup>
 </Project>

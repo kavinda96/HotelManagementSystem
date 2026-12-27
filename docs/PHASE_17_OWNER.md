@@ -5,13 +5,13 @@ This Windows console application is separate from the staff host. Never publish 
 ## Before running
 
 - Confirm a restorable database backup, approved operator and verified mailbox ownership. The operator must be the intended owner or enrol together in person. This flow does not send mail or mark the mailbox verified.
-- Use a private Windows terminal without transcription, screen sharing, recording, redirected streams or clipboard synchronisation. Use an encrypted password manager. Set the phone clock to automatic. Have a separate encrypted place ready for recovery codes.
+- Use a private Windows terminal with .NET 10 Desktop Runtime and SDK without transcription, screen sharing, recording, redirected streams or clipboard synchronisation. Use an encrypted password manager. Set the phone clock to automatic. Have a separate encrypted place ready for recovery codes.
 - Use the Azure SQL administrative identity with access to the configured server and database. Never grant the web app administrator rights. Sign in to Azure CLI and ensure the default credential chain has the intended account. Check the displayed database and both codes against the property register.
 - From the repository root run `dotnet run --project tools/KeeperOwner -- TENANTCODE HOTELCODE`. Substitute the two existing codes. The tool pins the pilot server and database. Codes are not credentials.
 
 ## Enrol
 
-Enter the owner email twice and confirm the target. Enter a unique password twice (16+ characters with uppercase, lowercase, number and symbol). In Microsoft Authenticator use Other account and manual entry, enter the displayed key as time-based and label it with the hotel. Type a fresh six-digit code into the console. No one should request the key or code in chat.
+Enter the owner email twice and confirm the target. Enter a unique password twice (16+ characters with uppercase, lowercase, number and symbol). Weak or mismatched passwords prompt again. In Microsoft Authenticator choose + → Other account, then scan the private KEEPER window. The QR contains the secret. Never save it. Select I scanned it and enter a fresh six-digit code at the console. The utility allows three attempts on that key, including format errors. Cancel or exhaustion requires discarding that new entry and restarting with a fresh QR. A database error stops setup. Check membership before retrying. No one should request the key or code in chat.
 
 The utility creates an Identity user and verifies the authenticator before committing membership, scoped claims, control, audit and recovery codes in one serializable transaction. It refuses a previously staffed property. The terminal shows ten single-use recovery codes once after commit. Store them separately from the phone, press Enter and close the entire terminal to discard scrollback.
 

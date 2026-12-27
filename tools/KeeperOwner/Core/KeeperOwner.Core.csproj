@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net10.0</TargetFramework>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+  </PropertyGroup>
+  <ItemGroup>
+    <FrameworkReference Include="Microsoft.AspNetCore.App" />
+    <ProjectReference Include="../../../RazorPagesMovie/RazorPagesMovie.csproj" />
+    <PackageReference Include="QRCoder" Version="1.7.0" />
+    <Compile Include="../Owner.cs" Link="Owner.cs" />
+    <InternalsVisibleTo Include="KeeperOwner" />
+    <InternalsVisibleTo Include="HotelManagementSystem.Tests" />
+  </ItemGroup>
+</Project>

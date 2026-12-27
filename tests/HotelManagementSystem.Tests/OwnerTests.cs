@@ -44,10 +44,14 @@ public class OwnerTests
                 return await Owner.Enrol(scope.ServiceProvider,t,"TESTA","ONE",email,password,key,otp);
             }
             await Assert.ThrowsAsync<InvalidOperationException>(()=>Run(target with { Tenant=b },"bad"));
-            await Assert.ThrowsAsync<InvalidOperationException>(()=>Run(target,"invalid"));
+            await Assert.ThrowsAsync<CodeRejectedException>(()=>Run(target,"invalid"));
             Assert.False(await db.Users.AnyAsync());
             Assert.False(await db.UserTokens.AnyAsync());
-            var codes=await Run(target,Otp());
+            var wrong = Otp()=="000000" ? "999999" : "000000";
+            var attempts=0;
+            var codes=await Enrolment.Verify(_=>++attempts==1?wrong:Otp(),_=>{},otp=>Run(target,otp));
+            Assert.NotNull(codes);
+            Assert.Equal(2,attempts);
             Assert.Equal(10,codes.Distinct().Count());
             await Assert.ThrowsAnyAsync<Exception>(()=>Run(target,Otp(),"another@example.invalid"));
             var user=await db.Users.SingleAsync();
