@@ -27,8 +27,8 @@ public sealed class ExpenseBook
     public Dictionary<Guid,CostInput> Templates=[];
     public Dictionary<string,CostInput> Rules=[];
     public List<CostEvent> History=[];
-    public decimal Float(string currency)=>History.Where(e=>e.Data.Currency==currency)
-        .Sum(e=>e.Data.Action=="Undo"?e.FloatReturned:e.Data.Action=="Fund"?e.Data.Amount:e.Data.Method=="Petty cash"&&e.Data.Action=="Pay"?-e.Data.Amount:0);
+    public decimal Float(string currency)=>History.Where(e=>e.Data.Currency==currency).Sum(FloatChange);
+    public static decimal FloatChange(CostEvent e)=>e.Data.Action=="Undo"?e.FloatReturned:e.Data.Action=="Fund"?e.Data.Amount:e.Data.Method=="Petty cash"&&e.Data.Action=="Pay"?-e.Data.Amount:0;
     static void Require(bool valid,string reason="Check the expense details.") {
         if(!valid)throw new AccessConflict(reason);
     }

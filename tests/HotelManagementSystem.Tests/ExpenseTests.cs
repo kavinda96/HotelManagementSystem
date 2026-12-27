@@ -37,6 +37,10 @@ public class ExpenseTests
         Assert.Throws<AccessConflict>(()=>Add(pay with{Method="Bank"}));
         Add(new("Undo","Correction",Target:id));
         Assert.Equal(150,book.Float("LKR"));
+        Assert.Equal(200,book.History.Last().Data.Amount);
+        Assert.Equal(100,ExpenseBook.FloatChange(book.History.Last()));
+        Assert.Equal(new decimal[]{150,-100,100},book.History.Select(ExpenseBook.FloatChange).Where(x=>x!=0));
+        Assert.Equal(0,book.Float("USD"));
         Assert.Equal(200,book.Bills[id].Balance);
     }
     [Fact] public void AnchorAndReplay(){

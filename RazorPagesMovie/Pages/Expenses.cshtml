@@ -28,23 +28,23 @@
 }
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true"/>
 <link rel="stylesheet" href="~/css/expenses.css" asp-append-version="true"/>
-<section class="ops costs">
+<section class="costs">
 <header class="op-head"><div><span>Finance · @Model.Today.ToString("dd MMM yyyy")</span><h1>Expenses</h1></div>
 <a asp-page="/Reports" asp-route-analytics="true" asp-route-view="profit">Profitability →</a></header>
 @if(Model.Notice!=null){<p role="status" class="alert alert-info">@Model.Notice</p>}
-<div class="cost-grid">
+<div class="cost-grid metrics">
 @foreach(var c in currencies){
     <article><small>Outstanding · @c</small><h3>@unpaid.Where(x=>x.Data.Currency==c).Sum(x=>x.Balance).ToString("N2")</h3>
     Petty cash · @b.Float(c).ToString("N2")</article>
 }
-<article><small>Needs attention</small><h3>@unpaid.Count(x=>x.Data.Due<Model.Today) overdue</h3>@active.Count(x=>x.Review!="") awaiting approval</article>
+<article><small>Needs attention</small><h3><a asp-page="/Expenses" asp-route-status="Overdue">@unpaid.Count(x=>x.Data.Due<Model.Today) overdue</a></h3><a asp-page="/Expenses" asp-route-tab="Approvals">@active.Count(x=>x.Review!="") awaiting approval →</a></article>
 </div>
 <nav class="nav nav-tabs" aria-label="Expenses">
-@foreach(var t in tabs){<a asp-page="/Expenses" asp-route-tab="@t" class="nav-link @(tab==t?"active":"")">@t</a>}
+@foreach(var t in tabs){<a asp-page="/Expenses" asp-route-tab="@t" aria-current="@(tab==t?"page":null)" class="nav-link @(tab==t?"active":"")">@t</a>}
 </nav>
 @if(tab is "Bills" or "Recurring"){
     bool monthly=tab=="Recurring";
-    <details class="cost-panel" open="@monthly"><summary>@(monthly?"Schedule a monthly bill":"＋ Add expense")</summary>
+    <details class="cost-panel create-cost" open="@monthly"><summary>@(monthly?"Schedule a monthly bill":"＋ Add expense")</summary>
     <p>Record costs once. Enter shift drawer spending in Finance only. Supplier payments here are outside the drawer.</p>
     <form method="post" enctype="multipart/form-data">
         @{Fields(monthly?"Monthly":"Bill");Amount();}
@@ -87,9 +87,21 @@
     <select name="status" aria-label="Status"><option value="">All statuses</option>
     @foreach(var s in b.Bills.Values.Select(x=>x.Status).Append("Overdue").Distinct()){<option selected="@(status==s)">@s</option>}</select><button class="btn btn-primary">Search</button></form>
     @if(matches.Count==0){<p>No matching bills.</p>}
+    <div class="register">
+    @if(matches.Count>0){<div class="bill-line captions" aria-hidden="true"><span>Expense / Supplier</span><span>Due date</span><span>Total</span><span>Balance</span><span>Status</span></div>}
     @foreach(var (id,bill) in matches.Skip((n-1)*20).Take(20)){
         var x=bill.Data;
-        <details class="cost-panel"><summary><span>@x.Name · @x.Supplier @x.Reference</span> <span>@x.Currency @x.Amount.ToString("N2") · @bill.Status</span></summary>
+        var late=unpaid.Contains(bill)&&x.Due<Model.Today;
+        var tone=bill.Void?"void":bill.Review!=""?"review":bill.Balance==0?"paid":late?"late":"due";
+        <details class="cost-panel bill-row">
+        <summary class="bill-line">
+            <span><strong>@x.Name</strong><small>@(x.Supplier??x.Category) @x.Reference</small></span>
+            <span class="deadline">@(x.Due?.ToString("dd MMM yyyy")??"—")@if(late){<small>Overdue</small>}</span>
+            <span class="figure">@x.Currency @x.Amount.ToString("N2")</span>
+            <span class="figure"><small>Balance </small>@bill.Balance.ToString("N2")</span>
+            <span class="pill @tone">@bill.Status</span>
+        </summary>
+        <div class="bill-body">
         <p>@x.Category · @x.Date?.ToString("dd MMM yyyy") · Paid @bill.Paid.ToString("N2") · Balance @bill.Balance.ToString("N2") · Due @(x.Due?.ToString("dd MMM yyyy")??"—")</p>
         @foreach(var e in b.History.Where(e=>e.Id==id||e.Data.Target==id)){
             <div>@e.Day.ToString("dd MMM yyyy") · @e.Data.Action · @e.Data.Name · @e.Data.Method @e.Data.Amount
@@ -110,8 +122,10 @@
                 }
             }
         }
-        </details>
+        </div></details>
     }
+    </div>
+    <small>@matches.Count bills · Page @n of @Math.Max(1,(matches.Count+19)/20)</small>
     @if(n>1){<a asp-route-tab="@tab" asp-route-q="@q" asp-route-status="@status" asp-route-n="@(n-1)">← Previous</a>}
     @if(matches.Count>20*n){<a asp-route-tab="@tab" asp-route-q="@q" asp-route-status="@status" asp-route-n="@(n+1)">Next →</a>}
 }
@@ -138,8 +152,23 @@
     }</div>}
 }
 @if(tab is "History" or "Petty cash"){
-    @foreach(var e in b.History.AsEnumerable().Reverse().Where(e=>tab=="History"||e.Data.Action is "Fund" or "Undo"||e.Data.Method=="Petty cash")){
-        <article>@e.At.ToString("dd MMM yyyy HH:mm") UTC · @Model.Users.GetValueOrDefault(e.Actor,e.Actor=="Scheduler"?"Scheduler":"Staff") · @e.Data.Action · @e.Data.Name · @e.Data.Currency @e.Data.Amount @e.Data.Method</article>
+    bool petty=tab=="Petty cash";
+    var events=b.History.AsEnumerable().Reverse().Where(e=>!petty||ExpenseBook.FloatChange(e)!=0).ToList();
+    int pageNo=Math.Clamp(int.TryParse(Request.Query["n"],out int current)?current:1,1,Math.Max(1,(events.Count+19)/20));
+    <div class="register">
+    @if(events.Count==0){<p>No activity yet.</p>}
+    @foreach(var e in events.Skip((pageNo-1)*20).Take(20)){
+        var amount=petty?ExpenseBook.FloatChange(e):e.Data.Amount;
+        var related=b.Bills.GetValueOrDefault(e.Data.Target);
+        <div class="movement">
+            <span>@e.At.ToString("dd MMM yyyy")<small>@e.At.ToString("HH:mm") UTC</small></span>
+            <span><strong>@(e.Data.Action=="Undo"?"Payment reversal":e.Data.Action)</strong> · @e.Data.Name<small>@related?.Data.Name @related?.Data.Reference @e.Data.Method</small></span>
+            <span>@Model.Users.GetValueOrDefault(e.Actor,e.Actor=="Scheduler"?"Scheduler":"Staff")</span>
+            <strong>@if(e.Data.Action=="Policy"){<text>@e.Data.Currency @(e.Data.Review?$"{e.Data.Amount:N2} / {e.Data.OwnerLimit:N2}":"Off")</text>}else if(amount!=0){<text>@e.Data.Currency @amount.ToString("N2")</text>}</strong>
+        </div>
     }
+    </div>
+    @if(pageNo>1){<a asp-route-tab="@tab" asp-route-n="@(pageNo-1)">← Previous</a>}
+    @if(events.Count>20*pageNo){<a asp-route-tab="@tab" asp-route-n="@(pageNo+1)">Next →</a>}
 }
 </section>

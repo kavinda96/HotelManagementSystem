@@ -1454,9 +1454,31 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
   await billPanel.locator('input[name=Amount]').fill('23.45');
   await billPanel.getByText('Record payment').click();
   await expect(page.locator('details.cost-panel summary').filter({hasText:'Synthetic utilities'})).toContainText('Part paid');
+  await expect(billPanel.locator('summary .figure').last()).toContainText('100.00');
+  const priorSize=page.viewportSize();
+  for(const width of [390,820,1440]){
+    await page.setViewportSize({width,height:900});
+    await expect(billPanel.locator('.pill')).toBeVisible();
+    expect(await billPanel.evaluate(el=>el.scrollWidth<=el.clientWidth+1)).toBeTruthy();
+  }
+  if(priorSize) await page.setViewportSize(priorSize);
   const expenseRows=await readReport('profit','breakdown');
   expect(expenseRows.some(row=>row.includes('123.45')&&row.includes('23.45'))).toBeTruthy();
   const totals=await readReport('overview','totals');
+  const results14=await readReport('profit','profit');
+  const movement14=await readReport('profit','flow');
+  expect(results14.some(r=>r[0]==='LKR')).toBeTruthy();
+  for(const [code,sales14,cost,result] of results14){
+    const base=totals.find(r=>r[0]===code);
+    const rows14=expenseRows.filter(r=>r[4]===code);
+    expect(cents(sales14)).toEqual(cents(base?.[1]??'0'));
+    expect(cents(cost)).toEqual(rows14.reduce((a,r)=>a+cents(r[5]),0));
+    expect(cents(result)).toEqual(cents(sales14)-cents(cost));
+    const [,received,out,net14]=movement14.find(r=>r[0]===code);
+    expect(cents(received)).toEqual(cents(base?.[4]??'0'));
+    expect(cents(out)).toEqual(rows14.reduce((a,r)=>a+cents(r[6]),0));
+    expect(cents(net14)).toEqual(cents(received)-cents(out));
+  }
   expect(await readReport('revenue','totals')).toEqual(totals);
   console.log('Report currencies checked:',totals.length);
   const invoices=await readReport('revenue','invoices');
