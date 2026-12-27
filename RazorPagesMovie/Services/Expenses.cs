@@ -157,13 +157,25 @@ public sealed class ExpenseStore(RazorPagesMovieContext db)
         return book;
     }
     public async Task<byte[]?> File(Guid id)=>await db.Database.SqlQuery<byte[]>($"SELECT Receipt AS [Value] FROM dbo.ExpenseEvents WHERE TenantId={T} AND HotelId={H} AND CommandId={id} AND Receipt IS NOT NULL").SingleOrDefaultAsync();
-    internal async Task Lock(){
+    internal async Task Lock(bool reading=false){
+        var mode=reading?"Shared":"Exclusive";
         var key=$"Costs/{T}/{H}";
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             DECLARE @rc int;
-            EXEC @rc=sys.sp_getapplock @Resource={key},@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=5000;
+            EXEC @rc=sys.sp_getapplock @Resource={key},@LockMode={mode},@LockOwner='Transaction',@LockTimeout=5000;
             IF @rc<0 THROW 51000,'Expenses busy.',1;
             """);
+    }
+    // A GRN can commit an invoice and a receipt together. Keep the two reads
+    // consistent without blocking other readers or locking the whole report.
+    internal async Task<(StockBook Stock,ExpenseBook Expenses)> ReadRegisters(CancellationToken ct){
+        await using var tx=db.Database.CurrentTransaction==null
+            ?await db.Database.BeginTransactionAsync(ct):null;
+        await Lock(reading:true);
+        var stock=await new StockStore(db).Load();
+        var expenses=await Load();
+        if(tx!=null)await tx.CommitAsync(ct);
+        return (stock,expenses);
     }
     async Task Append(CostEvent item,byte[]? receipt){
         var json=JsonSerializer.Serialize(item);

@@ -54,6 +54,26 @@ public class StockTests
             Assert.Equal(group.Key switch{"Petty cash"=>8m,"External cash"=>-8m,_=>0m},group.Sum(l=>l.Amount));
     }
 
+    [Fact] public void PendingReceiptClearsOnApprovalWithoutRecognizingAnExpense(){
+        var pending=costs.Create(Guid.NewGuid(),new("Bill","Delivery","Housekeeping","Synthetic",
+            Amount:10,Date:day,StockPurchase:true),"buyer",day,false,false) with {Review="Manager"};
+        costs.Apply(pending);
+        var receipt=book.Create(Guid.NewGuid(),Receipt(3) with {Bill=pending.Id},costs,day,"buyer",true);
+        book.Apply(receipt);
+        decimal Net(string account)=>PurchaseLine.Project(costs,book).Where(p=>p.Source!=bill)
+            .SelectMany(p=>p.Legs).Where(l=>l.Account==account).Sum(l=>l.Amount);
+        Assert.Equal(10m,Net("Inventory"));
+        Assert.Equal(-10m,Net("Stock clearing"));
+        Assert.Equal(0m,Net("Accounts payable"));
+        costs.Apply(costs.Create(Guid.NewGuid(),new("Approve","Verified",Target:pending.Id),"manager",day,true,false));
+        Assert.Equal(0m,Net("Stock clearing"));
+        Assert.Equal(-10m,Net("Accounts payable"));
+        Assert.Equal(0m,Net("Operating expense"));
+        Add(Move(receipt.Id,"Return",3));
+        costs.Apply(costs.Create(Guid.NewGuid(),new("Reverse","Returned",Target:pending.Id),"manager",day,true,false));
+        foreach(var account in new[]{"Inventory","Stock clearing","Accounts payable","Operating expense"})
+            Assert.Equal(0m,Net(account));
+    }
     [Fact] public void PartialReceiptsConserveCentsAndCapOrders(){
         Add(Receipt(1));Add(Receipt(1));Add(Receipt(1));
         Assert.Equal(10,book.Allocated(bill));

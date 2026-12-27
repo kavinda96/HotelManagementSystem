@@ -134,6 +134,19 @@ public sealed class StaffStoreTests
                 await Assert.ThrowsAsync<AccessConflict>(()=>stock.Save(Guid.NewGuid(),6,delivery,request));
                 await stock.Save(Guid.NewGuid(),6,delivery with{Bill=linked});
                 Assert.Equal(40,(await stock.Load()).Allocated(linked));
+                await using(var readTx=await left.Database.BeginTransactionAsync()){
+                    var snapshot=await a.ReadRegisters(CancellationToken.None);
+                    Assert.Equal(40m,snapshot.Stock.Allocated(linked));
+                    Assert.Equal(25m,snapshot.Expenses.Bills[linked].Balance);
+                    var otherReader=await b.ReadRegisters(CancellationToken.None);
+                    Assert.Equal(40m,otherReader.Stock.Allocated(linked));
+                    var resource=$"Costs/{tenant.Id}/{hotel.Id}";
+                    var available=await right.Database.SqlQuery<int>($"""
+                        SELECT APPLOCK_TEST('public',{resource},'Exclusive','Session') AS [Value]
+                        """).SingleAsync();
+                    Assert.Equal(0,available);
+                    await readTx.CommitAsync();
+                }
                 Assert.Equal(7,(await a.Load()).History.Count);
                 await a.Save(Guid.NewGuid(),7,new("Policy","Set",Amount:5,OwnerLimit:100,Review:true),null);
                 var lastOrder=Guid.NewGuid();
