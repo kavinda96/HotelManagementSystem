@@ -12,5 +12,6 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.5" PrivateAssets="all" />
     <ProjectReference Include="../../tools/LocalDbAudit/LocalDbAudit.csproj" />
     <ProjectReference Include="../../RazorPagesMovie/RazorPagesMovie.csproj" />
+    <ProjectReference Include="../../tools/KeeperOwner/KeeperOwner.csproj" />
   </ItemGroup>
 </Project>
