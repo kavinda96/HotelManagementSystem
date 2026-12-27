@@ -41,6 +41,8 @@ try
     var email = Console.ReadLine()?.Trim() ?? "";
     if (!MailAddress.TryCreate(email,out var address) || address.Address!=email || email.Length>256)
         return 1;
+    Console.Write("Repeat owner login email: ");
+    if (Console.ReadLine()?.Trim()!=email) return 1;
     Console.WriteLine($"Grant first owner access to {email}. Verify the address with the owner.");
     Console.Write($"Type CREATE {args[1]} to continue: ");
     if (Console.ReadLine()!=$"CREATE {args[1]}") return 1;

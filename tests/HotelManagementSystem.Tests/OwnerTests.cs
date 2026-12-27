@@ -7,6 +7,8 @@ using Microsoft.Extensions.DependencyInjection;
 using RazorPagesMovie.Data;
 using RazorPagesMovie.Models;
 using Xunit;
+using RazorPagesMovie.Services;
+using System.Security.Claims;
 
 namespace OwnerChecks;
 
@@ -49,6 +51,22 @@ public class OwnerTests
             Assert.Equal(10,codes.Distinct().Count());
             await Assert.ThrowsAnyAsync<Exception>(()=>Run(target,Otp(),"another@example.invalid"));
             var user=await db.Users.SingleAsync();
+            await Assert.ThrowsAsync<InvalidOperationException>(()=>StaffProduction.CheckDirectory(db));
+            await using (var second = provider.CreateAsyncScope())
+            {
+                var secondTarget=await Owner.Find(db,"TESTB","TWO");
+                await Owner.Enrol(second.ServiceProvider,secondTarget,"TESTB","TWO","other@example.invalid",password,key,Otp());
+            }
+            await StaffProduction.CheckDirectory(db);
+            await using (var signin = provider.CreateAsyncScope())
+            {
+                var context=signin.ServiceProvider.GetRequiredService<RazorPagesMovieContext>();
+                context.RequirePropertyScope();
+                var identity=new ClaimsIdentity(new[] { new Claim(ClaimTypes.NameIdentifier,user.Id) },"Test");
+                Assert.True(await context.ResolvePropertyScopeAsync(new ClaimsPrincipal(identity),CancellationToken.None));
+                Assert.Equal(h,context.ActiveHotelId);
+                Assert.True(context.Rights!.Owner);
+            }
             var manager=setup.ServiceProvider.GetRequiredService<UserManager<ApplicationUser>>();
             Assert.True(await manager.CheckPasswordAsync(user,password));
             Assert.True(user.TwoFactorEnabled);
@@ -63,7 +81,7 @@ public class OwnerTests
                 WHERE m.TenantId={a} AND m.HotelId={h} AND m.IsActive=1
                 """).SingleAsync());
             Assert.Equal(0,await db.Database.SqlQuery<int>($"""
-                SELECT COUNT(*) AS [Value] FROM dbo.HotelMemberships WHERE TenantId={b}
+                SELECT COUNT(*) AS [Value] FROM dbo.HotelMemberships WHERE TenantId={b} AND UserId={user.Id}
                 """).SingleAsync());
         }
         finally { await db.Database.EnsureDeletedAsync(); }
