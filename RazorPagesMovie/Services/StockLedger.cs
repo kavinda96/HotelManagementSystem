@@ -193,7 +193,8 @@ public sealed class StockStore(RazorPagesMovieContext db)
     public string? Confirmation {get;private set;}
     public async Task Save(Guid command,int revision,StockInput input,DeliveryBill? invoice=null,byte[]? attachment=null){
         await using var tx=await db.Database.BeginTransactionAsync();
-        var finance=await FinancialDesk.Purchases(db);
+        var finance=input.Action is "Receive" or "Return" or "Issue" or "Waste" or "Count"
+            ?await FinancialDesk.Purchases(db):null;
         var staff=db.Staff??throw new UnauthorizedAccessException();
         await staff.Load(true);
         var rights=await staff.Resolve(db.Actor);

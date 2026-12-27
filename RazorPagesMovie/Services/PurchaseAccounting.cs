@@ -15,10 +15,16 @@ internal sealed record PurchaseLine(Guid Source,string Action,DateTime Date,stri
     public decimal Cost => Legs.Where(x=>IsCost(x.Account)).Sum(x=>x.Amount);
     public static bool IsCost(string account)=>account is "Operating expense" or "COGS" or "Waste" or "Stock variance";
     const string AP="Accounts payable";
-    static string Debit(CostInput bill)=>bill.StockPurchase?"Stock clearing":"Operating expense";
+
 
     public static IEnumerable<PurchaseLine> Project(ExpenseBook book,StockBook stock)
     {
+        // Older receipts could be created while their auto-bill still needed approval.
+        // A manually linked bill always had approval before its first receipt.
+        var approvals=book.History.Where(e=>e.Data.Action=="Approve").ToDictionary(e=>e.Data.Target,e=>e.At);
+        var early=stock.Lots.Values.Where(e=>book.Bills[e.Input.Bill].Source.Review!="" &&
+            (!approvals.TryGetValue(e.Input.Bill,out var at)||e.Utc<at)).Select(e=>e.Input.Bill).ToHashSet();
+        string Debit(Guid id)=>book.Bills[id].Data.StockPurchase||early.Contains(id)?"Stock clearing":"Operating expense";
         var approved=new HashSet<Guid>();
         var payments=new Dictionary<Guid,Dictionary<string,decimal>>();
         foreach(var e in book.History){
@@ -48,12 +54,12 @@ internal sealed record PurchaseLine(Guid Source,string Action,DateTime Date,stri
                     break;
                 case "Reverse":
                     if(!approved.Remove(id))continue;
-                    legs=[(AP,bill.Amount),(Debit(bill),-bill.Amount)];
+                    legs=[(AP,bill.Amount),(Debit(id),-bill.Amount)];
                     break;
                 default:
                     if(e.Review!="")continue;
                     approved.Add(id);
-                    legs=[(Debit(bill),bill.Amount),(AP,-bill.Amount)];
+                    legs=[(Debit(id),bill.Amount),(AP,-bill.Amount)];
                     break;
             }
             yield return new(e.Id,x.Action,e.Day,e.Actor,x.Currency,bill.Category!,bill.Supplier??"—",
@@ -63,7 +69,7 @@ internal sealed record PurchaseLine(Guid Source,string Action,DateTime Date,stri
             var x=e.Input;
             if(e.Value==0||x.Action is not ("Receive" or "Return" or "Issue" or "Waste" or "Count"))continue;
             var bill=book.Bills[x.Action is "Receive" or "Return"?x.Bill:stock.Lots[x.Target].Input.Bill].Data;
-            var offset=x.Action switch{"Issue"=>"COGS","Waste"=>"Waste","Count"=>"Stock variance",_=>Debit(bill)};
+            var offset=x.Action switch{"Issue"=>"COGS","Waste"=>"Waste","Count"=>"Stock variance",_=>Debit(x.Bill)};
             yield return new(e.Id,x.Action,e.Day,e.Actor,e.Currency,
                 x.Action is "Receive" or "Return"?bill.Category!:offset+" · "+bill.Category,
                 bill.Supplier??"—",$"ST-{e.Number} · {bill.Reference??bill.Name}",0,
@@ -99,12 +105,17 @@ public sealed partial class FinancialDesk
                 throw new AccessConflict("Check the accounting date in Finance before posting.");
             // Bring forward only register balances predating activation or accumulated during pause.
             // Never replay historical payments or reopen closed dates.
-            var previous=await db.Database.SqlQuery<JournalRow>($"""
-                SELECT Id,RequestId,Fingerprint,BusinessDate,RecordedUtc,Actor,Kind,StayId,Original,Currency,Rate,Memo,[Statistics],Entries
-                FROM dbo.FinancialJournal WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId}
-                    AND Kind LIKE 'Supply%' AND Currency={currency} ORDER BY Id
+            var posted=await db.Database.SqlQuery<Posting>($"""
+                SELECT l.Account, SUM(l.Amount) AS Amount, SUM(l.Functional) AS Functional
+                FROM dbo.FinancialJournal j
+                CROSS APPLY OPENJSON(j.Entries) WITH(
+                    Account nvarchar(100) '$.Account',Amount decimal(28,2) '$.Amount',
+                    Functional decimal(28,2) '$.Functional') l
+                WHERE j.TenantId={db.ActiveTenantId} AND j.HotelId={db.ActiveHotelId}
+                    AND j.Kind LIKE 'Supply%' AND j.Currency={currency}
+                    AND l.Account IN ('Accounts payable','Inventory','Stock clearing','Petty cash')
+                GROUP BY l.Account
                 """).ToListAsync();
-            var posted=previous.SelectMany(r=>r.Read()).ToList();
             var before=all.Where(p=>!Fresh(p)&&p.Currency==currency).SelectMany(p=>p.Legs).ToList();
             var opening=new List<(string Account,decimal Amount)>();
             string[] controls=["Accounts payable","Inventory","Stock clearing","Petty cash"];

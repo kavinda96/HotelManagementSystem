@@ -146,6 +146,12 @@ public sealed class StaffStoreTests
                 Assert.Equal("Manager",(await a.Load()).Bills.Values.Single(v=>v.Data.Reference=="AUTO-02").Review);
                 await stock.Save(Guid.NewGuid(),9,new("Issue",Target:nonce,Location:"Main store",Quantity:1,Note:"Kitchen"));
                 await stock.Save(Guid.NewGuid(),10,new("Waste",Target:nonce,Location:"Main store",Quantity:1,Note:"Damaged"));
+                // Missing daily FX must roll back the bill as well as the journal.
+                var currentCount=(await a.Load()).History.Count;
+                var foreignBill=new CostInput("Bill","Foreign sample","Food",Amount:2,Currency:"USD",Date:start);
+                var missing=await Assert.ThrowsAsync<AccessConflict>(()=>a.Save(Guid.NewGuid(),currentCount,foreignBill,null));
+                Assert.Contains("rate",missing.Message);
+                Assert.Equal(currentCount,(await a.Load()).History.Count);
                 var rows=await left.Database.SqlQuery<JournalRow>($"""
                     SELECT Id,RequestId,Fingerprint,BusinessDate,RecordedUtc,Actor,Kind,StayId,Original,Currency,Rate,Memo,[Statistics],Entries
                     FROM dbo.FinancialJournal WHERE TenantId={tenant.Id} AND HotelId={hotel.Id} AND Kind LIKE 'Supply%'

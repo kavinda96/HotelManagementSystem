@@ -343,9 +343,9 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
                 byType.Add(TypeLabels[g.Key],g.Sum(x=>x.Value[0]),g.Sum(x=>x.Value[1]),g.Sum(x=>x.Value[2]),Percent(g.Sum(x=>x.Value[1]),g.Sum(x=>x.Value[0])));
             int supply=counts.Values.Sum(x=>x[0]),used=counts.Values.Sum(x=>x[1]),reserved=counts.Values.Sum(x=>x[2]);
             if(view=="profit"||view=="daily"&&(db.Rights?.Page("/Expenses")==true||db.Actor=="mail-worker")){
+                var stock=await new StockStore(db).Load();
                 var book=await new ExpenseStore(db).Load();
                 var costs=new List<(DateTime Date,string Currency,string Category,string Supplier,string Actor,decimal Cost,decimal Paid)>();
-                var stock=await new StockStore(db).Load();
                 var dates=await db.Database.SqlQuery<PurchaseDate>($"""
                     SELECT RequestId,BusinessDate FROM dbo.FinancialJournal
                     WHERE TenantId={tenant} AND HotelId={hotel} AND Kind LIKE 'Supply%'

@@ -171,7 +171,8 @@ public sealed class ExpenseStore(RazorPagesMovieContext db)
     }
     public async Task Save(Guid id,int version,CostInput input,byte[]? receipt){
         await using var tx=await db.Database.BeginTransactionAsync();
-        var finance=await FinancialDesk.Purchases(db);
+        var finance=input.Action is "Bill" or "Approve" or "Reverse" or "Fund" or "Pay" or "Undo"
+            ?await FinancialDesk.Purchases(db):null;
         var staff=db.Staff??throw new UnauthorizedAccessException();
         await staff.Load(true);
         var rights=await staff.Resolve(db.Actor);
@@ -183,7 +184,7 @@ public sealed class ExpenseStore(RazorPagesMovieContext db)
         if(input.Action=="Reverse" && (await new StockStore(db).Load()).Allocated(input.Target)>0)
             throw new AccessConflict("Return linked goods in Inventory before reversing this bill.");
         await RecordLocked(book,id,input with {StockPurchase=false},receipt,rights);
-        if(finance!=null && input.Action is "Bill" or "Approve" or "Reverse" or "Fund" or "Pay" or "Undo"){
+        if(finance!=null){
             var stock=await new StockStore(db).Load();
             await finance.PostPurchases(book,stock,version,stock.History.Count);
         }
