@@ -1,4 +1,5 @@
 using System.Data;
+using System.Text.Json;
 using System.Security.Claims;
 using Microsoft.AspNetCore.Identity;
 using Microsoft.EntityFrameworkCore;
@@ -75,7 +76,15 @@ internal static class Owner
         Check(await users.AddClaimsAsync(user,new[] {
             new Claim("hotel:manage",grant), new Claim("hotel:managed",grant), new Claim("hotel:owner",grant)
         }));
+        // StaffStore.Load requires both settings documents when a directory exists.
+        var defaults = new StaffStore(db).State;
+        var mail = JsonSerializer.Serialize(defaults.Mail);
+        var terms = JsonSerializer.Serialize(defaults.Terms);
         await db.Database.ExecuteSqlInterpolatedAsync($"""
+            IF NOT EXISTS (SELECT 1 FROM dbo.HotelEmailSettings WHERE TenantId={tid} AND HotelId={id})
+                INSERT dbo.HotelEmailSettings(TenantId,HotelId,Document) VALUES({tid},{id},{mail});
+            IF NOT EXISTS (SELECT 1 FROM dbo.CancellationPolicies WHERE TenantId={tid} AND HotelId={id})
+                INSERT dbo.CancellationPolicies(TenantId,HotelId,Document) VALUES({tid},{id},{terms});
             INSERT dbo.StaffControl(HotelId,TenantId,Revision,Document)
                 VALUES({id},{tid},1,NCHAR(123)+NCHAR(125));
             INSERT dbo.StaffHistory(TenantId,HotelId,Actor,EventName,Subject,Reason)
