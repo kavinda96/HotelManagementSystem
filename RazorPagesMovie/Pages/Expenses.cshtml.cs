@@ -17,6 +17,20 @@ public sealed class ExpensesModel(RazorPagesMovieContext db):PageModel
     public DateTime Today=>ReservationBookingGuard.HotelToday(db).Date;
     public Dictionary<string,string> Users=[];
     [TempData]public string? Notice{get;set;}
+    internal static async Task<byte[]?> ReceiptBytes(IFormFile? attachment){
+            byte[]? data=null;
+            if(attachment!=null){
+                if(attachment.Length>2097152)throw new AccessConflict("Receipt exceeds 2 MB.");
+                using var stream=new MemoryStream();
+                await attachment.CopyToAsync(stream);
+                data=stream.ToArray();
+                if(Extension(data)==null)throw new AccessConflict("Attach a PDF, JPEG or PNG receipt.");
+            }
+            return data;
+    }
+    public StockBook? Stock;
+    public bool Analytics=>db.Rights?.Has("reports")==true&&db.Rights.Has("guest.view");
+    public bool Inventory=>db.Rights?.Page("/Stock")==true;
     static string? Extension(byte[] bytes){
         ReadOnlySpan<byte> data=bytes;
         if(data.StartsWith("%PDF-"u8))return ".pdf";
@@ -35,6 +49,7 @@ public sealed class ExpensesModel(RazorPagesMovieContext db):PageModel
             return File(data,"application/octet-stream","receipt"+Extension(data));
         }
         Book=await store.Load();
+        if(Inventory)Stock=await new StockStore(db).Load();
         Users=await (from u in db.Users join m in db.Set<HotelMembership>() on u.Id equals m.UserId
             where m.TenantId==db.ActiveTenantId && m.HotelId==db.ActiveHotelId
             select new{u.Id,u.Email}).ToDictionaryAsync(u=>u.Id,u=>u.Email);
@@ -44,16 +59,9 @@ public sealed class ExpensesModel(RazorPagesMovieContext db):PageModel
         if(db.Rights?.Page("/Expenses")!=true||property!=Hotel)return Forbid();
         try{
             if(!ModelState.IsValid)throw new AccessConflict("Check the required fields, dates and amounts.");
-            byte[]? data=null;
-            if(attachment!=null){
-                if(attachment.Length>2097152)throw new AccessConflict("Receipt exceeds 2 MB.");
-                using var stream=new MemoryStream();
-                await attachment.CopyToAsync(stream);
-                data=stream.ToArray();
-                if(Extension(data)==null)throw new AccessConflict("Attach a PDF, JPEG or PNG receipt.");
-            }
+            var data=await ReceiptBytes(attachment);
             await new ExpenseStore(db).Save(command,version,input,data);
-            Notice="Saved successfully.";
+            Notice=input.Action switch{"Pay"=>"Payment recorded. The remaining balance has been updated.","Approve"=>"Bill approved.","Bill"=>"Expense recorded. Check the bill status for approval and payment.","Undo"=>"Payments reversed and petty cash updated.","Fund"=>"Petty cash updated.",_=>"Changes saved."};
         }catch(AccessConflict ex){Notice=ex.Message;}
         return RedirectToPage(new{tab});
     }

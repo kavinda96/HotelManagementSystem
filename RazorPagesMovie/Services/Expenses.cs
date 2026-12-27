@@ -181,14 +181,22 @@ public sealed class ExpenseStore(RazorPagesMovieContext db)
         if(version!=book.History.Count)throw new AccessConflict("Expenses changed. Review the latest balances and try again.");
         if(input.Action=="Reverse" && (await new StockStore(db).Load()).Allocated(input.Target)>0)
             throw new AccessConflict("Return linked goods in Inventory before reversing this bill.");
+        await RecordLocked(book,id,input,receipt,rights);
+        await tx.CommitAsync();
+    }
+
+    // The caller holds the staff and expense locks in the same property transaction.
+    internal async Task RecordLocked(ExpenseBook book,Guid id,CostInput input,byte[]? receipt,HotelRights rights){
+        if(db.Database.CurrentTransaction==null||db.Staff==null||!rights.Page("/Expenses"))
+            throw new UnauthorizedAccessException();
         var item=book.Create(id,input,db.Actor,ReservationBookingGuard.HotelToday(db).Date,rights.Has("approve"),rights.Owner,receipt!=null);
         if(!rights.Owner && (input.Currency!=rights.Profile.Currency||input.Amount>rights.Profile.Expense)){
             if(input.Action=="Bill"&&item.Review=="")item=item with {Review="Manager"};
             if(input.Action=="Monthly")throw new AccessConflict("Ask the owner to schedule a bill above your spending limit.");
         }
         await Append(item,receipt);
-        await staff.Save("Expenses · "+input.Action,id.ToString(),input.Currency+" "+item.Data.Amount,false);
-        await tx.CommitAsync();
+        await db.Staff.Save("Expenses · "+input.Action,id.ToString(),input.Currency+" "+item.Data.Amount,false);
+        book.Apply(item);
     }
     public async Task Generate(){
         var today=ReservationBookingGuard.HotelToday(db).Date;

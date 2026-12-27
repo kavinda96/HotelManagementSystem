@@ -1474,7 +1474,8 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     const form=stock15.locator('form').filter({has:page.locator('input[name=Action][value="'+op+'"]')}).first();
     for(const [name,val] of Object.entries(fields))await form.locator('[name="'+name+'"]').fill(val);
     await form.locator('button').click();
-    await expect(stock15.locator('[role=status]')).toHaveText('Stock record saved.');
+    if(op==='Receive') await expect(stock15.locator('[role=status]')).toContainText('GRN-');
+    else await expect(stock15.locator('[role=status]')).toHaveText('Stock record saved.');
   }
   await stock15.locator('.add summary').click();
   await recordStock15('Item',{Name:'Test towels',Quantity:'2'});
@@ -1482,11 +1483,13 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
   await stock15.locator('.add summary').click();
   await recordStock15('Order',{Quantity:'3',Price:'41.15'});
   await stock15.locator('summary').filter({hasText:'Test towels'}).click();
+  await stock15.locator('select[name=Bill]').selectOption({index:1});
   await recordStock15('Receive',{Quantity:'3',Note:'Batch A'});
   await page.goto('/Stock?tab=Lots');
   await stock15.locator('summary').filter({hasText:'Batch A'}).click();
+  await stock15.getByText('Transfer stock',{exact:true}).click();
   await recordStock15('Transfer',{Quantity:'1',Note:'Kitchen'});
-  await expect(stock15.locator('summary')).toHaveCount(2);
+  await expect(stock15.locator(':scope > details > summary')).toHaveCount(2);
   await page.goto('/Stock?tab=Reports');
   await expect(stock15).toContainText('123.45');
   const original15=page.viewportSize();
@@ -1496,6 +1499,19 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
   }
   if(original15)await page.setViewportSize(original15);
   expect((await page.request.get('/Stock?export=xlsx')).headers()['content-type']).toContain('spreadsheetml');
+  await page.goto('/Stock?tab=Orders');
+  await stock15.locator('.add summary').click();
+  await recordStock15('Order',{Quantity:'2',Price:'15.50'});
+  await stock15.locator('summary').filter({hasText:'Test towels'}).first().click();
+  const delivery15=stock15.locator('form.receive');
+  await expect(delivery15.locator('.total')).toContainText('31.00');
+  await delivery15.locator('[name=Settlement]').selectOption('Partial');
+  await recordStock15('Receive',{Note:'New delivery',InvoiceNumber:'AUTO-15',PaidNow:'11.50'});
+  await expect(stock15.locator('[role=status]')).toContainText('Part paid');
+  await stock15.locator('summary').filter({hasText:'Test towels'}).first().click();
+  await stock15.locator('a.linked').filter({hasText:'AUTO-15'}).click();
+  await expect(page.locator('.bill-row[open]')).toContainText('19.50');
+  await expect(page.locator('.bill-row[open] .linked')).toContainText('GRN-');
   const expenseRows=await readReport('profit','breakdown');
   expect(expenseRows.some(row=>row.includes('123.45')&&row.includes('23.45'))).toBeTruthy();
   const totals=await readReport('overview','totals');

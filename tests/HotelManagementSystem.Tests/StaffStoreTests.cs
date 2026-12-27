@@ -117,6 +117,29 @@ public sealed class StaffStoreTests
                 Assert.Single((await Task.WhenAll(Issue(stock),Issue(parallel))).Where(ok=>ok));
                 Assert.Empty((await stock.Load()).Active);
                 Assert.Empty((await isolated.Load()).History);
+                var next=Guid.NewGuid();
+                await stock.Save(next,4,new("Order",Supplier:"Rice supplier",Target:item,Quantity:4,Price:10,Currency:"LKR"));
+                var delivery=new StockInput("Receive",Target:next,Quantity:2,Note:"Delivery");
+                var request=new DeliveryBill("AUTO-01",start,ExpenseCategory:"Food",InvoiceTotal:40,Settlement:"Partial",PaidNow:15,Tender:"Bank");
+                await Assert.ThrowsAsync<AccessConflict>(()=>stock.Save(Guid.NewGuid(),5,delivery,request with{Tender="Petty cash"}));
+                Assert.Equal(5,(await a.Load()).History.Count);
+                var nonce=Guid.NewGuid();
+                await Task.WhenAll(stock.Save(nonce,5,delivery,request),parallel.Save(nonce,5,delivery,request));
+                var linked=(await stock.Load()).Lots[nonce].Input.Bill;
+                Assert.Equal(25,(await a.Load()).Bills[linked].Balance);
+                await Assert.ThrowsAsync<AccessConflict>(()=>stock.Save(Guid.NewGuid(),6,delivery,request));
+                await stock.Save(Guid.NewGuid(),6,delivery with{Bill=linked});
+                Assert.Equal(40,(await stock.Load()).Allocated(linked));
+                Assert.Equal(7,(await a.Load()).History.Count);
+                await a.Save(Guid.NewGuid(),7,new("Policy","Set",Amount:5,OwnerLimit:100,Review:true),null);
+                var lastOrder=Guid.NewGuid();
+                await stock.Save(lastOrder,7,new("Order",Supplier:"Rice supplier",Target:item,Quantity:2,Price:10,Currency:"LKR"));
+                var pendingInput=delivery with{Target=lastOrder};
+                var pendingBill=request with{InvoiceNumber="AUTO-02",InvoiceTotal=null};
+                await Assert.ThrowsAsync<AccessConflict>(()=>stock.Save(Guid.NewGuid(),8,pendingInput,pendingBill));
+                Assert.Equal(8,(await a.Load()).History.Count);
+                await stock.Save(Guid.NewGuid(),8,pendingInput,pendingBill with{Settlement="Unpaid",PaidNow=null});
+                Assert.Equal("Manager",(await a.Load()).Bills.Values.Single(v=>v.Data.Reference=="AUTO-02").Review);
             }
             Assert.Equal(200,await Send(owner,"/Staff",async s=>{
                 s.State.Profiles[desk.Id]=new("Manager",[],[],Discount:5,Refund:100);

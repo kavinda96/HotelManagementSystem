@@ -28,9 +28,12 @@
 }
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true"/>
 <link rel="stylesheet" href="~/css/expenses.css" asp-append-version="true"/>
+<script src="~/js/purchasing.js" asp-append-version="true" defer></script>
 <section class="costs">
 <header class="op-head"><div><span>Finance · @Model.Today.ToString("dd MMM yyyy")</span><h1>Expenses</h1></div>
-<a asp-page="/Reports" asp-route-analytics="true" asp-route-view="profit">Profitability →</a></header>
+<div class="quick">
+@if(Model.Inventory){<a asp-page="/Stock" asp-route-tab="Orders">Purchase orders</a>}
+@if(Model.Analytics){<a asp-page="/Reports" asp-route-analytics="true" asp-route-view="profit">Profitability →</a>}</div></header>
 @if(Model.Notice!=null){<p role="status" class="alert alert-info">@Model.Notice</p>}
 <div class="cost-grid metrics">
 @foreach(var c in currencies){
@@ -45,7 +48,7 @@
 @if(tab is "Bills" or "Recurring"){
     bool monthly=tab=="Recurring";
     <details class="cost-panel create-cost" open="@monthly"><summary>@(monthly?"Schedule a monthly bill":"＋ Add expense")</summary>
-    <p>Record costs once. Enter shift drawer spending in Finance only. Supplier payments here are outside the drawer.</p>
+    <p>Use this form for standalone bills. For stock deliveries, create the bill when receiving goods. Record drawer spending only in Finance.</p>
     <form method="post" enctype="multipart/form-data">
         @{Fields(monthly?"Monthly":"Bill");Amount();}
         <label>Description<input required name="Name" maxlength="160"/></label>
@@ -79,13 +82,14 @@
     }</article>
 }
 @if(tab is "Bills" or "Approvals"){
-    var matches=b.Bills.Reverse().Where(p=>tab!="Approvals"||!p.Value.Void&&p.Value.Review!="")
+    var focused=Guid.TryParse(Request.Query["billId"],out var focus);
+    var matches=b.Bills.Reverse().Where(p=>!focused||p.Key==focus).Where(p=>tab!="Approvals"||!p.Value.Void&&p.Value.Review!="")
         .Where(p=>($"{p.Value.Data.Name} {p.Value.Data.Supplier} {p.Value.Data.Category} {p.Value.Data.Reference}").Contains(q,StringComparison.OrdinalIgnoreCase)
             &&(status==""||status==p.Value.Status||status=="Overdue"&&unpaid.Contains(p.Value)&&p.Value.Data.Due<Model.Today)).ToList();
     int n=Math.Clamp(int.TryParse(Request.Query["n"],out var num)?num:1,1,Math.Max(1,(matches.Count+19)/20));
     <form method="get"><input name="tab" type="hidden" value="@tab"/><input name="q" value="@q" placeholder="Supplier, bill or category" aria-label="Search expenses"/>
     <select name="status" aria-label="Status"><option value="">All statuses</option>
-    @foreach(var s in b.Bills.Values.Select(x=>x.Status).Append("Overdue").Distinct()){<option selected="@(status==s)">@s</option>}</select><button class="btn btn-primary">Search</button></form>
+    @foreach(var s in b.Bills.Values.Select(x=>x.Status).Append("Overdue").Distinct()){<option selected="@(status==s)">@s</option>}</select><button class="btn btn-primary">Search</button><a asp-page="/Expenses" asp-route-tab="@tab">Reset</a></form>
     @if(matches.Count==0){<p>No matching bills.</p>}
     <div class="register">
     @if(matches.Count>0){<div class="bill-line captions" aria-hidden="true"><span>Expense / Supplier</span><span>Due date</span><span>Total</span><span>Balance</span><span>Status</span></div>}
@@ -93,7 +97,7 @@
         var x=bill.Data;
         var late=unpaid.Contains(bill)&&x.Due<Model.Today;
         var tone=bill.Void?"void":bill.Review!=""?"review":bill.Balance==0?"paid":late?"late":"due";
-        <details class="cost-panel bill-row">
+        <details class="cost-panel bill-row" open="@focused">
         <summary class="bill-line">
             <span><strong>@x.Name</strong><small>@(x.Supplier??x.Category) @x.Reference</small></span>
             <span class="deadline">@(x.Due?.ToString("dd MMM yyyy")??"—")@if(late){<small>Overdue</small>}</span>
@@ -102,22 +106,38 @@
             <span class="pill @tone">@bill.Status</span>
         </summary>
         <div class="bill-body">
-        <p>@x.Category · @x.Date?.ToString("dd MMM yyyy") · Paid @bill.Paid.ToString("N2") · Balance @bill.Balance.ToString("N2") · Due @(x.Due?.ToString("dd MMM yyyy")??"—")</p>
+        <div class="bill-stats">
+            <span>Bill date<strong>@x.Date?.ToString("dd MMM yyyy")</strong></span>
+            <span>Category<strong>@x.Category</strong></span>
+            <span>Paid<strong>@x.Currency @bill.Paid.ToString("N2")</strong></span>
+            <span>Balance<strong>@x.Currency @bill.Balance.ToString("N2")</strong></span>
+        </div>
+        @if(Model.Stock is {} inventory){
+            foreach(var lot in inventory.Lots.Values.Where(l=>l.Input.Bill==id)){
+                var order=inventory.Orders[lot.Input.Target];
+                var returned=inventory.History.Any(h=>h.Input.Action=="Return"&&h.Input.Target==lot.Id);
+                <a class="linked" asp-page="/Stock" asp-route-tab="Orders" asp-route-q="@($"PO-{order.Number}")">PO-@order.Number · GRN-@lot.Number · @lot.Currency @lot.Value.ToString("N2") @(returned?"· Returned":"") →</a>
+            }
+        }
+        @if(bill.Review!=""){<p>Waiting for independent @bill.Review.ToLowerInvariant() approval. Payments become available after approval.</p>}
+        <h3>Bill activity</h3>
         @foreach(var e in b.History.Where(e=>e.Id==id||e.Data.Target==id)){
-            <div>@e.Day.ToString("dd MMM yyyy") · @e.Data.Action · @e.Data.Name · @e.Data.Method @e.Data.Amount
+            <div class="event-line"><span>@e.Day.ToString("dd MMM yyyy")</span> <span>@(e.Data.Action=="Undo"?"Payment reversed":e.Data.Action) · @e.Data.Name @e.Data.Method</span>
+            @if(e.Data.Amount!=0){<strong>@e.Data.Currency @e.Data.Amount.ToString("N2")</strong>}
             @if(e.File){<a asp-page="/Expenses" asp-route-receipt="@e.Id">Download receipt</a>}</div>
         }
         @if(!bill.Void){
             @if(bill.Review==""&&bill.Balance>0){
-                <form method="post" enctype="multipart/form-data">@{Fields("Pay",id,x.Currency);Amount(bill.Balance);}
+                <form method="post" class="settle" enctype="multipart/form-data" data-currency="@x.Currency">@{Fields("Pay",id,x.Currency);Amount(bill.Balance);}
                 <input type="hidden" name="Name" value="Settlement"/>
                 <label>Method<select name="Method"><option>Bank</option><option>Card</option><option>Petty cash</option><option>External cash</option></select></label>
                 <label>Receipt<input type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png"/></label>
-                <button class="btn btn-primary">Record payment</button></form>
+                <button class="btn btn-primary">Record payment</button><output aria-live="polite"></output></form>
             }
             @if(bill.CanReverse(Model.Reviewer,Model.Owner)){
                 foreach(var action in bill.Paid>0?new[]{"Undo"}:bill.Review!=""?new[]{"Approve","Reverse"}:new[]{"Reverse"}){
-                    <form method="post">@{Fields(action,id,x.Currency);}<input required name="Name" aria-label="Reason" placeholder="Reason"/>
+                    if(action=="Reverse"&&Model.Stock?.Allocated(id)>0){<p>Return linked goods before reversing this bill.</p>continue;}
+                    <form method="post" class="decision">@{Fields(action,id,x.Currency);}<input required name="Name" aria-label="Reason" placeholder="Reason"/>
                     <button class="btn btn-outline-secondary">@(action=="Undo"?"Reverse all payments":action)</button></form>
                 }
             }

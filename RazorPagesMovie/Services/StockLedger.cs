@@ -9,6 +9,9 @@ public sealed record StockInput(string Action, string? Name=null, string? Catego
     string? Currency=null, Guid Bill=default, DateTime? Expiry=null, string? Location=null,
     string? Destination=null, string? Note=null);
 
+public sealed record DeliveryBill(string? InvoiceNumber=null,DateTime? InvoiceDate=null,DateTime? DueDate=null,
+    string? ExpenseCategory=null,decimal? InvoiceTotal=null,string? Settlement=null,decimal? PaidNow=null,string? Tender=null);
+
 public sealed record StockEntry(Guid Id,int Number,DateTime Day,DateTime Utc,string Actor,
     StockInput Input,Guid Product,decimal Delta,decimal Value,string Currency);
 public sealed record StockBalance(decimal Quantity,decimal Value);
@@ -51,7 +54,14 @@ public sealed class StockBook
         if(!valid)throw new AccessConflict(reason);
     }
     public static decimal Round(decimal n)=>decimal.Round(n,2,MidpointRounding.AwayFromZero);
-    public StockEntry Create(Guid id,StockInput raw,ExpenseBook costs,DateTime day,string actor){
+    public decimal ReceiptValue(Guid orderId,decimal quantity){
+        Check(Orders.ContainsKey(orderId)&&quantity>0&&quantity<=Remaining(orderId)&&decimal.Round(quantity,3)==quantity,
+            "Check the quantity still outstanding on this order.");
+        return Round((received.GetValueOrDefault(orderId)+quantity)*Orders[orderId].Input.Price)-receivedCost.GetValueOrDefault(orderId);
+    }
+    public decimal ReceivedCost(Guid orderId)=>receivedCost.GetValueOrDefault(orderId);
+    public bool CanLink(Guid id,ExpenseBill bill)=>!bill.Void&&(bill.Review==""||Lots.Values.Any(l=>l.Input.Bill==id));
+    public StockEntry Create(Guid id,StockInput raw,ExpenseBook costs,DateTime day,string actor,bool newInvoice=false){
         var x=raw with{Name=raw.Name?.Trim(),Note=raw.Note?.Trim(),Expiry=raw.Expiry?.Date};
         Check(id!=Guid.Empty&&!History.Any(h=>h.Id==id)&&!string.IsNullOrWhiteSpace(actor));
         Check(new[]{x.Name,x.Note,x.Category,x.Unit,x.Supplier,x.Location,x.Destination,x.Currency}.All(v=>v==null||v.Length<=160));
@@ -92,10 +102,9 @@ public sealed class StockBook
                 Check(!(x.Expiry<day),"Expired goods cannot be received.");
                 Check(costs.Bills.ContainsKey(x.Bill),"Choose an approved purchase bill.");
                 var bill=costs.Bills[x.Bill];
-                Check(!bill.Void&&bill.Review==""&&bill.Data.Supplier==order.Input.Supplier&&bill.Data.Currency==currency,
+                Check(!bill.Void&&(newInvoice||CanLink(x.Bill,bill))&&bill.Data.Supplier==order.Input.Supplier&&bill.Data.Currency==currency,
                     "Use an approved bill from the same supplier and currency.");
-                var previous=received.GetValueOrDefault(order.Id);
-                value=Round((previous+x.Quantity)*order.Input.Price)-receivedCost.GetValueOrDefault(order.Id);
+                value=ReceiptValue(order.Id,x.Quantity);
                 Check(value>0&&Allocated(x.Bill)+value<=bill.Data.Amount,"Receipt must have positive value within the unallocated bill amount.");
                 delta=x.Quantity;
                 x=x with{Location="Main store",Price=order.Input.Price,Supplier=order.Input.Supplier};
@@ -181,7 +190,8 @@ public sealed class StockStore(RazorPagesMovieContext db)
         }
         return result;
     }
-    public async Task Save(Guid command,int revision,StockInput input){
+    public string? Confirmation {get;private set;}
+    public async Task Save(Guid command,int revision,StockInput input,DeliveryBill? invoice=null,byte[]? attachment=null){
         await using var tx=await db.Database.BeginTransactionAsync();
         var staff=db.Staff??throw new UnauthorizedAccessException();
         await staff.Load(true);
@@ -195,7 +205,41 @@ public sealed class StockStore(RazorPagesMovieContext db)
         if(book.History.Any(e=>e.Id==command))return;
         if(book.History.Count!=revision)throw new AccessConflict("Stock changed. Review the latest balances and retry.");
         var expenses=input.Action is "Order" or "Receive"?await costs.Load():new ExpenseBook();
-        var e=book.Create(command,input,expenses,ReservationBookingGuard.HotelToday(db).Date,db.Actor);
+        var day=ReservationBookingGuard.HotelToday(db).Date;
+        bool automatic=input.Action=="Receive"&&input.Bill==Guid.Empty;
+        if(input.Action=="Receive"){
+            if(!await staff.Authorized(db.Actor,"expense"))throw new AccessConflict("Expense access is required.");
+            if(automatic){
+                if(invoice==null||string.IsNullOrWhiteSpace(invoice.InvoiceNumber))
+                    throw new AccessConflict("Enter the supplier invoice number or select an existing bill.");
+                var amount=book.ReceiptValue(input.Target,input.Quantity);
+                var order=book.Orders[input.Target];
+                var total=invoice.InvoiceTotal??amount;
+                if(total<amount)throw new AccessConflict("The invoice total must cover this delivery.");
+                var description=book.Products[order.Product].Input.Name!;
+                var billInput=new CostInput("Bill",description,invoice.ExpenseCategory,order.Input.Supplier,
+                    invoice.InvoiceNumber,total,order.Currency,invoice.InvoiceDate??day,invoice.DueDate);
+                input=input with{Bill=Guid.NewGuid()};
+                await costs.RecordLocked(expenses,input.Bill,billInput,attachment,rights);
+                if(invoice.Settlement is not (null or "Unpaid" or "Partial" or "Full"))
+                    throw new AccessConflict("Choose a payment status.");
+                if(invoice.Settlement is "Full" or "Partial"){
+                    if(expenses.Bills[input.Bill].Review!="")
+                        throw new AccessConflict("Payment needs approval. Choose Unpaid to receive this delivery and submit the bill for review.");
+                    decimal paid=invoice.Settlement=="Full"?total:invoice.PaidNow??0;
+                    if(paid<=0||invoice.Settlement=="Partial"&&paid>=total)
+                        throw new AccessConflict("Enter a partial payment above zero and below the invoice total.");
+                    await costs.RecordLocked(expenses,Guid.NewGuid(),new("Pay","Payment at goods receipt",
+                        Amount:paid,Currency:order.Currency,Method:invoice.Tender,Target:input.Bill),null,rights);
+                }
+            }else if(attachment!=null||invoice?.Settlement is "Full" or "Partial")
+                throw new AccessConflict("Use Expenses for payments and documents on an existing bill.");
+        }
+        var e=book.Create(command,input,expenses,day,db.Actor,automatic);
+        if(input.Action=="Receive"){
+            var linked=expenses.Bills[input.Bill];
+            Confirmation=$"GRN-{e.Number} saved · {e.Currency} {e.Value:N2} received · Bill {linked.Data.Reference??linked.Data.Name} · {linked.Status}";
+        }
         var json=JsonSerializer.Serialize(e);
         await db.Database.ExecuteSqlInterpolatedAsync($"INSERT dbo.StockEvents(TenantId,HotelId,Revision,CommandId,Payload) VALUES({T},{H},{e.Number},{command},{json})");
         await staff.Save("Stock · "+input.Action,"ST-"+e.Number,input.Note??input.Name??("Stock entry "+e.Number),false);

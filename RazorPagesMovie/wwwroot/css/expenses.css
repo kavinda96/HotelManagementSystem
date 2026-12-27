@@ -69,3 +69,19 @@
   .costs .movement{grid-template-columns:1fr}
   .costs .movement>strong{text-align:left}
 }
+:is(.costs,.stock) .quick{display:flex;gap:.7rem;flex-wrap:wrap}
+:is(.costs,.stock) :is(.quick a,.linked){display:inline-flex;padding:.52rem .8rem;background:var(--paper);border:var(--edge,1px solid var(--line,#e4def5));border-radius:.7rem;text-decoration:none;align-items:center;font-weight:600;font-size:.9rem}
+:is(.costs,.stock) .linked{margin:.4rem .25rem .25rem 0}
+:is(.costs,.stock) :is(.quick a,.linked):hover{background:var(--soft)}
+:is(.costs,.stock) output{display:block;font-size:.93rem;color:var(--purple);font-weight:650;font-variant-numeric:tabular-nums}
+
+.costs .bill-stats{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,10rem),1fr));gap:.7rem;margin-bottom:.8rem}
+.costs .bill-stats span{padding:.85rem;border:var(--rule);background:var(--paper);border-radius:.75rem;font-size:.82rem}
+.costs .bill-stats strong{display:block;margin-top:.25rem;font-size:.98rem}
+.costs .bill-body h3{font-size:1rem;margin:.9rem 0 .3rem}
+.costs .event-line{display:flex;flex-wrap:wrap;gap:.4rem 1rem;padding:.65rem 0;border-bottom:var(--rule)}
+.costs .event-line strong{margin-inline-start:auto}
+.costs .settle{border:var(--rule);background:var(--paper);padding:1rem;border-radius:.9rem}
+.costs .settle output{flex-basis:100%}
+.costs .decision{justify-content:flex-end}
+.costs .deadline small{color:var(--purple)}

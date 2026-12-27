@@ -33,18 +33,19 @@
     }
 }
 <link rel="stylesheet" href="~/css/stock.css" asp-append-version="true"/>
+<script src="~/js/purchasing.js" asp-append-version="true" defer></script>
 <section class="stock">
 <header><div><small>Operations · @day.ToString("dd MMM yyyy")</small><h1>Inventory &amp; stock</h1></div>
-@if(Model.Can("Order")){<a asp-page="/Expenses" asp-route-tab="Suppliers">Manage suppliers →</a>}</header>
+@if(Model.Can("Order")){<div class="quick"><a asp-page="/Expenses" asp-route-tab="Suppliers">Suppliers</a><a asp-page="/Expenses">Expenses →</a></div>}</header>
 @if(Model.Notice!=null){<p class="notice" role="status">@Model.Notice</p>}
 <div class="meters">
 <a asp-route-tab="Items">Stock items<strong>@b.Products.Count</strong></a>
-<a asp-route-tab="Orders">Open orders<strong>@open.Count</strong></a>
+<a asp-route-tab="Orders" asp-route-openOnly="true">Open orders<strong>@open.Count</strong></a>
 <a asp-route-tab="Items" asp-route-low="true">Low stock<strong>@low.Count</strong></a>
 <a asp-route-tab="Lots" asp-route-due="true">Expiry alerts<strong>@due.Count</strong></a>
 </div>
 <nav aria-label="Inventory">
-@foreach(var t in tabs){<a asp-route-tab="@t" aria-current="@(t==tab?"page":null)">@t</a>}
+@foreach(var t in tabs){<a asp-page="/Stock" asp-route-tab="@t" aria-current="@(t==tab?"page":null)">@t</a>}
 </nav>
 @if(tab=="Setup"){
     <h2>Stock settings</h2>
@@ -65,10 +66,10 @@
     <button>Save item</button></form><small>Use one unit for every purchase and movement of this item.</small></details>
 }
 @if(tab=="Orders"&&Model.Can("Order")){
-    <details class="add"><summary>＋ Purchase order</summary>
-    <p>Choose a supplier registered in Expenses. Record the supplier bill once in Expenses before receiving goods.</p>
+    <details class="add" open="@(Request.Query.ContainsKey("item"))"><summary>＋ Purchase order</summary>
+    <p>Choose a supplier and agree the unit cost. You can create the bill when goods arrive.</p>
     <form method="post">@{Fields("Order");}
-    <label>Item<select name="Target" required>@foreach(var p in b.Products.Values){<option value="@p.Id">@p.Input.Name (@p.Input.Unit)</option>}</select></label>
+    <label>Item<select name="Target" required>@foreach(var p in b.Products.Values){<option value="@p.Id" selected="@(Request.Query["item"]==p.Id.ToString())">@p.Input.Name (@p.Input.Unit)</option>}</select></label>
     <label>Supplier<select name="Supplier" required>@foreach(var name in Model.Costs.Suppliers){<option>@name</option>}</select></label>
     @{Amount();}
     <label>Currency<select name="Currency"><option>LKR</option><option>USD</option></select></label>
@@ -78,44 +79,74 @@
 @if(tab is "Items" or "Lots" or "Orders" or "Movements"){
     <form method="get" class="find"><input type="hidden" name="tab" value="@tab"/>
     <input name="q" value="@q" aria-label="Search inventory" placeholder="Search @tab.ToLowerInvariant()"/>
-    <button>Search</button><a asp-route-tab="@tab">Reset</a></form>
+    <button>Search</button><a asp-page="/Stock" asp-route-tab="@tab">Reset</a></form>
 }
 @if(tab=="Items"){
     var products=(Request.Query["low"]=="true"?low:b.Products.Values.ToList()).Where(e=>Match(e.Input.Name+" "+e.Input.Category)).OrderBy(e=>e.Input.Name).ToList();
     <h2>@(Request.Query["low"]=="true"?"Low stock":"Item directory") · @products.Count</h2>
     <p>Available quantities exclude expired lots. Open Lots to issue, count or transfer stock.</p>
-    @if(!products.Any()){<article>No matching items.</article>}
+    @if(!products.Any()){<article>@(b.Products.Count==0?"Add your first item above to start tracking supplies.":"No items match this filter.")</article>}
     foreach(var item in products){
         var qty=levels.GetValueOrDefault(item.Id);
         <details><summary><span>@item.Input.Name<small>@item.Input.Category</small></span>
         <span>@Qty(qty) @item.Input.Unit<small>Minimum @Qty(item.Input.Quantity)</small></span>
         <span class="tag @(qty<=item.Input.Quantity?"warn":"ok")">@(qty<=item.Input.Quantity?"Reorder":"In stock")</span></summary>
         <a asp-route-tab="Lots" asp-route-q="@item.Input.Name">View lots →</a>
+        @if(Model.Can("Order")){<a class="linked" asp-route-tab="Orders" asp-route-item="@item.Id">Order this item →</a>}
         @if(Model.Can("Minimum")){<form method="post">@{Fields("Minimum",item.Id);Amount("Minimum stock",0);}<button>Update minimum</button></form>}
         </details>
     }
 }
 @if(tab=="Orders"){
-    <h2>Purchase orders</h2>
-    @if(!b.Orders.Any()){<article>No purchase orders yet.</article>}
-    @foreach(var o in b.Orders.Values.Reverse().Where(e=>Match(Model.Ref(e)+" "+e.Input.Supplier+" "+Model.Product(e.Product)))){
+    <h2>@(Request.Query["openOnly"]=="true"?"Open purchase orders":"Purchase orders")</h2>
+    @if(!b.Orders.Any()){<article>Start with a purchase order. Each delivery will create a numbered goods receipt.</article>}
+    @foreach(var o in b.Orders.Values.Reverse().Where(e=>Request.Query["openOnly"]!="true"||b.Remaining(e.Id)>0).Where(e=>Match(Model.Ref(e)+" "+e.Input.Supplier+" "+Model.Product(e.Product)))){
         var remaining=b.Remaining(o.Id);
-        var bills=Model.Costs.Bills.Where(p=>!p.Value.Void&&p.Value.Review==""&&p.Value.Data.Supplier==o.Input.Supplier&&p.Value.Data.Currency==o.Currency&&p.Value.Data.Amount>b.Allocated(p.Key)).ToList();
-        <details><summary><span>@Model.Ref(o) · @Model.Product(o.Product)<small>@o.Input.Supplier · @o.Day.ToString("dd MMM yyyy")</small></span>
+        var bills=Model.Costs.Bills.Where(p=>b.CanLink(p.Key,p.Value)&&p.Value.Data.Supplier==o.Input.Supplier&&p.Value.Data.Currency==o.Currency&&p.Value.Data.Amount>b.Allocated(p.Key)).ToList();
+        <details open="@(Request.Query["q"]==Model.Ref(o))"><summary><span>@Model.Ref(o) · @Model.Product(o.Product)<small>@o.Input.Supplier · @o.Day.ToString("dd MMM yyyy")</small></span>
         <span>@Qty(o.Input.Quantity) @Model.Unit(o.Product)<small>@Qty(remaining) outstanding</small></span>
         <span class="tag">@b.OrderState(o.Id)</span></summary>
         @if(Model.Finance){<p>@o.Currency @StockBook.Round(o.Input.Quantity*o.Input.Price).ToString("N2") · Unit cost @o.Input.Price</p>}
         @foreach(var lot in b.Lots.Values.Where(l=>l.Input.Target==o.Id)){
+            @if(Model.Costs.Bills.TryGetValue(lot.Input.Bill,out var linked)){
+                <a class="linked" asp-page="/Expenses" asp-route-billId="@lot.Input.Bill">Invoice @(linked.Data.Reference??linked.Data.Name) · @linked.Status →</a>
+            }
             <p>@Model.Ref(lot) · @lot.Input.Note · @Qty(lot.Delta) @Model.Unit(lot.Product) @(b.History.Any(h=>h.Input.Target==lot.Id&&h.Input.Action=="Return")?"· Returned":"")</p>
         }
         @if(remaining>0&&Model.Can("Receive")){
-            @if(bills.Count>0){
-                <form method="post">@{Fields("Receive",o.Id);Amount("Received quantity",.001m,remaining);}
-                <label>Approved purchase bill<select name="Bill" required>@foreach(var pair in bills){<option value="@pair.Key">@pair.Value.Data.Name @pair.Value.Data.Reference · @o.Currency @((pair.Value.Data.Amount-b.Allocated(pair.Key)).ToString("N2")) left</option>}</select></label>
-                <label>Batch / delivery reference<input required name="Note" maxlength="160"/></label>
-                <label>Expiry (optional)<input type="date" name="Expiry"/></label><button>Receive goods</button></form>
-            }else{<p><a asp-page="/Expenses">Enter or approve a matching supplier bill →</a></p>}
-            <form method="post">@{Fields("Close",o.Id);Reason();}<button class="minor">Cancel remaining order</button></form>
+            var category=b.Products[o.Product].Input.Category;
+            var mapped=Model.Costs.Categories.Contains(category!)?category:category switch{
+                "Toiletries" or "Cleaning"=>"Housekeeping","Beverages"=>"Food",_=>"Other"};
+            <form method="post" class="receive" enctype="multipart/form-data" data-price="@o.Input.Price.ToString(System.Globalization.CultureInfo.InvariantCulture)" data-before="@((o.Input.Quantity-remaining).ToString(System.Globalization.CultureInfo.InvariantCulture))" data-cost="@b.ReceivedCost(o.Id).ToString(System.Globalization.CultureInfo.InvariantCulture)" data-currency="@o.Currency">
+            @{Fields("Receive",o.Id);}
+            <div class="steps"><strong>1 · Delivery details</strong><output aria-live="polite" class="total"></output></div>
+            <label>Received (@Model.Unit(o.Product))<input name="Quantity" type="number" min=".001" step=".001" required max="@remaining" value="@remaining"/></label>
+            <label>Batch or delivery reference<input required name="Note" maxlength="160"/></label>
+            <label>Expiry (optional)<input type="date" name="Expiry" min="@day.ToString("yyyy-MM-dd")"/></label>
+            <div class="steps"><strong>2 · Supplier invoice</strong><span>@o.Input.Supplier</span></div>
+            <label class="wide">Billing option<select name="Bill">
+                <option value="@Guid.Empty">Create a supplier bill automatically</option>
+                @foreach(var pair in bills){<option value="@pair.Key">Link · @pair.Value.Data.Name @pair.Value.Data.Reference · @o.Currency @((pair.Value.Data.Amount-b.Allocated(pair.Key)).ToString("N2")) available</option>}
+            </select></label>
+            <fieldset class="new-bill wide">
+            <label>Invoice number<input name="InvoiceNumber" maxlength="80" placeholder="Supplier reference"/></label>
+            <label>Expense category<select name="ExpenseCategory">@foreach(var name in Model.Costs.Categories){<option selected="@(name==mapped)">@name</option>}</select></label>
+            <label>Invoice date<input type="date" name="InvoiceDate" value="@day.ToString("yyyy-MM-dd")" max="@day.ToString("yyyy-MM-dd")"/></label>
+            <label>Due date (optional)<input type="date" name="DueDate"/></label>
+            <label>Full invoice amount (optional)<input name="InvoiceTotal" type="number" min=".01" step=".01" placeholder="Delivery value"/></label>
+            <label>Invoice · PDF, JPG or PNG up to 2 MB<input type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png"/></label>
+            <small class="wide">For one invoice covering multiple deliveries, enter its full value once. Link the same bill for later receipts.</small>
+            <div class="steps"><strong>3 · Payment</strong><span>Approval rules apply</span></div>
+            <label>Payment status<select name="Settlement"><option value="Unpaid">Unpaid</option><option value="Partial">Partially paid</option><option value="Full">Paid in full</option></select></label>
+            <label class="part">Amount paid<input type="number" min=".01" step=".01" name="PaidNow"/></label>
+            <label class="method">Payment method<select name="Tender"><option>Bank</option><option>Card</option><option>Petty cash</option><option>External cash</option></select></label>
+            <output class="wide balance" aria-live="polite"></output>
+            </fieldset>
+            <small class="existing wide" hidden>Only stock will change. Manage invoice payments in Expenses.</small>
+            <button class="wide">Receive goods</button>
+            </form>
+            <details class="caution"><summary>Cancel outstanding quantity</summary>
+            <form method="post">@{Fields("Close",o.Id);Reason();}<button class="minor">Cancel remaining order</button></form></details>
         }</details>
     }
 }
@@ -134,12 +165,13 @@
         @if(Model.Finance){<p>Lot value · @lot.Currency @pair.Value.Value.ToString("N2")</p>}
         @foreach(var op in new[]{"Issue","Transfer","Count","Waste","Return"}){
             if(!Model.Can(op)||op=="Return"&&!b.Returnable(lot.Id)||lot.Input.Expiry<day&&(op=="Issue"||op=="Transfer"))continue;
+            <details class="lot-action"><summary>@(op switch{"Count"=>"Physical count","Issue"=>"Issue for use","Transfer"=>"Transfer stock","Waste"=>"Record waste",_=>"Return receipt"})</summary>
             <form method="post">@{Fields(op,lot.Id);}
             <input type="hidden" name="Location" value="@place"/>
             @if(op!="Return"){Amount(op=="Count"?"Physical count":op+" quantity",op=="Count"?0:.001m,op=="Count"?null:pair.Value.Quantity);}
             @if(op=="Transfer"){<label>Destination<select name="Destination">@foreach(var name in b.Locations.Where(n=>n!=place)){<option>@name</option>}</select></label>}
             @{Reason();}<button class="@(op=="Issue"?"":"minor")">@(op switch{"Count"=>"Record count","Return"=>"Return entire receipt","Waste"=>"Record waste",_=>op})</button>
-            </form>
+            </form></details>
         }</details>
     }
 }

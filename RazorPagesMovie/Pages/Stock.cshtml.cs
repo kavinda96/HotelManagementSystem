@@ -7,6 +7,7 @@ using RazorPagesMovie.Models;
 
 namespace RazorPagesMovie.Pages;
 
+[RequestSizeLimit(2500000)]
 public sealed class StockModel(RazorPagesMovieContext db):PageModel
 {
     public StockBook Book=new();
@@ -42,12 +43,13 @@ public sealed class StockModel(RazorPagesMovieContext db):PageModel
         return File(ReportFiles.Workbook(table),"application/vnd.openxmlformats-officedocument.spreadsheetml.sheet","Stock-ledger.xlsx");
     }
     public bool Export=>Finance&&db.Rights?.Has("reports")==true;
-    public async Task<IActionResult> OnPostAsync([FromForm] StockInput input,Guid property,Guid command,int revision,string? tab){
+    public async Task<IActionResult> OnPostAsync([FromForm] StockInput input,Guid property,Guid command,int revision,string? tab,[FromForm] DeliveryBill invoice,IFormFile? attachment){
         if(db.Rights?.Page("/Stock")!=true||Hotel!=property||!Can(input.Action))return Forbid();
         try{
             if(!ModelState.IsValid)throw new AccessConflict("Check the fields and quantities.");
-            await new StockStore(db).Save(command,revision,input);
-            Notice="Stock record saved.";
+            var store=new StockStore(db);
+            await store.Save(command,revision,input,invoice,await ExpensesModel.ReceiptBytes(attachment));
+            Notice=store.Confirmation??"Stock record saved.";
         }catch(AccessConflict ex){Notice=ex.Message;}
         return RedirectToPage(new{tab});
     }
