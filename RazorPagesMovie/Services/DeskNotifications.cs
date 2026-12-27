@@ -19,13 +19,18 @@ public static class DeskNotifications
             var messages=db.CanVisit("/Reserve/Index") && db.CanVisit("/Billing/Index") &&
                 (db.Rights?.Has("guest.view")??db.CanManageProperty);
             var owner=db.Rights?.Owner==true && db.CanVisit("/PropertySettings");
-            if(!review && !messages && !owner && !db.CanVisit("/BookingRequests"))return "";
+            if(db.Rights?.Page("/Expenses")!=true && !review && !messages && !owner && !db.CanVisit("/BookingRequests"))return "";
             var today=ReservationBookingGuard.HotelToday(db).Date;
             var tomorrow=today.AddDays(1);
             var active=db.Reservations.AsNoTracking().Where(r=>r.validity==1);
             var items=new List<Item>();
             string QueueKey(string kind,IEnumerable<int> ids) =>
                 $"{kind}-{today:yyyyMMdd}-"+Convert.ToHexString(SHA256.HashData(Encoding.UTF8.GetBytes(string.Join(",",ids.Order()))));
+            if(db.Rights?.Page("/Expenses")==true){
+                var alerts=await new ExpenseStore(db).Attention(today,services.GetService<Microsoft.Extensions.Caching.Memory.IMemoryCache>());
+                if(alerts.Pending>0)items.Add(new($"costs-{alerts.Version}","pending","Expense approvals","Review submitted bills",url.Page("/Expenses",new{tab="Approvals"})!,alerts.Pending));
+                if(alerts.Late>0)items.Add(new($"bills-{today:yyyyMMdd}-{alerts.Version}","late","Overdue bills","Check outstanding supplier payments",url.Page("/Expenses",new{status="Overdue"})!,alerts.Late));
+            }
             if(db.CanVisit("/BookingRequests")){
                 var requests=await db.Database.SqlQuery<string>($"""
                     SELECT CONCAT(Ref,':',Revision,':',CASE WHEN Deadline<=DATEADD(hour,2,SYSUTCDATETIME()) THEN 1 ELSE 0 END) AS [Value]

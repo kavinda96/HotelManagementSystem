@@ -1,3 +1,4 @@
+using RazorPagesMovie.Services;
 using Microsoft.Data.SqlClient;
 using Microsoft.EntityFrameworkCore;
 using Microsoft.AspNetCore.Http;
@@ -59,6 +60,40 @@ public sealed class StaffStoreTests
             db.UserClaims.Add(new IdentityUserClaim<string>{UserId=owner.Id,ClaimType="hotel:owner",ClaimValue=hotel.Id.ToString("D")});
             await db.SaveChangesAsync();
             Assert.Equal(403,await Send(desk,"/Staff"));
+            async Task<RazorPagesMovieContext> Expenses(Hotel property){
+                var ctx=new RazorPagesMovieContext(options);
+                await ctx.BindJobAsync(property.TenantId,property.Id,CancellationToken.None);
+                ctx.Actor=owner.Id;
+                ctx.Staff=new StaffStore(ctx);
+                return ctx;
+            }
+            await using(var left=await Expenses(hotel))
+            await using(var right=await Expenses(hotel))
+            await using(var second=await Expenses(other)){
+                var a=new ExpenseStore(left);
+                var b=new ExpenseStore(right);
+                var c=new ExpenseStore(second);
+                var command=Guid.NewGuid();
+                var start=DateTime.UtcNow.Date;
+                var template=new CostInput("Monthly","Rent","Rent",Amount:500,Date:start);
+                await Task.WhenAll(a.Save(command,0,template,null),b.Save(command,0,template,null));
+                await Task.WhenAll(a.Generate(),b.Generate());
+                var ledger=await a.Load();
+                var row=Assert.Single(ledger.Bills);
+                Assert.Equal(2,ledger.History.Count);
+                var payment=new CostInput("Pay","Test",Amount:320,Target:row.Key,Method:"Bank");
+                async Task<bool> Pay(ExpenseStore connection){
+                    try{await connection.Save(Guid.NewGuid(),2,payment,new byte[]{255,216,255,0});return true;}
+                    catch(AccessConflict){return false;}
+                }
+                var results=await Task.WhenAll(Pay(a),Pay(b));
+                Assert.Single(results.Where(ok=>ok));
+                var latest=await b.Load();
+                Assert.Equal(180,latest.Bills[row.Key].Balance);
+                Assert.NotNull(await b.File(latest.History.Last().Id));
+                Assert.Null(await c.File(latest.History.Last().Id));
+                Assert.Empty((await c.Load()).History);
+            }
             Assert.Equal(200,await Send(owner,"/Staff",async s=>{
                 s.State.Profiles[desk.Id]=new("Manager",[],[],Discount:5,Refund:100);
                 await s.Save("Assigned",desk.Id,"Fixture");

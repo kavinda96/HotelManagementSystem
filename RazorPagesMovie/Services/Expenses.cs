@@ -37,6 +37,11 @@ public sealed class ExpenseBook
         var x=e.Data;
         switch(x.Action){
             case "Policy":Rules[x.Currency]=x;break;
+            case "Rename":
+                Categories[Categories.IndexOf(x.Category!)]=x.Name!;
+                foreach(var id in Templates.Keys.ToList())
+                    if(Templates[id].Category==x.Category)Templates[id]=Templates[id] with {Category=x.Name};
+                break;
             case "Category":Categories.Add(x.Name!);break;
             case "Supplier":Suppliers.Add(x.Name!);break;
             case "Monthly":Templates.Add(e.Id,x);break;
@@ -81,6 +86,9 @@ public sealed class ExpenseBook
             }
         } else switch(x.Action){
             case "Policy":Require(owner&&(!x.Review||x.OwnerLimit>x.Amount),"Owner limit must exceed the automatic limit.");break;
+            case "Rename":
+                Require((manager||owner)&&Categories.Contains(x.Category!)&&!Categories.Contains(x.Name!,StringComparer.OrdinalIgnoreCase),"Choose an existing category and a unique new name.");
+                break;
             case "Category":case "Supplier":
                 Require(manager||owner,"Reviewer access required.");
                 Require(!(x.Action=="Category"?Categories:Suppliers).Contains(x.Name!,StringComparer.OrdinalIgnoreCase),"Already registered.");
@@ -121,6 +129,20 @@ public sealed class ExpenseStore(RazorPagesMovieContext db)
 {
     Guid T=>db.ActiveTenantId??throw new UnauthorizedAccessException();
     Guid H=>db.ActiveHotelId??throw new UnauthorizedAccessException();
+    public async Task<(int Pending,int Late,long Version)> Attention(DateTime today,Microsoft.Extensions.Caching.Memory.IMemoryCache? cache){
+        var last=await db.Database.SqlQuery<long>($"SELECT COALESCE(MAX(Seq),0) AS [Value] FROM dbo.ExpenseEvents WHERE TenantId={T} AND HotelId={H}").SingleAsync();
+        if(last==0)return default;
+        var key=(T,H,today,last);
+        if(cache?.TryGetValue(key,out var cached)==true && cached is ValueTuple<int,int,long> found)return found;
+        var bills=(await Load()).Bills.Values.Where(b=>!b.Void&&b.Balance>0).ToList();
+        var result=(bills.Count(b=>b.Review!=""),bills.Count(b=>b.Review==""&&b.Data.Due<today),last);
+        if(cache!=null){
+            using var entry=cache.CreateEntry(key);
+            entry.AbsoluteExpirationRelativeToNow=TimeSpan.FromMinutes(10);
+            entry.Value=result;
+        }
+        return result;
+    }
     public async Task<ExpenseBook> Load(){
         var rows=await db.Database.SqlQuery<string>($"SELECT Payload AS [Value] FROM dbo.ExpenseEvents WHERE TenantId={T} AND HotelId={H} ORDER BY Seq").ToListAsync();
         var book=new ExpenseBook();
@@ -145,12 +167,16 @@ public sealed class ExpenseStore(RazorPagesMovieContext db)
         var staff=db.Staff??throw new UnauthorizedAccessException();
         await staff.Load(true);
         var rights=await staff.Resolve(db.Actor);
-        if(rights?.Page("/Expenses")!=true)throw new AccessConflict("Expense access required.");
+        if(rights?.Page("/Expenses")!=true||!await staff.Authorized(db.Actor,"expense"))throw new AccessConflict("Expense access required.");
         await Lock();
         var book=await Load();
         if(book.History.Any(e=>e.Id==id))return;
         if(version!=book.History.Count)throw new AccessConflict("Expenses changed. Review the latest balances and try again.");
         var item=book.Create(id,input,db.Actor,ReservationBookingGuard.HotelToday(db).Date,rights.Has("approve"),rights.Owner,receipt!=null);
+        if(!rights.Owner && (input.Currency!=rights.Profile.Currency||input.Amount>rights.Profile.Expense)){
+            if(input.Action=="Bill"&&item.Review=="")item=item with {Review="Manager"};
+            if(input.Action=="Monthly")throw new AccessConflict("Ask the owner to schedule a bill above your spending limit.");
+        }
         await Append(item,receipt);
         await staff.Save("Expenses · "+input.Action,id.ToString(),input.Currency+" "+item.Data.Amount,false);
         await tx.CommitAsync();

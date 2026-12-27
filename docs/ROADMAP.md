@@ -52,3 +52,7 @@ Historical upgrade details and evidence live in [upgrade notes](DOTNET_10_UPGRAD
 ## Owner-approved sequencing update
 
 [Phase 13A–H operational reporting](PHASE_13_ANALYTICS.md) brings forward management analytics from 20C after Phase 12. Gateway and other future integrations retain their own prerequisites.
+
+## Revised Phase 14
+
+[Expenses and profitability](PHASE_14.md) follows Phase 13 analytics. Channel integration remains deferred.

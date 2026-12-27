@@ -11,7 +11,7 @@
     var q=Request.Query["q"].ToString();
     var status=Request.Query["status"].ToString();
     var active=b.Bills.Values.Where(x=>!x.Void).ToList();
-    var unpaid=active.Where(x=>x.Review==""&&x.Balance>0);
+    var unpaid=active.Where(x=>x.Review==""&&x.Balance>0).ToHashSet();
     void Fields(string action,Guid target=default,string? currency=null){
         <input type="hidden" name="command" value="@Guid.NewGuid()"/>
         <input type="hidden" name="property" value="@Model.Hotel"/>
@@ -81,11 +81,11 @@
 @if(tab is "Bills" or "Approvals"){
     var matches=b.Bills.Reverse().Where(p=>tab!="Approvals"||!p.Value.Void&&p.Value.Review!="")
         .Where(p=>($"{p.Value.Data.Name} {p.Value.Data.Supplier} {p.Value.Data.Category} {p.Value.Data.Reference}").Contains(q,StringComparison.OrdinalIgnoreCase)
-            &&(status==""||status==p.Value.Status)).ToList();
+            &&(status==""||status==p.Value.Status||status=="Overdue"&&unpaid.Contains(p.Value)&&p.Value.Data.Due<Model.Today)).ToList();
     int n=Math.Clamp(int.TryParse(Request.Query["n"],out var num)?num:1,1,Math.Max(1,(matches.Count+19)/20));
     <form method="get"><input name="tab" type="hidden" value="@tab"/><input name="q" value="@q" placeholder="Supplier, bill or category" aria-label="Search expenses"/>
     <select name="status" aria-label="Status"><option value="">All statuses</option>
-    @foreach(var s in b.Bills.Values.Select(x=>x.Status).Distinct()){<option selected="@(status==s)">@s</option>}</select><button class="btn btn-primary">Search</button></form>
+    @foreach(var s in b.Bills.Values.Select(x=>x.Status).Append("Overdue").Distinct()){<option selected="@(status==s)">@s</option>}</select><button class="btn btn-primary">Search</button></form>
     @if(matches.Count==0){<p>No matching bills.</p>}
     @foreach(var (id,bill) in matches.Skip((n-1)*20).Take(20)){
         var x=bill.Data;
@@ -125,6 +125,14 @@
     @if(fund){<p>Use Record payment on an approved bill and select Petty cash. Funding transfers are excluded from costs.</p>}
     else{<div class="cost-grid">@foreach(var name in tab=="Categories"?b.Categories:b.Suppliers){
         <article><strong>@name</strong>
+        @if(tab=="Categories"&&Model.Reviewer){
+            <details><summary>Rename</summary>
+            <form method="post">@{Fields("Rename",currency:"LKR");}
+            <input type="hidden" name="Category" value="@name"/>
+            <label>New name<input name="Name" required maxlength="160"/></label>
+            <button class="btn btn-primary">Rename</button></form>
+            <small>Past bills retain their original category.</small></details>
+        }
         @if(tab=="Suppliers"){foreach(var c in currencies){<div>@c due · @unpaid.Where(x=>x.Data.Supplier==name&&x.Data.Currency==c).Sum(x=>x.Balance).ToString("N2")</div>}}
         </article>
     }</div>}

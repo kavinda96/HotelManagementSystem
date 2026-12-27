@@ -381,6 +381,19 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
                 }
                 if(view=="profit"){
                     Options.Clear();
+                    Bars.Clear();
+                    var months=Table("resultsMonthly","Monthly performance","Month","Currency","Sales","Cost","Profit","Payments out");
+                    foreach(var currency in costs.Select(x=>x.Currency).Concat(sales.Select(x=>x.Currency)).Distinct().Order()){
+                        foreach(var cat in costs.Where(x=>x.Currency==currency&&x.Cost!=0).GroupBy(x=>x.Category).OrderByDescending(g=>g.Sum(x=>x.Cost)).Take(10))
+                            Trends.Add(("Largest cost categories",currency,cat.Key,cat.Sum(x=>x.Cost),"breakdown"));
+                        for(var month=Start.AddDays(1-Start.Day);month<End;month=month.AddMonths(1)){
+                            var next=month.AddMonths(1);
+                            var slice=costs.Where(x=>x.Currency==currency&&x.Date>=month&&x.Date<next).ToArray();
+                            decimal total=sales.Where(x=>x.Currency==currency&&x.R.RealCheckOutDate>=month&&x.R.RealCheckOutDate<next).Sum(x=>x.R.TotalFinalAmount);
+                            var spent=slice.Sum(x=>x.Cost);
+                            months.Add(month.ToString("yyyy-MM"),currency,total,spent,total-spent,slice.Sum(x=>x.Paid));
+                        }
+                    }
                     Caption="All hotel activity by currency. Finalized sales less approved bills by bill date and shift expenses by accounting date. Reversed bills restate costs. Payments use settlement date. CPOR uses stayed nights and GOPPAR uses available nights. These are operational estimates.";
                     var breakdown=Table("breakdown","Expense analysis","Month","Category","Supplier","Staff","Currency","Cost","Paid");
                     foreach(var g in costs.GroupBy(x=>(Month:x.Date.ToString("yyyy-MM"),x.Category,x.Supplier,x.Actor,x.Currency)).OrderByDescending(g=>g.Key.Month))
