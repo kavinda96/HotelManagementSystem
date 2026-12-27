@@ -56,6 +56,10 @@ public sealed class ExpenseBook
     public CostEvent Create(Guid id,CostInput input,string actor,DateTime day,bool manager,bool owner,bool file=false,bool scheduled=false){
         var x=input with {Name=input.Name?.Trim(),Reference=input.Reference?.Trim(),Date=input.Date?.Date,Due=input.Due?.Date};
         Require(id!=Guid.Empty && x.Currency is "LKR" or "USD" && !string.IsNullOrWhiteSpace(actor));
+        Require((x.Category?.Length??0)<=160 && (x.Supplier?.Length??0)<=160 && (x.Method?.Length??0)<=24);
+        Require(x.Target==Guid.Empty || scheduled || x.Action is "Approve" or "Reverse" or "Undo" or "Pay" or "Stop");
+        if(x.Action!="Pay")x=x with {Method=null};
+        if(x.Action is not ("Bill" or "Monthly" or "Policy" or "Fund" or "Pay"))x=x with {Amount=0};
         Require(x.Name is {Length:>0 and <=160} && (x.Reference?.Length??0)<=80,"Enter a description or reason (up to 160 characters).");
         Require(!file||x.Action is "Pay" or "Bill");
         static bool Money(decimal n)=>n>=0&&n<=999999999.99m&&decimal.Round(n,2)==n;
@@ -64,6 +68,7 @@ public sealed class ExpenseBook
         if(x.Action is "Pay" or "Approve" or "Reverse" or "Undo"){
             Require(Bills.ContainsKey(x.Target),"Bill not found.");
             var bill=Bills[x.Target];
+            if(x.Action=="Approve" && bill.Data.Target!=Guid.Empty)Require(History.First(e=>e.Id==bill.Data.Target).Actor!=actor,"A different reviewer must approve scheduled bills.");
             Require(!bill.Void && x.Currency==bill.Data.Currency,"Refresh the bill.");
             switch(x.Action){
                 case "Approve":
@@ -160,7 +165,7 @@ public sealed class ExpenseStore(RazorPagesMovieContext db)
     }
     async Task Append(CostEvent item,byte[]? receipt){
         var json=JsonSerializer.Serialize(item);
-        await db.Database.ExecuteSqlInterpolatedAsync($"INSERT dbo.ExpenseEvents(TenantId,HotelId,CommandId,Payload,Receipt) VALUES({T},{H},{item.Id},{json},{receipt})");
+        await db.Database.ExecuteSqlInterpolatedAsync($"INSERT dbo.ExpenseEvents(TenantId,HotelId,CommandId,Payload,Receipt) VALUES({T},{H},{item.Id},{json},CONVERT(varbinary(max),{receipt}))");
     }
     public async Task Save(Guid id,int version,CostInput input,byte[]? receipt){
         await using var tx=await db.Database.BeginTransactionAsync();
