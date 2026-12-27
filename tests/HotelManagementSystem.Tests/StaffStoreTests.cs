@@ -15,6 +15,40 @@ namespace HotelManagementSystem.Tests;
 public sealed class StaffStoreTests
 {
     [Phase05LocalDbFact]
+    public async Task StaffPilotRequiresAnMfaOwnerBoundToEachHotel()
+    {
+        var sql=new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable(LocalSqlServerFactAttribute.ConnectionVariable))
+        {InitialCatalog=$"HotelPhase05Tenancy_{Guid.NewGuid():N}",Pooling=false};
+        var options=new DbContextOptionsBuilder<RazorPagesMovieContext>().UseSqlServer(sql.ConnectionString).Options;
+        await using var db=new RazorPagesMovieContext(options);
+        try{
+            await db.Database.MigrateAsync();
+            var tenant=new Tenant{Code="pilot",Name="Synthetic"};
+            var owner=new ApplicationUser{UserName="owner",SecondaryUserId=1,TwoFactorEnabled=false};
+            db.AddRange(tenant,owner);
+            await db.SaveChangesAsync();
+            var hotel=new Hotel{TenantId=tenant.Id,Code="A",Name="A",TimeZoneId="UTC"};
+            db.Add(hotel);
+            await db.SaveChangesAsync();
+            db.Add(new HotelMembership{TenantId=tenant.Id,HotelId=hotel.Id,UserId=owner.Id,IsActive=true});
+            db.UserClaims.Add(new IdentityUserClaim<string>{UserId=owner.Id,ClaimType="hotel:owner",ClaimValue=hotel.Id.ToString("D")});
+            await db.SaveChangesAsync();
+            await Assert.ThrowsAsync<InvalidOperationException>(()=>StaffProduction.CheckDirectory(db));
+            owner.TwoFactorEnabled=true;
+            await db.SaveChangesAsync();
+            await StaffProduction.CheckDirectory(db);
+            var other=new Hotel{TenantId=tenant.Id,Code="B",Name="B",TimeZoneId="UTC"};
+            db.Add(other);
+            await db.SaveChangesAsync();
+            await Assert.ThrowsAsync<InvalidOperationException>(()=>StaffProduction.CheckDirectory(db));
+            db.Add(new HotelMembership{TenantId=tenant.Id,HotelId=other.Id,UserId=owner.Id,IsActive=true});
+            db.UserClaims.Add(new IdentityUserClaim<string>{UserId=owner.Id,ClaimType="hotel:owner",ClaimValue=other.Id.ToString("D")});
+            await db.SaveChangesAsync();
+            await Assert.ThrowsAsync<InvalidOperationException>(()=>StaffProduction.CheckDirectory(db));
+        }finally{await db.Database.EnsureDeletedAsync();}
+    }
+
+    [Phase05LocalDbFact]
     public async Task PropertySessionAndIndependentApproval()
     {
         var sql=new SqlConnectionStringBuilder(Environment.GetEnvironmentVariable(LocalSqlServerFactAttribute.ConnectionVariable))

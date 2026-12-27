@@ -62,6 +62,12 @@ internal static class StaffProduction
         if(!Path.IsPathFullyQualified(path??"") || !Directory.Exists(path) ||
            !Path.IsPathFullyQualified(certPath??"") || !File.Exists(certPath))
             throw new InvalidOperationException("Mount a persistent key directory and private certificate outside the web root.");
+        var webRoot=Path.GetFullPath(builder.Environment.WebRootPath??Path.Combine(builder.Environment.ContentRootPath,"wwwroot"));
+        foreach(var file in new[]{path!,certPath!}){
+            var relative=Path.GetRelativePath(webRoot,file);
+            if(!Path.IsPathFullyQualified(relative) && !relative.StartsWith(".."+Path.DirectorySeparatorChar,StringComparison.Ordinal))
+                throw new InvalidOperationException("Private keys must be outside the web root.");
+        }
         var cert=X509CertificateLoader.LoadPkcs12FromFile(certPath!,c["Production:CertificatePassword"],
             X509KeyStorageFlags.EphemeralKeySet);
         if(!cert.HasPrivateKey || cert.NotAfter.ToUniversalTime()<=DateTime.UtcNow || cert.NotBefore.ToUniversalTime()>DateTime.UtcNow)
@@ -106,8 +112,28 @@ internal static class StaffProduction
                     AND HAS_PERMS_BY_NAME(DB_NAME(),'DATABASE','ALTER')=0 THEN 1 ELSE 0 END AS [Value]
                 """).SingleAsync()!=1)
             throw new InvalidOperationException("Check Azure SQL permissions, hotel provisioning and migration history.");
+        await CheckDirectory(db);
         var protector=scope.ServiceProvider.GetRequiredService<IDataProtectionProvider>().CreateProtector("startup");
         if(protector.Unprotect(protector.Protect("ready"))!="ready")throw new InvalidOperationException("Key check failed.");
+    }
+
+    internal static async Task CheckDirectory(RazorPagesMovieContext db)
+    {
+        // Reject invalid directory data before any job starts. The pilot requires
+        // a single active property per operator and an MFA owner for each property.
+        if(await db.Database.SqlQuery<int>($"""
+            SELECT CASE WHEN EXISTS (
+                SELECT 1 FROM dbo.Hotels h WHERE NOT EXISTS (
+                    SELECT 1 FROM dbo.HotelMemberships m
+                    JOIN dbo.AspNetUsers u ON u.Id=m.UserId AND u.TwoFactorEnabled=1
+                    JOIN dbo.AspNetUserClaims c ON c.UserId=u.Id AND c.ClaimType='hotel:owner'
+                    AND c.ClaimValue=CONVERT(nvarchar(36),h.Id)
+                    WHERE m.IsActive=1 AND m.HotelId=h.Id AND m.TenantId=h.TenantId
+                )) OR EXISTS (
+                    SELECT UserId FROM dbo.HotelMemberships WHERE IsActive=1 GROUP BY UserId HAVING COUNT(*)>1
+                ) THEN 0 ELSE 1 END AS [Value]
+            """).SingleAsync()!=1)
+            throw new InvalidOperationException("Check owner MFA and property membership.");
     }
 
     internal static void Use(WebApplication app)

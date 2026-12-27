@@ -10,9 +10,13 @@ using RazorPagesMovie.Services;
 
 var builder = WebApplication.CreateBuilder(args);
 var hosted=!builder.Environment.IsDevelopment();
+if(!hosted && (!string.IsNullOrWhiteSpace(Environment.GetEnvironmentVariable("WEBSITE_INSTANCE_ID"))
+    || builder.Configuration.GetValue<bool>("Production:StaffEnabled")))
+    throw new InvalidOperationException("Hosted staff cannot run with Development settings.");
 var sql=hosted ? StaffProduction.Connection(builder.Configuration)
     : builder.Configuration.GetConnectionString("RazorPagesMovieContext")
         ?? throw new InvalidOperationException("Connection string 'RazorPagesMovieContext' not found.");
+if(hosted)builder.Configuration["ConnectionStrings:RazorPagesMovieContext"]=sql;
 var connection = new SqlConnectionStringBuilder(sql);
 var blueSky = string.Equals(connection.InitialCatalog.Trim(), "HotelBlueSkyDev", StringComparison.OrdinalIgnoreCase);
 var useScopedReservations = blueSky || builder.Configuration.GetValue<bool>("PropertyScope:ReservationsEnabled");

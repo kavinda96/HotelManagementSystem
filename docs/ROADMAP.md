@@ -60,3 +60,7 @@ Historical upgrade details and evidence live in [upgrade notes](DOTNET_10_UPGRAD
 ## Phase 15 revision · owner decision after Phase 14
 
 [15A–H Inventory and stock management](PHASE_15.md) supersedes the original Phase 15 slot. Original R15 guest portal scope moves to proposed Phase 17 after restaurant POS. Historical identifiers above remain for traceability.
+
+## Phase 16 · staff pilot
+
+[16A–H production readiness](PHASE_16.md) follows 15.2. The next deployment milestone is the Phase 17 Azure staff pilot, subject to owner approval and cloud rehearsal. Public sites, the public API, restaurant POS and the historical R15 portal remain separate. The earlier proposal to assign the portal to 17 is superseded. No deployment is part of Phase 16.

@@ -62,6 +62,7 @@ try {
   run('sqllocaldb', ['start', 'MSSQLLocalDB']);
   run('dotnet', ['build']);
   run('dotnet', ['tool', 'restore']);
+  if (workload) run('dotnet', ['ef','migrations','script','--idempotent','--no-build','--output',join(work,'review.sql')]);
   attemptedMigration = true;
   run('dotnet', ['ef', 'database', 'update', '--no-build', '--connection', env.ConnectionStrings__RazorPagesMovieContext]);
   run('dotnet', ['run', '--no-build', '--no-launch-profile', '--', '--DevelopmentSetup:Enabled=true']);
