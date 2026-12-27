@@ -32,7 +32,7 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
     public static readonly Dictionary<string,string> Sections=new(){
         ["overview"]="Business overview",["daily"]="Daily Manager Report",["stays"]="Reservations",
         ["revenue"]="Revenue & payments",["sources"]="Sources & partners",["guests"]="Guests",
-        ["operations"]="Operations & staff",["forecast"]="Forecast",["delivery"]="Exports & schedules"};
+        ["profit"]="Profitability",["operations"]="Operations & staff",["forecast"]="Forecast",["delivery"]="Exports & schedules"};
     public readonly Dictionary<string,ReportTable> Tables=new();
     public readonly Dictionary<string,string[]> Options=new();
     public readonly List<(string Label,string Value,string Report,string Help)> Cards=[];
@@ -302,7 +302,7 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
             }
         }
 
-        if(view is "overview" or "daily" or "forecast" or "stays"){
+        if(view is "overview" or "daily" or "forecast" or "stays" or "profit"){
             var capacity=inventory.Where(x=>x.IsAvailable==1&&Selected(units[x.Id])).ToArray();
             var retired=(await db.AccommodationUnits.Where(x=>x.Retired).Select(x=>x.RoomId).ToListAsync(ct)).ToHashSet();
             var types=await db.AccommodationTypes.AsNoTracking().ToListAsync(ct);
@@ -340,6 +340,53 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
             foreach(var g in counts.GroupBy(x=>units[x.Key].Type))
                 byType.Add(TypeLabels[g.Key],g.Sum(x=>x.Value[0]),g.Sum(x=>x.Value[1]),g.Sum(x=>x.Value[2]),Percent(g.Sum(x=>x.Value[1]),g.Sum(x=>x.Value[0])));
             int supply=counts.Values.Sum(x=>x[0]),used=counts.Values.Sum(x=>x[1]),reserved=counts.Values.Sum(x=>x[2]);
+            if(view=="profit"||view=="daily"&&(db.Rights?.Page("/Expenses")==true||db.Actor=="mail-worker")){
+                var book=await new ExpenseStore(db).Load();
+                var costs=new List<(DateTime Date,string Currency,string Category,string Supplier,string Actor,decimal Cost,decimal Paid)>();
+                foreach(var bill in book.Bills.Values.Where(b=>b.Review==""&&!b.Void&&Period(b.Data.Date!.Value))){
+                    var x=bill.Data;
+                    costs.Add((x.Date!.Value,x.Currency,x.Category!,x.Supplier??"—",bill.Source.Actor,x.Amount,0));
+                }
+                foreach(var e in book.History.Where(e=>e.Data.Action is "Pay" or "Undo"&&Period(e.Day))){
+                    var x=book.Bills[e.Data.Target].Data;
+                    costs.Add((e.Day,x.Currency,x.Category!,x.Supplier??"—",e.Actor,0,e.Data.Action=="Pay"?e.Data.Amount:-e.Data.Amount));
+                }
+                var drawer=await db.Database.SqlQuery<JournalRow>($"""
+                    SELECT Id,RequestId,Fingerprint,BusinessDate,RecordedUtc,Actor,Kind,StayId,Original,Currency,Rate,Memo,[Statistics],Entries
+                    FROM dbo.FinancialJournal WHERE TenantId={tenant} AND HotelId={hotel}
+                    AND BusinessDate>={Start} AND BusinessDate<{End} AND StayId IS NULL
+                    """).ToListAsync(ct);
+                foreach(var row in drawer){
+                    var value=JournalRules.Net([row],"Expense");
+                    if(value!=0)costs.Add((row.BusinessDate,row.Currency,"Shift drawer","—",row.Actor,value,value));
+                }
+                var profit=Table("profit","Operating result","Currency","Sales","Costs","Profit","Margin %","CPOR","GOPPAR");
+                var flow=Table("flow","Net movement","Currency","Guest receipts","Payments out","Net");
+                var dues=Table("dues","Outstanding now","Supplier","Reference","Currency","Due","Balance","Days overdue");
+                var openBills=book.Bills.Values.Where(b=>!b.Void&&b.Review==""&&b.Balance>0).ToArray();
+                foreach(var b in openBills.OrderBy(b=>b.Data.Due))
+                    dues.Add(b.Data.Supplier??"—",b.Data.Reference??b.Data.Name,b.Data.Currency,b.Data.Due,b.Balance,b.Data.Due.HasValue?Math.Max(0,(Today-b.Data.Due.Value).Days):null);
+                Card("Overdue bills",openBills.Count(x=>x.Data.Due<Today),"dues","Current approved supplier balances");
+                foreach(var c in costs.Select(x=>x.Currency).Concat(sales.Select(x=>x.Currency)).Concat(cash.Select(x=>x.Row.Currency)).Distinct().Order()){
+                    decimal revenue=sales.Where(x=>x.Currency==c).Sum(x=>x.R.TotalFinalAmount);
+                    decimal guestNet=cash.Where(x=>x.Row.Currency==c).Sum(x=>x.Row.Amount);
+                    var spend=costs.Where(x=>x.Currency==c).Sum(x=>x.Cost);
+                    var paid=costs.Where(x=>x.Currency==c).Sum(x=>x.Paid);
+                    var result=revenue-spend;
+                    profit.Add(c,revenue,spend,result,revenue==0?null:100*result/revenue,view=="daily"||used==0?null:spend/used,view=="daily"||supply==0?null:result/supply);
+                    flow.Add(c,guestNet,paid,guestNet-paid);
+                    Card("Costs · "+c,spend,"profit","Approved bills plus drawer expenses");
+                    Card("Operating profit · "+c,result,"profit","Finalized sales less recorded costs");
+                    Card("Net movement · "+c,guestNet-paid,"flow","Guest receipts less disbursements");
+                }
+                if(view=="profit"){
+                    Options.Clear();
+                    Caption="All hotel activity by currency. Finalized sales less approved bills by bill date and shift expenses by accounting date. Reversed bills restate costs. Payments use settlement date. CPOR uses stayed nights and GOPPAR uses available nights. These are operational estimates.";
+                    var breakdown=Table("breakdown","Expense analysis","Month","Category","Supplier","Staff","Currency","Cost","Paid");
+                    foreach(var g in costs.GroupBy(x=>(Month:x.Date.ToString("yyyy-MM"),x.Category,x.Supplier,x.Actor,x.Currency)).OrderByDescending(g=>g.Key.Month))
+                        breakdown.Add(g.Key.Month,g.Key.Category,g.Key.Supplier,g.Key.Actor,g.Key.Currency,g.Sum(x=>x.Cost),g.Sum(x=>x.Paid));
+                }
+            }
             if(view=="forecast"){
                 var pressure=Table("pressure","High and low occupancy dates","Night","Booked %","Free","Signal");
                 foreach(var row in occupancy.Rows){
@@ -485,7 +532,7 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
                 logs.Add(Local(e.Utc.UtcDateTime).ToString("yyyy-MM-dd HH:mm"),e.Actor,e.Area,e.Description,e.RecordId,e.Status);
             }
         }
-        if(view is "operations" or "revenue" or "daily" or "overview"){
+        if(view is "profit" or "operations" or "revenue" or "daily" or "overview"){
             var members=await (from u in db.Users join m in db.Set<HotelMembership>() on u.Id equals m.UserId
                 where m.TenantId==tenant&&m.HotelId==hotel
                 select new{u.Id,u.Email,Display=db.UserClaims.Where(c=>c.UserId==u.Id && c.ClaimType=="keeper:display-name")

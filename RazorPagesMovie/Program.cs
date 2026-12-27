@@ -66,6 +66,7 @@ builder.Services.AddScoped<EmailService>();
 builder.Services.AddSingleton<MailQueue>();
 builder.Services.AddScoped<DirectDesk>();
 if(useScopedReservations) builder.Services.AddHostedService<DirectDispatcher>();
+if(useScopedReservations) builder.Services.AddHostedService<ExpenseWorker>();
 if(useScopedReservations && (builder.Configuration.GetValue<bool>("EmailSettings:Enabled") ||
     blueSky && builder.Configuration.GetValue<bool>("Direct:Simulator") &&
     builder.Configuration.GetValue<bool>("Direct:CustomerMail") && !builder.Configuration.GetValue<bool>("Direct:Dispatcher")))

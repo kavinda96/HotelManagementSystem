@@ -1,0 +1,8 @@
+.costs .cost-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,15rem),1fr));gap:1rem}
+.costs article,.costs .cost-panel{border:1px solid #9874d44a;border-radius:1rem;padding:1rem;margin:.6rem 0;overflow-wrap:anywhere}
+.costs summary{cursor:pointer;font-weight:600}
+.costs summary span+span{display:inline-block;margin-inline-start:1rem}
+.costs form{display:flex;align-items:end;gap:.85rem;flex-wrap:wrap;margin:1rem 0}
+.costs label{display:grid;gap:.4rem;max-width:100%;font-size:.9rem}
+.costs input,.costs select{max-width:100%;min-width:0;padding:.55rem;border:1px solid #9874d477;border-radius:.55rem;color:inherit;background:inherit}
+.costs .nav-link.active{background:#9874d426;color:inherit}

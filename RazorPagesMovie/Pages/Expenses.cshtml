@@ -1,0 +1,137 @@
+@page
+@removeTagHelper Microsoft.AspNetCore.Mvc.TagHelpers.OptionTagHelper, Microsoft.AspNetCore.Mvc.TagHelpers
+@model RazorPagesMovie.Pages.ExpensesModel
+@using RazorPagesMovie.Services
+@{
+    ViewData["Title"]="Expenses";
+    var b=Model.Book;
+    string[] currencies=["LKR","USD"];
+    string[] tabs=["Bills","Suppliers","Recurring","Petty cash","Categories","Approvals","History"];
+    string tab=Request.Query["tab"].FirstOrDefault()??"Bills";
+    var q=Request.Query["q"].ToString();
+    var status=Request.Query["status"].ToString();
+    var active=b.Bills.Values.Where(x=>!x.Void).ToList();
+    var unpaid=active.Where(x=>x.Review==""&&x.Balance>0);
+    void Fields(string action,Guid target=default,string? currency=null){
+        <input type="hidden" name="command" value="@Guid.NewGuid()"/>
+        <input type="hidden" name="property" value="@Model.Hotel"/>
+        <input type="hidden" name="version" value="@b.History.Count"/>
+        <input type="hidden" name="tab" value="@tab"/>
+        <input type="hidden" name="Action" value="@action"/>
+        <input type="hidden" name="Target" value="@target"/>
+        @if(currency!=null){<input type="hidden" name="Currency" value="@currency"/>}
+        else{<label>Currency<select name="Currency">@foreach(var c in currencies){<option>@c</option>}</select></label>}
+    }
+    void Amount(decimal? max=null){
+        <label>Amount<input type="number" name="Amount" step=".01" min=".01" required max="@max" value="@max"/></label>
+    }
+}
+<link rel="stylesheet" href="~/css/operations.css" asp-append-version="true"/>
+<link rel="stylesheet" href="~/css/expenses.css" asp-append-version="true"/>
+<section class="ops costs">
+<header class="op-head"><div><span>Finance · @Model.Today.ToString("dd MMM yyyy")</span><h1>Expenses</h1></div>
+<a asp-page="/Reports" asp-route-analytics="true" asp-route-view="profit">Profitability →</a></header>
+@if(Model.Notice!=null){<p role="status" class="alert alert-info">@Model.Notice</p>}
+<div class="cost-grid">
+@foreach(var c in currencies){
+    <article><small>Outstanding · @c</small><h3>@unpaid.Where(x=>x.Data.Currency==c).Sum(x=>x.Balance).ToString("N2")</h3>
+    Petty cash · @b.Float(c).ToString("N2")</article>
+}
+<article><small>Needs attention</small><h3>@unpaid.Count(x=>x.Data.Due<Model.Today) overdue</h3>@active.Count(x=>x.Review!="") awaiting approval</article>
+</div>
+<nav class="nav nav-tabs" aria-label="Expenses">
+@foreach(var t in tabs){<a asp-page="/Expenses" asp-route-tab="@t" class="nav-link @(tab==t?"active":"")">@t</a>}
+</nav>
+@if(tab is "Bills" or "Recurring"){
+    bool monthly=tab=="Recurring";
+    <details class="cost-panel" open="@monthly"><summary>@(monthly?"Schedule a monthly bill":"＋ Add expense")</summary>
+    <p>Record costs once. Enter shift drawer spending in Finance only. Supplier payments here are outside the drawer.</p>
+    <form method="post" enctype="multipart/form-data">
+        @{Fields(monthly?"Monthly":"Bill");Amount();}
+        <label>Description<input required name="Name" maxlength="160"/></label>
+        <label>Category<select name="Category">@foreach(var item in b.Categories){<option>@item</option>}</select></label>
+        <label>Supplier<select name="Supplier"><option value="">None</option>@foreach(var item in b.Suppliers){<option>@item</option>}</select></label>
+        <label>@(monthly?"First bill":"Bill date")<input type="date" required name="Date" value="@Model.Today.ToString("yyyy-MM-dd")"/></label>
+        <label>Due date<input type="date" name="Due"/></label>
+        @if(!monthly){
+            <label>Invoice reference<input name="Reference" maxlength="80"/></label>
+            <label>Receipt · up to 2 MB<input type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png"/></label>
+        }
+        <button class="btn btn-primary">@(monthly?"Schedule":"Save expense")</button>
+    </form></details>
+    @if(monthly){
+        foreach(var (id,item) in b.Templates){
+            <article>@item.Name · @item.Currency @item.Amount · Monthly from @item.Date?.ToString("dd MMM yyyy")
+            @if(Model.Reviewer){<form method="post">@{Fields("Stop",id,item.Currency);}<input name="Name" aria-label="Reason" placeholder="Reason" required/><button class="btn btn-outline-danger">Stop schedule</button></form>}</article>
+        }
+    }
+}
+@if(tab=="Approvals"&&Model.Owner){
+    <article><h3>Approval limits</h3><p>Above the automatic limit a second reviewer is required. At the owner limit only another owner can approve. Changes apply to new bills.</p>
+    @foreach(var c in currencies){
+        var rule=b.Rules.GetValueOrDefault(c);
+        <form method="post">@{Fields("Policy",currency:c);}
+        <input type="hidden" name="Name" value="Approval limits"/>
+        <label><input type="checkbox" name="Review" value="true" checked="@(rule?.Review==true)"/> Review · @c</label>
+        <label>Automatic through<input name="Amount" type="number" step=".01" min="0" required value="@(rule?.Amount??0)"/></label>
+        <label>Owner from<input name="OwnerLimit" type="number" step=".01" min="0" required value="@(rule?.OwnerLimit??0)"/></label>
+        <button class="btn btn-primary">Save limits</button></form>
+    }</article>
+}
+@if(tab is "Bills" or "Approvals"){
+    var matches=b.Bills.Reverse().Where(p=>tab!="Approvals"||!p.Value.Void&&p.Value.Review!="")
+        .Where(p=>($"{p.Value.Data.Name} {p.Value.Data.Supplier} {p.Value.Data.Category} {p.Value.Data.Reference}").Contains(q,StringComparison.OrdinalIgnoreCase)
+            &&(status==""||status==p.Value.Status)).ToList();
+    int n=Math.Clamp(int.TryParse(Request.Query["n"],out var num)?num:1,1,Math.Max(1,(matches.Count+19)/20));
+    <form method="get"><input name="tab" type="hidden" value="@tab"/><input name="q" value="@q" placeholder="Supplier, bill or category" aria-label="Search expenses"/>
+    <select name="status" aria-label="Status"><option value="">All statuses</option>
+    @foreach(var s in b.Bills.Values.Select(x=>x.Status).Distinct()){<option selected="@(status==s)">@s</option>}</select><button class="btn btn-primary">Search</button></form>
+    @if(matches.Count==0){<p>No matching bills.</p>}
+    @foreach(var (id,bill) in matches.Skip((n-1)*20).Take(20)){
+        var x=bill.Data;
+        <details class="cost-panel"><summary><span>@x.Name · @x.Supplier @x.Reference</span> <span>@x.Currency @x.Amount.ToString("N2") · @bill.Status</span></summary>
+        <p>@x.Category · @x.Date?.ToString("dd MMM yyyy") · Paid @bill.Paid.ToString("N2") · Balance @bill.Balance.ToString("N2") · Due @(x.Due?.ToString("dd MMM yyyy")??"—")</p>
+        @foreach(var e in b.History.Where(e=>e.Id==id||e.Data.Target==id)){
+            <div>@e.Day.ToString("dd MMM yyyy") · @e.Data.Action · @e.Data.Name · @e.Data.Method @e.Data.Amount
+            @if(e.File){<a asp-page="/Expenses" asp-route-receipt="@e.Id">Download receipt</a>}</div>
+        }
+        @if(!bill.Void){
+            @if(bill.Review==""&&bill.Balance>0){
+                <form method="post" enctype="multipart/form-data">@{Fields("Pay",id,x.Currency);Amount(bill.Balance);}
+                <input type="hidden" name="Name" value="Settlement"/>
+                <label>Method<select name="Method"><option>Bank</option><option>Card</option><option>Petty cash</option><option>External cash</option></select></label>
+                <label>Receipt<input type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png"/></label>
+                <button class="btn btn-primary">Record payment</button></form>
+            }
+            @if(Model.Reviewer&&(bill.Review!="Owner"||Model.Owner)){
+                foreach(var action in bill.Paid>0?new[]{"Undo"}:bill.Review!=""?new[]{"Approve","Reverse"}:new[]{"Reverse"}){
+                    <form method="post">@{Fields(action,id,x.Currency);}<input required name="Name" aria-label="Reason" placeholder="Reason"/>
+                    <button class="btn btn-outline-secondary">@(action=="Undo"?"Reverse all payments":action)</button></form>
+                }
+            }
+        }
+        </details>
+    }
+    @if(n>1){<a asp-route-tab="@tab" asp-route-q="@q" asp-route-status="@status" asp-route-n="@(n-1)">← Previous</a>}
+    @if(matches.Count>20*n){<a asp-route-tab="@tab" asp-route-q="@q" asp-route-status="@status" asp-route-n="@(n+1)">Next →</a>}
+}
+@if(tab is "Categories" or "Suppliers" or "Petty cash"){
+    var fund=tab=="Petty cash";
+    @if(Model.Reviewer){
+        <form method="post">@{Fields(fund?"Fund":tab=="Categories"?"Category":"Supplier",currency:fund?null:"LKR");if(fund)Amount();}
+        <label>@(fund?"Funding reference":tab=="Categories"?"Category or category / subcategory":"Supplier name")<input required maxlength="160" name="Name"/></label>
+        <button class="btn btn-primary">@(fund?"Add funds":"Add")</button></form>
+    }
+    @if(fund){<p>Use Record payment on an approved bill and select Petty cash. Funding transfers are excluded from costs.</p>}
+    else{<div class="cost-grid">@foreach(var name in tab=="Categories"?b.Categories:b.Suppliers){
+        <article><strong>@name</strong>
+        @if(tab=="Suppliers"){foreach(var c in currencies){<div>@c due · @unpaid.Where(x=>x.Data.Supplier==name&&x.Data.Currency==c).Sum(x=>x.Balance).ToString("N2")</div>}}
+        </article>
+    }</div>}
+}
+@if(tab is "History" or "Petty cash"){
+    @foreach(var e in b.History.AsEnumerable().Reverse().Where(e=>tab=="History"||e.Data.Action is "Fund" or "Undo"||e.Data.Method=="Petty cash")){
+        <article>@e.At.ToString("dd MMM yyyy HH:mm") UTC · @Model.Users.GetValueOrDefault(e.Actor,e.Actor=="Scheduler"?"Scheduler":"Staff") · @e.Data.Action · @e.Data.Name · @e.Data.Currency @e.Data.Amount @e.Data.Method</article>
+    }
+}
+</section>

@@ -66,6 +66,7 @@ public sealed class HotelRights
         "/BookingRequests"=>Has("direct.review"),
         "/Staff"=>Owner || Has("approve"),
         "/Homepage/Index"=>Has("reports"),
+        "/Expenses"=>Profile.Rooms==null && Has("expense") && Has("finance.read"),
         "/Reports"=>Has("reports"),
         "/Finalized/Index"=>Has("reports") || Has("finance.read"),
         "/Transactions"=>Has("finance.read"),
@@ -169,6 +170,7 @@ public sealed class HotelRights
             "/Reserve/Tentative"=>name=="OnPostAsync" && (operation!="confirm" || Has("create")) && (operation!="limit" || Has("settings")),
             "/Accommodation/Types" or "/Accommodation/Create" or "/Accommodation/Edit" or "/Accommodation/Units" or "/Accommodation/Facilities" or "/TypeRates" or "/Occasions"
                 =>name is "OnPostAsync" or "OnPostRoomTypeAsync" or "OnPostPreviewAsync",
+            "/Expenses"=>name=="OnPostAsync",
             "/Reports"=>Owner && name=="OnPostScheduleAsync",
             "/Transactions" or "/Homepage/Index" or "/Reserve/Index" or "/Finalized/Index" or "/Reserve/Details" or "/Calender/CalenderView" or "/Availability/Index"=>false,
             "/BookingRequests"=>name=="OnPostAsync" || (name is "OnPostSimulateAsync" or "OnPostCustomerAsync") && Has("direct.policy"),

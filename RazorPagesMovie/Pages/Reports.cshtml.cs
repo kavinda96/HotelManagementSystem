@@ -15,6 +15,7 @@ public sealed class ReportsModel(RazorPagesMovieContext db):ReportPeriod
     public bool Owner=>db.Rights?.Owner==true;
     public bool Access(string key)=>db.Rights is {} rights && rights.Has("reports") && rights.Profile.Rooms==null &&
         key switch {
+            "profit"=>rights.Page("/Expenses")&&rights.Has("guest.view"),
             "delivery"=>rights.Owner,
             "guests"=>rights.Has("guest.view")&&rights.Has("finance.read"),
             "operations"=>rights.Has("housekeeping")&&rights.Has("approve"),
@@ -74,7 +75,7 @@ public sealed class ReportsModel(RazorPagesMovieContext db):ReportPeriod
         }
         if(!SetDates(db,start,end))return BadRequest();
         var report=Analytics=new ManagementReports(db);
-        var filter=view is "daily" or "delivery"?new ReportFilter():new ReportFilter(Filter("currency"),Filter("source"),Filter("room"),Filter("type"),Filter("partner"),
+        var filter=view is "daily" or "delivery" or "profit"?new ReportFilter():new ReportFilter(Filter("currency"),Filter("source"),Filter("room"),Filter("type"),Filter("partner"),
             view=="revenue"?Filter("method"):null,view=="revenue"?Filter("staff"):null,Filter("status"));
         await report.Build(view,start,end,filter,token);
         if(report.Warning!=null)return Page();

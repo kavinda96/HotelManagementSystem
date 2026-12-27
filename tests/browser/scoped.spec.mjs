@@ -1442,6 +1442,20 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     throw Error('Unexpectedly large synthetic report');
   };
   const cents=s=>Math.round(Number(s.replaceAll(',',''))*100);
+  // Check accrual and cash independently on the disposable property.
+  await page.goto('/Expenses');
+  await page.getByText('＋ Add expense',{exact:true}).click();
+  const costForm=page.locator('.cost-panel form').first();
+  await costForm.locator('[name=Name]').fill('Synthetic utilities');
+  await costForm.locator('[name=Amount]').fill('123.45');
+  await costForm.getByText('Save expense').click();
+  const billPanel=page.locator('details.cost-panel').filter({hasText:'Synthetic utilities'}).last();
+  await billPanel.locator('summary').click();
+  await billPanel.locator('input[name=Amount]').fill('23.45');
+  await billPanel.getByText('Record payment').click();
+  await expect(page.locator('details.cost-panel summary').filter({hasText:'Synthetic utilities'})).toContainText('Part paid');
+  const expenseRows=await readReport('profit','breakdown');
+  expect(expenseRows.some(row=>row.includes('123.45')&&row.includes('23.45'))).toBeTruthy();
   const totals=await readReport('overview','totals');
   expect(await readReport('revenue','totals')).toEqual(totals);
   console.log('Report currencies checked:',totals.length);
