@@ -115,7 +115,7 @@
                 <label>Receipt<input type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png"/></label>
                 <button class="btn btn-primary">Record payment</button></form>
             }
-            @if(Model.Reviewer&&(bill.Review!="Owner"||Model.Owner)){
+            @if(bill.CanReverse(Model.Reviewer,Model.Owner)){
                 foreach(var action in bill.Paid>0?new[]{"Undo"}:bill.Review!=""?new[]{"Approve","Reverse"}:new[]{"Reverse"}){
                     <form method="post">@{Fields(action,id,x.Currency);}<input required name="Name" aria-label="Reason" placeholder="Reason"/>
                     <button class="btn btn-outline-secondary">@(action=="Undo"?"Reverse all payments":action)</button></form>

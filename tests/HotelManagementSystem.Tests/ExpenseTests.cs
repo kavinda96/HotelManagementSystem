@@ -57,4 +57,33 @@ public class ExpenseTests
         Assert.Throws<AccessConflict>(()=>Add(Bill(1) with{Reference="inv"}));
         Assert.Throws<AccessConflict>(()=>Add(Bill(1.005m)));
     }
+    [Fact] public void OwnerThresholdSurvivesApprovalAndPolicyChanges(){
+        Add(new("Policy","Set",Amount:100,OwnerLimit:500,Review:true),owner:true);
+        var id=Add(Bill(500)).Id;
+        Add(new("Approve","Reviewed",Target:id),"owner",true);
+        Add(new("Policy","Disable"),"owner",true);
+        var reverse=new CostInput("Reverse","Correction",Target:id);
+        Assert.Throws<AccessConflict>(()=>Add(reverse,"manager"));
+        Add(new("Pay","Partial",Target:id,Method:"Bank",Amount:50));
+        var undo=new CostInput("Undo","Correction",Target:id);
+        Assert.Throws<AccessConflict>(()=>Add(undo,"manager"));
+        Assert.Equal(450,book.Bills[id].Balance);
+        Assert.Throws<AccessConflict>(()=>Add(reverse,"owner",true));
+        Add(undo,"owner",true);
+        Add(reverse,"owner",true);
+        Assert.True(book.Bills[id].Void);
+        Assert.Throws<AccessConflict>(()=>Add(reverse,"owner",true));
+    }
+
+    [Fact] public void ScheduledBillsCannotBeApprovedByScheduleAuthor(){
+        Add(new("Policy","Set",Amount:100,OwnerLimit:500,Review:true),owner:true);
+        Add(Bill(250) with{Action="Monthly"},"author");
+        var generated=book.Create(Guid.NewGuid(),book.Due(today).Single(),"Scheduler",today,false,false,scheduled:true);
+        book.Apply(generated);
+        var approve=new CostInput("Approve","Checked",Target:generated.Id);
+        Assert.Throws<AccessConflict>(()=>Add(approve,"author"));
+        Add(approve,"other");
+        Assert.Equal("Unpaid",book.Bills[generated.Id].Status);
+        Assert.Throws<AccessConflict>(()=>Add(approve,"other"));
+    }
 }

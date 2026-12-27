@@ -14,6 +14,8 @@ public sealed class ExpenseBill(CostEvent source)
     public CostEvent Source=>source;
     public CostInput Data=>source.Data;
     public string Review=source.Review;
+    // Approval clears the outstanding review, but the original authority still governs reversals.
+    public bool CanReverse(bool manager,bool owner)=>owner||manager&&Source.Review!="Owner";
     public bool Void;
     public decimal Paid;
     public decimal Balance=>Void?0:Data.Amount-Paid;
@@ -76,7 +78,7 @@ public sealed class ExpenseBook
                         "A different authorized reviewer must approve this bill.");
                     break;
                 case "Reverse":
-                    Require((owner||manager&&bill.Review!="Owner")&&bill.Paid==0,"Reverse payments first or ask an authorized reviewer.");
+                    Require(bill.CanReverse(manager,owner)&&bill.Paid==0,"Reverse payments first or ask an authorized reviewer.");
                     break;
                 case "Pay":
                     Require(bill.Review==""&&x.Amount>0&&x.Amount<=bill.Balance,"Check approval and outstanding amount.");
@@ -84,7 +86,7 @@ public sealed class ExpenseBook
                     Require(x.Method!="Petty cash"||Float(x.Currency)>=x.Amount,"Insufficient petty cash.");
                     break;
                 case "Undo":
-                    Require((manager||owner)&&bill.Paid>0,"Only a reviewer can reverse payments.");
+                    Require(bill.CanReverse(manager,owner)&&bill.Paid>0,"The original approval level is required to reverse payments.");
                     returned=History.AsEnumerable().Reverse().Where(e=>e.Data.Target==x.Target).TakeWhile(e=>e.Data.Action!="Undo").Where(e=>e.Data.Action=="Pay"&&e.Data.Method=="Petty cash").Sum(e=>e.Data.Amount);
                     x=x with {Amount=bill.Paid,Method=null};
                     break;
