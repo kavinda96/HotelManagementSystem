@@ -64,7 +64,7 @@ public sealed partial class FinancialDesk
             FROM dbo.FinancialJournal j
             CROSS APPLY OPENJSON(j.Entries) WITH(Account nvarchar(100) '$.Account',Amount decimal(28,2) '$.Amount') l
             WHERE j.TenantId={db.ActiveTenantId} AND j.HotelId={db.ActiveHotelId}
-                AND j.BusinessDate<={day.Date} AND j.Id<={Version} AND l.Account IN ('Safe','Cash','Card','Bank')
+                AND j.BusinessDate<={day.Date} AND j.Id<={Version} AND l.Account IN ('Safe','Cash','Card','Bank','Petty cash','External cash','Card payable')
             GROUP BY j.Currency, CASE WHEN l.Account='Safe' THEN 'Cash' ELSE l.Account END
             ORDER BY j.Currency, Method
             """).ToListAsync();

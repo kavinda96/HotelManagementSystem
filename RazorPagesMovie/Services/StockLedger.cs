@@ -193,6 +193,7 @@ public sealed class StockStore(RazorPagesMovieContext db)
     public string? Confirmation {get;private set;}
     public async Task Save(Guid command,int revision,StockInput input,DeliveryBill? invoice=null,byte[]? attachment=null){
         await using var tx=await db.Database.BeginTransactionAsync();
+        var finance=await FinancialDesk.Purchases(db);
         var staff=db.Staff??throw new UnauthorizedAccessException();
         await staff.Load(true);
         var rights=await staff.Resolve(db.Actor);
@@ -204,7 +205,8 @@ public sealed class StockStore(RazorPagesMovieContext db)
         var book=await Load();
         if(book.History.Any(e=>e.Id==command))return;
         if(book.History.Count!=revision)throw new AccessConflict("Stock changed. Review the latest balances and retry.");
-        var expenses=input.Action is "Order" or "Receive"?await costs.Load():new ExpenseBook();
+        var expenses=finance!=null || input.Action is "Order" or "Receive"?await costs.Load():new ExpenseBook();
+        int version=expenses.History.Count;
         var day=ReservationBookingGuard.HotelToday(db).Date;
         bool automatic=input.Action=="Receive"&&input.Bill==Guid.Empty;
         if(input.Action=="Receive"){
@@ -218,7 +220,7 @@ public sealed class StockStore(RazorPagesMovieContext db)
                 if(total<amount)throw new AccessConflict("The invoice total must cover this delivery.");
                 var description=book.Products[order.Product].Input.Name!;
                 var billInput=new CostInput("Bill",description,invoice.ExpenseCategory,order.Input.Supplier,
-                    invoice.InvoiceNumber,total,order.Currency,invoice.InvoiceDate??day,invoice.DueDate);
+                    invoice.InvoiceNumber,total,order.Currency,invoice.InvoiceDate??day,invoice.DueDate,StockPurchase:true);
                 input=input with{Bill=Guid.NewGuid()};
                 await costs.RecordLocked(expenses,input.Bill,billInput,attachment,rights);
                 if(invoice.Settlement is not (null or "Unpaid" or "Partial" or "Full"))
@@ -243,6 +245,10 @@ public sealed class StockStore(RazorPagesMovieContext db)
         var json=JsonSerializer.Serialize(e);
         await db.Database.ExecuteSqlInterpolatedAsync($"INSERT dbo.StockEvents(TenantId,HotelId,Revision,CommandId,Payload) VALUES({T},{H},{e.Number},{command},{json})");
         await staff.Save("Stock · "+input.Action,"ST-"+e.Number,input.Note??input.Name??("Stock entry "+e.Number),false);
+        if(finance!=null && (e.Value!=0 && input.Action!="Transfer" || expenses.History.Count>version)){
+            book.Apply(e);
+            await finance.PostPurchases(expenses,book,version,revision);
+        }
         await tx.CommitAsync();
     }
 }

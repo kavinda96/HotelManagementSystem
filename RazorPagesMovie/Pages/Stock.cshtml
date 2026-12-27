@@ -142,7 +142,7 @@
             <label class="method">Payment method<select name="Tender"><option>Bank</option><option>Card</option><option>Petty cash</option><option>External cash</option></select></label>
             <output class="wide balance" aria-live="polite"></output>
             </fieldset>
-            <small class="existing wide" hidden>Only stock will change. Manage invoice payments in Expenses.</small>
+            <small class="existing wide" hidden>This allocation moves the cost into inventory. Manage invoice payments in Expenses.</small>
             <button class="wide">Receive goods</button>
             </form>
             <details class="caution"><summary>Cancel outstanding quantity</summary>
@@ -191,7 +191,7 @@
     <h2>Stock on hand</h2>
     @if(Model.Export){<a asp-route-export="xlsx">Download stock ledger · Excel ↓</a>}
     @if(Model.Finance){
-        <p>At purchase cost, including expired lots until written off. Supplier bills already count towards expenses.</p>
+        <p>At purchase cost, including expired lots until written off. Issues and waste become costs when posted. Transfers keep their value.</p>
         <div class="meters">@foreach(var currency in new[]{"LKR","USD"}){
             <article>@currency · On hand<strong>@b.Active.Where(p=>b.Lots[p.Key.Lot].Currency==currency).Sum(p=>p.Value.Value).ToString("N2")</strong></article>
         }</div>

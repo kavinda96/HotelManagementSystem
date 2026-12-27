@@ -116,7 +116,7 @@ else{
 @if(book.Base!=""){
 <label class="col-md-3">Amount<input asp-for="Entry.Amount" type="number" min="0" step=".01" class="form-control"/></label>
 <label class="col-md-3">Reservation<input asp-for="Entry.StayId" class="form-control" min="1"/></label>
-<label class="col-md-3">Tender<select asp-for="Entry.Tender" class="form-select"><option>Cash</option><option>Card</option><option>Bank</option></select></label>
+<label class="col-md-3">Tender<select asp-for="Entry.Tender" class="form-select"><option>Cash</option><option>Card</option><option>Bank</option><option value="Petty cash">Petty cash (reconcile only)</option></select></label>
 <label class="col-md-3">Folio<select asp-for="Entry.Window" class="form-select"><option>Guest</option><option>Room</option><option>Company</option></select></label>
 <label class="col-md-3">Transfer to<select asp-for="Entry.Destination" class="form-select"><option>Company</option><option>Guest</option><option>Room</option></select></label>
 <label class="col-md-3">Source journal #<input asp-for="Entry.Original" class="form-control" min="1"/></label>
@@ -157,7 +157,7 @@ else{
 @{
     var lines=daily.SelectMany(x=>x.Read()).ToList();
     var income=-lines.Where(x=>x.Account is "Accommodation" or "Food and beverage" or "Food" or "Beverages" or "Other charges" or "Service charge" or "Complimentary").Sum(x=>x.Functional);
-    var expenses=lines.Where(x=>x.Account=="Expense").Sum(x=>x.Functional);
+    var expenses=lines.Where(x=>x.Account=="Expense" || RazorPagesMovie.Services.PurchaseLine.IsCost(x.Account)).Sum(x=>x.Functional);
 }
 <h2>Money by method · @Model.ReportDate.ToString("dd MMM yyyy")</h2>
 <p>Cash includes drawers and safe. Opening is the previous balance. The current day is provisional until closed.</p>
@@ -171,7 +171,14 @@ else{
 }
 </tbody></table></div>
 <h2>Daily operations · @book.Base</h2>
-<p>Revenue after allowances <strong>@income.ToString("N2")</strong> · Cash expenses <strong>@expenses.ToString("N2")</strong> · Difference <strong>@((income-expenses).ToString("N2"))</strong></p>
+<p>Revenue after allowances <strong>@income.ToString("N2")</strong> · Operating costs <strong>@expenses.ToString("N2")</strong> · Difference <strong>@((income-expenses).ToString("N2"))</strong></p>
+@if(daily.Any(x=>x.Kind.StartsWith("Supply"))){
+    <h3>Purchasing movements · @book.Base</h3>
+    <p>Inventory change <strong>@lines.Where(l=>l.Account=="Inventory").Sum(l=>l.Functional).ToString("N2")</strong>
+    · Supplier debt change <strong>@((-lines.Where(l=>l.Account=="Accounts payable").Sum(l=>l.Functional)).ToString("N2"))</strong>
+    · Stock clearing <strong>@lines.Where(l=>l.Account=="Stock clearing").Sum(l=>l.Functional).ToString("N2")</strong></p>
+    <p>Positive clearing is invoiced stock awaiting delivery. Negative clearing is received stock awaiting approval or credit. Supplier cards and external cash are separate from guest collections.</p>
+}
 <h2>Daily trial balance · @Model.ReportDate.ToString("dd MMM yyyy")</h2>
 <p>Revenue and tax are credits. Expenses and receivables are debits. Cash receipts include deposits, which remain liabilities.</p>
 @foreach(var group in daily.GroupBy(x=>x.Currency)){

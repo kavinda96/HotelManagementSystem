@@ -373,7 +373,7 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
                 stats=lines;
                 break;
             case "Reconcile":
-                Require(cmd.StayId==null && cmd.Tender is "Bank" or "Card" or "Cash",
+                Require(cmd.StayId==null && cmd.Tender is "Bank" or "Card" or "Cash" or "Petty cash",
                     "Select the tender to reconcile and clear reservation.");
                 var treasury=await Treasury(cmd.Currency,cmd.Tender);
                 stats=new Reconciliation(cmd.Tender,treasury,amount);

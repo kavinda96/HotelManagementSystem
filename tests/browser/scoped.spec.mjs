@@ -1513,7 +1513,7 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
   await expect(page.locator('.bill-row[open]')).toContainText('19.50');
   await expect(page.locator('.bill-row[open] .linked')).toContainText('GRN-');
   const expenseRows=await readReport('profit','breakdown');
-  expect(expenseRows.some(row=>row.includes('123.45')&&row.includes('23.45'))).toBeTruthy();
+  expect(expenseRows.some(row=>cents(row[5])===0&&cents(row[6])===2345)).toBeTruthy();
   const totals=await readReport('overview','totals');
   const results14=await readReport('profit','profit');
   const movement14=await readReport('profit','flow');

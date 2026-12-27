@@ -6,6 +6,8 @@ using RazorPagesMovie.Models;
 
 namespace RazorPagesMovie.Services;
 
+internal sealed record PurchaseDate(Guid RequestId,DateTime BusinessDate);
+
 // All views, exports and scheduled summaries consume this same property-bound projection.
 public sealed partial class FinancialDesk
 {
@@ -343,13 +345,15 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
             if(view=="profit"||view=="daily"&&(db.Rights?.Page("/Expenses")==true||db.Actor=="mail-worker")){
                 var book=await new ExpenseStore(db).Load();
                 var costs=new List<(DateTime Date,string Currency,string Category,string Supplier,string Actor,decimal Cost,decimal Paid)>();
-                foreach(var bill in book.Bills.Values.Where(b=>b.Review==""&&!b.Void&&Period(b.Data.Date!.Value))){
-                    var x=bill.Data;
-                    costs.Add((x.Date!.Value,x.Currency,x.Category!,x.Supplier??"—",bill.Source.Actor,x.Amount,0));
-                }
-                foreach(var e in book.History.Where(e=>e.Data.Action is "Pay" or "Undo"&&Period(e.Day))){
-                    var x=book.Bills[e.Data.Target].Data;
-                    costs.Add((e.Day,x.Currency,x.Category!,x.Supplier??"—",e.Actor,0,e.Data.Action=="Pay"?e.Data.Amount:-e.Data.Amount));
+                var stock=await new StockStore(db).Load();
+                var dates=await db.Database.SqlQuery<PurchaseDate>($"""
+                    SELECT RequestId,BusinessDate FROM dbo.FinancialJournal
+                    WHERE TenantId={tenant} AND HotelId={hotel} AND Kind LIKE 'Supply%'
+                    """).ToDictionaryAsync(x=>x.RequestId,x=>x.BusinessDate,ct);
+                foreach(var p in PurchaseLine.Project(book,stock)){
+                    var date=dates.GetValueOrDefault(p.Key,p.Date);
+                    if(Period(date) && (p.Cost!=0||p.Paid!=0))
+                        costs.Add((date,p.Currency,p.Category,p.Supplier,p.Actor,p.Cost,p.Paid));
                 }
                 var drawer=await db.Database.SqlQuery<JournalRow>($"""
                     SELECT Id,RequestId,Fingerprint,BusinessDate,RecordedUtc,Actor,Kind,StayId,Original,Currency,Rate,Memo,[Statistics],Entries
@@ -375,7 +379,7 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
                     var result=revenue-spend;
                     profit.Add(c,revenue,spend,result,revenue==0?null:100*result/revenue,view=="daily"||used==0?null:spend/used,view=="daily"||supply==0?null:result/supply);
                     flow.Add(c,guestNet,paid,guestNet-paid);
-                    Card("Costs · "+c,spend,"profit","Approved bills plus drawer expenses");
+                    Card("Costs · "+c,spend,"profit","Operating bills, stock consumed, variances and drawer expenses");
                     Card("Operating profit · "+c,result,"profit","Finalized sales less recorded costs");
                     Card("Net movement · "+c,guestNet-paid,"flow","Guest receipts less disbursements");
                 }
@@ -394,7 +398,7 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
                             months.Add(month.ToString("yyyy-MM"),currency,total,spent,total-spent,slice.Sum(x=>x.Paid));
                         }
                     }
-                    Caption="All hotel activity by currency. Finalized sales less approved bills by bill date and shift expenses by accounting date. Reversed bills restate costs. Payments use settlement date. CPOR uses stayed nights and GOPPAR uses available nights. These are operational estimates.";
+                    Caption="All hotel activity by currency. Finalized sales less operating bills, stock issues, waste, count adjustments and drawer expenses. Journal dates apply where available, otherwise register dates. Reversals affect the reversal period. CPOR uses stayed nights and GOPPAR uses available nights. These are operational estimates.";
                     var breakdown=Table("breakdown","Expense analysis","Month","Category","Supplier","Staff","Currency","Cost","Paid");
                     foreach(var g in costs.GroupBy(x=>(Month:x.Date.ToString("yyyy-MM"),x.Category,x.Supplier,x.Actor,x.Currency)).OrderByDescending(g=>g.Key.Month))
                         breakdown.Add(g.Key.Month,g.Key.Category,g.Key.Supplier,g.Key.Actor,g.Key.Currency,g.Sum(x=>x.Cost),g.Sum(x=>x.Paid));

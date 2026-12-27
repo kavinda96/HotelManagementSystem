@@ -7,7 +7,7 @@ namespace RazorPagesMovie.Services;
 
 public sealed record CostInput(string Action, string? Name=null, string? Category=null, string? Supplier=null,
     string? Reference=null, decimal Amount=0, string Currency="LKR", DateTime? Date=null, DateTime? Due=null,
-    string? Method=null, Guid Target=default, decimal OwnerLimit=0, bool Review=false);
+    string? Method=null, Guid Target=default, decimal OwnerLimit=0, bool Review=false, bool StockPurchase=false);
 public sealed record CostEvent(Guid Id, CostInput Data, string Actor, DateTime At, DateTime Day, string Review, bool File, decimal FloatReturned=0);
 public sealed class ExpenseBill(CostEvent source)
 {
@@ -171,6 +171,7 @@ public sealed class ExpenseStore(RazorPagesMovieContext db)
     }
     public async Task Save(Guid id,int version,CostInput input,byte[]? receipt){
         await using var tx=await db.Database.BeginTransactionAsync();
+        var finance=await FinancialDesk.Purchases(db);
         var staff=db.Staff??throw new UnauthorizedAccessException();
         await staff.Load(true);
         var rights=await staff.Resolve(db.Actor);
@@ -181,7 +182,11 @@ public sealed class ExpenseStore(RazorPagesMovieContext db)
         if(version!=book.History.Count)throw new AccessConflict("Expenses changed. Review the latest balances and try again.");
         if(input.Action=="Reverse" && (await new StockStore(db).Load()).Allocated(input.Target)>0)
             throw new AccessConflict("Return linked goods in Inventory before reversing this bill.");
-        await RecordLocked(book,id,input,receipt,rights);
+        await RecordLocked(book,id,input with {StockPurchase=false},receipt,rights);
+        if(finance!=null && input.Action is "Bill" or "Approve" or "Reverse" or "Fund" or "Pay" or "Undo"){
+            var stock=await new StockStore(db).Load();
+            await finance.PostPurchases(book,stock,version,stock.History.Count);
+        }
         await tx.CommitAsync();
     }
 
@@ -202,12 +207,19 @@ public sealed class ExpenseStore(RazorPagesMovieContext db)
         var today=ReservationBookingGuard.HotelToday(db).Date;
         if(!(await Load()).Due(today).Any())return;
         await using var tx=await db.Database.BeginTransactionAsync();
+        if(string.IsNullOrWhiteSpace(db.Actor))db.Actor="system:expenses";
+        var finance=await FinancialDesk.Purchases(db);
         await Lock();
         var book=await Load();
+        var version=book.History.Count;
         foreach(var input in book.Due(today).ToArray()){
             var item=book.Create(Guid.NewGuid(),input,"Scheduler",today,false,false,scheduled:true);
             await Append(item,null);
             book.Apply(item);
+        }
+        if(finance!=null && book.History.Count>version){
+            var stock=await new StockStore(db).Load();
+            await finance.PostPurchases(book,stock,version,stock.History.Count);
         }
         await tx.CommitAsync();
     }

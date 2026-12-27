@@ -117,6 +117,10 @@ public sealed class StaffStoreTests
                 Assert.Single((await Task.WhenAll(Issue(stock),Issue(parallel))).Where(ok=>ok));
                 Assert.Empty((await stock.Load()).Active);
                 Assert.Empty((await isolated.Load()).History);
+                await left.Database.ExecuteSqlInterpolatedAsync($"""
+                    INSERT dbo.FinancialJournal(TenantId,HotelId,RequestId,Fingerprint,BusinessDate,Actor,Kind,Currency,Rate,Memo,Entries)
+                    VALUES({tenant.Id},{hotel.Id},{Guid.NewGuid()},REPLICATE('a',64),{start},{owner.Id},'Open','LKR',1,'','[]')
+                    """);
                 var next=Guid.NewGuid();
                 await stock.Save(next,4,new("Order",Supplier:"Rice supplier",Target:item,Quantity:4,Price:10,Currency:"LKR"));
                 var delivery=new StockInput("Receive",Target:next,Quantity:2,Note:"Delivery");
@@ -140,6 +144,25 @@ public sealed class StaffStoreTests
                 Assert.Equal(8,(await a.Load()).History.Count);
                 await stock.Save(Guid.NewGuid(),8,pendingInput,pendingBill with{Settlement="Unpaid",PaidNow=null});
                 Assert.Equal("Manager",(await a.Load()).Bills.Values.Single(v=>v.Data.Reference=="AUTO-02").Review);
+                await stock.Save(Guid.NewGuid(),9,new("Issue",Target:nonce,Location:"Main store",Quantity:1,Note:"Kitchen"));
+                await stock.Save(Guid.NewGuid(),10,new("Waste",Target:nonce,Location:"Main store",Quantity:1,Note:"Damaged"));
+                var rows=await left.Database.SqlQuery<JournalRow>($"""
+                    SELECT Id,RequestId,Fingerprint,BusinessDate,RecordedUtc,Actor,Kind,StayId,Original,Currency,Rate,Memo,[Statistics],Entries
+                    FROM dbo.FinancialJournal WHERE TenantId={tenant.Id} AND HotelId={hotel.Id} AND Kind LIKE 'Supply%'
+                    """).ToListAsync();
+                Assert.Single(rows.Where(r=>r.Kind=="SupplyPay"));
+                Assert.Equal(-15m,JournalRules.Net(rows,"Bank"));
+                Assert.Equal(40m,JournalRules.Net(rows,"Inventory"));
+                Assert.Equal(-20m,JournalRules.Net(rows,"Stock clearing"));
+                Assert.Equal(10m,JournalRules.Net(rows,"COGS"));
+                Assert.Equal(10m,JournalRules.Net(rows,"Waste"));
+                Assert.Equal(0m,JournalRules.Net(rows,"Operating expense"));
+                Assert.Equal(-(await a.Load()).Bills.Values.Where(bill=>bill.Review==""&&!bill.Void).Sum(bill=>bill.Balance),
+                    JournalRules.Net(rows,"Accounts payable"));
+                Assert.All(rows,row=>{
+                    Assert.Equal(0m,row.Read().Sum(l=>l.Amount));
+                    Assert.Equal(0m,row.Read().Sum(l=>l.Functional));
+                });
             }
             Assert.Equal(200,await Send(owner,"/Staff",async s=>{
                 s.State.Profiles[desk.Id]=new("Manager",[],[],Discount:5,Refund:100);
