@@ -73,7 +73,9 @@ public class OwnerTests
             Assert.True(await manager.VerifyTwoFactorTokenAsync(user,TokenOptions.DefaultAuthenticatorProvider,Otp()));
             Assert.True((await manager.RedeemTwoFactorRecoveryCodeAsync(user,codes[0])).Succeeded);
             Assert.False((await manager.RedeemTwoFactorRecoveryCodeAsync(user,codes[0])).Succeeded);
-            Assert.Equal(h.ToString(),(await db.UserClaims.SingleAsync(x=>x.ClaimType=="hotel:owner")).ClaimValue);
+            Assert.Equal(h.ToString(),(await db.UserClaims.SingleAsync(x=>x.UserId==user.Id && x.ClaimType=="hotel:owner")).ClaimValue);
+            var secondUser=await db.Users.SingleAsync(x=>x.Id!=user.Id);
+            Assert.Equal(other.ToString(),(await db.UserClaims.SingleAsync(x=>x.UserId==secondUser.Id && x.ClaimType=="hotel:owner")).ClaimValue);
             Assert.Equal(1,await db.Database.SqlQuery<int>($"""
                 SELECT COUNT(*) AS [Value] FROM dbo.HotelMemberships m
                 JOIN dbo.StaffHistory s ON m.HotelId=s.HotelId AND m.UserId=s.Subject
