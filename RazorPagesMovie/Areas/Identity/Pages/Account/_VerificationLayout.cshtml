@@ -1,0 +1,26 @@
+@{
+    Layout = null;
+}
+<!doctype html>
+<html lang="en">
+<head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="referrer" content="no-referrer" />
+    <title>@ViewData["Title"] · KEEPER</title>
+    <link rel="icon" type="image/svg+xml" href="~/keeper.svg" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/keeper-login.css" asp-append-version="true" />
+</head>
+<body>
+<svg class="waves" aria-hidden="true" viewBox="0 0 1440 800" preserveAspectRatio="none">
+    <path d="M-20 270C550 730 900 690 1460 92M-20 650C460 205 870 785 1460 230"/>
+</svg>
+<main>
+    <div class="brand">
+        <svg width="42" height="42" viewBox="0 0 22 22" aria-hidden="true"><path fill="#ffb181" d="M0 0h6v22H0zM6 11 15 0h6l-8 10H8v2h5l8 10h-6z"/></svg>
+        KEEPER
+    </div>
+    @RenderBody()
+</main>
+</body>
+</html>

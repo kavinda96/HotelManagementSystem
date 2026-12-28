@@ -1,23 +1,18 @@
 ﻿@page
 @model LoginWithRecoveryCodeModel
 @{
-    Layout = "/Areas/Identity/Pages/Account/_FactorLayout.cshtml";
+    Layout = "/Areas/Identity/Pages/Account/_VerificationLayout.cshtml";
     ViewData["Title"] = "Recovery code verification";
 }
 
-<h1>@ViewData["Title"]</h1>
-<hr />
-<p>Enter one of the single-use codes you saved when you set up your authenticator.</p>
-<div class="row">
-    <div class="col-md-4">
-        <form method="post" asp-route-returnUrl="@Model.ReturnUrl">
-            <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
-            <div class="form-floating mb-3">
-                <input asp-for="Input.RecoveryCode" class="form-control" autocomplete="off" placeholder="RecoveryCode" />
-                <label asp-for="Input.RecoveryCode" class="form-label"></label>
-                <span asp-validation-for="Input.RecoveryCode" class="text-danger"></span>
-            </div>
-            <button type="submit" class="w-100 btn btn-lg btn-primary">Log in</button>
-        </form>
-    </div>
-</div>
+<form class="factor" method="post" asp-route-returnUrl="@Model.ReturnUrl">
+    <h1>Use a recovery code</h1>
+    <p id="instructions">Enter a single-use recovery code you saved when setting up your authenticator.</p>
+    <div asp-validation-summary="ModelOnly" role="alert"></div>
+    <label asp-for="Input.RecoveryCode">Recovery code</label>
+    <input asp-for="Input.RecoveryCode" type="text" autocomplete="off" autocapitalize="none"
+           aria-describedby="instructions code-error" spellcheck="false" required autofocus />
+    <span id="code-error" asp-validation-for="Input.RecoveryCode"></span>
+    <button id="login-submit" type="submit">Verify and sign in</button>
+    <a asp-page="./LoginWith2fa" asp-route-returnUrl="@Model.ReturnUrl">Use your authenticator app</a>
+</form>

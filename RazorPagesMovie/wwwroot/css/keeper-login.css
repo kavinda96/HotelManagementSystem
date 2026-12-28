@@ -32,3 +32,8 @@ button { border:0; cursor:pointer }
 form span,form small,[role=alert] { color:#a32638; font-size:.9rem }
 .validation-summary-valid,.field-validation-valid { display:none }
 .validation-summary-errors ul { padding-left:1.2rem }
+
+.factor h1 { font-size:clamp(1.6rem,5vw,2rem) }
+.factor input[inputmode=numeric] { font:600 1.55rem monospace; letter-spacing:.28em; text-align:center }
+.factor a { display:block; margin-top:1.4rem; text-align:center; color:#602da4; text-underline-offset:.2em }
+.factor .field-validation-error { display:block; margin-top:.5rem }
