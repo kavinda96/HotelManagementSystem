@@ -119,7 +119,7 @@
         <tr>@foreach(var cell in row){<td class="@(cell is decimal?"numeric":"")">@ReportTable.Display(cell)</td>}</tr>
     }
     </tbody></table></div>
-    @if(table.Rows.Count==0){<p>No matching records for this period.</p>}
+    @if(table.Rows.Count==0){<p class="desk-empty" role="status">No matching records for this period.</p>}
     <div class="tools"><span>@table.Rows.Count results · Page @Model.Number of @Math.Max(1,(table.Rows.Count+Model.Size-1)/Model.Size)</span>
     @if(Model.Number>1){<a href="@Model.Link(("number",(Model.Number-1).ToString()))#results">Previous</a>}
     @if(Model.Number*Model.Size<table.Rows.Count){<a href="@Model.Link(("number",(Model.Number+1).ToString()))#results">Next</a>}

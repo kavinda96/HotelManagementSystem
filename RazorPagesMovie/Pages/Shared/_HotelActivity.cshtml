@@ -41,7 +41,7 @@
     <a asp-page="/Staff" asp-route-audit="true" asp-route-day="@day" asp-route-kind="all" asp-route-find="@a.Correlation">Trace request</a>
     <small>@a.Correlation</small></details></td></tr>
 }
-@if(log.Rows.Count==0){<tr><td colspan="5">No matching events.</td></tr>}
+@if(log.Rows.Count==0){<tr><td colspan="5" class="desk-empty">No matching events.</td></tr>}
 </tbody></table></div>
 <partial name="_HistoryPager" model="Model"/>
 </section>

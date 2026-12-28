@@ -10,7 +10,7 @@
     @if(Model.Notice!=null){<p role="alert" class="alert alert-warning">@Model.Notice</p>}
     <p>Service vacant beds individually. A manager must inspect clean rooms before arrival.
         Whole-room inspection covers all beds. Maintenance blocks still apply.</p>
-    @if(Model.Rooms.Count == 0){<p role="status">@(Model.Restricted?"No active rooms are assigned to you. Ask the hotel owner to review Housekeeping assignments in Users & access.":"No active rooms to display.")</p>}
+    @if(Model.Rooms.Count == 0){<p class="desk-empty" role="status">@(Model.Restricted?"No active rooms are assigned to you. Ask the hotel owner to review Housekeeping assignments in Users & access.":"No active rooms to display.")</p>}
     else
     {
         <div class="care-tools" hidden>

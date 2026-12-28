@@ -90,7 +90,7 @@
     <form method="get" class="desk-find"><input name="tab" type="hidden" value="@tab"/><input type="search" name="q" value="@q" placeholder="Supplier, bill or category" aria-label="Search expenses"/>
     <select name="status" aria-label="Status"><option value="">All statuses</option>
     @foreach(var s in b.Bills.Values.Select(x=>x.Status).Append("Overdue").Distinct()){<option selected="@(status==s)">@s</option>}</select><button class="btn btn-primary">Search</button><a asp-page="/Expenses" asp-route-tab="@tab">Reset</a></form>
-    @if(matches.Count==0){<p>No matching bills.</p>}
+    @if(matches.Count==0){<p class="desk-empty" role="status">No matching bills.</p>}
     <div class="register">
     @if(matches.Count>0){<div class="bill-line captions" aria-hidden="true"><span>Expense / Supplier</span><span>Due date</span><span>Total</span><span>Balance</span><span>Status</span></div>}
     @foreach(var (id,bill) in matches.Skip((n-1)*20).Take(20)){
@@ -176,7 +176,7 @@
     var events=b.History.AsEnumerable().Reverse().Where(e=>!petty||ExpenseBook.FloatChange(e)!=0).ToList();
     int pageNo=Math.Clamp(int.TryParse(Request.Query["n"],out int current)?current:1,1,Math.Max(1,(events.Count+19)/20));
     <div class="register">
-    @if(events.Count==0){<p>No activity yet.</p>}
+    @if(events.Count==0){<p class="desk-empty" role="status">No activity yet.</p>}
     @foreach(var e in events.Skip((pageNo-1)*20).Take(20)){
         var amount=petty?ExpenseBook.FloatChange(e):e.Data.Amount;
         var related=b.Bills.GetValueOrDefault(e.Data.Target);

@@ -85,7 +85,7 @@
     var products=(Request.Query["low"]=="true"?low:b.Products.Values.ToList()).Where(e=>Match(e.Input.Name+" "+e.Input.Category)).OrderBy(e=>e.Input.Name).ToList();
     <h2>@(Request.Query["low"]=="true"?"Low stock":"Item directory") · @products.Count</h2>
     <p>Available quantities exclude expired lots. Open Lots to issue, count or transfer stock.</p>
-    @if(!products.Any()){<article>@(b.Products.Count==0?"Add your first item above to start tracking supplies.":"No items match this filter.")</article>}
+    @if(!products.Any()){<article class="desk-empty" role="status">@(b.Products.Count==0?"Add your first item above to start tracking supplies.":"No items match this filter.")</article>}
     foreach(var item in products){
         var qty=levels.GetValueOrDefault(item.Id);
         <details><summary><span>@item.Input.Name<small>@item.Input.Category</small></span>
@@ -154,7 +154,7 @@
     var alert=Request.Query["due"]=="true";
     var rows=b.Active.Where(p=>!alert||due.Contains(b.Lots[p.Key.Lot])).OrderBy(p=>b.Lots[p.Key.Lot].Input.Expiry??DateTime.MaxValue);
     <h2>@(alert?"Expired or due within 30 days":"On hand by location")</h2>
-    @if(!rows.Any()){<article>No lots to display.</article>}
+    @if(!rows.Any()){<article class="desk-empty" role="status">No lots to display.</article>}
     @foreach(var pair in rows){
         var lot=b.Lots[pair.Key.Lot];
         var place=pair.Key.Location;

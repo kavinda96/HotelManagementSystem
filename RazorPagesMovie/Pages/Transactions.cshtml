@@ -12,7 +12,7 @@
         <h2>Journal activity · business date</h2>
         <partial name="_ReportPeriod" model="Model"/>
         <p>Choose a type to inspect its entries. Sales, tax and money received describe different parts of a stay. Keep these totals separate.</p>
-        @if(Model.Totals.Count==0){<p>No posted activity for these dates. Unposted and paused periods are excluded.</p>}
+        @if(Model.Totals.Count==0){<p class="desk-empty" role="status">No posted activity for these dates. Unposted and paused periods are excluded.</p>}
         @foreach(var currency in Model.Totals.GroupBy(x=>x.Currency)){
             <h3>@currency.Key</h3>
             @foreach(var group in currency.GroupBy(x=>x.Category switch {

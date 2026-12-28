@@ -20,7 +20,7 @@
             }
             </td><td>@PaymentStatement.Method(row.Tender)</td><td>@row.Currency @row.Amount.ToString("N2")</td></tr>
     }
-    @if(!Model.Lines.Any()){<tr><td colspan="4">No payments recorded</td></tr>}
+    @if(!Model.Lines.Any()){<tr><td colspan="4" class="desk-empty">No payments recorded</td></tr>}
     </tbody>
     <tfoot>
         <tr><th colspan="3">Net paid · @Model.Stay.SelectedCurrency</th><td>@Model.Received.ToString("N2")</td></tr>

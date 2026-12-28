@@ -58,3 +58,15 @@ html[data-tinted] #reveal[aria-pressed=true] { background:var(--tint) }
 html[data-tinted] .remember input { accent-color:var(--brand) }
 html[data-tinted] #login-submit { background:var(--brand) }
 html[data-tinted] #login-submit:hover { background:var(--deep) }
+
+.setup h3 { font-size:1.65rem; text-align:center; margin:.5rem 0 1rem }
+.setup p { margin:1rem 0; text-align:start }
+.setup kbd,.setup .recovery-code {
+    background:var(--tint,#f3effb); color:var(--deep,#402369);
+    font:600 1rem/1.6 monospace; padding:.4rem; border-radius:.45rem;
+    overflow-wrap:anywhere;
+}
+.setup kbd { display:block; text-align:center; padding:.8rem }
+.setup .col-md-12 { display:grid; grid-template-columns:repeat(auto-fit,minmax(min(100%,8.5rem),1fr)); gap:.5rem; text-align:center }
+.setup .col-md-12 br { display:none }
+.setup .alert-warning { border-inline-start:3px solid var(--brand,#6736b0); padding-inline-start:.9rem }

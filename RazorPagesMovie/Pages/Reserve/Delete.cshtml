@@ -33,7 +33,7 @@
         }
         </td></tr>
     }
-    @if(!Model.Rows.Any()){<tr><td colspan="5">No matching reservations.</td></tr>}
+    @if(!Model.Rows.Any()){<tr><td colspan="5" class="desk-empty">No matching reservations.</td></tr>}
     </tbody></table></div>
     @if(offset>=50){<a asp-route-view="@view" asp-route-query="@search" asp-route-offset="@(offset-50)">Previous</a>}
     @if(Model.Rows.Count>50){<a asp-route-view="@view" asp-route-query="@search" asp-route-offset="@(offset+50)">Next</a>}

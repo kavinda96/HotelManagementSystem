@@ -9,13 +9,19 @@
     ViewData["ReceiptTime"]=when.ToString("dd MMM yyyy HH:mm")+" · "+Db.HotelTimeZoneId;
 }
 <!doctype html>
-<html lang="en"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="en" data-desk-colour="@(Db.Staff?.DeskColour)"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Receipt @Model.ReceiptNumber</title>
 <link rel="stylesheet" href="~/css/folio.css" asp-append-version="true"/>
+<script src="~/js/desk-colour.js" asp-append-version="true"></script>
 <style>
 body {max-width:47rem;margin:2rem auto;padding:0 1rem;font:15px/1.5 Arial,sans-serif}
 nav {display:flex;justify-content:space-between;margin:2rem 0}
 button {background:#6736b0;color:white;border:none;border-radius:.6rem;padding:.8rem;cursor:pointer}
+@@media screen {
+    html[data-tinted] button { background:var(--hotel-source) }
+    html[data-tinted] nav a { color:var(--hotel-source) }
+    html[data-tinted] .fo-paper { border-top-color:var(--hotel-source) }
+}
 @@media print {nav{display:none}body{margin:0;padding:0}}
 </style></head>
 <body>

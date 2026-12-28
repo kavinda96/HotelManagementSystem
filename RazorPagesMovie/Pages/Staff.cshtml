@@ -163,7 +163,7 @@ These logins cannot receive email resets.</p>
         <td data-field="Reason">@item.Reason</td>
     </tr>
 }
-@if(Model.History.Count==0){<tr><td colspan="5">No access changes recorded.</td></tr>}
+@if(Model.History.Count==0){<tr><td colspan="5" class="desk-empty">No access changes recorded.</td></tr>}
 </tbody></table></div>
 <partial name="_HistoryPager" model="Model"/>
 </section>
