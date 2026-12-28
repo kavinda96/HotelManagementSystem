@@ -37,3 +37,24 @@ form span,form small,[role=alert] { color:#a32638; font-size:.9rem }
 .factor input[inputmode=numeric] { font:600 1.55rem monospace; letter-spacing:.28em; text-align:center }
 .factor a { display:block; margin-top:1.4rem; text-align:center; color:#602da4; text-underline-offset:.2em }
 .factor .field-validation-error { display:block; margin-top:.5rem }
+
+html[data-tinted] {
+    --brand:var(--hotel-source);
+    --tint:color-mix(in srgb,var(--brand) 11%,white);
+    --deep:color-mix(in srgb,var(--brand) 78%,black);
+}
+html[data-tinted] body {
+    color:color-mix(in srgb,var(--brand) 27%,#20232a);
+    background:radial-gradient(ellipse at 15% 86%,color-mix(in srgb,var(--brand) 25%,white),transparent 55%),
+        radial-gradient(ellipse at 90% 40%,color-mix(in srgb,var(--brand) 18%,white),transparent 58%),
+        color-mix(in srgb,var(--brand) 4%,white);
+}
+html[data-tinted] main { box-shadow:0 20px 60px color-mix(in srgb,var(--brand) 14%,transparent),0 4px 12px #0000000a }
+html[data-tinted] p { color:#585c65 }
+html[data-tinted] :is(.brand,.factor a) { color:var(--brand) }
+html[data-tinted] input:not([type=checkbox]) { border-color:color-mix(in srgb,var(--brand) 26%,white) }
+html[data-tinted] :focus-visible { outline-color:var(--brand) }
+html[data-tinted] #reveal[aria-pressed=true] { background:var(--tint) }
+html[data-tinted] .remember input { accent-color:var(--brand) }
+html[data-tinted] #login-submit { background:var(--brand) }
+html[data-tinted] #login-submit:hover { background:var(--deep) }

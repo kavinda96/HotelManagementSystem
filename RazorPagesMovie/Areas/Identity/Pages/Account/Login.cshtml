@@ -1,17 +1,22 @@
 @page
 @model LoginModel
+@inject RazorPagesMovie.Data.RazorPagesMovieContext BrandingDb
+@inject Microsoft.Extensions.Configuration.IConfiguration BrandingConfig
 @{
+    var deskColour = await RazorPagesMovie.Data.SignInColour.ReadAsync(
+        BrandingDb, BrandingConfig["Staff:SignInHotelCode"], ViewContext.HttpContext.RequestAborted);
     Layout = null;
     ViewData["Title"] = "Log in";
 }
 <!doctype html>
-<html lang="en">
+<html lang="en" data-desk-colour="@deskColour">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>Sign in · KEEPER</title>
     <link rel="icon" type="image/svg+xml" href="~/keeper.svg" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/keeper-login.css" asp-append-version="true" />
+    <script src="~/js/desk-colour.js" asp-append-version="true"></script>
 </head>
 <body>
 <svg class="waves" aria-hidden="true" viewBox="0 0 1440 800" preserveAspectRatio="none">
