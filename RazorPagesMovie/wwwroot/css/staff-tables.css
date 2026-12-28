@@ -1,0 +1,102 @@
+/* Shared staff data tables. Calendar lanes, printable bills and receipts use their own layouts. */
+@media screen {
+  .orchid-active #keeper-main {
+    --grid-text: var(--ink);
+    --grid-rule: var(--line);
+    --grid-head: var(--wash);
+    --grid-accent: var(--action);
+    --grid-hover: color-mix(in srgb, var(--selected) 55%, var(--surface));
+  }
+
+  .orchid-active #keeper-main :is(.kg-scroll, .rp-scroll, .grid-scroll, .table-responsive) {
+    border-color: var(--grid-rule);
+    border-radius: .875rem;
+    scrollbar-color: var(--grid-rule) transparent;
+  }
+  .orchid-active #keeper-main :is(.rp-scroll, .table-responsive) {
+    max-width: 100%;
+    overflow-x: auto;
+    border: 1px solid var(--grid-rule);
+    padding: 0;
+  }
+  .orchid-active #keeper-main :is(.kg-scroll, .rp-scroll, .grid-scroll, .table-responsive) > table {
+    width: 100%;
+    margin-bottom: 0;
+    color: var(--grid-text);
+    font: 400 .9375rem/1.45 "Inter", "Segoe UI", system-ui, sans-serif;
+    font-variant-numeric: tabular-nums;
+    --bs-table-hover-bg: var(--grid-hover);
+    --bs-table-hover-color: var(--grid-text);
+  }
+  .orchid-active #keeper-main :is(.kg-scroll, .rp-scroll, .grid-scroll, .table-responsive) > table > thead > tr > th {
+    background: var(--grid-head);
+    color: var(--grid-text);
+    font-size: .84375rem;
+    font-weight: 650;
+    line-height: 1.4;
+    border-color: var(--grid-rule);
+    vertical-align: middle;
+  }
+  .orchid-active #keeper-main :is(.kg-scroll, .grid-scroll) thead a {
+    color: var(--grid-accent);
+    text-decoration: none;
+  }
+  .orchid-active #keeper-main :is(.kg-scroll, .grid-scroll) thead a:hover { text-decoration: underline }
+  .orchid-active #keeper-main :is(.rp-scroll, .grid-scroll, .table-responsive) > table > :is(thead,tbody) > tr > :is(td,th) {
+    padding: .6875rem .8125rem;
+    vertical-align: middle;
+    border-color: var(--grid-rule);
+  }
+  .orchid-active #keeper-main :is(.kg-scroll, .rp-scroll, .grid-scroll, .table-responsive) > table > tbody > tr:is(:hover,:focus-within) > :is(td,th):not([class*="table-"]) {
+    background-color: var(--grid-hover);
+  }
+  .orchid-active #keeper-main :is(.grid-money tr > :not(:first-child), .rp-scroll .journal-grid tr > :last-child) {
+    text-align: end;
+    white-space: nowrap;
+  }
+  .orchid-active #keeper-main .kg:not(.compact) { --pad: .6875rem }
+  .orchid-active #keeper-main .kg-tools :is(input:not([type=checkbox]),select,button[type=submit]) {
+    min-height: 2.625rem;
+    border-radius: .625rem;
+  }
+  .orchid-active #keeper-main :is(.kg footer nav, .grid-scroll + .tools) {
+    display: flex;
+    flex-wrap: wrap;
+    gap: .5rem;
+    align-items: center;
+    font-size: .875rem;
+    font-variant-numeric: tabular-nums;
+  }
+  .orchid-active #keeper-main :is(.kg footer nav, .grid-scroll + .tools) a {
+    padding: .45rem .75rem;
+    border: 1px solid var(--grid-rule);
+    border-radius: .6rem;
+    background: var(--surface);
+    color: var(--grid-accent);
+    text-decoration: none;
+    font-weight: 600;
+  }
+  .orchid-active #keeper-main :is(.kg footer nav, .grid-scroll + .tools) a:hover { background: var(--selected) }
+  .orchid-active #keeper-main :is(.kg-scroll, .rp-scroll, .grid-scroll, .table-responsive, .kg footer nav, .grid-scroll + .tools) :focus-visible {
+    outline: 2px solid var(--grid-accent);
+    outline-offset: 1px;
+  }
+  @media (pointer:coarse) {
+    .orchid-active #keeper-main :is(.kg footer nav, .grid-scroll + .tools) a {
+      display:inline-flex; align-items:center; min-height:44px;
+    }
+  }
+  @container (min-width:56.01rem) {
+    .orchid-active #keeper-main .kg-scroll [data-field="Amount"] { text-align: end }
+  }
+  @container (max-width:56rem) {
+    .orchid-active #keeper-main .kg-scroll tbody tr {
+      background: var(--surface);
+      border-color: var(--grid-rule);
+    }
+    .orchid-active #keeper-main .kg-scroll td::before { font-size: .8125rem; font-weight: 600 }
+  }
+  @container (max-width:55rem) {
+    .orchid-active #keeper-main .op-directory.has-labels .table-responsive > table > tbody > tr > td { padding: .4rem }
+  }
+}

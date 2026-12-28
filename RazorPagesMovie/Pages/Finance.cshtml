@@ -162,7 +162,7 @@ else{
 <h2>Money by method · @Model.ReportDate.ToString("dd MMM yyyy")</h2>
 <p>Cash includes drawers and safe. Opening is the previous balance. The current day is provisional until closed.</p>
 <div class="table-responsive">
-<table class="table">
+<table class="table grid-money">
 <thead><tr><th>Method</th><th>Opening</th><th>Net movement</th><th>End balance</th></tr></thead>
 <tbody>
 @foreach(var item in await book.Balances(Model.ReportDate)){
@@ -182,13 +182,15 @@ else{
 <h2>Daily trial balance · @Model.ReportDate.ToString("dd MMM yyyy")</h2>
 <p>Revenue and tax are credits. Expenses and receivables are debits. Cash receipts include deposits, which remain liabilities.</p>
 @foreach(var group in daily.GroupBy(x=>x.Currency)){
-<table class="table"><caption>@group.Key · @group.Count() journal records</caption>
+<div class="table-responsive" role="region" aria-label="Trial balance" tabindex="0">
+<table class="table grid-money"><caption>@group.Key · @group.Count() journal records</caption>
 <thead><tr><th>Account</th><th>Debit</th><th>Credit</th><th>Net @book.Base</th></tr></thead><tbody>
 @foreach(var a in group.SelectMany(x=>x.Read()).GroupBy(x=>x.Account)){
 <tr><td>@a.Key</td><td>@a.Sum(x=>Math.Max(x.Amount,0)).ToString("N2")</td>
 <td>@a.Sum(x=>Math.Max(-x.Amount,0)).ToString("N2")</td><td>@a.Sum(x=>x.Functional).ToString("N2")</td></tr>
 }
 </tbody></table>
+</div>
 }
 @if(daily.SingleOrDefault(x=>x.Kind=="Close")?.Statistics is string data){
 var snapshot=System.Text.Json.JsonSerializer.Deserialize<CloseSummary>(data)!;

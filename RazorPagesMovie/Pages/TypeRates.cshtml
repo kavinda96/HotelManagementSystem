@@ -35,9 +35,11 @@
 </form>
 @if (Model.Preview.Count > 0)
 {
-    <table class="table"><thead><tr><th>Night</th><th>Source</th><th>Plan change</th><th>Included tax</th><th>Gross</th></tr></thead><tbody>
+    <div class="table-responsive" role="region" aria-label="Nightly price preview" tabindex="0">
+<table class="table"><thead><tr><th>Night</th><th>Source</th><th>Plan change</th><th>Included tax</th><th>Gross</th></tr></thead><tbody>
     @foreach (var n in Model.Preview) { <tr><td>@n.Date.ToString("yyyy-MM-dd")</td><td>@n.Source v@(n.TariffVersion)</td><td>@n.Supplement</td><td>@n.IncludedTax</td><td>@n.Gross</td></tr> }
     </tbody></table>
+</div>
     <p>Total @Request.Form["currency"] @Model.Preview.Sum(n => n.Gross).ToString("N2")</p>
 }
 <p>Publish both currencies explicitly. Bed and weekend prices are optional pairs. Enter zero in both to disable. Date ranges exclude departure. Single nights override seasons.</p>

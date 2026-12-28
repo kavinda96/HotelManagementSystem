@@ -112,7 +112,7 @@
     @for(int i=0;i<table.Headers.Length;i++){
         var sorted=Model.Q("sort")==i.ToString();
         var desc=sorted&&Model.Q("dir")=="desc";
-        <th><a href="@Model.Link(("sort",i.ToString()),("dir",sorted&&!desc?"desc":"asc"))#results">@table.Headers[i] @(sorted?(desc?"↓":"↑"):"↕")</a></th>
+        <th scope="col" aria-sort="@(sorted ? (desc ? "descending" : "ascending") : null)"><a href="@Model.Link(("sort",i.ToString()),("dir",sorted&&!desc?"desc":"asc"))#results">@table.Headers[i] @(sorted?(desc?"↓":"↑"):"↕")</a></th>
     }
     </tr></thead><tbody>
     @foreach(var row in table.Rows.Skip((Model.Number-1)*Model.Size).Take(Model.Size)){
