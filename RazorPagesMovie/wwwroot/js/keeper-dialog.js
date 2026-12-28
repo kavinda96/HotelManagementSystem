@@ -24,10 +24,48 @@
     window.keeperNotice = message => show(message, 'Please check');
     window.keeperConfirm = (message, action = 'Continue') => show(message, 'Confirm action', action);
 
+    const saving = document.createElement('dialog');
+    saving.className = 'keeper-dialog saving-stay';
+    saving.setAttribute('aria-label', 'Saving reservation');
+    saving.innerHTML = '<h2 role="status">Saving reservation…</h2><p>Please wait for confirmation.</p>';
+    document.body.append(saving);
+    saving.oncancel = e => e.preventDefault();
+    window.bookingProgress = active => {
+        if (active) saving.showModal();
+        else saving.close();
+    };
+    window.addEventListener('pageshow', () => window.bookingProgress(false));
+    window.reviewBooking = (name, arrival, departure) => show(
+        [name?.trim(), [arrival, departure].filter(Boolean).join(' → ')].filter(Boolean).join(' · ') ||
+        'Save this reservation now?', 'Confirm reservation?', 'Create reservation');
+
     // Repeat validation and preserve the clicked button's handler, name and value.
     const approved = new WeakSet();
     document.addEventListener('submit', async event => {
         const { target: form, submitter } = event;
+        if (form.hasAttribute('data-create-reservation') && !event.defaultPrevented) {
+            if (saving.open) {
+                event.preventDefault();
+                event.stopImmediatePropagation();
+                return;
+            }
+            if (approved.has(form)) {
+                // A native submission builds its entry list only after validation succeeds.
+                const start = () => window.bookingProgress(true);
+                form.addEventListener('formdata', start, { once: true });
+                setTimeout(() => form.removeEventListener('formdata', start), 0);
+                return;
+            }
+            event.preventDefault();
+            event.stopImmediatePropagation();
+            const read = selector => form.querySelector(selector)?.value;
+            if (!await window.reviewBooking(read('[name="Reservations.CustomerName"]'),
+                read('#checkInDate'), read('#checkOutDate')) || !form.isConnected) return;
+            approved.add(form);
+            try { form.requestSubmit(submitter || undefined); }
+            finally { approved.delete(form); }
+            return;
+        }
         const message = submitter?.dataset.keeperConfirm || form.dataset.keeperConfirm;
         if (!message || approved.has(form) || event.defaultPrevented) return;
         event.preventDefault();

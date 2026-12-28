@@ -11,6 +11,12 @@
     var accountTheme = signedIn && string.Equals(OrchidConfiguration["Orchid:Shell"], "true", StringComparison.OrdinalIgnoreCase)
         && !string.Equals(OrchidConfiguration["Orchid:Classic:" + orchidPage], "true", StringComparison.OrdinalIgnoreCase)
         && (orchidPage == "/UserManagement/Index" || (orchidPage == "/Account/Register" && ViewContext.RouteData.Values["area"]?.ToString() == "Identity"));
+    var firstName = new[] {
+        User.FindFirst(System.Security.Claims.ClaimTypes.GivenName)?.Value,
+        User.FindFirst("keeper:display-name")?.Value,
+        HoldContext.Rights?.Owner == true ? OrchidConfiguration["Staff:OwnerGreeting"] : null,
+        User.Identity?.Name
+    }.FirstOrDefault(n => !string.IsNullOrWhiteSpace(n))?.Trim().Split(' ', '@')[0];
     var hotelName = signedIn ? await HotelInfoService.GetHotelNameAsync() : "KEEPER";
 }
 
@@ -117,8 +123,13 @@
                     @if (signedIn)
                     {
                         <li class="nav-item">
-                            <span class="nav-link text-dark d-none d-md-block">
-                                @(User.FindFirst("keeper:display-name")?.Value is { Length: > 0 } displayName ? $"Hello, {displayName}!" : "Hello!")
+                            <span class="nav-link text-dark d-none d-md-flex staff-greeting">
+                                @if (!string.IsNullOrWhiteSpace(firstName))
+                                {
+                                    <span aria-hidden="true">@System.Globalization.StringInfo.GetNextTextElement(firstName).ToUpperInvariant()</span>
+                                    <bdi>Hello, @firstName</bdi>
+                                }
+                                else { <bdi>Hello!</bdi> }
                             </span>
                         </li>
                         <li class="nav-item">

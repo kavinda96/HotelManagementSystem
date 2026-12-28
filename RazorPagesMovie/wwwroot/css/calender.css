@@ -47,3 +47,10 @@
 }
 
 #planner .tentative { --ink:#963c08; --fill:#ffdfc4; }
+
+/* Keep both lines readable and let overlapping stays grow their own rows. */
+#planner .cal-scroll .lanes { min-height:2.65rem; }
+#planner .cal-scroll .stay { padding:.14rem .4rem; margin:.12rem .1rem; line-height:1.25; border-radius:.4rem; }
+#planner .cal-scroll tr[data-unit] > td:first-child { padding:.22rem .6rem; }
+#planner .cal-scroll tbody th span { padding:.22rem .6rem; }
+@media(pointer:coarse){ #planner .cal-scroll .lanes { min-height:2.85rem; } }

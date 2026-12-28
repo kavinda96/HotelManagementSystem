@@ -312,12 +312,20 @@ $('quote').onclick=()=>{
  });
 };
 $('release').onclick=()=>post('release',{id:ticket},()=>{$('checkout').hidden=true;$('editor').disabled=false;reset();$('editor').hidden=false;msg('Hold released.');visit('message');});
-$('confirm').onclick=()=>{
+$('confirm').onclick=async ()=>{
+ if(busy || !ticket)return;
  const contact={};
  for(const k of ['Name','Document','Country','Address','Mobile','Email'])contact[k]=$('lead'+k).value.trim()||null;
  const advance=window.bookingAdvance?.read()??null;
  if(advance===false)return;
- post('confirm',{id:ticket,contact,advance},r=>{
+ const held=ticket;
+ if(!await window.reviewBooking(contact.Name,value(0),value(1)))return;
+ if(busy || ticket!==held || $('heldStatus').classList.contains('elapsed')){
+  msg('Check the room hold before confirming.');visit('message');return;
+ }
+ window.bookingProgress(true);
+ try {
+ await post('confirm',{id:ticket,contact,advance},r=>{
   clearInterval(holdClock);
   stage(4);
   ticket=null;
@@ -326,6 +334,10 @@ $('confirm').onclick=()=>{
   node($('message'),'a',' View reservations').href='/Reserve';
   visit('message');
  });
+ } finally {
+  window.bookingProgress(false);
+  visit('message');
+ }
 };
 $('savePending').onclick=()=>{
  if(!$('pendingDeadline').reportValidity())return;
