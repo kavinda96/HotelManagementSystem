@@ -10,7 +10,7 @@ public class HotelRightsTests
     [InlineData("Receptionist","/Finance",false)]
     [InlineData("Receptionist","/PropertySettings",false)]
     [InlineData("Receptionist","/Staff",false)]
-    [InlineData("Manager","/PropertySettings",false)]
+    [InlineData("Manager","/PropertySettings",true)]
     [InlineData("Manager","/Staff",true)]
     [InlineData("Housekeeper","/Reserve/Care",true)]
     [InlineData("Housekeeper","/Reserve/Index",false)]
@@ -23,6 +23,28 @@ public class HotelRightsTests
         var r=Role(role);
         Assert.Equal(expected,r.Page(page));
         Assert.Equal(expected,StaffPolicy.Allows(r.ForPage(page),page));
+    }
+    [Fact] public void LanguageAccessIsSeparateFromGeneralSettings()
+    {
+        Assert.True(Role("Manager").CanSetLanguage);
+        Assert.False(Role("Manager").Has("settings"));
+        Assert.True(new HotelRights(new(),new("Owner",[],[]),true,Now,12).CanSetLanguage);
+        Assert.False(Role("Receptionist").CanSetLanguage);
+        Assert.False(Role("Owner").CanSetLanguage);
+        Assert.False(new HotelRights(new(),new("Manager",[],["settings"]),false,Now,12).CanSetLanguage);
+        Assert.False(new HotelRights(new(),new("Manager",[],[],Now.AddDays(-1)),false,Now,12).CanSetLanguage);
+        var directory=new StaffDirectory();
+        directory.Roles["Custom"]=["settings"];
+        var delegated=new HotelRights(directory,new("Custom",[],[]),false,Now,12);
+        Assert.True(delegated.Has("settings"));
+        Assert.False(delegated.CanSetLanguage);
+    }
+    [Fact] public void WorkspaceDefaultsToEnglishAndFallsBackForUnknownLabels()
+    {
+        Assert.Equal("en",new StaffDirectory().DeskLanguage);
+        Assert.Equal("වෙන්කිරීම්",WorkspaceText.Translate("si","Reservations"));
+        Assert.Equal("Reservations",WorkspaceText.Translate("en","Reservations"));
+        Assert.Equal("Unknown",WorkspaceText.Translate("si","Unknown"));
     }
     [Fact] public void TemplateIsNotOwnership()
     {

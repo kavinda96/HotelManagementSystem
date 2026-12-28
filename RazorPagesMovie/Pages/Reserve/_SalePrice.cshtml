@@ -18,7 +18,7 @@
 @if(Model){
 <label class="col-md-4" id="contractBox" hidden>Trade agreement
 <select id="contractId" name="contractId" class="form-select">
-<option value="">None</option>
+<option value="">@DeskText["None"]</option>
 @if(Db.Rights?.Has("price.contract")!=false){
 var plans=new PlanPricing(Db).Latest().Where(p=>!p.Closed);
 foreach(var a in await new TradeTerms(Db).Current().Where(a=>plans.Any(p=>p.Id==a.PlanId)).ToListAsync()){

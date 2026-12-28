@@ -4,8 +4,8 @@
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
 <section class="ops care">
     <header class="op-head">
-        <div><span>Room status and inspections</span><h1>Housekeeping</h1></div>
-        @if(Model.Reservations){<a asp-page="Index">All reservations</a>}
+        <div><span>@DeskText["Room status and inspections"]</span><h1>@DeskText["Housekeeping"]</h1></div>
+        @if(Model.Reservations){<a asp-page="Index">@DeskText["All reservations"]</a>}
     </header>
     @if(Model.Notice!=null){<p role="alert" class="alert alert-warning">@Model.Notice</p>}
     <p>Service vacant beds individually. A manager must inspect clean rooms before arrival.

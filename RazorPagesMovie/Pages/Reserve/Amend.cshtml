@@ -1,7 +1,7 @@
 @page
 @model RazorPagesMovie.Pages.Reserve.AmendModel
 @{ ViewData["Title"]="Review departure"; }
-<a asp-page="Index">All reservations</a>
+<a asp-page="Index">@DeskText["All reservations"]</a>
 <h1>Change departure · #@Model.Id</h1>
 <p>Direct Standard reservations only. This changes all rooms. Retained nights keep their prices. Shortening releases the removed nights without a fee.</p>
 <div asp-validation-summary="All" role="alert" class="text-danger"></div>

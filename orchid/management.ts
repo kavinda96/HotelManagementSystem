@@ -21,7 +21,7 @@ export function readWorkspace(host: HTMLElement, source: HTMLElement): Workspace
   const sections: Section[] = [];
   let booking: Section | undefined;
   for (const group of source.querySelectorAll(":scope > details")) {
-    const name = group.querySelector("summary")?.textContent?.trim();
+    const name = group.getAttribute("data-section") || group.querySelector("summary")?.textContent?.trim();
     const links = Array.from(group.querySelectorAll<HTMLAnchorElement>("a"), anchor => {
       const label = anchor.textContent?.trim();
       const raw = anchor.getAttribute("href");

@@ -4,8 +4,8 @@
 <link rel="stylesheet" href="~/css/management.css" asp-append-version="true"/>
 <link rel="stylesheet" href="~/css/analytics.css" asp-append-version="true"/>
 <section class="rp insights">
-<header class="report-banner"><small>Room nights and pricing checks</small><h1>Daily reconciliation</h1></header>
-<div class="tools"><a asp-page="Index">All reservations</a></div>
+<header class="report-banner"><small>Room nights and pricing checks</small><h1>@DeskText["Daily reconciliation"]</h1></header>
+<div class="tools"><a asp-page="Index">@DeskText["All reservations"]</a></div>
 @if(Model.Notice!=null){<p role="status" class="alert alert-info">@Model.Notice</p>}
 <form method="get" class="filters">
 <label asp-for="BusinessDate">Property date</label>
@@ -14,7 +14,7 @@
 </form>
 <div class="rp-grid metrics">
 <div><span>Scheduled arrivals</span><strong>@Model.Rows.Count(x=>x.Arrival)</strong></div>
-<div><span>Departures</span><strong>@Model.Rows.Count(x=>x.Departure)</strong></div>
+<div><span>@DeskText["Departures"]</span><strong>@Model.Rows.Count(x=>x.Departure)</strong></div>
 <div><span>Assigned room nights</span><strong>@Model.Rows.Sum(x=>x.Nights)</strong></div>
 <div><span>Exceptions</span><strong>@Model.Rows.Count(x=>x.Warning!=null)</strong></div>
 </div><article>
@@ -24,7 +24,7 @@
 }
 <div class="table-responsive">
 <table class="table">
-<thead><tr><th>Reservation</th><th>Rooms</th><th>Schedule</th><th>Night gross</th><th>Review</th></tr></thead>
+<thead><tr><th>@DeskText["Reservation"]</th><th>@DeskText["Rooms"]</th><th>Schedule</th><th>Night gross</th><th>@DeskText["Review"]</th></tr></thead>
 <tbody>
 @foreach(var row in Model.Rows){
 <tr><th scope="row">#@row.Id</th><td>@row.Rooms</td>

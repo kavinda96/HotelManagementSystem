@@ -12,7 +12,7 @@
         <thead><tr>
             <th scope="col">Menu item</th>
             <th scope="col" class="menu-price">LKR</th><th scope="col" class="menu-price">USD</th>
-            <th scope="col">Availability</th><th scope="col">Actions</th>
+            <th scope="col">@DeskText["Availability"]</th><th scope="col">@DeskText["Actions"]</th>
         </tr></thead>
         <tbody>
         @foreach (var item in Model)
@@ -28,9 +28,9 @@
                 <td class="menu-price">@Html.DisplayFor(_ => item.PriceUSD)</td>
                 <td class="menu-status"><span class="op-state" data-available="@status">@(status == "Yes" ? "Available" : status == "No" ? "Unavailable" : status)</span></td>
                 <td class="menu-actions">
-                    <a asp-page="./Edit" asp-route-id="@item.Id">Edit</a>
-                    <a asp-page="./Details" asp-route-id="@item.Id">Details</a>
-                    <a asp-page="./Delete" asp-route-id="@item.Id">Delete</a>
+                    <a asp-page="./Edit" asp-route-id="@item.Id">@DeskText["Edit"]</a>
+                    <a asp-page="./Details" asp-route-id="@item.Id">@DeskText["Details"]</a>
+                    <a asp-page="./Delete" asp-route-id="@item.Id">@DeskText["Delete"]</a>
                 </td>
             </tr>
         }

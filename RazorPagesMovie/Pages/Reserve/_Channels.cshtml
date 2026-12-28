@@ -19,15 +19,15 @@ var profile=rule.Profile==null?null:JsonSerializer.Deserialize<AgreementsModel.P
 <label class="col-md-3">Source code<input class="form-control" name="sourceKey" value="@rule.Code" readonly="@(rule.Code!="")" maxlength="40" required /></label>
 <label class="col-md-3">Display name<input class="form-control" name="label" value="@rule.Label" maxlength="80" required/></label>
 <label class="col-md-3">Rate change %<input class="form-control" name="adjustment" value="@rule.Adjustment" type="number" step="0.01" min="-99.99" max="1000" required/></label>
-<div class="col-md-3"><label><input type="checkbox" name="active" value="true" checked="@rule.Active"/> Active</label>
+<div class="col-md-3"><label><input type="checkbox" name="active" value="true" checked="@rule.Active"/> @DeskText["Active"]</label>
 <label><input type="checkbox" name="manual" value="true" checked="@rule.Manual"/> Manual follow-up</label></div>
 @if(rule.Code=="" || rule.PartnerId.HasValue){
-<label class="col-md-4">Partner directory<select class="form-select" name="partnerId"><option value="">Independent channel</option>
+<label class="col-md-4">@DeskText["Partner directory"]<select class="form-select" name="partnerId"><option value="">Independent channel</option>
 @foreach(var entry in Model.Sources){<option value="@entry.Key" selected="@(rule.PartnerId==entry.Key)">@entry.Value</option>}
 </select></label>
-<label class="col-md-4">Category<input class="form-control" name="category" value="@profile?.Category"/></label>
+<label class="col-md-4">@DeskText["Category"]<input class="form-control" name="category" value="@profile?.Category"/></label>
 <label class="col-md-4">Contact person<input class="form-control" name="contact" value="@profile?.Contact"/></label>
-<label class="col-md-4">Country<input class="form-control" name="country" value="@profile?.Country"/></label>
+<label class="col-md-4">@DeskText["Country"]<input class="form-control" name="country" value="@profile?.Country"/></label>
 <label class="col-md-4">Registration / tax ID<input class="form-control" name="registration" value="@profile?.Registration"/></label>
 <label class="col-md-4">Default currency<input class="form-control" name="currency" value="@profile?.Currency"/></label>
 <label class="col-md-4">Payment arrangement<input class="form-control" name="arrangement" value="@profile?.Arrangement"/></label>
@@ -36,7 +36,7 @@ var profile=rule.Profile==null?null:JsonSerializer.Deserialize<AgreementsModel.P
 <label class="col-md-4">Settlement frequency<input class="form-control" name="frequency" value="@profile?.Frequency"/></label>
 <label class="col-md-4">Default commission %<input class="form-control" name="fee" type="number" step=".01" value="@(profile?.Fee??0)"/></label>
 <label class="col-md-4">Agreement document reference<input class="form-control" name="documentReference" value="@profile?.DocumentReference" maxlength="300"/></label>
-<label class="col-md-4">Internal notes<input class="form-control" name="notes" value="@profile?.Notes"/></label>
+<label class="col-md-4">@DeskText["Internal notes"]<input class="form-control" name="notes" value="@profile?.Notes"/></label>
 }
 <div><button class="btn btn-primary">Save source</button></div>
 </form></details>
@@ -52,7 +52,7 @@ var profile=rule.Profile==null?null:JsonSerializer.Deserialize<AgreementsModel.P
 <input type="hidden" name="taskId" value="@task.Id"/>
 <label class="col-md-3">Assigned to<input class="form-control" name="assigned" value="@task.Assigned" maxlength="100"/></label>
 <label class="col-md-4">Update notes<input class="form-control" name="notes" value="@task.Notes" maxlength="300"/></label>
-<div class="col-md-5"><button class="btn btn-outline-primary">Save</button> <button class="btn btn-primary" name="complete" value="true">Confirm manual update</button></div>
+<div class="col-md-5"><button class="btn btn-outline-primary">@DeskText["Save"]</button> <button class="btn btn-primary" name="complete" value="true">Confirm manual update</button></div>
 </form>
 }else{<p>Confirmed by @task.CompletedBy · @task.CompletedUtc · @task.Assigned · @task.Notes</p>}
 }

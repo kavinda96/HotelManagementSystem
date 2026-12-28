@@ -73,7 +73,7 @@
     var label=stay.validity==2 ? "Cancelled" : final ? Model.Status : Model.CheckedOut ? (balance==0?"Paid":balance<0?"Credit":Model.Received>0?"Partly paid":"Unpaid") : "Draft";
     var tone=label=="Paid" ? "paid" : posted ? "due" : "draft";
 }
-<section class="pay-strip" aria-label="Payments">
+<section class="pay-strip" aria-label="@DeskText["Payments"]">
     <span class="pay-state @tone">@label · @currency</span>
     @if(stay.validity!=2 && !posted && estimate.HasValue){<span>Booking @estimate.Value.ToString("N2")</span>}
     @if(posted || Model.Charges!=0 || !estimate.HasValue){
@@ -95,8 +95,8 @@
         }
         <button type="button" class="pay-more" popovertarget="pay-options" aria-label="Payment options">⋯</button>
         <div class="pay-popup" id="pay-options" popover>
-            <a href="#folio" data-go-payments>Payment history</a>
-            @if(desk.CanTakePayments()){<a asp-page="/Billing/Index" asp-route-balances="true">Outstanding balances</a>}
+            <a href="#folio" data-go-payments>@DeskText["Payment history"]</a>
+            @if(desk.CanTakePayments()){<a asp-page="/Billing/Index" asp-route-balances="true">@DeskText["Outstanding balances"]</a>}
             @if(refunds.Count>0){
                 <button type="button" popovertarget="pay-refunds">Refund payment</button>
             }

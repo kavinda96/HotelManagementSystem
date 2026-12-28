@@ -49,14 +49,14 @@
                 <input type="hidden" name="Entry.Original" value="@option.Source"/>
             }
             @if(option.Tender==null){
-                <label>Method<select name="Entry.Tender" class="form-select"><option>Cash</option><option>Card</option><option>Bank</option></select></label>
+                <label>@DeskText["Method"]<select name="Entry.Tender" class="form-select"><option>Cash</option><option>Card</option><option>Bank</option></select></label>
             }else{
                 <input type="hidden" name="Entry.Tender" value="@option.Tender"/>
             }
             @if(refund){
                 <label><input type="checkbox" name="correction" value="true"/> Correct a recording mistake</label>
                 <small class="w-100">For a correction, reverse the incorrect amount here and record the correct payment separately. No money is sent.</small>
-                <label>Reason<input name="Entry.Memo" required maxlength="180" class="form-control"/></label>
+                <label>@DeskText["Reason"]<input name="Entry.Memo" required maxlength="180" class="form-control"/></label>
             }else if(!opening){
                 @if(option.Kind is "Deposit" or "Pay"){
                     <label><input type="checkbox" data-split/> Split payment</label>
@@ -67,7 +67,7 @@
                                 <label>@(part=="second"?"Second":"Third") method
                                     <select class="form-select" name="@(part)Method">
                                         <option selected="@(part=="second")">Card</option>
-                                        <option selected="@(part=="third")" value="Bank">Bank transfer</option>
+                                        <option selected="@(part=="third")" value="Bank">@DeskText["Bank transfer"]</option>
                                         <option>Cash</option>
                                     </select>
                                 </label>

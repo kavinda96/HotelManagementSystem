@@ -1,10 +1,10 @@
 @inject RazorPagesMovie.Data.RazorPagesMovieContext Db
 <details class="keeper-new">
-<summary class="btn btn-primary">+ New reservation</summary>
-<a asp-page="/Reserve/Create" asp-area="">Quick booking</a>
+<summary class="btn btn-primary">@DeskText["+ New reservation"]</summary>
+<a asp-page="/Reserve/Create" asp-area="">@DeskText["Quick booking"]</a>
 @if(Db.RequiresPropertyScope){
-<a asp-page="/Reserve/Builder" asp-area="">Multi-room and partner booking</a>
-@if(Db.CanVisit("/Reserve/Mixed")){<a asp-page="/Reserve/Mixed" asp-area="">Mixed booking</a>}
-@if(Db.CanVisit("/Reserve/Blocks")){<a asp-page="/Reserve/Blocks" asp-area="">Group booking</a>}
+<a asp-page="/Reserve/Builder" asp-area="">@DeskText["Multi-room and partner booking"]</a>
+@if(Db.CanVisit("/Reserve/Mixed")){<a asp-page="/Reserve/Mixed" asp-area="">@DeskText["Mixed booking"]</a>}
+@if(Db.CanVisit("/Reserve/Blocks")){<a asp-page="/Reserve/Blocks" asp-area="">@DeskText["Group booking"]</a>}
 }
 </details>

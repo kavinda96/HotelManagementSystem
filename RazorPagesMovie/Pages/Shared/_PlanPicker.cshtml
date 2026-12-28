@@ -19,7 +19,7 @@
             <div id="planParty" hidden>
                 @if (ViewContext.RouteData.Values["page"]?.ToString() == "/Availability/Index")
                 {
-                    <label>Guests including children<input id="party" type="number" min="1" max="10" value="1" class="form-control" /></label>
+                    <label>@DeskText["Guests including children"]<input id="party" type="number" min="1" max="10" value="1" class="form-control" /></label>
                 }
                 <label class="d-block mt-2">Child ages at arrival, separated by commas
                     <input name="ages" id="ages" class="form-control" placeholder="Leave blank for adults only" maxlength="40" />

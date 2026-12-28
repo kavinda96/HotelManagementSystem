@@ -1,3 +1,4 @@
+import { sinhala, ui } from "./language";
 import { Reservations } from "./Reservations";
 import "./notifications.css";
 import { Notifications } from "./Notifications";
@@ -53,25 +54,25 @@ function Shell({ model, rail }: {
       </svg>
       {shortcuts.map(([path, icon, title]) => {
         const link = links.find(item => item.page === path && !item.filter);
-        return link && <PageLink key={path} link={link}><Icon name={icon}/>{title}</PageLink>;
+        return link && <PageLink key={path} link={link}><Icon name={icon}/>{ui(title)}</PageLink>;
       })}
       <button type="button" onClick={openPages} aria-haspopup="dialog">
-        <Icon name="more"/>All pages
+        <Icon name="more"/>{ui("All pages")}
       </button>
     </div>, rail)}
     <button type="button" className="orchid-pages" aria-haspopup="dialog" onClick={openPages}>
-      <Icon name="more"/>All pages
+      <Icon name="more"/>{ui("All pages")}
     </button>
     {model.booking && <button type="button" className="orchid-book" aria-haspopup="dialog"
-      aria-label="New reservation" onClick={() => { setPanel("booking"); }}>
-      ＋ New<span> reservation</span>
+      aria-label={ui("New reservation")} onClick={() => { setPanel("booking"); }}>
+      ＋ {sinhala ? ui("New reservation") : <>New<span> reservation</span></>}
     </button>}
     <button className="orchid-search" type="button" aria-haspopup="dialog"
-      aria-label="Universal search" aria-keyshortcuts="Control+k Meta+k" onClick={() => setPanel("search")}><Icon name="search"/></button>
+      aria-label={ui("Universal search")} aria-keyshortcuts="Control+k Meta+k" onClick={() => setPanel("search")}><Icon name="search"/></button>
     <Notifications/>
     <ThemeSwitch/>
     {panel === "booking" && model.booking && createPortal(
-      <Drawer title="New reservation" close={() => setPanel(null)}>
+      <Drawer title={ui("New reservation")} close={() => setPanel(null)}>
         <section>{model.booking.links.map(link => <PageLink key={link.href} link={link}/>)}</section>
       </Drawer>, document.body)}
     {(panel === "pages" || panel === "search") && createPortal(

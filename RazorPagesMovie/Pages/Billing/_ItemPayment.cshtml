@@ -20,7 +20,7 @@
     {
         <div class="item-payment" data-item-payment>
             @if(!existing){
-                <label>Payment
+                <label>@DeskText["Payment"]
                     <select class="form-select" data-pay-choice>
                         <option value="room">Charge to room</option>
                         <option value="now">Paid now</option>
@@ -41,10 +41,10 @@
                         <p role="note">Accounting date differs from hotel date. Verify before recording payment.</p>
                     }
                 }
-                <label>Method
+                <label>@DeskText["Method"]
                     <select name="Collection.Method" required class="form-select">
                         <option value="">Choose method</option>
-                        <option>Cash</option><option>Card</option><option value="Bank">Bank transfer</option>
+                        <option>Cash</option><option>Card</option><option value="Bank">@DeskText["Bank transfer"]</option>
                     </select>
                 </label>
                 @if(rate){

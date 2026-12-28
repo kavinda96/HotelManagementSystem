@@ -6,14 +6,14 @@
 }
 
 <form class="factor" method="post" asp-route-returnUrl="@Model.ReturnUrl">
-    <h1>Verify your sign-in</h1>
-    <p id="instructions">Enter the six-digit code from your authenticator app.</p>
+    <h1>@DeskText["Verify your sign-in"]</h1>
+    <p id="instructions">@DeskText["Enter the six-digit code from your authenticator app."]</p>
     <input asp-for="RememberMe" type="hidden" />
     <div asp-validation-summary="ModelOnly" role="alert"></div>
-    <label asp-for="Input.TwoFactorCode">Authenticator code</label>
+    <label asp-for="Input.TwoFactorCode">@DeskText["Authenticator code"]</label>
     <input asp-for="Input.TwoFactorCode" type="text" inputmode="numeric" autocomplete="one-time-code"
            aria-describedby="instructions code-error" spellcheck="false" required autofocus />
     <span id="code-error" asp-validation-for="Input.TwoFactorCode"></span>
-    <button id="login-submit" type="submit">Verify and sign in</button>
-    <a id="recovery-code-login" asp-page="./LoginWithRecoveryCode" asp-route-returnUrl="@Model.ReturnUrl">Use a recovery code</a>
+    <button id="login-submit" type="submit">@DeskText["Verify and sign in"]</button>
+    <a id="recovery-code-login" asp-page="./LoginWithRecoveryCode" asp-route-returnUrl="@Model.ReturnUrl">@DeskText["Use a recovery code"]</a>
 </form>

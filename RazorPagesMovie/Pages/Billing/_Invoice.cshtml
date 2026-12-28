@@ -21,7 +21,7 @@
             <p>@email</p>
         </div>
         <div class="inv-ref">
-            <h3>@(single!=null ? single.Label+" receipt" : receipt ? "Payment receipt" : final ? "Invoice" : "Draft invoice")</h3>
+            <h3>@(single!=null ? single.Label+" receipt" : DeskText[receipt ? "Payment receipt" : final ? "Invoice" : "Draft invoice"])</h3>
             @if(single!=null){<strong>@Model.ReceiptNumber</strong><p>Reservation #@stay.Id</p>}
             else if(receipt){<strong>Reservation #@stay.Id</strong>}
             else {<strong>#@stay.CheckInDate.ToString("yyyyMMdd")-@stay.Id</strong>}
@@ -32,7 +32,7 @@
     </header>
     <div class="inv-stay">
         <div>
-            <span>@(receipt?"Guest":"Billed to")</span>
+            <span>@DeskText[receipt?"Guest":"Billed to"]</span>
             <strong>@stay.CustomerName</strong>
             <p>@stay.GuestCount @(stay.GuestCount == 1 ? "guest" : "guests")</p>
             @if (!receipt && stay.IsThirdPartyBooking) {
@@ -40,16 +40,16 @@
             }
         </div>
         <div>
-            <span>Stay dates</span>
+            <span>@DeskText["Stay dates"]</span>
             <strong>@stay.CheckInDate.ToString("d MMM yyyy") – @stay.ExpectedCheckOutDate.ToString("d MMM yyyy")</strong>
             <p>Rooms · @stay.SelectedRoomsNos</p>
         </div>
     </div>
     @if(single!=null){
-        <h3>Payment history</h3>
+        <h3>@DeskText["Payment history"]</h3>
         <div class="fo-scroll">
         <table data-payment-lines>
-            <thead><tr><th>Date</th><th>Receipt</th><th>Method</th><th>Amount</th></tr></thead>
+            <thead><tr><th>@DeskText["Date"]</th><th>@DeskText["Receipt"]</th><th>@DeskText["Method"]</th><th>@DeskText["Amount"]</th></tr></thead>
             <tbody><tr><td>@ViewData["ReceiptTime"]</td>
                 <td>@single.Label · @Model.ReceiptNumber
                     @if(single.Original.HasValue && single.Amount<0){<small>Original receipt @(Model.ReceiptNumber![0])@single.Original</small>}
@@ -81,7 +81,7 @@
     {
     <div class="fo-scroll">
         <table data-invoice-lines aria-label="Itemized charges">
-            <thead><tr><th scope="col">Description</th><th scope="col">Qty</th><th scope="col">Rate</th><th scope="col">Amount (@stay.SelectedCurrency)</th></tr></thead>
+            <thead><tr><th scope="col">@DeskText["Description"]</th><th scope="col">@DeskText["Qty"]</th><th scope="col">@DeskText["Rate"]</th><th scope="col">@DeskText["Amount"] (@stay.SelectedCurrency)</th></tr></thead>
             <tbody>
                 @foreach (var line in Model.PostedLines.Where(t=>t.ItemPrice.HasValue && t.ItemQty.HasValue)) {
                     <tr>
@@ -104,5 +104,5 @@
 
         @foreach(var term in RazorPagesMovie.Services.GuestPaper.Terms){<p>@term</p>}
     </div>
-    <p class="inv-thanks">Thank you for staying with us.</p>
+    <p class="inv-thanks">@DeskText["Thank you for staying with us."]</p>
 </article>

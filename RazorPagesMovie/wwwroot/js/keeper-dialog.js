@@ -1,4 +1,6 @@
 (() => {
+    const labels = JSON.parse(document.getElementById('keeper-si')?.textContent || '{}');
+    const ui = key => Object.prototype.hasOwnProperty.call(labels, key) ? labels[key] : key;
     const dialog = document.createElement('dialog');
     dialog.className = 'keeper-dialog';
     dialog.setAttribute('aria-labelledby', 'keeper-title');
@@ -7,15 +9,16 @@
         '<footer><button type="button" autofocus>Cancel</button><button type="button">Continue</button></footer>';
     document.body.append(dialog);
     const [cancel, proceed] = dialog.querySelectorAll('button');
+    cancel.textContent = ui('Cancel');
     cancel.onclick = () => dialog.close('cancel');
     proceed.onclick = () => dialog.close('accept');
 
     function show(message, title, action) {
         if (dialog.open) return Promise.resolve(false);
-        dialog.querySelector('h2').textContent = title;
+        dialog.querySelector('h2').textContent = ui(title);
         dialog.querySelector('p').textContent = message;
         cancel.hidden = !action;
-        proceed.textContent = action || 'OK';
+        proceed.textContent = ui(action || 'OK');
         dialog.returnValue = '';
         dialog.showModal();
         return new Promise(resolve => dialog.addEventListener('close',
@@ -52,6 +55,9 @@
     saving.className = 'keeper-dialog saving-stay';
     saving.setAttribute('aria-label', 'Saving reservation');
     saving.innerHTML = '<h2 role="status">Saving reservation…</h2><p>Please wait for confirmation.</p>';
+    saving.querySelector('h2').textContent = ui('Saving reservation…');
+    saving.querySelector('p').textContent = ui('Please wait for confirmation.');
+    saving.setAttribute('aria-label', ui('Saving reservation…'));
     document.body.append(saving);
     saving.oncancel = e => e.preventDefault();
     window.bookingProgress = active => {

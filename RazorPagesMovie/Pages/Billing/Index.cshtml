@@ -41,11 +41,11 @@
 @if(Model.SingleReceipt==null){<link rel="stylesheet" href="~/css/folio.css" asp-append-version="true" />}
 @if(Model.Balances is { } balances)
 {
-    <h1>Outstanding balances</h1>
+    <h1>@DeskText["Outstanding balances"]</h1>
     <p>Checked-out and finalized bills, plus cancelled stays with money to review. Negative amounts are credits.</p>
     <div class="table-responsive">
     <table class="table align-middle">
-        <thead><tr><th>Reservation</th><th>Guest</th><th>Status</th><th class="text-end">Balance</th></tr></thead>
+        <thead><tr><th>@DeskText["Reservation"]</th><th>@DeskText["Guest"]</th><th>@DeskText["Status"]</th><th class="text-end">@DeskText["Balance"]</th></tr></thead>
         <tbody>
         @foreach(var entry in balances){
             <tr><td><a asp-page="/Billing/Index" asp-route-id="@entry.Id">Billing #@entry.Id</a></td>
@@ -55,7 +55,7 @@
         </tbody>
     </table>
     </div>
-    <a asp-page="/Reserve/Index">Reservations</a>
+    <a asp-page="/Reserve/Index">@DeskText["Reservations"]</a>
     @if(Model.NextBalance is int next){<a asp-route-balances="true" asp-route-before="@next">Review older reservations →</a>}
 }
 else if(Model.SingleReceipt is { } receiptRow)
@@ -107,17 +107,17 @@ else
             @if (active && stay.status == 0 && Db.Rights?.Has("checkin")!=false) {
                 <form method="post" asp-page-handler="CheckIn" id="checkInForm" data-confirm="Check in this guest?">
                     <input type="hidden" name="sid" value="@stay.Id"/>
-                    <button class="btn btn-primary" id="checkinBtn" disabled data-await-confirm>Check in</button>
+                    <button class="btn btn-primary" id="checkinBtn" disabled data-await-confirm>@DeskText["Check in"]</button>
                 </form>
             } else if (live && Db.Rights?.Has("checkout")!=false) {
                 <form method="post" asp-page-handler="CheckOut" id="checkOutForm" data-confirm="Check out this guest and post the stay charges?">
                     <input type="hidden" name="sid" value="@stay.Id"/>
-                    <button class="btn btn-primary" id="checkOutBtn" disabled data-await-confirm>Check out</button>
+                    <button class="btn btn-primary" id="checkOutBtn" disabled data-await-confirm>@DeskText["Check out"]</button>
                 </form>
             } else if (active && stay.status == 2 && Db.Rights?.Has("finalize")!=false) {
                 <button type="button" id="finalizeBillBtn" class="btn btn-primary">Finalize bill</button>
             } else if (final) {
-                <button type="button" id="finalizeBillBtn" hidden disabled>Finalized</button>
+                <button type="button" id="finalizeBillBtn" hidden disabled>@DeskText["Finalized"]</button>
                 <a href="#invoice" class="btn btn-primary">View invoice</a>
             }
             @if (TempData["ReservationError"] is string error) {
@@ -135,7 +135,7 @@ else
             <partial name="_Settlement" model="statement" />
             @if(Model.CanDocument){
                 <details class="op-panel my-2">
-                <summary>Guest documents</summary>
+                <summary>@DeskText["Guest documents"]</summary>
                 <div class="d-flex flex-wrap gap-2 py-2">
                 @foreach(var doc in new[]{("confirmation","Booking confirmation",active && stay.status==0),
                     ("arrival","Arrival reminder",active && stay.status==0 && stay.CheckInDate.Date>=ReservationBookingGuard.HotelToday(Db)),
@@ -162,32 +162,32 @@ else
                         <option value="@r.Id">R@r.Id · @r.Amount.ToString("N2")</option>
                     }</select></label>
                 }else{
-                    <label>Amount<input class="form-control" type="number" step=".01" min=".01" name="amount" required/></label>
+                    <label>@DeskText["Amount"]<input class="form-control" type="number" step=".01" min=".01" name="amount" required/></label>
                 }
                 <button class="btn btn-primary">Transfer advance</button>
                 </form></details>
             }
         }
         <nav class="fo-nav" aria-label="Reservation sections">
-            <a href="#overview">Overview</a><a href="#folio">Folio</a><a href="#guest">Guest details</a>
-            <a href="#notes">Notes</a><a href="#history">History</a><a href="#invoice">@(receipt?"Receipt":"Invoice")</a>
+            <a href="#overview">@DeskText["Overview"]</a><a href="#folio">@DeskText["Folio"]</a><a href="#guest">@DeskText["Guest details"]</a>
+            <a href="#notes">@DeskText["Notes"]</a><a href="#history">@DeskText["History"]</a><a href="#invoice">@DeskText[receipt?"Receipt":"Invoice"]</a>
         </nav>
         <div class="fo-layout">
             <div class="fo-main">
                 <section id="overview" data-panel>
-                    <h2>Stay overview</h2>
+                    <h2>@DeskText["Stay overview"]</h2>
                     <div class="fo-dates">
-                        <div>Arrival<strong>@stay.CheckInDate.ToString("ddd, d MMM yyyy")</strong></div>
+                        <div>@DeskText["Arrival"]<strong>@stay.CheckInDate.ToString("ddd, d MMM yyyy")</strong></div>
                         <div>Expected departure<strong>@stay.ExpectedCheckOutDate.ToString("ddd, d MMM yyyy")</strong></div>
                     </div>
                     <dl>
-                        @if (stay.status >= 2 && stay.RealCheckOutDate != default) { <dt>Checked out</dt><dd>@stay.RealCheckOutDate.ToString("d MMM yyyy")</dd> }
-                        <dt>Rooms</dt><dd>@stay.SelectedRoomsNos</dd>
-                        <dt>Source</dt><dd>@((await SourcePricing.Labels(Db,[stay.Id])).GetValueOrDefault(stay.Id)??(stay.IsThirdPartyBooking ? ViewData["ThirdPartyHandlerName"]?.ToString() : "Direct")) @stay.BookingReference</dd>
-                        <dt>Discount</dt><dd>@stay.DiscountRate.ToString("0.##")%</dd>
+                        @if (stay.status >= 2 && stay.RealCheckOutDate != default) { <dt>@DeskText["Checked out"]</dt><dd>@stay.RealCheckOutDate.ToString("d MMM yyyy")</dd> }
+                        <dt>@DeskText["Rooms"]</dt><dd>@stay.SelectedRoomsNos</dd>
+                        <dt>@DeskText["Source"]</dt><dd>@((await SourcePricing.Labels(Db,[stay.Id])).GetValueOrDefault(stay.Id)??(stay.IsThirdPartyBooking ? ViewData["ThirdPartyHandlerName"]?.ToString() : "Direct")) @stay.BookingReference</dd>
+                        <dt>@DeskText["Discount"]</dt><dd>@stay.DiscountRate.ToString("0.##")%</dd>
                         @if (Model.HistoryRows.FirstOrDefault()?.Stay.Nights is { Count: > 0 } accepted) {
-                            <dt>Accommodation</dt><dd>@string.Join(", ",accepted.Select(n => n.SoldType).Where(t => !string.IsNullOrWhiteSpace(t)).Distinct())</dd>
-                            <dt>Rate plans</dt><dd>@string.Join(", ",accepted.Select(n => n.Plan?.Name ?? "Standard").Distinct())</dd>
+                            <dt>@DeskText["Accommodation"]</dt><dd>@string.Join(", ",accepted.Select(n => n.SoldType).Where(t => !string.IsNullOrWhiteSpace(t)).Distinct())</dd>
+                            <dt>@DeskText["Rate plans"]</dt><dd>@string.Join(", ",accepted.Select(n => n.Plan?.Name ?? "Standard").Distinct())</dd>
                         }
                     </dl>
                     @if (canSeeRates && active && stay.status == 0 && (Db.Rights?.Has("early") ?? Model.Manager)) {
@@ -242,7 +242,7 @@ else
                     } else {
                         <div class="fo-scroll" tabindex="0" role="region" aria-label="Posted transactions">
                             <table id="invoiceTable">
-                                <thead><tr><th>Posted</th><th>Transaction</th><th>Qty</th><th>Unit price</th><th>Total (@currency)</th><th></th></tr></thead>
+                                <thead><tr><th>Posted</th><th>Transaction</th><th>@DeskText["Qty"]</th><th>Unit price</th><th>Total (@currency)</th><th></th></tr></thead>
                                 <tbody>
                                 @foreach (var line in posted) {
                                     var systemLine = line.Category == "3" && string.IsNullOrEmpty(line.BillingItem);
@@ -263,7 +263,7 @@ else
                                                         <input name="Reservation.Id" type="hidden" value="@stay.Id"/>
                                                         <input name="collectLine" type="hidden" value="@line.Id"/>
                                                         <partial name="_ItemPayment" model="itemStatement" view-data='new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["ItemBalance"]=outstanding }'/>
-                                                        <button type="submit" data-await-confirm disabled class="btn btn-primary">Record payment</button>
+                                                        <button type="submit" data-await-confirm disabled class="btn btn-primary">@DeskText["Record payment"]</button>
                                                     </form>
                                                 </details>
                                             }
@@ -293,15 +293,15 @@ else
                     @if(Model.Payments!=null){<partial name="_PaymentHistory" model="Model.Payments" />}
                 </section>
                 <section id="guest" data-panel>
-                    <h2>Lead guest</h2>
+                    <h2>@DeskText["Lead guest"]</h2>
                     <dl>
-                        <dt>Name</dt><dd>@stay.CustomerName</dd>
-                        <dt>Phone</dt><dd>@stay.Mobile</dd>
-                        <dt>Email</dt><dd>@stay.Email</dd>
-                        <dt>Country</dt><dd>@stay.Country</dd>
+                        <dt>@DeskText["Name"]</dt><dd>@stay.CustomerName</dd>
+                        <dt>@DeskText["Phone"]</dt><dd>@stay.Mobile</dd>
+                        <dt>@DeskText["Email"]</dt><dd>@stay.Email</dd>
+                        <dt>@DeskText["Country"]</dt><dd>@stay.Country</dd>
                         <dt>Party size</dt><dd>@stay.GuestCount</dd>
                     </dl>
-                    <details><summary>Document and address</summary><dl><dt>Document</dt><dd>@stay.NIN</dd><dt>Address</dt><dd>@stay.Address</dd></dl></details>
+                    <details><summary>Document and address</summary><dl><dt>@DeskText["Document"]</dt><dd>@stay.NIN</dd><dt>@DeskText["Address"]</dt><dd>@stay.Address</dd></dl></details>
                     @if (Model.CanViewGuestProfiles) {
                         <h3>Registered guests</h3>
                         @if (!Model.RegisteredGuests.Any()) { <p>No linked profiles.</p> }
@@ -312,7 +312,7 @@ else
                     }
                 </section>
                 <section id="notes" data-panel>
-                    <h2>Internal notes</h2>
+                    <h2>@DeskText["Internal notes"]</h2>
                     <p>Visible to staff only. Notes are excluded from the invoice.</p>
                     @if (active) {
                         <label for="noteDescription">New note</label>
@@ -350,14 +350,14 @@ else
                 </section>
             </div>
             <aside>
-                <h2>Bill summary</h2>
+                <h2>@DeskText["Bill summary"]</h2>
                 @if(Model.Payments?.Desk.Standalone==false && Db.CanVisit("/Finance"))
                 {
                     <a class="fo-link" asp-page="/Finance" asp-route-stay="@stay.Id">Accounting journal →</a>
                 }
                 <small>Invoice @invoice · @currency</small>
                 @if (canSeeRates && Model.BookingValue.HasValue) {
-                    <div class="fo-value">Booking value <strong>@currency @Model.BookingValue.Value.ToString("N2")</strong></div>
+                    <div class="fo-value">@DeskText["Booking value"] <strong>@currency @Model.BookingValue.Value.ToString("N2")</strong></div>
                 }
                 @if (!Model.BookingValue.HasValue && !final) { <p>Booking value unavailable</p> }
                 @if (stay.IsThirdPartyBooking) {
@@ -366,12 +366,12 @@ else
                     <p class="fo-info">Room charges and discounts post at checkout.</p>
                 }
                 <dl>
-                    <dt>Room charges</dt><dd>@((room - stay.DiscountedPrice).ToString("N2"))</dd>
-                    <dt>Discount</dt><dd>@stay.DiscountedPrice.ToString("N2")</dd>
+                    <dt>@DeskText["Room charges"]</dt><dd>@((room - stay.DiscountedPrice).ToString("N2"))</dd>
+                    <dt>@DeskText["Discount"]</dt><dd>@stay.DiscountedPrice.ToString("N2")</dd>
                     <dt>Food &amp; beverage</dt><dd>@meal.ToString("N2")</dd>
                     <dt>Other charges</dt><dd>@((total-room-meal).ToString("N2"))</dd>
                 </dl>
-                <div class="fo-total">@(final?"Final amount":"Posted total")<strong>@currency @grand.ToString("N2")</strong></div>
+                <div class="fo-total">@DeskText[final?"Final amount":"Posted total"]<strong>@currency @grand.ToString("N2")</strong></div>
                 @if(Model.Payments is { } bill && (bill.CheckedOut || bill.Final))
                 {
                     @foreach(var method in bill.Methods)

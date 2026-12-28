@@ -40,6 +40,7 @@ if (builder.Configuration.GetValue<bool>("Finance:AllowOpening") &&
     throw new InvalidOperationException("Finance opening is restricted to the isolated LocalDB rehearsal.");
 
 // Add services to the container.
+builder.Services.AddScoped<RazorPagesMovie.Data.WorkspaceText>();
 builder.Services.AddRazorPages(options =>
 {
     options.Conventions.AuthorizeFolder("/");

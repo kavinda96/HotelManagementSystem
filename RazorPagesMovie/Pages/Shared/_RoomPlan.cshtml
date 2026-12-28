@@ -25,41 +25,41 @@
 <link rel="stylesheet" href="~/css/calender.css" asp-append-version="true"/>
 <section id="planner" data-zone="@Db.HotelTimeZoneId" data-today="@Iso(Model.Today)" style="--days:@count" data-plan-view="@(overview ? "overview" : "calendar")">
 <header>
-    <div><small>Workspace · @Db.HotelTimeZoneId</small><h1>@(overview ? "Room plan" : "Reservation calendar")</h1></div>
+    <div><small>Workspace · @Db.HotelTimeZoneId</small><h1>@DeskText[overview ? "Room plan" : "Reservation calendar"]</h1></div>
     @if (overview)
     {
-        <a class="orchid-open" asp-page="/Calender/CalenderView" asp-route-startDate="@Iso(Model.StartDate)" asp-route-endDate="@Iso(Model.EndDate)">Open calendar →</a>
+        <a class="orchid-open" asp-page="/Calender/CalenderView" asp-route-startDate="@Iso(Model.StartDate)" asp-route-endDate="@Iso(Model.EndDate)">@DeskText["Open calendar →"]</a>
     }
     <span data-plan-tools></span>
-    <button type="button" id="expand">Full screen</button>
+    <button type="button" id="expand">@DeskText["Full screen"]</button>
 </header>
 <form method="get" id="dates">
     <div class="cal-row">
         <button type="button" data-step="-1" aria-label="Previous period">←</button>
-        <button type="button" data-step="0">Today</button>
+        <button type="button" data-step="0">@DeskText["Today"]</button>
         <button type="button" data-step="1" aria-label="Next period">→</button>
         <strong>@Model.StartDate.ToString("d MMM yyyy") – @Model.EndDate.ToString("d MMM yyyy")</strong>
     </div>
     <div class="cal-row">
-        <button type="button" data-span="7">7 days</button>
-        <button type="button" data-span="14">14 days</button>
-        <button type="button" data-span="month">Month</button>
-        <details><summary>Custom dates</summary><div class="cal-row">
-            <label>Start date<input type="date" name="startDate" value="@Iso(Model.StartDate)" required/></label>
-            <label>End date<input type="date" name="endDate" value="@Iso(Model.EndDate)" required/></label>
-            <button>Apply</button>
+        <button type="button" data-span="7">@DeskText["7 days"]</button>
+        <button type="button" data-span="14">@DeskText["14 days"]</button>
+        <button type="button" data-span="month">@DeskText["Month"]</button>
+        <details><summary>@DeskText["Custom dates"]</summary><div class="cal-row">
+            <label>@DeskText["Start date"]<input type="date" name="startDate" value="@Iso(Model.StartDate)" required/></label>
+            <label>@DeskText["End date"]<input type="date" name="endDate" value="@Iso(Model.EndDate)" required/></label>
+            <button>@DeskText["Apply"]</button>
         </div></details>
     </div>
 </form>
 <div class="cal-row">
-    <input type="search" id="findRoom" aria-label="Room or guest" placeholder="Room or guest"/>
-    <select id="category" aria-label="Accommodation type"><option value="">All accommodation types</option>
+    <input type="search" id="findRoom" aria-label="@DeskText["Room or guest"]" placeholder="@DeskText["Room or guest"]"/>
+    <select id="category" aria-label="Accommodation type"><option value="">@DeskText["All accommodation types"]</option>
         @foreach(var group in groups){<option>@group.Key</option>}
     </select>
-    <div class="cal-key"><span class="booked">Confirmed</span><span class="arriving orchid-only">Arriving today</span><span class="inside">In-house</span><span class="away">Checked out</span><span class="held">Held</span><span class="tentative">Tentative</span><span class="party">Group</span><span class="down">Maintenance</span></div>
+    <div class="cal-key"><span class="booked">@DeskText["Confirmed"]</span><span class="arriving orchid-only">@DeskText["Arriving today"]</span><span class="inside">@DeskText["In-house"]</span><span class="away">@DeskText["Checked out"]</span><span class="held">@DeskText["Held"]</span><span class="tentative">@DeskText["Tentative"]</span><span class="party">@DeskText["Group"]</span><span class="down">@DeskText["Maintenance"]</span></div>
 </div>
 @if (overview){
-    <details class="plan-help"><summary>How to read the calendar · @Db.HotelTimeZoneId</summary>
+    <details class="plan-help"><summary>@DeskText["How to read the calendar"] · @Db.HotelTimeZoneId</summary>
     <p>Bars run from arrival afternoon to checkout morning. Choose an empty night to check availability for one adult in USD. Adjust details before booking.</p>
     </details>
 }else{
@@ -68,9 +68,9 @@
 <div class="night-summary" aria-live="polite"></div>
 <div class="cal-scroll" tabindex="0" role="region" aria-label="Room reservations by date">
 <table>
-<thead><tr><th scope="col">Room</th>
+<thead><tr><th scope="col">@DeskText["Room"]</th>
 @foreach(var day in Model.DateRange){
-    <th scope="col" class="@(day==Model.Today?"now":"")"><small>@(day==Model.Today?"Today":day.ToString("ddd"))</small>@day.ToString("dd MMM")</th>
+    <th scope="col" class="@(day==Model.Today?"now":"")"><small>@(day==Model.Today?DeskText["Today"]:day.ToString("ddd",System.Globalization.CultureInfo.GetCultureInfo(DeskText.Language)))</small>@day.ToString("dd MMM")</th>
 }
 </tr></thead>
 @foreach(var group in groups){
@@ -104,43 +104,43 @@
         var duration=nights==1 ? "1 night" : $"{nights} nights";
         var label=$"{stay.Guest} · {duration} · {status} · {stay.CheckInDate:d MMM} – {stay.CheckOutDate:d MMM} · #{stay.ReservationId}";
         <a class="stay @tone @(stay.State==0 && stay.CheckInDate.Date==Model.Today ? "arriving" : "")" style="grid-column:@Span(stay.CheckInDate,stay.CheckOutDate)" href="/Billing?id=@stay.ReservationId"
-           data-duration="@duration" data-state="@stay.State" data-guest="@stay.Guest" data-ref="@stay.ReservationId" data-status="@status" data-product="@product"
+           data-duration="@duration" data-state="@stay.State" data-guest="@stay.Guest" data-ref="@stay.ReservationId" data-status="@DeskText[status]" data-product="@product"
            data-source="@(channels.GetValueOrDefault(stay.ReservationId)??(stay.IsThirdPartyBooking?"Partner":"Direct"))" data-arrive="@stay.CheckInDate.ToString("d MMM yyyy")" data-leave="@stay.CheckOutDate.ToString("d MMM yyyy")"
            data-room="@room.RoomNo@(stay.Provisional?" (provisional)":"")" title="@label" aria-label="@label">
-            <b>@stay.Guest</b><small>@duration · @(stay.Provisional?"Provisional · ":"")@(product ?? status)</small>
+            <b>@stay.Guest</b><small>@duration · @(stay.Provisional?"Provisional · ":"")@(product ?? DeskText[status])</small>
         </a>
     }
     @foreach(var h in held){
         var party=Model.Groups.GetValueOrDefault(h.Token);
         @if(Model.Tentative.Contains(h.Token)){
-            <span class="stay tentative" style="grid-column:@Span(h.Start,h.End)" title="Expires @RazorPagesMovie.Services.HotelClock.Display(h.ExpiresUtc,Db.HotelTimeZoneId)">Tentative</span>
+            <span class="stay tentative" style="grid-column:@Span(h.Start,h.End)" title="Expires @RazorPagesMovie.Services.HotelClock.Display(h.ExpiresUtc,Db.HotelTimeZoneId)">@DeskText["Tentative"]</span>
         }else if(destinations.TryGetValue(h.Token,out var holdId)){
-            <a asp-page="/Reserve/Holds" asp-fragment="hold-@holdId" class="stay held" style="grid-column:@Span(h.Start,h.End)">Held<small>@Model.HeldProducts.GetValueOrDefault(h.Token)</small></a>
+            <a asp-page="/Reserve/Holds" asp-fragment="hold-@holdId" class="stay held" style="grid-column:@Span(h.Start,h.End)">@DeskText["Held"]<small>@Model.HeldProducts.GetValueOrDefault(h.Token)</small></a>
         }else{
         <span class="stay @(party==null?"held":"party")" style="grid-column:@Span(h.Start,h.End)">@(party==null?"Held":"Group")<small>@(party ?? Model.HeldProducts.GetValueOrDefault(h.Token))</small></span>
         }
     }
     @foreach(var b in blocked){
-        <span class="stay down" style="grid-column:@Span(b.Start,b.End,false)">Blocked<small>Maintenance</small></span>
+        <span class="stay down" style="grid-column:@Span(b.Start,b.End,false)">@DeskText["Blocked"]<small>@DeskText["Maintenance"]</small></span>
     }
-    @if(room.IsAvailable!=1){<span class="stay away" style="grid-column:1/-1">Inactive</span>}
+    @if(room.IsAvailable!=1){<span class="stay away" style="grid-column:1/-1">@DeskText["Inactive"]</span>}
     </div></td></tr>
 }
 </tbody>
 }
 </table></div>
-<p id="noRooms" class="desk-empty" hidden role="status">No rooms match your filters.</p>
+<p id="noRooms" class="desk-empty" hidden role="status">@DeskText["No rooms match your filters."]</p>
 <div class="kg">
-<dialog aria-label="Reservation details">
-<div class="kg-bar"><strong>Reservation details</strong><button type="button" autofocus>Close ×</button></div>
+<dialog aria-label="@DeskText["Reservation details"]">
+<div class="kg-bar"><strong>@DeskText["Reservation details"]</strong><button type="button" autofocus>@DeskText["Close ×"]</button></div>
 <div data-detail>
 <section class="kg-lead"><span class="kg-badge" data-key="status"></span> Reservation #<span data-key="ref"></span><h2 data-key="guest"></h2><span data-key="duration"></span></section>
-<section class="kg-stay"><div>Check-in<strong data-key="arrive"></strong></div><div>Checkout<strong data-key="leave"></strong></div></section>
+<section class="kg-stay"><div>@DeskText["Check-in"]<strong data-key="arrive"></strong></div><div>@DeskText["Checkout"]<strong data-key="leave"></strong></div></section>
 <h3>Rooms and beds</h3><div class="kg-rooms"></div>
-<h3>Source</h3><p data-key="source"></p>
+<h3>@DeskText["Source"]</h3><p data-key="source"></p>
 <div class="kg-actions">
-@if(Can("/Reserve/Details")){<a class="btn btn-outline-primary" id="inspectStay" asp-page="/Reserve/Details">Stay details</a>}
-@if(Can("/Billing/Index")){<a class="btn btn-primary" id="openStay">Open billing</a>}
+@if(Can("/Reserve/Details")){<a class="btn btn-outline-primary" id="inspectStay" asp-page="/Reserve/Details">@DeskText["Stay details"]</a>}
+@if(Can("/Billing/Index")){<a class="btn btn-primary" id="openStay">@DeskText["Open billing"]</a>}
 </div></div></dialog></div>
 </section>
 <script src="~/js/calendar.js" asp-append-version="true" defer></script>

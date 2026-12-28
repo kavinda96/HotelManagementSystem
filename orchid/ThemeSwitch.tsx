@@ -1,3 +1,4 @@
+import { ui } from "./language";
 import { useLayoutEffect, useState } from "react";
 
 const key = "keeper.shell.dark";
@@ -29,8 +30,8 @@ export function ThemeSwitch() {
   }
 
   return <button type="button" className="orchid-theme" onClick={toggle}
-    aria-label="Dark navigation theme" aria-pressed={dark}
-    title={dark ? "Use light navigation" : "Use dark navigation"}>
+    aria-label={ui("Dark navigation theme")} aria-pressed={dark}
+    title={ui(dark ? "Use light navigation" : "Use dark navigation")}>
     <svg aria-hidden="true" width="21" height="21" viewBox="0 0 24 24"
       fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round">
       {dark ? <>

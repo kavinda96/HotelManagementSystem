@@ -3,7 +3,7 @@
 @{ViewData["Title"]="Seasonal occasions";}
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
 <div class="ops">
-<h1 class="h3 mt-3">Seasonal occasions</h1>
+<h1 class="h3 mt-3">@DeskText["Seasonal occasions"]</h1>
 <partial name="_SectionTabs" />
 <p>Adjust each type’s own base price for a holiday, event or low season. Existing reservations keep their agreed rates.</p>
 @if(Model.Notice!=null){<p role="status" class="alert alert-success">@Model.Notice</p>}
@@ -12,13 +12,13 @@
 <form method="post" class="card p-3">
 <div class="row g-3">
 <label class="col-md-6">Occasion name<input class="form-control" asp-for="Title" required maxlength="80"/></label>
-<label class="col-md-3">First night<input class="form-control" type="date" asp-for="Start" required/></label>
+<label class="col-md-3">@DeskText["First night"]<input class="form-control" type="date" asp-for="Start" required/></label>
 <label class="col-md-3">End date (excluded)<input class="form-control" type="date" asp-for="End" required/></label>
 <div>Enter a percentage or fixed nightly changes. Use negative values for discounts. A blank currency stays unchanged for fixed adjustments.</div>
 <label class="col-md-4">Change %<input class="form-control" type="number" step="0.01" asp-for="Percent"/></label>
 <label class="col-md-4">Fixed change USD<input class="form-control" type="number" step="0.01" asp-for="USD"/></label>
 <label class="col-md-4">Fixed change LKR<input class="form-control" type="number" step="0.01" asp-for="LKR"/></label>
-<fieldset><legend class="h6">Accommodation types</legend>
+<fieldset><legend class="h6">@DeskText["Accommodation types"]</legend>
 <label class="d-block mb-2"><input asp-for="All"/> All currently priced types (@Model.Types.Count)</label>
 @foreach(var t in Model.Types){
 <label class="me-3"><input type="checkbox" name="Selected" value="@t.Key" checked="@Model.Selected.Contains(t.Key)"/> @t.Name</label>
@@ -29,7 +29,7 @@
 @if(Model.Stamp!=null){
 <div class="table-responsive mt-3"><table class="table">
 <caption>Nightly prices before plan adjustments. Exceptions keep their single-night rates.</caption>
-<thead><tr><th>Type</th><th>Base USD / LKR</th><th>Occasion USD / LKR</th><th>Exceptions</th></tr></thead>
+<thead><tr><th>@DeskText["Type"]</th><th>Base USD / LKR</th><th>Occasion USD / LKR</th><th>Exceptions</th></tr></thead>
 <tbody>@foreach(var row in Model.Preview){
 <tr><td>@row.Name</td><td>@row.Base.USD.ToString("F2") / @row.Base.LKR.ToString("F2")</td><td>@row.Adjusted.USD.ToString("F2") / @row.Adjusted.LKR.ToString("F2")</td><td>@row.Exceptions</td></tr>
 }</tbody></table></div>

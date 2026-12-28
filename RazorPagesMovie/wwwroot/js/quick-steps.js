@@ -11,17 +11,21 @@
     const review = document.createElement('section');
     review.className = 'booking-summary';
     review.innerHTML = '<strong>Review stay</strong><span></span><b></b>';
+    const resource = document.getElementById('keeper-si');
+    const text = JSON.parse(resource?.textContent || '{}');
+    const ui = key => text[key] || key;
+    review.querySelector('strong').textContent = ui('Review stay');
     end.before(review);
     function refresh() {
         const dates = ['checkInDate', 'checkOutDate'].map(id => document.getElementById(id)?.value);
         const count = form.querySelectorAll('[name=SelectedRoomIds]:is(:checked,[type=hidden])').length;
         const linked = form.querySelector('[name=linkedOffer]:is(:checked,[type=hidden])');
         review.querySelector('span').textContent = (dates.every(Boolean) ? dates.join(' → ') + ' · ' : '') +
-            (linked ? 'Linked inventory' : count + (count === 1 ? ' room' : ' rooms'));
+            (linked ? ui('Linked inventory') : resource ? ui('Rooms') + ' ' + count : count + (count === 1 ? ' room' : ' rooms'));
         const price = agreed?.firstChild?.nodeType === Node.TEXT_NODE ? agreed.firstChild.textContent.trim() : '';
-        review.querySelector('b').textContent = price || quote?.textContent.trim() || 'Check stay pricing before confirming';
+        review.querySelector('b').textContent = price || quote?.textContent.trim() || ui('Check stay pricing before confirming');
     }
-    const labels = ['Stay', 'Rooms', 'Source', 'Guest', 'Review'];
+    const labels = ['Stay', 'Rooms', 'Source', 'Guest', 'Review'].map(ui);
     const stops = [...panels, form.querySelector('#advanceBox') || review];
     function mark(index) {
         Array.from(nav.children).forEach((button, i) => {
@@ -48,7 +52,7 @@
         const next = document.createElement('button');
         next.type = 'button';
         next.className = 'btn btn-outline-primary booking-next';
-        next.textContent = 'Next · ' + labels[i+1] + ' →';
+        next.textContent = ui('Next') + ' · ' + labels[i+1] + ' →';
         next.onclick = () => {
             const invalid = panel.querySelector(':invalid:not(fieldset)');
             if (invalid?.reportValidity) return invalid.reportValidity();

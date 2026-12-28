@@ -1,3 +1,4 @@
+import { ui } from "./language";
 import { MenuIcon } from "./MenuIcon";
 import { useRecords, RecordResults } from "./RecordResults";
 import { useLayoutEffect, useRef, useState } from "react";
@@ -43,7 +44,7 @@ export function PageMenu({quick, model, close}: {quick: boolean; model: Workspac
     name: group === model.booking ? "Quick actions" : group.name,
     items: group.links.filter(link => {
       const alias = link.page === "/TypeRates" ? "room pricing" : "";
-      return [group.name, link.label, alias].join(" ").toLowerCase().includes(query);
+      return [group.name, ui(group.name), link.label, alias].join(" ").toLowerCase().includes(query);
     })
   })).filter(g => g.items.length);
 
@@ -68,7 +69,7 @@ export function PageMenu({quick, model, close}: {quick: boolean; model: Workspac
 
   function shortcuts(title: string, keys: string[]) {
     const items = keys.flatMap(key => allowed.get(key) ?? []);
-    return items.length > 0 && <div className="pm-shortcuts"><strong><MenuIcon name={title}/>{title}</strong>
+    return items.length > 0 && <div className="pm-shortcuts"><strong><MenuIcon name={title}/>{ui(title)}</strong>
       {items.map(link => <PageLink key={id(link)} link={link}/>)}</div>;
   }
   function toggle(key: string) {
@@ -95,27 +96,27 @@ export function PageMenu({quick, model, close}: {quick: boolean; model: Workspac
         items[(next + items.length) % items.length]?.focus();
       }
     }}>
-    {!quick && <div className="pm-title"><Icon name="overview"/>All pages</div>}
+    {!quick && <div className="pm-title"><Icon name="overview"/>{ui("All pages")}</div>}
     <div className="pm-find"><Icon name="search"/>
-      <input aria-label={quick ? "Universal search" : "Filter navigation"} type="search"
+      <input aria-label={ui(quick ? "Universal search" : "Filter navigation")} type="search"
         maxLength={100} autoComplete="off" spellCheck={false}
-        placeholder={quick && canSearch ? "Guest, booking, room or page" : "Search pages and actions"}
+        placeholder={ui(quick && canSearch ? "Guest, booking, room or page" : "Search pages and actions")}
         value={term} onChange={e => {setTerm(e.target.value); dialog.current!.querySelector(".pm-scroll")!.scrollTop = 0;}}/>
-      <button type="button" aria-label="Close" onClick={close}>{quick ? "Esc" : "×"}</button>
+      <button type="button" aria-label={ui("Close")} onClick={close}>{quick ? "Esc" : "×"}</button>
     </div>
     <div className="pm-scroll">
       {!query && !quick && (shortcuts("Favourites", stars) ||
-        <div className="pm-shortcuts"><strong><MenuIcon name="Favourites"/>Favourites</strong> Star a page to pin it here.</div>)}
+        <div className="pm-shortcuts"><strong><MenuIcon name="Favourites"/>{ui("Favourites")}</strong> Star a page to pin it here.</div>)}
       {!quick && !query && shortcuts("Recent", read("recent").filter(k => !allowed.get(k)?.current).slice(0,5))}
       {quick && !query && shortcuts("Favourites", stars)}
       {quick && !query && <p>{canSearch ? "Search by name, phone, booking number, reference, room number or page." : "Type to find a page or action."}</p>}
       {notice && <p role="status">{notice}</p>}
       {query && !notice && !groups.length && !data?.guests.length && !data?.stays.length &&
-        <p role="status">{quick ? "No matches found" : "No matching pages"}</p>}
+        <p role="status">{ui(quick ? "No matches found" : "No matching pages")}</p>}
       <div className="pm-groups">
         {data && <RecordResults data={data}/>}
         {groups.map(group => <section key={group.name}>
-          <h3>{!quick && <span className="pm-symbol"><MenuIcon name={group.name}/></span>}{group.name}</h3>
+          <h3>{!quick && <span className="pm-symbol"><MenuIcon name={group.name}/></span>}{ui(group.name)}</h3>
           {group.items.map(link => <div className="pm-row" key={link.href}>
             <PageLink link={link}/>
             {!quick && link.page && <button type="button" aria-label={"Favourite " + link.label}

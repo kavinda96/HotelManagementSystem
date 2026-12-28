@@ -1,17 +1,18 @@
-@inject RazorPagesMovie.Data.RazorPagesMovieContext BrandingDb
-@inject Microsoft.Extensions.Configuration.IConfiguration BrandingConfig
 @{
-    var deskColour = await RazorPagesMovie.Data.SignInColour.ReadAsync(
-        BrandingDb, BrandingConfig["Staff:SignInHotelCode"], ViewContext.HttpContext.RequestAborted);
+    var deskColour = DeskText.SignInColourValue;
     Layout = null;
 }
 <!doctype html>
-<html lang="en" data-desk-colour="@deskColour">
+<html lang="@DeskText.Language" data-desk-colour="@deskColour">
 <head>
+    @if(DeskText.Language=="si"){
+        <link rel="stylesheet" href="~/css/sinhala.css" asp-append-version="true"/>
+        <script type="application/json" id="keeper-si">@Html.Raw(DeskText.BrowserJson)</script>
+    }
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <meta name="referrer" content="no-referrer" />
-    <title>@ViewData["Title"] · KEEPER</title>
+    <title>@DeskText[ViewData["Title"]?.ToString() ?? "Sign in"] · KEEPER</title>
     <link rel="icon" type="image/svg+xml" href="~/keeper.svg" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/keeper-login.css" asp-append-version="true" />
     <script src="~/js/desk-colour.js" asp-append-version="true"></script>

@@ -16,7 +16,7 @@
 }
 
 <partial name="_AccommodationNav" />
-<h1>Add rooms</h1>
+<h1>@DeskText["Add rooms"]</h1>
 <p>Choose a type, then add one or more rooms with the same bed count.</p>
 <hr />
 <div class="row">
@@ -55,8 +55,8 @@
             <div class="mb-3">
                 <label asp-for="Room.IsAvailable" class="control-label">Is Available? </label>
                 <select asp-for="Room.IsAvailable" class="form-control">
-                    <option value="1">Yes</option>
-                    <option value="0">No</option>
+                    <option value="1">@DeskText["Yes"]</option>
+                    <option value="0">@DeskText["No"]</option>
 
                 </select>
                 <span asp-validation-for="Room.IsAvailable" class="text-danger"></span>
@@ -71,7 +71,7 @@
 </div>
 
 <div>
-    <a asp-page="Units">Back to List</a>
+    <a asp-page="Units">@DeskText["Back to List"]</a>
 </div>
 
 @section Scripts {

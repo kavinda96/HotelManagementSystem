@@ -38,8 +38,8 @@
 <input type="hidden" name="key" value="@pair.Key">
 <strong>@pair.Value.Summary</strong> · @pair.Value.Actor · until @pair.Value.Until UTC
 <partial name="_StaffReason" model="Model"/>
-<button class="btn btn-primary" name="accept" value="true">Approve</button>
-<button class="btn btn-outline-danger" name="accept" value="false">Decline</button>
+<button class="btn btn-primary" name="accept" value="true">@DeskText["Approve"]</button>
+<button class="btn btn-outline-danger" name="accept" value="false">@DeskText["Decline"]</button>
 </form>
 }
 </section>
@@ -62,7 +62,7 @@
     <form method="post" asp-page-handler="Person">
     <input type="hidden" name="target" value="@id">
     <div class="staff-grid">
-    <label>Role<select class="form-select" name="role"><option value="">Unassigned</option>
+    <label>@DeskText["Role"]<select class="form-select" name="role"><option value="">Unassigned</option>
     @foreach(var role in Model.Roles){<option selected="@(role==p.Role)">@role</option>}
     </select></label>
     <label>Access ends · UTC<input class="form-control" type="datetime-local" name="until" value="@(p.Until?.ToString("yyyy-MM-ddTHH:mm"))"></label>
@@ -74,7 +74,7 @@
     <h3>Independent approval above</h3>
     <div class="staff-grid">
     <label>Discount %<input class="form-control" name="discount" type="number" step=".01" min="0" max="100" value="@p.Discount"></label>
-    <label>Currency<select class="form-select" name="currency"><option>LKR</option><option selected="@(p.Currency=="USD")">USD</option></select></label>
+    <label>@DeskText["Currency"]<select class="form-select" name="currency"><option>LKR</option><option selected="@(p.Currency=="USD")">USD</option></select></label>
     <label>Refund<input class="form-control" name="refund" type="number" min="0" step=".01" value="@p.Refund"></label>
     <label>Cash expense<input class="form-control" name="expense" type="number" min="0" step=".01" value="@p.Expense"></label>
     </div>
@@ -108,8 +108,8 @@
 Give the employee the login and one-time code privately. They open <a asp-page="/Join">/Join</a> signed out and set their own password.
 These logins cannot receive email resets.</p>
 <form class="op-panel" method="post" asp-page-handler="Invite">
-<label>Email<input name="email" type="email" class="form-control" required></label>
-<label>Role<select name="role" class="form-select" required><option value="">Select role</option>@foreach(var role in Model.Roles){<option>@role</option>}</select></label>
+<label>@DeskText["Email"]<input name="email" type="email" class="form-control" required></label>
+<label>@DeskText["Role"]<select name="role" class="form-select" required><option value="">Select role</option>@foreach(var role in Model.Roles){<option>@role</option>}</select></label>
 <partial name="_StaffReason" model="Model"/>
 <button class="btn btn-primary">Invite staff</button>
 </form>
@@ -152,7 +152,7 @@ These logins cannot receive email resets.</p>
 </form>
 <div class="kg-scroll" tabindex="0" role="region" aria-label="Staff events">
 <table aria-label="Access history">
-<thead><tr><th>Time (UTC)</th><th>User</th><th>Action</th><th>Subject</th><th>Reason</th></tr></thead>
+<thead><tr><th>Time (UTC)</th><th>@DeskText["User"]</th><th>@DeskText["Action"]</th><th>Subject</th><th>@DeskText["Reason"]</th></tr></thead>
 <tbody>
 @foreach(var item in Model.History){
     <tr>

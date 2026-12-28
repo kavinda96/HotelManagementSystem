@@ -60,7 +60,7 @@
     <details class="add"><summary>＋ Add item</summary>
     <form method="post">@{Fields("Item");}
     <label>Item name<input name="Name" required maxlength="160"/></label>
-    <label>Category<select name="Category">@foreach(var name in b.Categories){<option>@name</option>}</select></label>
+    <label>@DeskText["Category"]<select name="Category">@foreach(var name in b.Categories){<option>@name</option>}</select></label>
     <label>Unit<select name="Unit">@foreach(var name in b.Units){<option>@name</option>}</select></label>
     @{Amount("Minimum stock",0);}
     <button>Save item</button></form><small>Use one unit for every purchase and movement of this item.</small></details>
@@ -69,17 +69,17 @@
     <details class="add" open="@(Request.Query.ContainsKey("item"))"><summary>＋ Purchase order</summary>
     <p>Choose a supplier and agree the unit cost. You can create the bill when goods arrive.</p>
     <form method="post">@{Fields("Order");}
-    <label>Item<select name="Target" required>@foreach(var p in b.Products.Values){<option value="@p.Id" selected="@(Request.Query["item"]==p.Id.ToString())">@p.Input.Name (@p.Input.Unit)</option>}</select></label>
-    <label>Supplier<select name="Supplier" required>@foreach(var name in Model.Costs.Suppliers){<option>@name</option>}</select></label>
+    <label>@DeskText["Item"]<select name="Target" required>@foreach(var p in b.Products.Values){<option value="@p.Id" selected="@(Request.Query["item"]==p.Id.ToString())">@p.Input.Name (@p.Input.Unit)</option>}</select></label>
+    <label>@DeskText["Supplier"]<select name="Supplier" required>@foreach(var name in Model.Costs.Suppliers){<option>@name</option>}</select></label>
     @{Amount();}
-    <label>Currency<select name="Currency"><option>LKR</option><option>USD</option></select></label>
+    <label>@DeskText["Currency"]<select name="Currency"><option>LKR</option><option>USD</option></select></label>
     <label>Unit cost<input name="Price" required type="number" step=".0001" min=".0001"/></label>
     <button>Create order</button></form></details>
 }
 @if(tab is "Items" or "Lots" or "Orders" or "Movements"){
     <form method="get" class="find desk-find"><input type="hidden" name="tab" value="@tab"/>
     <input type="search" name="q" value="@q" aria-label="Search inventory" placeholder="Search @tab.ToLowerInvariant()"/>
-    <button>Search</button><a asp-page="/Stock" asp-route-tab="@tab">Reset</a></form>
+    <button>@DeskText["Search"]</button><a asp-page="/Stock" asp-route-tab="@tab">@DeskText["Reset"]</a></form>
 }
 @if(tab=="Items"){
     var products=(Request.Query["low"]=="true"?low:b.Products.Values.ToList()).Where(e=>Match(e.Input.Name+" "+e.Input.Category)).OrderBy(e=>e.Input.Name).ToList();

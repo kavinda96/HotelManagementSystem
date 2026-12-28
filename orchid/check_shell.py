@@ -66,6 +66,9 @@ def respond(route):
     url = route.request.url
     if url.startswith("https://example.test/?"):
         markup = html
+        if url.endswith("?si"):
+            labels = (assets.parents[1] / "Languages/si.json").read_text()
+            markup = '<html lang="si"><meta charset="utf-8"><script type="application/json" id="keeper-si">' + labels + '</script>' + html
         cases = {
             "Index": '<form class="kg-tools"><select name="state"><option value="">All</option><option value="0">Booked</option></select></form>',
             "Create": '<div class="quick"><form><section class="op-panel"><h2>Dates</h2><input type="date" id="checkInDate" value="2026-12-18"><input type="date" id="checkOutDate" value="2026-12-20"></section><section class="op-panel"><h2>Rooms</h2><div id="availableRooms"><input type="checkbox" name="SelectedRoomIds"></div></section></form></div>',
@@ -117,6 +120,18 @@ def respond(route):
 
 with sync_playwright() as pw:
     browser = pw.chromium.launch(executable_path=os.getenv("CHROMIUM_PATH"))
+    for width in (320, 1440):
+        page = browser.new_page(viewport={"width":width, "height":800})
+        page.route("**/*", respond)
+        page.goto("https://example.test/?si")
+        page.add_style_tag(path=assets.parent / "css/sinhala.css")
+        expect(page.locator(".orchid-book")).to_have_attribute("aria-label", "නව වෙන්කිරීම")
+        page.add_script_tag(path=assets.parent / "js/keeper-dialog.js")
+        page.evaluate("() => { window.reviewBooking('Room', '2026-12-01', '2026-12-02'); }")
+        expect(page.locator("#keeper-title")).to_have_text("වෙන්කිරීම තහවුරු කරන්නද?")
+        expect(page.locator("#keeper-message")).to_contain_text("Room")
+        assert page.evaluate("document.body.scrollWidth <= innerWidth")
+        page.close()
     for width in (320, 390, 820, 1440):
         page = browser.new_page(viewport={"width": width, "height": 800}, color_scheme="light")
         page.route("**/*", respond)

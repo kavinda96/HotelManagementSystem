@@ -13,6 +13,7 @@ public sealed class StaffDirectory
     public Keeper.Direct.HotelSite? WebsitePrevious {get;set;}
     public string? DailyReportTo {get;set;}
     public int DailyReportHour {get;set;}=7;
+    public string DeskLanguage {get;set;}="en";
     public bool? AutomaticShifts {get;set;}
     public Dictionary<string,string[]> Roles {get;set;}=new();
     public Dictionary<string,StaffProfile> Profiles {get;set;}=new();
@@ -44,6 +45,7 @@ public sealed class HotelRights
         ["Housekeeping supervisor"]=["housekeeping","inspect"],
         ["Auditor"]=["reports","finance.read"]
     };
+    public bool CanSetLanguage {get;}
     public bool Owner {get;}
     public StaffProfile Profile {get;}
     public HashSet<string> Actions {get;}=new();
@@ -53,9 +55,10 @@ public sealed class HotelRights
     {
         Profile=profile;
         Owner=owner;
-        if(owner){Actions.UnionWith(Catalogue);return;}
+        if(owner){CanSetLanguage=true;Actions.UnionWith(Catalogue);return;}
         var basis=directory.Role(profile.Role);
         if(basis==null || profile.Until<=now || localHour<profile.Start || localHour>=profile.End) return;
+        CanSetLanguage=profile.Role=="Manager" && !profile.Deny.Contains("settings");
         Actions.UnionWith(basis);
         if(profile.ExceptionsEnd==null || profile.ExceptionsEnd>now) Actions.UnionWith(profile.Allow);
         Actions.IntersectWith(Catalogue);
@@ -89,7 +92,7 @@ public sealed class HotelRights
         "/Catalogue" or "/Inventory"=>Has("inventory"),
         "/RatePlans" or "/Occasions" or "/TypeRates"=>Has("rates"),
         "/Reserve/Agreements"=>Has("partners") && Has("price.contract"),
-        "/PropertySettings"=>Has("settings"),
+        "/PropertySettings"=>Has("settings") || CanSetLanguage,
         _ when path?.StartsWith("/Accommodation/")==true=>Has("inventory"),
         _ when path?.StartsWith("/ThirdParty/")==true=>Has("partners"),
         _ when path?.StartsWith("/FoodData/")==true || path?.StartsWith("/BeverageData/")==true=>Has("menu"),

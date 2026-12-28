@@ -13,15 +13,15 @@
 <link rel="stylesheet" href="~/css/analytics.css" asp-append-version="true"/>
 <section class="rp insights" data-reports="@Db.ActiveHotelId-@key">
 <header class="report-banner"><small>@report.Hotel · @Db.HotelTimeZoneId</small>
-<h1>@title</h1></header>
+<h1>@DeskText[title]</h1></header>
 <nav class="nav nav-tabs" aria-label="Report sections">
 @foreach(var entry in ManagementReports.Sections.Where(x=>Model.Access(x.Key))){
-    <a asp-page="/Reports" asp-route-analytics="true" asp-route-view="@entry.Key" class="nav-link @(key==entry.Key?"active":"")" aria-current="@(key==entry.Key?"page":null)">@entry.Value</a>
+    <a asp-page="/Reports" asp-route-analytics="true" asp-route-view="@entry.Key" class="nav-link @(key==entry.Key?"active":"")" aria-current="@(key==entry.Key?"page":null)">@DeskText[entry.Value]</a>
 }
 </nav>
 @if(key=="delivery"){
     <article>
-    <h2>Daily Manager Report</h2>
+    <h2>@DeskText["Daily Manager Report"]</h2>
     @if(Model.Note!=null){<p class="desk-notice" role="status">@Model.Note</p>}
     <p>Send a confidential summary once per hotel day to an authorized address. Requires enabled hotel email and an active mail worker. No guest contact details are sent.</p>
     <form method="post" asp-page-handler="Schedule" class="filters">
@@ -42,24 +42,24 @@
     <form method="get" class="filters">
         <input type="hidden" name="analytics" value="true"/><input type="hidden" name="view" value="@key"/>
         <input type="hidden" name="table" value="@Model.Selected"/>
-        <label>Period<select name="range">@foreach(var item in periods){<option selected="@(range==item.Key)" value="@item.Key">@item.Value</option>}</select></label>
-        <label>From<input type="date" name="from" value="@Model.From.ToString("yyyy-MM-dd")"/></label>
-        <label>To<input type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")"/></label>
-        <details><summary>Filters</summary><div class="filters">
+        <label>@DeskText["Period"]<select name="range">@foreach(var item in periods){<option selected="@(range==item.Key)" value="@item.Key">@DeskText[item.Value]</option>}</select></label>
+        <label>@DeskText["From"]<input type="date" name="from" value="@Model.From.ToString("yyyy-MM-dd")"/></label>
+        <label>@DeskText["To"]<input type="date" name="to" value="@Model.To.ToString("yyyy-MM-dd")"/></label>
+        <details><summary>@DeskText["Filters"]</summary><div class="filters">
         @foreach(var option in report.Options){
             <label>@System.Globalization.CultureInfo.InvariantCulture.TextInfo.ToTitleCase(option.Key=="type"?"room type":option.Key)
-            <select name="@option.Key"><option value="">All</option>
+            <select name="@option.Key"><option value="">@DeskText["All"]</option>
             @foreach(var item in option.Value){<option selected="@(item==Model.Q(option.Key))" value="@item">@(option.Key=="type"?report.TypeLabels[item]:option.Key=="staff"?report.StaffText(item):item)</option>}
             </select></label>
         }
         </div></details>
-        <button class="btn btn-primary">Apply</button>
-        <a asp-page="/Reports" asp-route-analytics="true" asp-route-view="@key">Reset</a>
+        <button class="btn btn-primary">@DeskText["Apply"]</button>
+        <a asp-page="/Reports" asp-route-analytics="true" asp-route-view="@key">@DeskText["Reset"]</a>
     </form>
 }
 <div class="tools"><strong>@report.Start.ToString("dd MMM yyyy") – @report.End.AddDays(-1).ToString("dd MMM yyyy")</strong>
-<button type="button" class="btn btn-outline-primary" data-save>Save favourite</button>
-<a data-favourite hidden>Open favourite</a></div>
+<button type="button" class="btn btn-outline-primary" data-save>@DeskText["Save favourite"]</button>
+<a data-favourite hidden>@DeskText["Open favourite"]</a></div>
 <p>@report.Caption</p>
 @if(key=="overview"){
     var capacity=report.SellableNights;
@@ -67,8 +67,8 @@
     var seriesByCurrency=report.Trends.Where(t=>t.Chart=="Finalized sales").GroupBy(t=>t.Currency).ToArray();
     <div class="report-snapshot">
         <article>
-            <h2>Finalized sales</h2>
-            @if(seriesByCurrency.Length==0){<p>No finalized sales in this period.</p>}
+            <h2>@DeskText["Finalized sales"]</h2>
+            @if(seriesByCurrency.Length==0){<p>@DeskText["No finalized sales in this period."]</p>}
             @foreach(var series in seriesByCurrency){
                 var daily=(report.End-report.Start).Days<=31;
                 var format=daily?"yyyy-MM-dd":"yyyy-MM";
@@ -94,7 +94,7 @@
             }
         </article>
         <article>
-            <h2>Stayed occupancy</h2>
+            <h2>@DeskText["Stayed occupancy"]</h2>
             <a class="stay-ring" href="@Detail("occupancy")" style="--share:@(percent.ToString(System.Globalization.CultureInfo.InvariantCulture))%">
                 <strong>@(capacity==0?"—":percent.ToString("0.#")+"%")</strong>
             </a>
@@ -104,7 +104,7 @@
 }
 <div class="rp-grid metrics">
 @foreach(var card in report.Cards){
-    <a href="@Detail(card.Report)" title="@card.Help"><span>@card.Label</span><strong>@card.Value</strong><small>@card.Help</small></a>
+    <a href="@Detail(card.Report)" title="@card.Help"><span>@DeskText[card.Label]</span><strong>@card.Value</strong><small>@card.Help</small></a>
 }
 </div>
 @if(report.Bars.Count>0){
@@ -117,7 +117,7 @@
 <div class="rp-grid">
 @foreach(var series in report.Trends.GroupBy(x=>(x.Chart,x.Currency))){
     var peak=Math.Max(1m,series.Max(x=>Math.Abs(x.Total)));
-    <article><h3>@series.Key.Chart · @series.Key.Currency</h3>
+    <article><h3>@DeskText[series.Key.Chart] · @series.Key.Currency</h3>
     @foreach(var bar in series){
         <a class="trend-item" href="@Detail(bar.Report)"><span>@bar.Label</span>
             <b>@bar.Total.ToString("N2")</b>
@@ -140,12 +140,12 @@
             <input type="hidden" name="@pair.Key" value="@pair.Value"/>
         }
         <label>Search this table<input type="search" name="search" maxlength="100" value="@Model.Q("search")"/></label>
-        <label>Rows<select name="size">@foreach(var count in new[]{10,25,50,100}){<option selected="@(Model.Size==count)">@count</option>}</select></label>
-        <button class="btn btn-primary">Search</button>
+        <label>@DeskText["Rows"]<select name="size">@foreach(var count in new[]{10,25,50,100}){<option selected="@(Model.Size==count)">@count</option>}</select></label>
+        <button class="btn btn-primary">@DeskText["Search"]</button>
     </form>
     <div class="exports" role="group" aria-label="Export and print">
     <a href="@Model.Link(("download","pdf"))">PDF</a><a href="@Model.Link(("download","xlsx"))">Excel</a><a href="@Model.Link(("download","csv"))">CSV</a>
-    <button type="button" class="btn btn-outline-primary" data-print>Print</button>
+    <button type="button" class="btn btn-outline-primary" data-print>@DeskText["Print"]</button>
     </div>
     </div>
     <div class="grid-scroll" tabindex="0">
@@ -162,8 +162,8 @@
     </tbody></table></div>
     @if(table.Rows.Count==0){<p class="desk-empty" role="status">No matching records for this period.</p>}
     <div class="tools"><span>@table.Rows.Count results · Page @Model.Number of @Math.Max(1,(table.Rows.Count+Model.Size-1)/Model.Size)</span>
-    @if(Model.Number>1){<a href="@Model.Link(("number",(Model.Number-1).ToString()))#results">Previous</a>}
-    @if(Model.Number*Model.Size<table.Rows.Count){<a href="@Model.Link(("number",(Model.Number+1).ToString()))#results">Next</a>}
+    @if(Model.Number>1){<a href="@Model.Link(("number",(Model.Number-1).ToString()))#results">@DeskText["Previous"]</a>}
+    @if(Model.Number*Model.Size<table.Rows.Count){<a href="@Model.Link(("number",(Model.Number+1).ToString()))#results">@DeskText["Next"]</a>}
     </div>
     </article>
 }

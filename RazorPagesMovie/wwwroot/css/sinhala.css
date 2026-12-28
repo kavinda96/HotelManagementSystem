@@ -1,0 +1,21 @@
+@font-face {
+  font-family:"Keeper Sinhala";
+  src:url("../fonts/sinhala/noto.woff2") format("woff2");
+  font-weight:100 900;
+  font-display:swap;
+  unicode-range:U+0D80-0DFF,U+200C-200D,U+25CC,U+111E1-111F4;
+}
+html[lang=si] body,html[lang=si] body :is(h1,h2,h3,h4,h5,p,div,span,strong,small,a,b,th,td,label,button,input,textarea,select,option,summary,output,dt,dd,li) {
+  font-family:"Keeper Sinhala","Noto Sans Sinhala","Nirmala UI","Segoe UI",system-ui,sans-serif!important;
+  letter-spacing:normal!important;
+}
+html[lang=si] body :is(button,label,summary,.btn,.nav-link,h1,h2,h3,.pm-row a,.orchid-rail a,.op-tiles span) {
+  line-height:1.65!important; overflow-wrap:anywhere;
+}
+html[lang=si] body .orchid-rail :is(a,button) { height:auto; white-space:normal; padding-inline:.2rem; font-size:.78rem }
+html[lang=si] body .op-switch button { min-width:5.5rem; white-space:normal }
+html[lang=si] body .op-tiles { grid-template-columns:repeat(auto-fit,minmax(6.5rem,1fr)) }
+html[lang=si] body .op-card header { flex-wrap:wrap }
+html[lang=si] body .booking-steps button { flex-basis:8rem }
+html[lang=si] body .cal-scroll .stay { line-height:1.5!important }
+html[lang=si] body .kg :is(th,td) { line-height:1.6 }

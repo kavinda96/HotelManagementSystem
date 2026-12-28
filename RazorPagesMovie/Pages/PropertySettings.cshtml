@@ -8,9 +8,33 @@
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
 <div class="ops op-settings">
     <header class="op-head">
-        <div><span>Administration</span><h1>Property settings</h1></div>
+        <div><span>@DeskText["Administration"]</span><h1>@DeskText["Property settings"]</h1></div>
     </header>
 
+    @if(PropertyClock.Rights is { CanSetLanguage:true } access && PropertyClock.Staff is {} languageStore){
+        @if(!access.Has("settings") || string.IsNullOrEmpty(Request.Query["tab"])){
+            <section class="op-panel">
+                <h2>Workspace language / භාෂාව</h2>
+                <p>@DeskText["Applies to all staff at this hotel on their next page load."]</p>
+                <form method="post" class="op-setting">
+                    <input type="hidden" name="id" value="-16"/>
+                    <input type="hidden" name="property" value="@PropertyClock.ActiveHotelId"/>
+                    <input type="hidden" name="revision" value="@languageStore.Version"/>
+                    <label for="desk-language">@DeskText["Language"]</label>
+                    <select id="desk-language" class="form-select" name="value" required>
+                        <option value="en" lang="en" selected="@(languageStore.State.DeskLanguage!="si")">English</option>
+                        <option value="si" lang="si" selected="@(languageStore.State.DeskLanguage=="si")">සිංහල</option>
+                    </select>
+                    <button class="btn btn-primary">@DeskText["Save language"]</button>
+                </form>
+            </section>
+        }
+        if(!access.Has("settings")){
+            if(Model.PolicyNotice!=null){<p role="status">@Model.PolicyNotice</p>}
+            @:</div>
+            return;
+        }
+    }
     @if(PropertyClock.Rights?.Owner==true && PropertyClock.Staff is {} store){
         var policy=store.State.Terms;
         var mail=Model.MailDraft??store.State.Mail;
@@ -20,13 +44,13 @@
         var website=Model.Website!=null;
         var online=!emailTab && Model.Request.Query["tab"]=="online" && PropertyClock.Rights.Has("direct.policy") && PropertyClock.Rights.Has("direct.review");
         <nav class="nav nav-tabs mb-3" aria-label="Settings sections">
-          <a class="nav-link @(!emailTab && !policies && !online && !website?"active":"")" aria-current="@(!emailTab && !policies && !online && !website?"page":null)" asp-page="/PropertySettings">Property settings</a>
-          <a class="nav-link @(emailTab?"active":"")" aria-current="@(emailTab?"page":null)" asp-page="/PropertySettings" asp-route-tab="email">Email settings</a>
-          <a class="nav-link @(policies?"active":"")" aria-current="@(policies?"page":null)" asp-page="/PropertySettings" asp-route-tab="policies">Cancellation policy</a>
+          <a class="nav-link @(!emailTab && !policies && !online && !website?"active":"")" aria-current="@(!emailTab && !policies && !online && !website?"page":null)" asp-page="/PropertySettings">@DeskText["Property settings"]</a>
+          <a class="nav-link @(emailTab?"active":"")" aria-current="@(emailTab?"page":null)" asp-page="/PropertySettings" asp-route-tab="email">@DeskText["Email settings"]</a>
+          <a class="nav-link @(policies?"active":"")" aria-current="@(policies?"page":null)" asp-page="/PropertySettings" asp-route-tab="policies">@DeskText["Cancellation policy"]</a>
           @if(PropertyClock.Rights.Has("direct.policy") && PropertyClock.Rights.Has("direct.review")){
-            <a class="nav-link @(online?"active":"")" aria-current="@(online?"page":null)" asp-page="/PropertySettings" asp-route-tab="online">Online bookings</a>
+            <a class="nav-link @(online?"active":"")" aria-current="@(online?"page":null)" asp-page="/PropertySettings" asp-route-tab="online">@DeskText["Online bookings"]</a>
           }
-          <a class="nav-link @(website?"active":"")" aria-current="@(website?"page":null)" asp-page="/PropertySettings" asp-route-tab="website">Website</a>
+          <a class="nav-link @(website?"active":"")" aria-current="@(website?"page":null)" asp-page="/PropertySettings" asp-route-tab="website">@DeskText["Website"]</a>
         </nav>
         @if(website){
             <partial name="_Website" model="Model"/>
@@ -45,8 +69,8 @@
         @if(Model.PolicyNotice!=null){<p class="desk-notice" role="status">@Model.PolicyNotice</p>}
         @if(emailTab){
           <nav class="nav nav-pills mb-3 gap-2" aria-label="Email sections">
-            <a class="nav-link @(!history?"active":"")" aria-current="@(!history?"page":null)" asp-page="/PropertySettings" asp-route-tab="email">Configuration</a>
-            <a class="nav-link @(history?"active":"")" aria-current="@(history?"page":null)" asp-page="/PropertySettings" asp-route-tab="history">Delivery history</a>
+            <a class="nav-link @(!history?"active":"")" aria-current="@(!history?"page":null)" asp-page="/PropertySettings" asp-route-tab="email">@DeskText["Configuration"]</a>
+            <a class="nav-link @(history?"active":"")" aria-current="@(history?"page":null)" asp-page="/PropertySettings" asp-route-tab="history">@DeskText["Delivery history"]</a>
           </nav>
           @if(!history){
           <section class="op-panel mb-3" id="email-configuration">
@@ -95,7 +119,7 @@
           @if(!Model.Deliveries.Any()){<p>No email activity yet.</p>}
           else{
             <div class="table-responsive"><table class="table">
-              <thead><tr><th>Updated</th><th>Message</th><th>Booking</th><th>Requested by</th><th>Status</th><th></th></tr></thead>
+              <thead><tr><th>Updated</th><th>Message</th><th>@DeskText["Booking"]</th><th>Requested by</th><th>@DeskText["Status"]</th><th></th></tr></thead>
               <tbody>
               @foreach(var job in Model.Deliveries){
                 <tr><td>@job.Updated.ToString("dd MMM yyyy HH:mm")</td><td>@(job.Kind=="customer"?"Customer booking":HotelMail.Choices.GetValueOrDefault(job.Kind,job.Kind))</td>
@@ -137,7 +161,7 @@
         <p class="mb-0">@HotelClock.Display(DateTime.UtcNow, PropertyClock.HotelTimeZoneId) at page load</p>
         <small>Hotel time determines arrivals, departures and group release times. The time zone is set during property setup.</small>
     </section>
-    <p>Save each field separately. Saving reloads this page and clears other unsaved edits.</p>
+    <p>@DeskText["Save each field separately. Saving reloads this page and clears other unsaved edits."]</p>
     @if (!Model.Settings.Any()) {
         <p class="op-hint">No property details are configured for this property.</p>
     }
@@ -151,14 +175,14 @@
                      select new { Label=field.Item2, Setting=setting };
         if (!fields.Any()) { continue; }
         <section class="op-panel">
-            <h2>@category.Title</h2>
+            <h2>@DeskText[category.Title]</h2>
             @foreach (var field in fields) {
                 var setting = field.Setting;
                 <form method="post" class="op-setting">
                     <input type="hidden" name="id" value="@setting.Id" />
-                    <label for="setting-@setting.Id">@field.Label</label>
+                    <label for="setting-@setting.Id">@DeskText[field.Label]</label>
                     <input class="form-control" id="setting-@setting.Id" name="value" value="@setting.Value" maxlength="200" required />
-                    <button class="btn btn-outline-primary" type="submit" aria-label="Save @field.Label">Save</button>
+                    <button class="btn btn-outline-primary" type="submit" aria-label="Save @field.Label">@DeskText["Save"]</button>
                 </form>
             }
         </section>
@@ -167,7 +191,7 @@
         var policy=messages.State.Terms;
         var automatic=await FinancialDesk.AutomaticMode(PropertyClock);
         <section class="op-panel" id="desk-colour">
-            <h2>Staff workspace colour</h2>
+            <h2>@DeskText["Staff workspace colour"]</h2>
             <p>Preview a colour here. Saving applies it to this hotel's KEEPER workspace when staff next load a page. Each person keeps their light or dark mode.</p>
             <form method="post">
                 <input type="hidden" name="id" value="-15"/>
@@ -179,7 +203,7 @@
                         <button type="button" data-colour="@choice.Item2"><span style="background:@choice.Item2"></span>@choice.Item1</button>
                     }
                 </div>
-                <label>Custom colour <input type="color" name="value" value="@(messages.DeskColour ?? "#6736b0")" required /></label>
+                <label>@DeskText["Custom colour"] <input type="color" name="value" value="@(messages.DeskColour ?? "#6736b0")" required /></label>
                 <output></output>
                 <small>Light colours are adjusted for readability. Choose Purple to restore the original theme.</small>
                 <button class="btn btn-primary">Save workspace colour</button>
@@ -187,23 +211,23 @@
             </form>
         </section>
         <section class="op-panel" id="cashier-shifts">
-            <h2>Cashier shifts</h2>
+            <h2>@DeskText["Cashier shifts"]</h2>
             <form method="post">
                 <input type="hidden" name="id" value="-4"/>
                 <input type="hidden" name="property" value="@PropertyClock.ActiveHotelId"/>
                 <input type="hidden" name="revision" value="@messages.Version"/>
-                <label>Shift mode
+                <label>@DeskText["Shift mode"]
                     <select class="form-select" name="value">
-                        <option value="manual" selected="@(!automatic)">Manual</option>
-                        <option value="automatic" selected="@automatic">Automatic</option>
+                        <option value="manual" selected="@(!automatic)">@DeskText["Manual"]</option>
+                        <option value="automatic" selected="@automatic">@DeskText["Automatic"]</option>
                     </select>
                 </label>
                 <p>With accounting active, automatic mode opens a shift on the first payment and ends it at night audit. Cash stays in the drawer until counted. Unresolved stays and differences can delay closing.</p>
-                <button class="btn btn-primary">Save shift settings</button>
+                <button class="btn btn-primary">@DeskText["Save shift settings"]</button>
             </form>
         </section>
         <section id="guest-messages" class="op-panel">
-        <h2>Guest messages</h2>
+        <h2>@DeskText["Guest messages"]</h2>
         <form method="post">
         <input type="hidden" name="id" value="-3"/>
         <input type="hidden" name="property" value="@PropertyClock.ActiveHotelId"/>

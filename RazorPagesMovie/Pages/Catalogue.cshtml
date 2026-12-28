@@ -20,18 +20,18 @@
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
 <div class="ops">
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
-        <h1 class="h3">Accommodation</h1>
+        <h1 class="h3">@DeskText["Accommodation"]</h1>
         @if (Model.Writable)
         {
-            <div><a class="btn btn-primary" asp-page="/Accommodation/Create">Add rooms</a></div>
+            <div><a class="btn btn-primary" asp-page="/Accommodation/Create">@DeskText["Add rooms"]</a></div>
         }
     </div>
     @if (Model.Message != null) { <p class="alert alert-info" role="status">@Model.Message</p> }
     <dl class="ac-summary">
-        <div><dt>Accommodation types</dt><dd>@data.Rows.Count</dd></div>
-        <div><dt>Physical units</dt><dd>@total</dd><small>@active active · @(total-active) inactive</small></div>
-        <div><dt>Mapped rooms</dt><dd>@data.Units.Count</dd><small>@data.Unclassified.Count unclassified</small></div>
-        <div><dt>Out of order today</dt><dd>@down</dd></div>
+        <div><dt>@DeskText["Accommodation types"]</dt><dd>@data.Rows.Count</dd></div>
+        <div><dt>@DeskText["Physical units"]</dt><dd>@total</dd><small>@active active · @(total-active) inactive</small></div>
+        <div><dt>@DeskText["Mapped rooms"]</dt><dd>@data.Units.Count</dd><small>@data.Unclassified.Count unclassified</small></div>
+        <div><dt>@DeskText["Out of order today"]</dt><dd>@down</dd></div>
     </dl>
     @if (Model.Writable)
     {
@@ -39,7 +39,7 @@
     }
     <form method="get" class="d-flex flex-wrap gap-2 desk-find mb-3">
         <input type="search" asp-for="Search" class="form-control" aria-label="Find a type, code or room" placeholder="Find a type, code or room" />
-        <button class="btn btn-outline-secondary">Search</button>
+        <button class="btn btn-outline-secondary">@DeskText["Search"]</button>
     </form>
     @if (data.Unclassified.Count > 0)
     {
@@ -80,13 +80,13 @@
                     <input type="hidden" name="preview" value="@row.Preview" />
                     <input type="hidden" name="requestId" value="@Guid.NewGuid()" />
                     <label class="col-md-4">Type code<input class="form-control" name="code" value="@type?.Code" maxlength="32" pattern="[A-Za-z0-9_\-]+" title="Letters A–Z, numbers, underscores and hyphens" required /></label>
-                    <label class="col-md-2">Adults<input class="form-control" name="adults" type="number" min="1" max="999" value="@type?.Adults" required /></label>
-                    <label class="col-md-2">Children<input class="form-control" name="children" type="number" min="0" max="999" value="@type?.Children" required /></label>
-                    <label class="col-md-4">Bed layout<input class="form-control" name="layout" maxlength="120" value="@type?.Layout" required /></label>
+                    <label class="col-md-2">@DeskText["Adults"]<input class="form-control" name="adults" type="number" min="1" max="999" value="@type?.Adults" required /></label>
+                    <label class="col-md-2">@DeskText["Children"]<input class="form-control" name="children" type="number" min="0" max="999" value="@type?.Children" required /></label>
+                    <label class="col-md-4">@DeskText["Bed layout"]<input class="form-control" name="layout" maxlength="120" value="@type?.Layout" required /></label>
                     <label class="col-md-6">First night (optional)<input class="form-control" type="date" name="activeFrom" value="@(type?.ActiveFrom?.ToString("yyyy-MM-dd"))" /></label>
                     <label class="col-md-6">Last departure (optional)<input class="form-control" type="date" name="activeUntil" value="@(type?.ActiveUntil?.ToString("yyyy-MM-dd"))" /></label>
-                    <label class="col-md-6">Amenities<input class="form-control" name="amenities" list="amenity-list" maxlength="400" value="@type?.Amenities" /></label>
-                    <label class="col-md-6">Accessibility<input class="form-control" name="accessibility" maxlength="400" value="@type?.Accessibility" /></label>
+                    <label class="col-md-6">@DeskText["Amenities"]<input class="form-control" name="amenities" list="amenity-list" maxlength="400" value="@type?.Amenities" /></label>
+                    <label class="col-md-6">@DeskText["Accessibility"]<input class="form-control" name="accessibility" maxlength="400" value="@type?.Accessibility" /></label>
                     <div><button class="btn btn-primary">Save defaults and map @pending rooms</button>
                     @if (type != null && row.Rooms.All(r => data.Units.GetValueOrDefault(r.Id)?.Retired == true))
                     {
@@ -112,11 +112,11 @@
                                     <input type="hidden" name="preview" value="@row.Preview" />
                                     <input type="hidden" name="requestId" value="@Guid.NewGuid()" />
                                     <input type="hidden" name="roomId" value="@room.Id" />
-                                    <label class="col-md-2">Adults<input class="form-control" type="number" name="adults" min="1" max="999" value="@unit.Adults" /></label>
-                                    <label class="col-md-2">Children<input class="form-control" type="number" name="children" min="0" max="999" value="@unit.Children" /></label>
-                                    <label class="col-md-3">Bed layout<input class="form-control" name="layout" maxlength="120" value="@unit.Layout" /></label>
-                                    <label class="col-md-3">Amenities<input class="form-control" name="amenities" list="amenity-list" maxlength="400" value="@unit.Amenities" /></label>
-                                    <label class="col-md-2">Accessibility<input class="form-control" name="accessibility" maxlength="400" value="@unit.Accessibility" /></label>
+                                    <label class="col-md-2">@DeskText["Adults"]<input class="form-control" type="number" name="adults" min="1" max="999" value="@unit.Adults" /></label>
+                                    <label class="col-md-2">@DeskText["Children"]<input class="form-control" type="number" name="children" min="0" max="999" value="@unit.Children" /></label>
+                                    <label class="col-md-3">@DeskText["Bed layout"]<input class="form-control" name="layout" maxlength="120" value="@unit.Layout" /></label>
+                                    <label class="col-md-3">@DeskText["Amenities"]<input class="form-control" name="amenities" list="amenity-list" maxlength="400" value="@unit.Amenities" /></label>
+                                    <label class="col-md-2">@DeskText["Accessibility"]<input class="form-control" name="accessibility" maxlength="400" value="@unit.Accessibility" /></label>
                                     <div><button class="btn btn-outline-primary">Save overrides</button>
                                     <button name="retire" value="true" class="btn btn-outline-danger" data-keeper-confirm="Permanently retire this room?">Retire room</button></div>
                                 </form>

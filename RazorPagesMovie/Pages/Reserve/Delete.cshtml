@@ -13,17 +13,17 @@
     <form method="get" class="d-flex flex-wrap gap-2 desk-find my-3" role="search">
         <input type="hidden" name="view" value="@view"/>
         <input type="search" class="form-control" name="query" value="@search" aria-label="Find reservation" placeholder="Guest, ID or reference"/>
-        <button class="btn btn-primary">Search</button>
-        @if(!string.IsNullOrWhiteSpace(search)){<a asp-page="./Delete" asp-route-view="@view">Reset</a>}
+        <button class="btn btn-primary">@DeskText["Search"]</button>
+        @if(!string.IsNullOrWhiteSpace(search)){<a asp-page="./Delete" asp-route-view="@view">@DeskText["Reset"]</a>}
     </form>
     <div class="table-responsive review-list"><table class="table align-middle">
-    <thead><tr><th scope="col">Reservation</th><th scope="col">Guest</th><th scope="col">Stay</th><th scope="col">Reference</th><th scope="col">Actions</th></tr></thead>
+    <thead><tr><th scope="col">@DeskText["Reservation"]</th><th scope="col">@DeskText["Guest"]</th><th scope="col">@DeskText["Stay"]</th><th scope="col">@DeskText["Reference"]</th><th scope="col">@DeskText["Actions"]</th></tr></thead>
     <tbody>
     @foreach(var s in Model.Rows.Take(50)){
         <tr><td data-label="Reservation">#@s.Id</td><td data-label="Guest">@s.CustomerName</td><td data-label="Stay">@s.CheckInDate.ToString("dd MMM yyyy") – @s.ExpectedCheckOutDate.ToString("dd MMM yyyy")</td><td data-label="Reference">@(string.IsNullOrWhiteSpace(s.BookingReference) ? "—" : s.BookingReference)</td>
         <td data-label="Actions">
         @if(view is "pending" or "late"){
-            <a asp-page="./Delete" asp-route-id="@s.Id" asp-route-missed="@(view=="late")">Review</a>
+            <a asp-page="./Delete" asp-route-id="@s.Id" asp-route-missed="@(view=="late")">@DeskText["Review"]</a>
         }
         @if(view=="late" && Db.CanVisit("/Reserve/Edit") && (Db.Rights?.Has("edit")??true)){
             <a asp-page="./Edit" asp-route-id="@s.Id" asp-route-reschedule="true">Reschedule</a>
@@ -35,8 +35,8 @@
     }
     @if(!Model.Rows.Any()){<tr><td colspan="5" class="desk-empty">No matching reservations.</td></tr>}
     </tbody></table></div>
-    @if(offset>=50){<a asp-route-view="@view" asp-route-query="@search" asp-route-offset="@(offset-50)">Previous</a>}
-    @if(Model.Rows.Count>50){<a asp-route-view="@view" asp-route-query="@search" asp-route-offset="@(offset+50)">Next</a>}
+    @if(offset>=50){<a asp-route-view="@view" asp-route-query="@search" asp-route-offset="@(offset-50)">@DeskText["Previous"]</a>}
+    @if(Model.Rows.Count>50){<a asp-route-view="@view" asp-route-query="@search" asp-route-offset="@(offset+50)">@DeskText["Next"]</a>}
 }else{
     var stay=Model.Reservations;
     var pending=Model.Pending;
@@ -67,11 +67,11 @@
             <label class="w-100">Reason (omit guest and card details)<input name="reason" maxlength="250" required class="form-control mb-3"/></label>
         }
         @if(!Db.RequiresPropertyScope){
-            <button class="btn btn-danger" id="legacy-delete" data-keeper-confirm="Cancel this reservation?" data-keeper-action="Cancel reservation">Delete</button>
+            <button class="btn btn-danger" id="legacy-delete" data-keeper-confirm="Cancel this reservation?" data-keeper-action="Cancel reservation">@DeskText["Delete"]</button>
 
         }else if(Model.Manager){
             <button class="btn btn-danger" name="decision" value="release">@(pending!=null?"Approve and release rooms":title)</button>
-            @if(pending!=null){<button class="btn btn-outline-primary" name="decision" value="reject">Decline</button>}
+            @if(pending!=null){<button class="btn btn-outline-primary" name="decision" value="reject">@DeskText["Decline"]</button>}
         }else{
             <button class="btn btn-primary" name="decision" value="request">Request approval</button>
         }

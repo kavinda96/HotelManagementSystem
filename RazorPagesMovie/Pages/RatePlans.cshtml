@@ -48,25 +48,25 @@
         <label class="col-md-3"><input asp-for="Terms.Subtract" /> Subtract fixed adjustment</label>
     </div>
     <div class="row g-3">
-        <label class="col-md-4">Code<input asp-for="Code" readonly="@(Model.Version > 0)" class="form-control" /></label>
-        <label class="col-md-8">Plan name<input asp-for="Terms.Name" class="form-control" /></label>
-        <label class="col-12">Meal inclusions<input asp-for="Terms.Meals" class="form-control" /></label>
-        <label class="col-md-6">Deposit terms<textarea asp-for="Terms.Deposit" class="form-control"></textarea></label>
-        <label class="col-md-6">Cancellation terms<textarea asp-for="Terms.Cancellation" class="form-control"></textarea></label>
+        <label class="col-md-4">@DeskText["Code"]<input asp-for="Code" readonly="@(Model.Version > 0)" class="form-control" /></label>
+        <label class="col-md-8">@DeskText["Plan name"]<input asp-for="Terms.Name" class="form-control" /></label>
+        <label class="col-12">@DeskText["Meal inclusions"]<input asp-for="Terms.Meals" class="form-control" /></label>
+        <label class="col-md-6">@DeskText["Deposit terms"]<textarea asp-for="Terms.Deposit" class="form-control"></textarea></label>
+        <label class="col-md-6">@DeskText["Cancellation terms"]<textarea asp-for="Terms.Cancellation" class="form-control"></textarea></label>
     </div>
-    <h3 class="h5 mt-4">Guests and restrictions</h3>
+    <h3 class="h5 mt-4">@DeskText["Guests and restrictions"]</h3>
     <div class="row g-3">
-        <label class="col-md-4">Adults included<input asp-for="Terms.IncludedAdults" class="form-control" required /></label>
+        <label class="col-md-4">@DeskText["Adults included"]<input asp-for="Terms.IncludedAdults" class="form-control" required /></label>
         <label class="col-md-4">Younger children through age<input asp-for="Terms.YoungThrough" class="form-control" required /></label>
         <label class="col-md-4">Older children through age<input asp-for="Terms.ChildThrough" class="form-control" required /></label>
-        <label class="col-md-4">Minimum nights<input asp-for="Terms.Minimum" class="form-control" required /></label>
-        <label class="col-md-4">Maximum nights<input asp-for="Terms.Maximum" class="form-control" required /></label>
+        <label class="col-md-4">@DeskText["Minimum nights"]<input asp-for="Terms.Minimum" class="form-control" required /></label>
+        <label class="col-md-4">@DeskText["Maximum nights"]<input asp-for="Terms.Maximum" class="form-control" required /></label>
         <label class="col-md-4">Minimum lead days<input asp-for="Terms.Lead" class="form-control" required /></label>
         <label class="col-md-4">Maximum lead days<input asp-for="Terms.Advance" class="form-control" required /></label>
     </div>
-    <h3 class="h5 mt-4">Nightly supplements</h3>
+    <h3 class="h5 mt-4">@DeskText["Nightly supplements"]</h3>
     <p>Regular and seasonal amounts follow the selected calculation. Meals apply once per room per night. The seasonal supplement replaces the plan’s regular supplement inside the window. Occupancy charges still apply.</p>
-    <div class="table-responsive" role="region" aria-label="Nightly supplements" tabindex="0">
+    <div class="table-responsive" role="region" aria-label="@DeskText["Nightly supplements"]" tabindex="0">
 <table class="table"><thead><tr><th>Charge</th><th>USD</th><th>LKR</th></tr></thead><tbody>
     <tr><th>Regular per room</th><td><input aria-label="Regular per room USD" asp-for="Terms.Nightly.USD" type="number" min="0" step="0.01" required class="form-control" /></td><td><input aria-label="Regular per room LKR" asp-for="Terms.Nightly.LKR" type="number" min="0" step="0.01" required class="form-control" /></td></tr>
     <tr><th>Seasonal per room</th><td><input aria-label="Seasonal per room USD" asp-for="Terms.Seasonal.USD" type="number" min="0" step="0.01" required class="form-control" /></td><td><input aria-label="Seasonal per room LKR" asp-for="Terms.Seasonal.LKR" type="number" min="0" step="0.01" required class="form-control" /></td></tr>

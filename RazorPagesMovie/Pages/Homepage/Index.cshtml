@@ -40,13 +40,13 @@
 else
 {
     <section class="op-panel">
-        <h1>Overview</h1>
+        <h1>@DeskText["Overview"]</h1>
         <nav aria-label="Dashboard shortcuts" class="d-flex flex-wrap gap-2">
             @foreach(var link in shortcuts){
                 <a class="btn btn-outline-primary" asp-page="@link.Path">@link.Label</a>
             }
-            @if(Can("/Reports")){<a class="btn btn-outline-primary" asp-page="/Reports">Reports</a>}
-            @if(Can("/Finance")){<a class="btn btn-outline-primary" asp-page="/Finance">Finance</a>}
+            @if(Can("/Reports")){<a class="btn btn-outline-primary" asp-page="/Reports">@DeskText["Reports"]</a>}
+            @if(Can("/Finance")){<a class="btn btn-outline-primary" asp-page="/Finance">@DeskText["Finance"]</a>}
         </nav>
     </section>
 }

@@ -131,6 +131,7 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
     public async Task<IActionResult> OnGetAsync()
     {
         if (!database.CanManageProperty) return Forbid();
+        if(database.Rights is { CanSetLanguage:true } manager && !manager.Has("settings"))return Page();
         if(HttpContext!=null && Request.Query["tab"]=="website"){
             if(database.Rights?.Owner!=true || database.Staff is not {} owner)return Forbid();
             Website=await LoadSite(owner);
@@ -164,6 +165,23 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
     public async Task<IActionResult> OnPostAsync(int id, string? value, GuestTerms? terms=null, Guid? property=null, long? revision=null,string? mailAction=null,HotelMail? delivery=null,Guid? retry=null)
     {
         if (!database.CanManageProperty) return Forbid();
+        if(id==-16)
+        {
+            if(database.Staff is not {} languageStore || database.Rights?.CanSetLanguage!=true ||
+               property==null || property!=database.ActiveHotelId)return Forbid();
+            if(value is not ("en" or "si"))return BadRequest();
+            await using var tx=await database.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+            await languageStore.Load(true);
+            if(!await languageStore.Member(database.Actor) ||
+               (await languageStore.Resolve(database.Actor))?.CanSetLanguage!=true)return Forbid();
+            if(revision!=languageStore.Version)return StatusCode(409,"Settings changed. Refresh and review.");
+            languageStore.State.DeskLanguage=value;
+            await languageStore.Save("Workspace language changed",property.ToString()!,value,false);
+            await tx.CommitAsync();
+            PolicyNotice=value=="si"?"භාෂාව සුරකින ලදී.":"Language saved.";
+            return RedirectToPage();
+        }
+        if(database.Rights is {} rights && !rights.Has("settings"))return Forbid();
         if(id==-12)return await SaveSite(property,revision,value);
         if(id==-15)
         {

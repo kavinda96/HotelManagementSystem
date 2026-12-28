@@ -1,19 +1,20 @@
 @page
 @model LoginModel
-@inject RazorPagesMovie.Data.RazorPagesMovieContext BrandingDb
-@inject Microsoft.Extensions.Configuration.IConfiguration BrandingConfig
 @{
-    var deskColour = await RazorPagesMovie.Data.SignInColour.ReadAsync(
-        BrandingDb, BrandingConfig["Staff:SignInHotelCode"], ViewContext.HttpContext.RequestAborted);
+    var deskColour = DeskText.SignInColourValue;
     Layout = null;
     ViewData["Title"] = "Log in";
 }
 <!doctype html>
-<html lang="en" data-desk-colour="@deskColour">
+<html lang="@DeskText.Language" data-desk-colour="@deskColour">
 <head>
+    @if(DeskText.Language=="si"){
+        <link rel="stylesheet" href="~/css/sinhala.css" asp-append-version="true"/>
+        <script type="application/json" id="keeper-si">@Html.Raw(DeskText.BrowserJson)</script>
+    }
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1" />
-    <title>Sign in · KEEPER</title>
+    <title>@DeskText["Sign in"] · KEEPER</title>
     <link rel="icon" type="image/svg+xml" href="~/keeper.svg" asp-append-version="true" />
     <link rel="stylesheet" href="~/css/keeper-login.css" asp-append-version="true" />
     <script src="~/js/desk-colour.js" asp-append-version="true"></script>
@@ -28,16 +29,16 @@
         KEEPER
     </div>
     <form id="account" method="post" asp-route-returnUrl="@Model.ReturnUrl">
-        <h1>Welcome back</h1>
-        <p>Sign in to your KEEPER workspace.</p>
+        <h1>@DeskText["Welcome back"]</h1>
+        <p>@DeskText["Sign in to your KEEPER workspace."]</p>
         <div asp-validation-summary="ModelOnly" role="alert"></div>
-        <label asp-for="Input.Email">Email address</label>
+        <label asp-for="Input.Email">@DeskText["Email address"]</label>
         <input asp-for="Input.Email" type="email" autocomplete="username" required />
         <span asp-validation-for="Input.Email"></span>
-        <label asp-for="Input.Password">Password</label>
+        <label asp-for="Input.Password">@DeskText["Password"]</label>
         <div class="password">
             <input asp-for="Input.Password" type="password" autocomplete="current-password" required />
-            <button id="reveal" type="button" aria-label="Show password" aria-pressed="false" hidden>
+            <button id="reveal" type="button" aria-label="@DeskText["Show password"]" aria-pressed="false" hidden>
                 <svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.7" aria-hidden="true">
                     <path d="M2 12Q12 -3 22 12Q12 27 2 12Z"/><circle cx="12" cy="12" r="3"/>
                 </svg>
@@ -45,8 +46,8 @@
         </div>
         <span asp-validation-for="Input.Password"></span>
         <small id="caps" role="status" hidden>Caps Lock is on</small>
-        <label class="remember"><input asp-for="Input.RememberMe" /> Remember me</label>
-        <button id="login-submit" type="submit">Sign in</button>
+        <label class="remember"><input asp-for="Input.RememberMe" /> @DeskText["Remember me"]</label>
+        <button id="login-submit" type="submit">@DeskText["Sign in"]</button>
     </form>
 </main>
 <script src="https://code.jquery.com/jquery-3.5.1.min.js"></script>

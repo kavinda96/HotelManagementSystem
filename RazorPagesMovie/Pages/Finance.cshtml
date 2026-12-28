@@ -10,7 +10,7 @@
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true"/>
 <section class="ops">
 <header class="op-head">
-<div><span>Business date · @book.Day.ToString("dd MMM yyyy")</span><h1>Finance</h1></div>
+<div><span>Business date · @book.Day.ToString("dd MMM yyyy")</span><h1>@DeskText["Finance"]</h1></div>
 @if(book.Base!=""){<strong>Functional currency · @book.Base</strong>}
 </header>
 <partial name="_AccountingDay" model="book"/>
@@ -23,9 +23,9 @@
 @if(Model.Manager && !Model.CanOpen){<strong>Opening is disabled in this environment.</strong>}</p>
 }else{
 <form method="get" class="op-buttons">
-<label>Reservation number<input type="number" class="form-control" min="1" name="stay" value="@Model.Stay"/></label>
+<label>@DeskText["Reservation number"]<input type="number" class="form-control" min="1" name="stay" value="@Model.Stay"/></label>
 @if(Model.Reports){<label>Report date<input class="form-control" type="date" name="date" value="@Model.ReportDate.ToString("yyyy-MM-dd")"/></label>}
-<button class="btn btn-outline-primary">View balances</button><a asp-page="/Finance">Clear</a>
+<button class="btn btn-outline-primary">View balances</button><a asp-page="/Finance">@DeskText["Clear"]</a>
 </form>
 @if(Model.Stay.HasValue){
 <section class="op-panel">
@@ -83,7 +83,7 @@
 <p>Use Billing for guest advances, payments, collections and refunds. <a asp-page="/Reserve/Index">Find a reservation →</a></p>
 }
 <div class="row g-3">
-<label class="col-md-6">Action<select class="form-select" asp-for="Entry.Kind" required>
+<label class="col-md-6">@DeskText["Action"]<select class="form-select" asp-for="Entry.Kind" required>
 <option value="">Choose an action</option>
 @if(book.Base==""){@if(Model.Can("Open")){<option value="Open">Open books in selected currency</option>}}
 else{
@@ -112,18 +112,18 @@ else{
 }
 }
 </select></label>
-<label class="col-md-3">Currency<select asp-for="Entry.Currency" required class="form-select"><option value="">Select</option><option>USD</option><option>LKR</option></select></label>
+<label class="col-md-3">@DeskText["Currency"]<select asp-for="Entry.Currency" required class="form-select"><option value="">Select</option><option>USD</option><option>LKR</option></select></label>
 @if(book.Base!=""){
-<label class="col-md-3">Amount<input asp-for="Entry.Amount" type="number" min="0" step=".01" class="form-control"/></label>
-<label class="col-md-3">Reservation<input asp-for="Entry.StayId" class="form-control" min="1"/></label>
+<label class="col-md-3">@DeskText["Amount"]<input asp-for="Entry.Amount" type="number" min="0" step=".01" class="form-control"/></label>
+<label class="col-md-3">@DeskText["Reservation"]<input asp-for="Entry.StayId" class="form-control" min="1"/></label>
 <label class="col-md-3">Tender<select asp-for="Entry.Tender" class="form-select"><option>Cash</option><option>Card</option><option>Bank</option><option value="Petty cash">Petty cash (reconcile only)</option></select></label>
-<label class="col-md-3">Folio<select asp-for="Entry.Window" class="form-select"><option>Guest</option><option>Room</option><option>Company</option></select></label>
+<label class="col-md-3">@DeskText["Folio"]<select asp-for="Entry.Window" class="form-select"><option>Guest</option><option>Room</option><option>Company</option></select></label>
 <label class="col-md-3">Transfer to<select asp-for="Entry.Destination" class="form-select"><option>Company</option><option>Guest</option><option>Room</option></select></label>
 <label class="col-md-3">Source journal #<input asp-for="Entry.Original" class="form-control" min="1"/></label>
 @if(Model.Manager || Model.Can("Close") || Model.Can("Reverse") || Model.Can("RefundDeposit")){
 <label class="col-md-3">Replacement reservation<input asp-for="Entry.ReplacementStayId" class="form-control" min="1"/></label>
 <label class="col-md-3">Debtor reference<input asp-for="Entry.Debtor" class="form-control" maxlength="60"/></label>
-<label class="col-md-3">Due date<input asp-for="Entry.Due" type="date" class="form-control"/></label>
+<label class="col-md-3">@DeskText["Due date"]<input asp-for="Entry.Due" type="date" class="form-control"/></label>
 <label class="col-md-3">@book.Base per foreign unit<input asp-for="Entry.Rate" type="number" step=".000001" min="0" class="form-control"/></label>
 }
 }
@@ -163,7 +163,7 @@ else{
 <p>Cash includes drawers and safe. Opening is the previous balance. The current day is provisional until closed.</p>
 <div class="table-responsive">
 <table class="table grid-money">
-<thead><tr><th>Method</th><th>Opening</th><th>Net movement</th><th>End balance</th></tr></thead>
+<thead><tr><th>@DeskText["Method"]</th><th>Opening</th><th>Net movement</th><th>End balance</th></tr></thead>
 <tbody>
 @foreach(var item in await book.Balances(Model.ReportDate)){
 <tr><th>@item.Currency · @item.Method</th><td>@item.Opening.ToString("N2")</td>
@@ -211,7 +211,7 @@ var days=(Model.ReportDate-DateTime.ParseExact(parts[1],"yyyy-MM-dd",System.Glob
 }
 </section>
 }
-<h2>Journal</h2>
+<h2>@DeskText["Journal"]</h2>
 <p>Open an entry to review its reference and signed amounts. Positive values are debits and negative values are credits.</p>
 @foreach(var row in rows.Where(x=>Model.Stay.HasValue?x.StayId==Model.Stay:Model.Reports && x.BusinessDate==Model.ReportDate).OrderByDescending(x=>x.Id)){
 <details id="entry-@row.Id" class="mb-2">

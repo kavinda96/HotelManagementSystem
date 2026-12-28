@@ -11,7 +11,7 @@
 <link rel="stylesheet" href="~/css/availability.css" asp-append-version="true" />
 <section class="av" id="inventorySearch" data-today="@today" data-url="@Url.Page("/Availability/Index","AvailableRooms")">
     <header class="av-row">
-        <div><small>Workspace</small><h1>Availability</h1></div>
+        <div><small>@DeskText["Workspace"]</small><h1>@DeskText["Availability"]</h1></div>
         @if (Db.RequiresPropertyScope && Db.CanVisit("/Reserve/Builder"))
         {
             <a asp-page="/Reserve/Builder" id="avBuilder" class="av-action">Compare multi-room stays →</a>
@@ -19,14 +19,14 @@
     </header>
     <form id="avSearch" method="get" class="av-panel">
         <div class="av-fields">
-            <label>Arrival<input type="date" id="checkInDate" value="@today" min="@today" required /></label>
-            <label>Departure<input type="date" id="checkOutDate" value="@tomorrow" min="@tomorrow" required /></label>
-            <label>Currency<select id="avCurrency"><option>USD</option><option>LKR</option></select></label>
-            <button class="av-action" type="submit">Check availability</button>
+            <label>@DeskText["Arrival"]<input type="date" id="checkInDate" value="@today" min="@today" required /></label>
+            <label>@DeskText["Departure"]<input type="date" id="checkOutDate" value="@tomorrow" min="@tomorrow" required /></label>
+            <label>@DeskText["Currency"]<select id="avCurrency"><option>USD</option><option>LKR</option></select></label>
+            <button class="av-action" type="submit">@DeskText["Check availability"]</button>
         </div>
         <div class="av-short">
             <output id="avNights"></output>
-            <button type="button" data-start="0">Today</button>
+            <button type="button" data-start="0">@DeskText["Today"]</button>
             <button type="button" data-start="1">Tomorrow</button>
             <button type="button" data-length="3">3 nights</button>
             <button type="button" data-length="7">7 nights</button>

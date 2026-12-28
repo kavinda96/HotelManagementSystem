@@ -1,4 +1,14 @@
 ﻿
 @{
+    if(ViewContext.RouteData.Values["page"]?.ToString()!="/Error"){
+        await DeskText.LoadSignInAsync(ViewContext.HttpContext.RequestAborted);
+    }
+    if(DeskText.Language=="si" && ViewData.ModelState.TryGetValue("",out var summary)){
+        for(var i=0;i<summary.Errors.Count;i++){
+            var message=summary.Errors[i].ErrorMessage;
+            if(message is "Invalid login attempt." or "Invalid authenticator code." or "Invalid recovery code entered.")
+                summary.Errors[i]=new Microsoft.AspNetCore.Mvc.ModelBinding.ModelError(DeskText[message]);
+        }
+    }
     Layout = "/Pages/Shared/_Layout.cshtml";
 }

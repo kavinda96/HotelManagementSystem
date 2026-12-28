@@ -17,7 +17,7 @@
 <link rel="stylesheet" href="~/css/keeper-grid.css" asp-append-version="true" />
 <section class="kg" data-grid="@(Model.FinalizedOnly ? "finalized" : "reservations")" data-owner="@owner">
     <header>
-        <h1>@Model.PageTitle</h1>
+        <h1>@DeskText[Model.PageTitle]</h1>
         @if(!Model.FinalizedOnly && Scope.CanVisit("/Reserve/Create")){
             <partial name="_NewReservation"/>
         }
@@ -25,44 +25,44 @@
     <form method="get" class="kg-tools desk-find">
         @foreach(var key in active){<input type="hidden" name="@key" value="true"/>}
         <input type="hidden" name="sort" value="@Context.Request.Query["sort"]"/>
-        <input type="search" name="q" aria-label="Search reservations" placeholder="Guest, booking, room or phone" value="@Context.Request.Query["q"]" autocomplete="off"/>
-        <button type="submit">Search</button>
-        <a href="@clear">Reset</a>
-        <label>Rows
+        <input type="search" name="q" aria-label="@DeskText["Search reservations"]" placeholder="@DeskText["Guest, booking, room or phone"]" value="@Context.Request.Query["q"]" autocomplete="off"/>
+        <button type="submit">@DeskText["Search"]</button>
+        <a href="@clear">@DeskText["Reset"]</a>
+        <label>@DeskText["Rows"]
             <select name="pageSize">
                 @foreach(var size in new[]{10,25,50}){<option selected="@(size==Model.PageSize)">@size</option>}
             </select>
         </label>
         <details>
-            <summary>Display</summary>
-            <label><input type="checkbox" data-density/> Compact rows</label>
+            <summary>@DeskText["Display"]</summary>
+            <label><input type="checkbox" data-density/> @DeskText["Compact rows"]</label>
             @foreach(var col in new[]{"Rooms","Status","Amount","Created"}){
-                <label><input type="checkbox" checked data-column="@col"/> @col</label>
+                <label><input type="checkbox" checked data-column="@col"/> @DeskText[col]</label>
             }
         </details>
         <details open="@expanded">
-            <summary>Filters</summary>
-            <label>Arrival from<input type="date" name="startDate" value="@Model.StartDate?.ToString("yyyy-MM-dd")"/></label>
-            <label>Arrival through<input type="date" name="endDate" value="@Model.EndDate?.ToString("yyyy-MM-dd")"/></label>
+            <summary>@DeskText["Filters"]</summary>
+            <label>@DeskText["Arrival from"]<input type="date" name="startDate" value="@Model.StartDate?.ToString("yyyy-MM-dd")"/></label>
+            <label>@DeskText["Arrival through"]<input type="date" name="endDate" value="@Model.EndDate?.ToString("yyyy-MM-dd")"/></label>
             @if (!Model.FinalizedOnly) {
-            <label>Status<select name="state"><option value="">All statuses</option>
+            <label>@DeskText["Status"]<select name="state"><option value="">@DeskText["All statuses"]</option>
             @{ var labels = new[]{"Booked","Checked in","Checked out","Finalized"}; }
-            @for(int i=0;i<labels.Length;i++){<option value="@i" selected="@(Context.Request.Query["state"]==i.ToString())">@labels[i]</option>}
+            @for(int i=0;i<labels.Length;i++){<option value="@i" selected="@(Context.Request.Query["state"]==i.ToString())">@DeskText[labels[i]]</option>}
             </select></label>
             }
-            <label>Guest<input name="customerName" id="customerName" value="@Context.Request.Query["customerName"]" placeholder="Customer Name"/></label>
-            <label>Room<input name="roomNo" id="roomNo" value="@Context.Request.Query["roomNo"]" placeholder="Room No"/></label>
-            <label>Reference<input name="bookingRef" id="bookingRef" value="@Context.Request.Query["bookingRef"]" placeholder="Booking Ref"/></label>
-            <button type="submit">Filter</button>
+            <label>@DeskText["Guest"]<input name="customerName" id="customerName" value="@Context.Request.Query["customerName"]" placeholder="Customer Name"/></label>
+            <label>@DeskText["Room"]<input name="roomNo" id="roomNo" value="@Context.Request.Query["roomNo"]" placeholder="Room No"/></label>
+            <label>@DeskText["Reference"]<input name="bookingRef" id="bookingRef" value="@Context.Request.Query["bookingRef"]" placeholder="Booking Ref"/></label>
+            <button type="submit">@DeskText["Filter"]</button>
         </details>
     </form>
     <div data-results>
         <partial name="_ReservationTable" model="Model"/>
     </div>
-    <dialog aria-label="Reservation details">
+    <dialog aria-label="@DeskText["Reservation details"]">
         <div class="kg-bar">
-            <strong>Reservation details</strong>
-            <button type="button" data-dismiss autofocus>Close <span aria-hidden="true">×</span></button>
+            <strong>@DeskText["Reservation details"]</strong>
+            <button type="button" data-dismiss autofocus>@DeskText["Close"] <span aria-hidden="true">×</span></button>
         </div>
         <div data-detail></div>
     </dialog>

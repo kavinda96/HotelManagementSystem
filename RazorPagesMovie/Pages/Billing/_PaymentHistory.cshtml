@@ -1,10 +1,10 @@
 @model RazorPagesMovie.Services.PaymentStatement
 @inject RazorPagesMovie.Data.RazorPagesMovieContext Db
 @using RazorPagesMovie.Services
-<h3 class="mt-3" data-payment-heading tabindex="-1">Payment history</h3>
+<h3 class="mt-3" data-payment-heading tabindex="-1">@DeskText["Payment history"]</h3>
 <div class="table-responsive">
 <table data-payment-lines>
-    <thead><tr><th>Date</th><th>Receipt</th><th>Method</th><th>Amount</th></tr></thead>
+    <thead><tr><th>@DeskText["Date"]</th><th>@DeskText["Receipt"]</th><th>@DeskText["Method"]</th><th>@DeskText["Amount"]</th></tr></thead>
     <tbody>
     @foreach(var item in Model.Lines)
     {
@@ -13,7 +13,7 @@
             <td>@row.Label · @item.Number
             @if(ViewData["InvoicePaper"] is not true && row.Tender is "Cash" or "Card" or "Bank"){
                 <a asp-page="/Billing/Index" asp-route-id="@Model.Stay.Id" asp-route-payment="@item.Number"
-                   aria-label="Print receipt @item.Number">Print</a>
+                   aria-label="Print receipt @item.Number">@DeskText["Print"]</a>
             }
             @if(row.Original.HasValue && row.Kind is "Refund" or "RefundDeposit" or "Reverse"){
                 <small>for @(item.Number[0])@row.Original</small>

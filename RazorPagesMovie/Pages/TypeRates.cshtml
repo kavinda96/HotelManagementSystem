@@ -16,27 +16,27 @@
 <div class="ops">
 <h1 class="h3">Type rates and calendar</h1>
 <partial name="_SectionTabs" />
-<div class="op-buttons"><a asp-page="/Reserve/Builder">Preview a party across rooms</a><a asp-page="/Catalogue">Accommodation</a></div>
+<div class="op-buttons"><a asp-page="/Reserve/Builder">Preview a party across rooms</a><a asp-page="/Catalogue">@DeskText["Accommodation"]</a></div>
 @if (Model.Notice != null) { <p class="alert alert-success">@Model.Notice</p> }
 <div asp-validation-summary="All" class="text-danger"></div>
 <form method="post" asp-page-handler="Preview" class="card p-3 my-3">
     <h2 class="h5">Preview a stay without allocating a room</h2>
     <p>Count children in Guests. Enter their ages separated by commas, with at least one adult in the party.</p>
     <div class="row g-2">
-        <label class="col-md-4">Type<select class="form-select" name="key">@foreach (var pair in Model.Names) { <option value="@pair.Key" selected="@(Input("key") == pair.Key)">@pair.Value</option> }</select></label>
-        <label class="col-md-4">Plan<select class="form-select" name="plan"><option value="">Standard</option>@foreach (var plan in Model.Plans) { <option value="@plan.Id" selected="@(Input("plan") == plan.Id.ToString())">@plan.Terms.Name · @plan.Code v@plan.Version</option> }</select></label>
-        <label class="col-md-4">Currency<select class="form-select" name="currency"><option>USD</option><option selected="@(Input("currency") == "LKR")">LKR</option></select></label>
-        <label class="col-md-3">Arrival<input type="date" name="start" value="@(Input("start") ?? arrivalIso)" required class="form-control"/></label>
-        <label class="col-md-3">Departure<input type="date" name="end" value="@(Input("end") ?? departureIso)" required class="form-control"/></label>
-        <label class="col-md-3">Guests<input type="number" min="1" max="10" name="guests" required value="@(Input("guests") ?? "1")" class="form-control"/></label>
-        <label class="col-md-3">Child ages<input name="ages" value="@Input("ages")" class="form-control"/></label>
+        <label class="col-md-4">@DeskText["Type"]<select class="form-select" name="key">@foreach (var pair in Model.Names) { <option value="@pair.Key" selected="@(Input("key") == pair.Key)">@pair.Value</option> }</select></label>
+        <label class="col-md-4">@DeskText["Plan"]<select class="form-select" name="plan"><option value="">@DeskText["Standard"]</option>@foreach (var plan in Model.Plans) { <option value="@plan.Id" selected="@(Input("plan") == plan.Id.ToString())">@plan.Terms.Name · @plan.Code v@plan.Version</option> }</select></label>
+        <label class="col-md-4">@DeskText["Currency"]<select class="form-select" name="currency"><option>USD</option><option selected="@(Input("currency") == "LKR")">LKR</option></select></label>
+        <label class="col-md-3">@DeskText["Arrival"]<input type="date" name="start" value="@(Input("start") ?? arrivalIso)" required class="form-control"/></label>
+        <label class="col-md-3">@DeskText["Departure"]<input type="date" name="end" value="@(Input("end") ?? departureIso)" required class="form-control"/></label>
+        <label class="col-md-3">@DeskText["Guests"]<input type="number" min="1" max="10" name="guests" required value="@(Input("guests") ?? "1")" class="form-control"/></label>
+        <label class="col-md-3">@DeskText["Child ages"]<input name="ages" value="@Input("ages")" class="form-control"/></label>
     </div>
     <button class="btn btn-outline-primary mt-3">Preview nightly prices</button>
 </form>
 @if (Model.Preview.Count > 0)
 {
     <div class="table-responsive" role="region" aria-label="Nightly price preview" tabindex="0">
-<table class="table"><thead><tr><th>Night</th><th>Source</th><th>Plan change</th><th>Included tax</th><th>Gross</th></tr></thead><tbody>
+<table class="table"><thead><tr><th>@DeskText["Night"]</th><th>@DeskText["Source"]</th><th>Plan change</th><th>Included tax</th><th>@DeskText["Gross"]</th></tr></thead><tbody>
     @foreach (var n in Model.Preview) { <tr><td>@n.Date.ToString("yyyy-MM-dd")</td><td>@n.Source v@(n.TariffVersion)</td><td>@n.Supplement</td><td>@n.IncludedTax</td><td>@n.Gross</td></tr> }
     </tbody></table>
 </div>
@@ -67,10 +67,10 @@
                 <label class="col-md-2">@label LKR<input name="calendar.@(label).LKR" type="number" required step="0.01" min="0" value="@money.LKR" class="form-control" /></label>
             }
             <label class="col-md-3">Included tax %<input required name="calendar.Tax" value="@c.Tax" type="number" step="0.001" min="0" max="100" class="form-control" /></label>
-            <fieldset class="col-md-9"><legend class="fs-6">Weekend days</legend>
+            <fieldset class="col-md-9"><legend class="fs-6">@DeskText["Weekend days"]</legend>
             @foreach (var d in Enum.GetValues<DayOfWeek>()) { <label class="me-2"><input name="days" value="@d" type="checkbox" checked="@c.WeekendDays.Contains(d)"/> @d</label> }
             </fieldset></div>
-            <h3 class="h6 mt-3">Calendar overrides</h3>
+            <h3 class="h6 mt-3">@DeskText["Calendar overrides"]</h3>
             @foreach(var occasion in c.Occasions)
             {
                 var amount=occasion.Apply(c.Base);
@@ -82,8 +82,8 @@
                 <button data-keeper-confirm="Retire the rate for this date range?" data-keeper-action="Retire rate" class="btn btn-link" name="remove" value="@(w.Start.ToString("yyyyMMdd") + "-" + w.End.ToString("yyyyMMdd"))">Retire rate</button></div>
             }
             <div class="row g-2">
-            <label class="col-md-3">First night<input type="date" name="start" class="form-control"/></label>
-            <label class="col-md-3">End date<input type="date" name="end" class="form-control"/></label>
+            <label class="col-md-3">@DeskText["First night"]<input type="date" name="start" class="form-control"/></label>
+            <label class="col-md-3">@DeskText["End date"]<input type="date" name="end" class="form-control"/></label>
             <label class="col-md-2">USD<input type="number" step="0.01" name="usd" class="form-control"/></label>
             <label class="col-md-2">LKR<input type="number" step="0.01" name="lkr" class="form-control"/></label>
             <label class="col-md-2">Tax %<input type="number" step="0.001" name="tax" class="form-control"/></label>
@@ -95,9 +95,9 @@
             }
             </details>
             <label class="w-100">Decision or conflict resolution<input name="calendar.Decision" required maxlength="240" class="form-control"/></label>
-            <button class="btn btn-primary mt-2">Publish type pricing</button>
+            <button class="btn btn-primary mt-2">@DeskText["Publish type pricing"]</button>
         </form>
-        <details class="mt-2"><summary>History</summary>
+        <details class="mt-2"><summary>@DeskText["History"]</summary>
         @foreach (var v in Model.History.Where(v => v.Code == pair.Key))
         {
             var past = RateCalendar.Read(v);

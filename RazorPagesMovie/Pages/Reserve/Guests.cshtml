@@ -6,10 +6,10 @@
     var card=Model.Profile;
     bool existing=card.Id!=Guid.Empty;
 }
-<a asp-page="Index">All reservations</a>
+<a asp-page="Index">@DeskText["All reservations"]</a>
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
 <div class="ops profile-desk">
-<h1>Guest directory</h1>
+<h1>@DeskText["Guest directory"]</h1>
 @if(existing){
     <header class="guest-heading"><strong>@card.FullName</strong>
         <span>@Model.History.Select(x=>x.Id).Distinct().Count() linked reservations</span>
@@ -19,9 +19,9 @@
 @if(Model.Notice!=null){<p role="status" class="alert alert-info">@Model.Notice</p>}
 <div asp-validation-summary="All" role="alert" class="text-danger"></div>
 <form method="post" asp-page-handler="Search" class="d-flex flex-wrap gap-2 desk-find mb-3">
-<label>Guest name or contact <input type="search" name="term" required minlength="2" maxlength="180" autocomplete="off" /></label>
+<label>@DeskText["Guest name or contact"] <input type="search" name="term" required minlength="2" maxlength="180" autocomplete="off" /></label>
 <button class="btn btn-primary">Search profiles</button>
-<a asp-page="Guests" class="btn btn-outline-primary">New profile</a>
+<a asp-page="Guests" class="btn btn-outline-primary">@DeskText["New profile"]</a>
 </form>
 @if(Model.Results.Count>0){
 <h2 class="h5">@(existing?"Possible duplicates":"Matching profiles")</h2>
@@ -38,35 +38,35 @@
 </form></details>}
 </div>}}
 <div class="row g-4 my-2">
-<section class="col-lg-6"><h2 class="h4">@(existing?"Edit profile":"Create profile")</h2>
+<section class="col-lg-6"><h2 class="h4">@DeskText[existing?"Edit profile":"Create profile"]</h2>
 <form method="post" asp-page-handler="Save" class="d-grid gap-3">
 <input type="hidden" name="id" value="@card.Id"/><input type="hidden" name="version" value="@card.Revision"/>
-<label>Full name<input class="form-control" name="fullName" required minlength="2" maxlength="120" value="@card.FullName"/></label>
-<label>Phone or email<input class="form-control" name="contact" maxlength="180" value="@card.Contact"/></label>
-<label>Stay preferences<textarea class="form-control" name="preferences" maxlength="500">@card.Preferences</textarea></label>
+<label>@DeskText["Full name"]<input class="form-control" name="fullName" required minlength="2" maxlength="120" value="@card.FullName"/></label>
+<label>@DeskText["Phone or email"]<input class="form-control" name="contact" maxlength="180" value="@card.Contact"/></label>
+<label>@DeskText["Stay preferences"]<textarea class="form-control" name="preferences" maxlength="500">@card.Preferences</textarea></label>
 <label><input type="checkbox" name="consent" checked="@card.ContactConsent" value="true"/> Guest agreed to optional contact. Changing contact details clears consent until reconfirmed</label>
 @if(Model.Results.Count>0){<label><input type="checkbox" name="reviewed" value="true"/> I checked the matches and these guests are distinct</label>}
-<button class="btn btn-primary">Save profile</button>
+<button class="btn btn-primary">@DeskText["Save profile"]</button>
 </form></section>
 @if(existing){
 <section class="col-lg-6"><h2 class="h4">Register @card.FullName</h2>
 <p>Use the guest number from the booking. Registration keeps the accepted prices and lead details unchanged.</p>
 <form method="post" asp-page-handler="Link" class="d-grid gap-2">
 <input type="hidden" name="id" value="@card.Id"/><input type="hidden" name="version" value="@card.Revision"/>
-<label>Reservation number<input class="form-control" type="number" min="1" required name="stay"/></label>
-<label>Guest number<input class="form-control" type="number" min="1" required name="slot"/></label>
+<label>@DeskText["Reservation number"]<input class="form-control" type="number" min="1" required name="stay"/></label>
+<label>@DeskText["Guest number"]<input class="form-control" type="number" min="1" required name="slot"/></label>
 <label><input type="checkbox" name="confirmed" required value="true"/> I verified the booking and guest</label>
-<button class="btn btn-primary">Register guest</button>
+<button class="btn btn-primary">@DeskText["Register guest"]</button>
 </form>
-<h2 class="h4 mt-4">Stay history</h2>
-@if(Model.History.Count==0){<p class="desk-empty">No stays linked to this profile yet.</p>}
+<h2 class="h4 mt-4">@DeskText["Stay history"]</h2>
+@if(Model.History.Count==0){<p class="desk-empty">@DeskText["No stays linked to this profile yet."]</p>}
 @foreach(var visit in Model.History.OrderByDescending(x=>x.Arrival)){
 <article class="guest-visit">
 <strong>@visit.Arrival.ToString("dd MMM yyyy") – @visit.Departure.ToString("dd MMM yyyy")</strong>
 <p>Reservation #@visit.Id · Guest @visit.Slot ·
 @(!visit.Active?"Inactive":visit.Status switch {0=>"Booked",1=>"In house",2=>"Departed",_=>"Finalized"})</p>
 @if(visit.Active && GuestsDb.CanVisit("/Billing/Index")){
-    <a asp-page="/Billing/Index" asp-route-id="@visit.Id">View billing →</a>
+    <a asp-page="/Billing/Index" asp-route-id="@visit.Id">@DeskText["View billing →"]</a>
 }
 @if(Model.Manager && visit.Active && visit.Status<2){
 <form method="post" asp-page-handler="Link">

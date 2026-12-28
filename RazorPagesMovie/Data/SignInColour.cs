@@ -7,7 +7,8 @@ namespace RazorPagesMovie.Data;
 // Anonymous branding is deployment-wide. Never select a hotel from login input.
 public static class SignInColour
 {
-    public static async Task<string?> ReadAsync(RazorPagesMovieContext db, string? code, CancellationToken aborted)
+    public sealed record Branding(string Colour,string? LanguageCode);
+    public static async Task<string?> ReadAsync(RazorPagesMovieContext db, string? code, CancellationToken aborted, WorkspaceText? text=null)
     {
         using var timeout = CancellationTokenSource.CreateLinkedTokenSource(aborted);
         timeout.CancelAfter(TimeSpan.FromSeconds(2));
@@ -22,11 +23,13 @@ public static class SignInColour
             if (matches.Count != 1) return null;
 
             var hotel = matches[0];
-            var hex = await db.Database.SqlQuery<string>($"""
-                SELECT COALESCE(JSON_VALUE(Document, '$.DeskColour'), '') AS [Value]
+            var branding = await db.Database.SqlQuery<Branding>($"""
+                SELECT COALESCE(JSON_VALUE(Document, '$.DeskColour'), '') AS Colour, JSON_VALUE(Document, '$.DeskLanguage') AS LanguageCode
                 FROM dbo.StaffControl
                 WHERE TenantId = {hotel.TenantId} AND HotelId = {hotel.Id}
                 """).SingleOrDefaultAsync(timeout.Token);
+            text?.SetSignInLanguage(branding?.LanguageCode);
+            var hex=branding?.Colour;
             return hex is { Length: 7 } && hex[0] == '#' && hex.Skip(1).All(Uri.IsHexDigit)
                 ? hex : null;
         }

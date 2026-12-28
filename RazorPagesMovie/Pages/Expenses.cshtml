@@ -20,17 +20,17 @@
         <input type="hidden" name="Action" value="@action"/>
         <input type="hidden" name="Target" value="@target"/>
         @if(currency!=null){<input type="hidden" name="Currency" value="@currency"/>}
-        else{<label>Currency<select name="Currency">@foreach(var c in currencies){<option>@c</option>}</select></label>}
+        else{<label>@DeskText["Currency"]<select name="Currency">@foreach(var c in currencies){<option>@c</option>}</select></label>}
     }
     void Amount(decimal? max=null){
-        <label>Amount<input type="number" name="Amount" step=".01" min=".01" required max="@max" value="@max"/></label>
+        <label>@DeskText["Amount"]<input type="number" name="Amount" step=".01" min=".01" required max="@max" value="@max"/></label>
     }
 }
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true"/>
 <link rel="stylesheet" href="~/css/expenses.css" asp-append-version="true"/>
 <script src="~/js/purchasing.js" asp-append-version="true" defer></script>
 <section class="costs">
-<header class="op-head"><div><span>Finance · @Model.Today.ToString("dd MMM yyyy")</span><h1>Expenses</h1></div>
+<header class="op-head"><div><span>Finance · @Model.Today.ToString("dd MMM yyyy")</span><h1>@DeskText["Expenses"]</h1></div>
 <div class="quick">
 @if(Model.Inventory){<a asp-page="/Stock" asp-route-tab="Orders">Purchase orders</a>}
 @if(Model.Analytics){<a asp-page="/Reports" asp-route-analytics="true" asp-route-view="profit">Profitability →</a>}</div></header>
@@ -40,9 +40,9 @@
     <article><small>Outstanding · @c</small><h3>@unpaid.Where(x=>x.Data.Currency==c).Sum(x=>x.Balance).ToString("N2")</h3>
     Petty cash · @b.Float(c).ToString("N2")</article>
 }
-<article><small>Needs attention</small><h3><a asp-page="/Expenses" asp-route-status="Overdue">@unpaid.Count(x=>x.Data.Due<Model.Today) overdue</a></h3><a asp-page="/Expenses" asp-route-tab="Approvals">@active.Count(x=>x.Review!="") awaiting approval →</a></article>
+<article><small>@DeskText["Needs attention"]</small><h3><a asp-page="/Expenses" asp-route-status="Overdue">@unpaid.Count(x=>x.Data.Due<Model.Today) overdue</a></h3><a asp-page="/Expenses" asp-route-tab="Approvals">@active.Count(x=>x.Review!="") awaiting approval →</a></article>
 </div>
-<nav class="nav nav-tabs" aria-label="Expenses">
+<nav class="nav nav-tabs" aria-label="@DeskText["Expenses"]">
 @foreach(var t in tabs){<a asp-page="/Expenses" asp-route-tab="@t" aria-current="@(tab==t?"page":null)" class="nav-link @(tab==t?"active":"")">@t</a>}
 </nav>
 @if(tab is "Bills" or "Recurring"){
@@ -51,11 +51,11 @@
     <p>Use this form for standalone bills. For stock deliveries, create the bill when receiving goods. Record drawer spending only in Finance.</p>
     <form method="post" enctype="multipart/form-data">
         @{Fields(monthly?"Monthly":"Bill");Amount();}
-        <label>Description<input required name="Name" maxlength="160"/></label>
-        <label>Category<select name="Category">@foreach(var item in b.Categories){<option>@item</option>}</select></label>
-        <label>Supplier<select name="Supplier"><option value="">None</option>@foreach(var item in b.Suppliers){<option>@item</option>}</select></label>
+        <label>@DeskText["Description"]<input required name="Name" maxlength="160"/></label>
+        <label>@DeskText["Category"]<select name="Category">@foreach(var item in b.Categories){<option>@item</option>}</select></label>
+        <label>@DeskText["Supplier"]<select name="Supplier"><option value="">@DeskText["None"]</option>@foreach(var item in b.Suppliers){<option>@item</option>}</select></label>
         <label>@(monthly?"First bill":"Bill date")<input type="date" required name="Date" value="@Model.Today.ToString("yyyy-MM-dd")"/></label>
-        <label>Due date<input type="date" name="Due"/></label>
+        <label>@DeskText["Due date"]<input type="date" name="Due"/></label>
         @if(!monthly){
             <label>Invoice reference<input name="Reference" maxlength="80"/></label>
             <label>Receipt · up to 2 MB<input type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png"/></label>
@@ -65,7 +65,7 @@
     @if(monthly){
         foreach(var (id,item) in b.Templates){
             <article>@item.Name · @item.Currency @item.Amount · Monthly from @item.Date?.ToString("dd MMM yyyy")
-            @if(Model.Reviewer){<form method="post">@{Fields("Stop",id,item.Currency);}<input name="Name" aria-label="Reason" placeholder="Reason" required/><button class="btn btn-outline-danger">Stop schedule</button></form>}</article>
+            @if(Model.Reviewer){<form method="post">@{Fields("Stop",id,item.Currency);}<input name="Name" aria-label="@DeskText["Reason"]" placeholder="@DeskText["Reason"]" required/><button class="btn btn-outline-danger">Stop schedule</button></form>}</article>
         }
     }
 }
@@ -88,11 +88,11 @@
             &&(status==""||status==p.Value.Status||status=="Overdue"&&unpaid.Contains(p.Value)&&p.Value.Data.Due<Model.Today)).ToList();
     int n=Math.Clamp(int.TryParse(Request.Query["n"],out var num)?num:1,1,Math.Max(1,(matches.Count+19)/20));
     <form method="get" class="desk-find"><input name="tab" type="hidden" value="@tab"/><input type="search" name="q" value="@q" placeholder="Supplier, bill or category" aria-label="Search expenses"/>
-    <select name="status" aria-label="Status"><option value="">All statuses</option>
-    @foreach(var s in b.Bills.Values.Select(x=>x.Status).Append("Overdue").Distinct()){<option selected="@(status==s)">@s</option>}</select><button class="btn btn-primary">Search</button><a asp-page="/Expenses" asp-route-tab="@tab">Reset</a></form>
+    <select name="status" aria-label="@DeskText["Status"]"><option value="">@DeskText["All statuses"]</option>
+    @foreach(var s in b.Bills.Values.Select(x=>x.Status).Append("Overdue").Distinct()){<option selected="@(status==s)">@s</option>}</select><button class="btn btn-primary">@DeskText["Search"]</button><a asp-page="/Expenses" asp-route-tab="@tab">@DeskText["Reset"]</a></form>
     @if(matches.Count==0){<p class="desk-empty" role="status">No matching bills.</p>}
     <div class="register">
-    @if(matches.Count>0){<div class="bill-line captions" aria-hidden="true"><span>Expense / Supplier</span><span>Due date</span><span>Total</span><span>Balance</span><span>Status</span></div>}
+    @if(matches.Count>0){<div class="bill-line captions" aria-hidden="true"><span>Expense / Supplier</span><span>@DeskText["Due date"]</span><span>@DeskText["Total"]</span><span>@DeskText["Balance"]</span><span>@DeskText["Status"]</span></div>}
     @foreach(var (id,bill) in matches.Skip((n-1)*20).Take(20)){
         var x=bill.Data;
         var late=unpaid.Contains(bill)&&x.Due<Model.Today;
@@ -102,15 +102,15 @@
             <span><strong>@x.Name</strong><small>@(x.Supplier??x.Category) @x.Reference</small></span>
             <span class="deadline">@(x.Due?.ToString("dd MMM yyyy")??"—")@if(late){<small>Overdue</small>}</span>
             <span class="figure">@x.Currency @x.Amount.ToString("N2")</span>
-            <span class="figure"><small>Balance </small>@bill.Balance.ToString("N2")</span>
+            <span class="figure"><small>@DeskText["Balance"] </small>@bill.Balance.ToString("N2")</span>
             <span class="pill @tone">@bill.Status</span>
         </summary>
         <div class="bill-body">
         <div class="bill-stats">
             <span>Bill date<strong>@x.Date?.ToString("dd MMM yyyy")</strong></span>
-            <span>Category<strong>@x.Category</strong></span>
+            <span>@DeskText["Category"]<strong>@x.Category</strong></span>
             <span>Paid<strong>@x.Currency @bill.Paid.ToString("N2")</strong></span>
-            <span>Balance<strong>@x.Currency @bill.Balance.ToString("N2")</strong></span>
+            <span>@DeskText["Balance"]<strong>@x.Currency @bill.Balance.ToString("N2")</strong></span>
         </div>
         @if(Model.Stock is {} inventory){
             foreach(var lot in inventory.Lots.Values.Where(l=>l.Input.Bill==id)){
@@ -130,14 +130,14 @@
             @if(bill.Review==""&&bill.Balance>0){
                 <form method="post" class="settle" enctype="multipart/form-data" data-currency="@x.Currency">@{Fields("Pay",id,x.Currency);Amount(bill.Balance);}
                 <input type="hidden" name="Name" value="Settlement"/>
-                <label>Method<select name="Method"><option>Bank</option><option>Card</option><option>Petty cash</option><option>External cash</option></select></label>
-                <label>Receipt<input type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png"/></label>
-                <button class="btn btn-primary">Record payment</button><output aria-live="polite"></output></form>
+                <label>@DeskText["Method"]<select name="Method"><option>Bank</option><option>Card</option><option>Petty cash</option><option>External cash</option></select></label>
+                <label>@DeskText["Receipt"]<input type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png"/></label>
+                <button class="btn btn-primary">@DeskText["Record payment"]</button><output aria-live="polite"></output></form>
             }
             @if(bill.CanReverse(Model.Reviewer,Model.Owner)){
                 foreach(var action in bill.Paid>0?new[]{"Undo"}:bill.Review!=""?new[]{"Approve","Reverse"}:new[]{"Reverse"}){
                     if(action=="Reverse"&&Model.Stock?.Allocated(id)>0){<p>Return linked goods before reversing this bill.</p>continue;}
-                    <form method="post" class="decision">@{Fields(action,id,x.Currency);}<input required name="Name" aria-label="Reason" placeholder="Reason"/>
+                    <form method="post" class="decision">@{Fields(action,id,x.Currency);}<input required name="Name" aria-label="@DeskText["Reason"]" placeholder="@DeskText["Reason"]"/>
                     <button class="btn btn-outline-secondary">@(action=="Undo"?"Reverse all payments":action)</button></form>
                 }
             }
@@ -160,11 +160,11 @@
     else{<div class="cost-grid">@foreach(var name in tab=="Categories"?b.Categories:b.Suppliers){
         <article><strong>@name</strong>
         @if(tab=="Categories"&&Model.Reviewer){
-            <details><summary>Rename</summary>
+            <details><summary>@DeskText["Rename"]</summary>
             <form method="post">@{Fields("Rename",currency:"LKR");}
             <input type="hidden" name="Category" value="@name"/>
             <label>New name<input name="Name" required maxlength="160"/></label>
-            <button class="btn btn-primary">Rename</button></form>
+            <button class="btn btn-primary">@DeskText["Rename"]</button></form>
             <small>Past bills retain their original category.</small></details>
         }
         @if(tab=="Suppliers"){foreach(var c in currencies){<div>@c due · @unpaid.Where(x=>x.Data.Supplier==name&&x.Data.Currency==c).Sum(x=>x.Balance).ToString("N2")</div>}}

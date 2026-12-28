@@ -1,3 +1,4 @@
+import { ui } from "./language";
 import { useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import type { Workspace } from "./management";
@@ -62,7 +63,7 @@ function Views({ model }: { model: Workspace }) {
     {destinations.map(link => {
       const active = list ? (link.page === "/Reserve/Delete" ? link.current : link.page === grid ? !review && link.current : link.page === model.route) : new URL(link.href).pathname === location.pathname;
       return <a key={link.href} href={link.href} aria-current={active ? "page" : undefined}>
-        {list ? (link.page === final ? "Finalized" : link.page !== grid ? link.label : labels[link.filter] ?? link.label) : link.label}
+        {ui(list ? (link.page === final ? "Finalized" : link.page !== grid ? link.label : labels[link.filter] ?? link.label) : link.label)}
       </a>;
     })}
   </nav>;

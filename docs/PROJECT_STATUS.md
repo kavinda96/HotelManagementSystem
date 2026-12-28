@@ -124,3 +124,11 @@ Business overview in Reports charts finalized sales by checkout date, separated 
 - Ctrl+K opens search with saved favourites. Ctrl+Shift+K opens All pages. Filter pending or cleared notifications by title or description. Check both display modes and narrow screens.
 
 Run the Orchid build and check_shell.py plus node tests/browser/phase3-controls.cjs. Browser fixtures use simulated records. They do not validate live prices, financial transactions or property permissions.
+
+## Staff UI phase 4 · English and Sinhala
+
+In All pages → Property settings → Workspace language, the owner or an active Manager can select English or සිංහල. Managers without general settings access see only the language form. The server checks membership, role, hotel and revision again on save. StaffControl stores DeskLanguage in the existing property document. No schema migration is needed. Existing documents default to English. Reload to apply the change or select English to revert.
+
+Sign-in uses Staff:SignInHotelCode or a single unambiguous property. Ambiguous sign-in pages use English. Staff views share Languages/si.json with the Orchid bundle. Rebuild Orchid after pulling. The bundled Noto Sans Sinhala font is distributed under the included SIL OFL. Keep user data, identifiers, posted values and accounting formats separate from translated UI labels.
+
+Acceptance on a disposable SQL database is pending. Verify a manager can change language but cannot edit unrelated settings, another staff session picks up the change on reload, another hotel stays unchanged, and stale, unauthorized and cross-property submissions fail. Check sign-in, two-factor verification, navigation, a reservation and billing in both languages. Review Sinhala wording with hotel staff. Missing labels, some help, errors and dynamic controls remain English. Guest websites and outbound correspondence do not inherit this staff preference.

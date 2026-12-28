@@ -21,12 +21,12 @@
 <fieldset id="editor">
 <div class="card p-3 mb-3"><h2>Stay and party</h2>
 <div class="row g-2">
-<label class="col-sm-6 col-xl-3">Check-in<input class="form-control" id="d0" type="date" value="@arrivalIso" /></label>
+<label class="col-sm-6 col-xl-3">@DeskText["Check-in"]<input class="form-control" id="d0" type="date" value="@arrivalIso" /></label>
 <label class="col-sm-6 col-xl-3">Check-out<input class="form-control" id="d1" type="date" value="@departureIso" /></label>
-<label class="col-sm-6 col-xl-3">Adults<input class="form-control" id="d2" type="number" value="2" min="0" max="100"/></label>
+<label class="col-sm-6 col-xl-3">@DeskText["Adults"]<input class="form-control" id="d2" type="number" value="2" min="0" max="100"/></label>
 <label class="col-sm-6 col-xl-3">Child ages at arrival, separated by commas<input class="form-control" id="d3" type="text" value="" /></label>
 <label class="col-sm-6 col-xl-3">Infants<input class="form-control" id="d4" type="number" value="0" min="0" max="100"/></label>
-<label class="col-sm-6 col-xl-3">Currency<select class="form-select" id="d5"></select></label>
+<label class="col-sm-6 col-xl-3">@DeskText["Currency"]<select class="form-select" id="d5"></select></label>
 </div><h3>Room preferences</h3><div class="row g-2">
 <label class="col-sm-6 col-xl-3">Room count · 0 for any<input class="form-control" id="d6" type="number" value="0" min="0" max="100"/></label>
 <label class="col-sm-6 col-xl-3">Preferred type<select class="form-select" id="d7"></select></label>
@@ -35,10 +35,10 @@
 <label class="col-sm-6 col-xl-3">Required access feature<input class="form-control" id="d10" type="text" value="" /></label>
 <label class="col-sm-6 col-xl-3">Preferred bed layout<input class="form-control" id="d11" type="text" value="" /></label>
 <label class="col-sm-4">Preferred room (optional)<select class="form-select" id="preferred"></select></label>
-</div><h3>Booking source</h3><div class="row g-2">
-<label class="col-sm-4">Booking source<select class="form-select" id="source"></select></label>
-<label class="col-sm-4">Trade agreement<select class="form-select" id="agreement"><option value="">None</option></select></label>
-<label class="col-sm-4">Booking reference<input id="reference" class="form-control" maxlength="80" disabled/></label>
+</div><h3>@DeskText["Booking source"]</h3><div class="row g-2">
+<label class="col-sm-4">@DeskText["Booking source"]<select class="form-select" id="source"></select></label>
+<label class="col-sm-4">Trade agreement<select class="form-select" id="agreement"><option value="">@DeskText["None"]</option></select></label>
+<label class="col-sm-4">@DeskText["Booking reference"]<input id="reference" class="form-control" maxlength="80" disabled/></label>
 
 </div><partial name="_SalePrice" model="false" /><p id="party" class="mt-3"></p>
 <div class="op-hint"><label><input type="checkbox" id="commercial"/> Price only · ignore existing bookings and holds, no inventory guarantee</label>
@@ -67,9 +67,9 @@
 <summary class="fw-bold">Save as tentative</summary>
 <p>Reserve the quoted rooms while waiting for a guest decision. Maximum @(await new TentativeStays(PropertyClock).Limit()) hours from creation, through arrival day at the latest. Choose this before placing a temporary hold.</p>
 <div class="row g-2">
-<label class="col-md-6">Guest name<input id="pendingGuest" class="form-control" maxlength="100"/></label>
-<label class="col-md-6">Phone or email<input id="pendingContact" class="form-control" maxlength="180"/></label>
-<label class="col-md-6">Reason<input id="pendingReason" class="form-control" maxlength="250"/></label>
+<label class="col-md-6">@DeskText["Guest name"]<input id="pendingGuest" class="form-control" maxlength="100"/></label>
+<label class="col-md-6">@DeskText["Phone or email"]<input id="pendingContact" class="form-control" maxlength="180"/></label>
+<label class="col-md-6">@DeskText["Reason"]<input id="pendingReason" class="form-control" maxlength="250"/></label>
 <label class="col-md-6">Expires · @PropertyClock.HotelTimeZoneId<input type="datetime-local" id="pendingDeadline" class="form-control" aria-describedby="expiryHint"/></label>
 <div class="col-12"><small id="expiryHint"></small>
 <button type="button" class="btn btn-sm btn-outline-secondary" id="useSuggestion">Use suggested time</button>
@@ -80,18 +80,18 @@
 <div class="desk-hold" id="heldStatus" tabindex="-1">
     <strong id="heldLabel"></strong><span id="holdTime" role="timer"></span>
 </div>
-<h2 class="h5">Lead guest</h2>
+<h2 class="h5">@DeskText["Lead guest"]</h2>
 <p id="guestHint"></p><div class="row g-2">
-<label class="col-md-4">Guest name<input class="form-control" id="leadName"/></label>
-<label class="col-md-4">Document<input class="form-control" id="leadDocument"/></label>
-<label class="col-md-4">Country<select class="form-select" id="leadCountry" autocomplete="country-name">
+<label class="col-md-4">@DeskText["Guest name"]<input class="form-control" id="leadName"/></label>
+<label class="col-md-4">@DeskText["Document"]<input class="form-control" id="leadDocument"/></label>
+<label class="col-md-4">@DeskText["Country"]<select class="form-select" id="leadCountry" autocomplete="country-name">
 <option value="">Select country</option>
 @foreach(var country in RazorPagesMovie.Services.GuestCountries.Names){
     <option value="@country">@country</option>
 }
 </select></label>
-<label class="col-md-4">Address<input class="form-control" id="leadAddress"/></label>
-<label class="col-md-4">Mobile<input class="form-control" id="leadMobile"/></label>
+<label class="col-md-4">@DeskText["Address"]<input class="form-control" id="leadAddress"/></label>
+<label class="col-md-4">@DeskText["Mobile"]<input class="form-control" id="leadMobile"/></label>
 <label class="col-md-4">Email (optional)<input class="form-control" id="leadEmail"/></label>
 </div>
 @if(Model.Payments is { } desk)
@@ -99,7 +99,7 @@
     <partial name="_BookingAdvance" model="desk" />
 }
 <div class="mt-3"><button id="confirm" class="btn btn-primary">Confirm booking</button>
-<button id="release" class="btn btn-outline-secondary">Release hold</button></div>
+<button id="release" class="btn btn-outline-secondary">@DeskText["Release hold"]</button></div>
 </div>
 <button id="audit" class="btn btn-outline-dark">Review exception requests</button>
 <div id="history" class="text-break"></div>

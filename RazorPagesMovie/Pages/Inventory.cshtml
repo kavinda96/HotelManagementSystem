@@ -16,20 +16,20 @@
     <div class="row g-3 mb-4">
         <div class="col-lg-6">
             <form method="post" class="card p-3 gap-2 h-100">
-                <h2 class="h5">Individual bed</h2>
-                <label>Bed name<input name="name" maxlength="80" required class="form-control" /></label>
-                <label>Physical bed<select class="form-select" name="bed" required>
+                <h2 class="h5">@DeskText["Individual bed"]</h2>
+                <label>@DeskText["Bed name"]<input name="name" maxlength="80" required class="form-control" /></label>
+                <label>@DeskText["Physical bed"]<select class="form-select" name="bed" required>
                     <option value="">Select a mapped bed</option>
                     @foreach (var bed in Model.Beds) { <option value="@bed.Key">@bed.Value</option> }
                 </select></label>
                 <p>One guest. Set bed rates by accommodation type in Rates and pricing.</p>
-                <button class="btn btn-primary mt-auto" name="operation" value="bed">Publish bed</button>
+                <button class="btn btn-primary mt-auto" name="operation" value="bed">@DeskText["Publish bed"]</button>
             </form>
         </div>
         <div class="col-lg-6">
             <form method="post" class="card p-3 gap-2 h-100">
                 <h2 class="h5">Exclusive villa or room group</h2>
-                <label>Group name<input name="name" maxlength="80" required class="form-control" /></label>
+                <label>@DeskText["Group name"]<input name="name" maxlength="80" required class="form-control" /></label>
                 <p>Select at least two mapped rooms. The price is the sum of their nightly rates. Membership stays fixed when rooms are added later.</p>
                 <fieldset><legend class="fs-6">Included rooms</legend>
                 @foreach (var room in Model.Units)
@@ -57,12 +57,12 @@
     {
     <p>Blocks include all beds and linked offers. The room opens on the end date.</p>
     <form method="post" class="row g-2 mb-3">
-        <label class="col-md-2">Room<select class="form-select" name="roomId" required>
+        <label class="col-md-2">@DeskText["Room"]<select class="form-select" name="roomId" required>
             @foreach (var room in Model.Rooms) { <option value="@room.Key">@room.Value</option> }
         </select></label>
-        <label class="col-md-3">First night<input class="form-control" type="date" name="start" required /></label>
-        <label class="col-md-3">End date<input class="form-control" type="date" name="end" required /></label>
-        <label class="col-md-4">Reason<input class="form-control" name="name" maxlength="150" required /></label>
+        <label class="col-md-3">@DeskText["First night"]<input class="form-control" type="date" name="start" required /></label>
+        <label class="col-md-3">@DeskText["End date"]<input class="form-control" type="date" name="end" required /></label>
+        <label class="col-md-4">@DeskText["Reason"]<input class="form-control" name="name" maxlength="150" required /></label>
         <div><button name="operation" value="block" class="btn btn-outline-primary">Block room</button></div>
     </form>
     <h2>Unreleased blocks (@Model.Blocks.Count)</h2>

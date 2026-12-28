@@ -9,6 +9,7 @@
   </PropertyGroup>
 
   <ItemGroup>
+    <EmbeddedResource Include="Languages/si.json" LogicalName="Keeper.Sinhala" />
     <InternalsVisibleTo Include="HotelManagementSystem.Tests" />
     <PackageReference Include="PDFsharp" Version="6.2.2" />
     <PackageReference Include="Microsoft.AspNetCore.Identity.EntityFrameworkCore" Version="10.0.16" />

@@ -6,13 +6,13 @@
 }
 
 <form class="factor" method="post" asp-route-returnUrl="@Model.ReturnUrl">
-    <h1>Use a recovery code</h1>
+    <h1>@DeskText["Use a recovery code"]</h1>
     <p id="instructions">Enter a single-use recovery code you saved when setting up your authenticator.</p>
     <div asp-validation-summary="ModelOnly" role="alert"></div>
-    <label asp-for="Input.RecoveryCode">Recovery code</label>
+    <label asp-for="Input.RecoveryCode">@DeskText["Recovery code"]</label>
     <input asp-for="Input.RecoveryCode" type="text" autocomplete="off" autocapitalize="none"
            aria-describedby="instructions code-error" spellcheck="false" required autofocus />
     <span id="code-error" asp-validation-for="Input.RecoveryCode"></span>
-    <button id="login-submit" type="submit">Verify and sign in</button>
+    <button id="login-submit" type="submit">@DeskText["Verify and sign in"]</button>
     <a asp-page="./LoginWith2fa" asp-route-returnUrl="@Model.ReturnUrl">Use your authenticator app</a>
 </form>

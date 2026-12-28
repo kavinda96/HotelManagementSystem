@@ -54,7 +54,7 @@ else
                     else{<strong>USD @group.Key.QuotedUsd.ToString("N2") · LKR @group.Key.QuotedLkr.ToString("N2")</strong>}
                     <div class="text-muted">@rooms.Count available · Beds per room @(group.Key.BedsCount?.ToString() ?? "unspecified")</div>
                 </div>
-                <label hidden="@(ViewData["Plan"] != null)">Quantity
+                <label hidden="@(ViewData["Plan"] != null)">@DeskText["Quantity"]
                     <select class="form-select" data-room-count>
                         @for (var i = 0; i <= rooms.Count; i++)
                         {

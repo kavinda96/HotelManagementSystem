@@ -7,7 +7,7 @@
 }
 <link rel="stylesheet" href="~/css/management.css" asp-append-version="true"/>
 <section class="rp">
-    <header><a asp-page="/Finance">← Finance</a><h1>Transactions by type</h1></header>
+    <header><a asp-page="/Finance">← Finance</a><h1>@DeskText["Transactions by type"]</h1></header>
     <article>
         <h2>Journal activity · business date</h2>
         <partial name="_ReportPeriod" model="Model"/>
@@ -36,7 +36,7 @@
         <a href="@Link(null)">All types</a>
         <div class="rp-scroll" tabindex="0" role="region" aria-label="Journal activity">
         <table class="journal-grid">
-            <thead><tr><th>Business date</th><th>Journal</th><th>Type</th><th>Action</th><th>Reservation</th><th>Amount</th></tr></thead>
+            <thead><tr><th>@DeskText["Business date"]</th><th>@DeskText["Journal"]</th><th>@DeskText["Type"]</th><th>@DeskText["Action"]</th><th>@DeskText["Reservation"]</th><th>@DeskText["Amount"]</th></tr></thead>
             <tbody>
             @foreach(var line in Model.Lines){
                 <tr><td>@line.BusinessDate.ToString("dd MMM yyyy")</td>

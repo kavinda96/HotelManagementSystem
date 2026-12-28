@@ -8,7 +8,7 @@
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
 <div class="ops quick">
 <header class="op-head">
-    <div><span>Reservations</span><h1>Quick booking</h1></div>
+    <div><span>@DeskText["Reservations"]</span><h1>@DeskText["Quick booking"]</h1></div>
     @if (DeskDb.RequiresPropertyScope) {
         <a asp-page="/Reserve/Builder">Build a multi-room stay or compare options</a>
     }
@@ -21,10 +21,10 @@
     <nav class="booking-steps" aria-label="Quick booking steps" hidden></nav>
     <div asp-validation-summary="ModelOnly" class="text-danger mb-3" role="alert"></div>
     <section class="op-panel">
-        <h2>Stay details</h2>
+        <h2>@DeskText["Stay details"]</h2>
         <div class="op-fields">
         <div class="form-group">
-            <label asp-for="Reservations.CheckInDate" for="checkInDate" class="control-label">Check-in</label>
+            <label asp-for="Reservations.CheckInDate" for="checkInDate" class="control-label">@DeskText["Check-in"]</label>
             <input asp-for="Reservations.CheckInDate" class="form-control" id="checkInDate" name="checkInDate" />
             <span asp-validation-for="Reservations.CheckInDate" class="text-danger"></span>
         </div>
@@ -35,7 +35,7 @@
             <span asp-validation-for="Reservations.ExpectedCheckOutDate" class="text-danger"></span>
         </div>
         <div class="form-group">
-            <label asp-for="Reservations.SelectedCurrency" class="control-label">Currency</label>
+            <label asp-for="Reservations.SelectedCurrency" class="control-label">@DeskText["Currency"]</label>
             <select asp-for="Reservations.SelectedCurrency" class="form-control">
                 <option value="LKR">LKR</option>
                 <option value="USD">USD</option>
@@ -45,7 +45,7 @@
         </div>
 
         <div class="form-group">
-            <label asp-for="Reservations.GuestCount" class="control-label">Guests including children</label>
+            <label asp-for="Reservations.GuestCount" class="control-label">@DeskText["Guests including children"]</label>
             <input asp-for="Reservations.GuestCount" class="form-control" />
             <span asp-validation-for="Reservations.GuestCount" class="text-danger"></span>
         </div>
@@ -54,11 +54,11 @@
         <button type="button" onclick="checkAvailability()" class="btn btn-primary">Check Availability</button>
     </section>
     <section class="op-panel">
-        <h2>Available Rooms</h2>
+        <h2>@DeskText["Available Rooms"]</h2>
         <partial name="_StayQuote" />
         <partial name="_Hold" />
         <div id="availableRooms" aria-live="polite">
-            <p class="op-hint">Choose your dates and check availability to see rooms and stay prices.</p>
+            <p class="op-hint">@DeskText["Choose your dates and check availability to see rooms and stay prices."]</p>
         </div>
         @if(DeskDb.RequiresPropertyScope){
             <button type="button" class="btn btn-outline-primary" id="tentativeQuick">Hold reservation · review as tentative</button>
@@ -66,7 +66,7 @@
         }
     </section>
     <section class="op-panel">
-        <h2>Booking source</h2>
+        <h2>@DeskText["Booking source"]</h2>
         <div class="form-group">
             <label class="control-label">Third-Party Booking</label>
             <div class="form-check form-switch">
@@ -82,7 +82,7 @@
         </div>
         <div id="thirdPartyFields" class="op-fields" style="display:none">
         <div class="form-group">
-            <label asp-for="Reservations.ThirdPartyHandlerId" class="control-label" >Booking source</label>
+            <label asp-for="Reservations.ThirdPartyHandlerId" class="control-label" >@DeskText["Booking source"]</label>
             <select asp-for="Reservations.ThirdPartyHandlerId" class="form-control">
                 <option value="">Select Third Party</option>
                 @foreach (var handler in Model.ThirdPartyHandlers)
@@ -94,7 +94,7 @@
         </div>
 
         <div class="form-group">
-            <label asp-for="Reservations.BookingReference" class="control-label">Booking reference</label>
+            <label asp-for="Reservations.BookingReference" class="control-label">@DeskText["Booking reference"]</label>
             <input asp-for="Reservations.BookingReference" class="form-control" />
             <span asp-validation-for="Reservations.BookingReference" class="text-danger"></span>
         </div>
@@ -102,27 +102,27 @@
         @if(DeskDb.RequiresPropertyScope){<partial name="_SalePrice" model="true" />}
     </section>
     <section class="op-panel">
-        <h2>Lead guest</h2>
+        <h2>@DeskText["Lead guest"]</h2>
         <div class="op-fields op-contact">
         <div class="form-group">
-            <label asp-for="Reservations.CustomerName" class="control-label">Guest name</label>
+            <label asp-for="Reservations.CustomerName" class="control-label">@DeskText["Guest name"]</label>
             <input asp-for="Reservations.CustomerName" class="form-control" />
             <span asp-validation-for="Reservations.CustomerName" class="text-danger"></span>
         </div>
 
         <div class="form-group">
-            <label asp-for="Reservations.NIN" class="control-label">Document</label>
+            <label asp-for="Reservations.NIN" class="control-label">@DeskText["Document"]</label>
             <input asp-for="Reservations.NIN" class="form-control" />
             <span asp-validation-for="Reservations.NIN" class="text-danger"></span>
         </div>
         <div class="form-group">
-            <label asp-for="Reservations.Address" class="control-label">Address</label>
+            <label asp-for="Reservations.Address" class="control-label">@DeskText["Address"]</label>
             <input asp-for="Reservations.Address" class="form-control" />
             <span asp-validation-for="Reservations.Address" class="text-danger"></span>
         </div>
 
         <div class="form-group">
-            <label asp-for="Reservations.Country" class="control-label">Country</label>
+            <label asp-for="Reservations.Country" class="control-label">@DeskText["Country"]</label>
             <select asp-for="Reservations.Country" class="form-select" autocomplete="country-name">
                 <option value="">Select country</option>
                 @foreach(var country in RazorPagesMovie.Services.GuestCountries.Names){
@@ -132,7 +132,7 @@
             <span asp-validation-for="Reservations.Country" class="text-danger"></span>
         </div>
         <div class="form-group">
-            <label asp-for="Reservations.Mobile" class="control-label">Mobile</label>
+            <label asp-for="Reservations.Mobile" class="control-label">@DeskText["Mobile"]</label>
             <input asp-for="Reservations.Mobile" class="form-control" />
             <span asp-validation-for="Reservations.Mobile" class="text-danger"></span>
         </div>
@@ -157,8 +157,8 @@
         <partial name="_BookingAdvance" model="paymentDesk" />
     }
     <div class="op-buttons">
-        <a asp-page="Index">Back to List</a>
-        <input type="submit" value="Create" class="btn btn-primary" />
+        <a asp-page="Index">@DeskText["Back to List"]</a>
+        <input type="submit" value="@DeskText["Create"]" class="btn btn-primary" />
     </div>
 </form>
 </div>

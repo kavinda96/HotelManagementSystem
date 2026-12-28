@@ -140,7 +140,7 @@
                                 <tr>
                                     <td>
                                         <div class="form-group">
-                                            <label asp-for="Reservations.SelectedCurrency" class="control-label">Currency </label>
+                                            <label asp-for="Reservations.SelectedCurrency" class="control-label">@DeskText["Currency"] </label>
                                             <input asp-for="Reservations.SelectedCurrency" class="form-control" readonly />
                                             <span asp-validation-for="Reservations.SelectedCurrency" class="text-danger"></span>
                                         </div>
@@ -182,7 +182,7 @@
                             <button type="button" onclick="checkAvailability()" class="btn btn-warning">Check Availability</button>
                         </div>
 
-                        <div class="control-label" style="margin-top:20px; margin-bottom:10px;">Available Rooms</div>
+                        <div class="control-label" style="margin-top:20px; margin-bottom:10px;">@DeskText["Available Rooms"]</div>
                         <partial name="_StayQuote" />
                         <div id="availableRooms">
                             <p>Select check-in and check-out dates to see available rooms.</p>
@@ -196,7 +196,7 @@
             </div>
 
             <div class="mt-3">
-                <a asp-page="Index" class="btn btn-secondary">Back to List</a>
+                <a asp-page="Index" class="btn btn-secondary">@DeskText["Back to List"]</a>
             </div>
         </div>
     </div>

@@ -10,8 +10,8 @@
 <table class="table">
     <thead>
         <tr>
-            <th>Email</th>
-            <th>Actions</th>
+            <th>@DeskText["Email"]</th>
+            <th>@DeskText["Actions"]</th>
         </tr>
     </thead>
     <tbody>
@@ -22,7 +22,7 @@
                 <td>
                     <form method="post" asp-page-handler="Delete" asp-route-id="@user.Id"
                           data-keeper-confirm="Delete this staff account?">
-                        <button type="submit" class="btn btn-outline-danger btn-sm">Delete</button>
+                        <button type="submit" class="btn btn-outline-danger btn-sm">@DeskText["Delete"]</button>
                     </form>
                 </td>
             </tr>

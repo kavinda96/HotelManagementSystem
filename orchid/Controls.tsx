@@ -1,3 +1,4 @@
+import { ui } from "./language";
 import { useLayoutEffect, useRef, type ReactNode } from "react";
 import type { Destination } from "./management";
 
@@ -36,7 +37,7 @@ export function Drawer({ title, close, children }: {
   }, []);
   return <dialog ref={ref} className="orchid-drawer" aria-label={title} onCancel={close}>
     <div className="orchid-heading">
-      <h2>{title}</h2><button type="button" aria-label="Close" onClick={close}>×</button>
+      <h2>{ui(title)}</h2><button type="button" aria-label={ui("Close")} onClick={close}>×</button>
     </div>
     {children}
   </dialog>;

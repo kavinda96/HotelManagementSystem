@@ -1,3 +1,4 @@
+import { ui } from "./language";
 import {useState} from "react";
 import {createPortal} from "react-dom";
 import {Drawer} from "./Controls";
@@ -45,42 +46,42 @@ export function Notifications(){
     try{localStorage.setItem(key,JSON.stringify(next));}catch{/* Session-only when storage is blocked. */}
   }
   return <>
-    <button type="button" aria-label="Notifications" title="Notifications" aria-haspopup="dialog" aria-expanded={open}
+    <button type="button" aria-label={ui("Notifications")} title={ui("Notifications")} aria-haspopup="dialog" aria-expanded={open}
       className="nc-bell" onClick={()=>{setFilter("");setArchive(false);setOpen(true)}}>
       <Glyph kind="bell"/>{count>0&&<b>{count>99?"99+":count}</b>}
     </button>
-    {open&&createPortal(<Drawer title="Notifications" close={()=>setOpen(false)}>
+    {open&&createPortal(<Drawer title={ui("Notifications")} close={()=>setOpen(false)}>
       <div className="nc">
         <div className="nc-tabs">
-          <button type="button" aria-pressed={!archive} onClick={()=>setArchive(false)}>Pending · {count}</button>
-          <button type="button" aria-pressed={archive} onClick={()=>setArchive(true)}>Cleared · {saved.reduce((sum,x)=>sum+x.count,0)}</button>
+          <button type="button" aria-pressed={!archive} onClick={()=>setArchive(false)}>{ui("Pending")} · {count}</button>
+          <button type="button" aria-pressed={archive} onClick={()=>setArchive(true)}>{ui("Cleared")} · {saved.reduce((sum,x)=>sum+x.count,0)}</button>
         </div>
-        <input type="search" className="nc-filter" aria-label="Filter notifications" placeholder="Filter notifications" autoComplete="off"
+        <input type="search" className="nc-filter" aria-label={ui("Filter notifications")} placeholder={ui("Filter notifications")} autoComplete="off"
           value={filter} onChange={e=>setFilter(e.target.value)}/>
-        {query && !visible.length && <p role="status">No matching notifications in this list.</p>}
+        {query && !visible.length && <p role="status">{ui("No matching notifications in this list.")}</p>}
         {feed.unavailable&&<p role="alert">Some updates are unavailable. Refresh before sending a message.</p>}
-        {visible.some(x=>!guest(x))&&<nav aria-label={archive?"Cleared alerts":"Needs attention"}>
-          <h3>{archive?"Cleared alerts":"Needs attention"}</h3>
+        {visible.some(x=>!guest(x))&&<nav aria-label={ui(archive?"Cleared alerts":"Needs attention")}>
+          <h3>{ui(archive?"Cleared alerts":"Needs attention")}</h3>
           {visible.filter(x=>!guest(x)).map(x=><div key={x.id}><a className="nc-row" data-queue={x.kind} href={x.url}>
             <i><Glyph kind={x.kind}/></i><span><strong>{x.title}</strong><small>{x.description}</small></span><b>{x.count}</b>
           </a>
           {<div className="nc-actions">
-            <button type="button" onClick={()=>mark(x.id,archive?undefined:"Dismissed")}>{archive?"Restore":"Clear"}</button>
+            <button type="button" onClick={()=>mark(x.id,archive?undefined:"Dismissed")}>{ui(archive?"Restore":"Clear")}</button>
             <small>Only on this browser. The task stays open.</small>
           </div>}</div>)}
         </nav>}
         {visible.some(guest)&&<section>
-          <h3>Guest messages</h3>
+          <h3>{ui("Guest messages")}</h3>
           {visible.filter(guest).map(x=><div key={x.id} className="nc-entry">
             <a className="nc-row" href={x.url}><i><Glyph kind="mail"/></i><span><strong>{x.title}</strong><small>{x.description}</small></span>→</a>
-            <div className="nc-actions">{archive?<><small>{marks[x.id]}</small><button onClick={()=>mark(x.id)}>Restore</button></>:
-              <><button onClick={()=>mark(x.id,"Done")}>Mark as done</button><button onClick={()=>mark(x.id,"Dismissed")}>Dismiss</button></>}
+            <div className="nc-actions">{archive?<><small>{marks[x.id]}</small><button onClick={()=>mark(x.id)}>{ui("Restore")}</button></>:
+              <><button onClick={()=>mark(x.id,"Done")}>{ui("Mark as done")}</button><button onClick={()=>mark(x.id,"Dismissed")}>{ui("Dismiss")}</button></>}
             </div>
           </div>)}
           <small>Clearing a reminder only changes your list in this browser.</small>
         </section>}
         {!(archive?saved:active).length&&!feed.unavailable&&<div className="nc-empty" role="status"><Glyph kind="check"/>
-          <strong>{archive?"No cleared reminders":"You’re all caught up"}</strong></div>}
+          <strong>{ui(archive?"No cleared reminders":"You’re all caught up")}</strong></div>}
         {feed.history&&<a className="nc-history" href={feed.history}>Email delivery history →</a>}
       </div>
     </Drawer>,document.body)}

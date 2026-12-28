@@ -1,3 +1,4 @@
+import { ui, sinhala } from "./language";
 import { useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import "./operations.css";
@@ -34,41 +35,41 @@ function Desk({ data }: { data: DeskData }) {
   const queue = data.queues[selected];
   return <>
     {queue && <section className="op-card">
-      <header><h2>Today’s desk</h2><a href={queue.url}>All →</a></header>
+      <header><h2>{ui("Today’s desk")}</h2><a href={queue.url}>{ui("All →")}</a></header>
       <small>{data.date}</small>
       <div className="op-switch" role="group" aria-label="Today's reservations">
-        {data.queues.map((item, index) => <button type="button" key={item.label}
+        {data.queues.map((item, index) => <button type="button" key={ui(item.label)}
           aria-pressed={selected === index} onClick={() => select(index)}>
-          {item.label} <b>{item.count}</b>
+          {ui(item.label)} <b>{item.count}</b>
         </button>)}
       </div>
       <div aria-live="polite">
-        {!queue.stays.length && <p>No reservations in this list.</p>}
+        {!queue.stays.length && <p>{ui("No reservations in this list.")}</p>}
         {queue.stays.map(stay => <a className="op-guest" href={stay.url} key={stay.url}>
-          <strong>{stay.guest || "Guest"}</strong>
-          <small>{stay.rooms?.trim() || "Unassigned"}</small>
+          <strong>{stay.guest || ui("Guest")}</strong>
+          <small>{stay.rooms?.trim() || (sinhala?"පවරා නැත":"Unassigned")}</small>
         </a>)}
       </div>
       {queue.count > queue.stays.length &&
-        <a className="op-all" href={queue.url}>View all {queue.count} →</a>}
+        <a className="op-all" href={queue.url}>{sinhala?"සියල්ල බලන්න":"View all"} {queue.count} →</a>}
     </section>}
     {data.care && <section className="op-card">
-      <header><h2>Room board</h2><a href={data.care}>Housekeeping →</a></header>
+      <header><h2>{ui("Room board")}</h2><a href={data.care}>{ui("Housekeeping")} →</a></header>
       <div className="op-occupancy">
-        <div><b>Today’s occupancy</b>
+        <div><b>{ui("Today’s occupancy")}</b>
           <strong>{data.total ? (occupied / data.total).toLocaleString("en", {style:"percent", maximumFractionDigits:1}) : "—"}</strong>
         </div>
-        <small>{occupied} of {data.total} active rooms occupied</small>
-        {data.total > 0 && <progress aria-label="Today’s occupancy" value={occupied} max={data.total}/>}
+        <small>{sinhala ? "සක්‍රිය කාමර "+data.total+" න් "+occupied+" ක් භාවිතයේ" : occupied+" of "+data.total+" active rooms occupied"}</small>
+        {data.total > 0 && <progress aria-label={ui("Today’s occupancy")} value={occupied} max={data.total}/>}
       </div>
       <div className="op-filters" role="group" aria-label="Filter room board">
         {["", ...states].map(state => <button type="button" key={state} aria-pressed={condition === state}
-          onClick={() => filter(state)}>{state || "All"} <b>{state ? data.conditions.filter(r => r.state === state).length : data.total}</b></button>)}
+          onClick={() => filter(state)}>{ui(state || "All")} <b>{state ? data.conditions.filter(r => r.state === state).length : data.total}</b></button>)}
       </div>
       <div className="op-tiles">
         {rooms.map((room, i) => <button type="button" key={i} data-condition={room.state}
           disabled={!room.number} title="Filter the calendar by room" onClick={() => locate(room.number)}>
-          <b>{room.number}</b><span>{room.state}</span>
+          <b>{room.number}</b><span>{ui(room.state)}</span>
         </button>)}
       </div>
       {data.total > data.conditions.length && <a href={data.care}>See all rooms →</a>}
@@ -91,7 +92,7 @@ function PlanTools({ planner }: { planner: HTMLElement }) {
     onClick={() => {
       setCompact(!compact);
       try { localStorage.setItem(key, String(!compact)); } catch { /* optional */ }
-    }}>Compact</button>;
+    }}>{ui("Compact")}</button>;
 }
 
 export function Operations() {

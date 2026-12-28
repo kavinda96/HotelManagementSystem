@@ -25,10 +25,10 @@
         <div><strong>Rooms · @card.Rooms</strong><small>@x.Workflow · @(mine?"You":card.Owner)</small></div>
         <div>@card.Start.ToString("d MMM yyyy") – @card.End.ToString("d MMM yyyy")
         <small>Expires @HotelClock.Display(x.ExpiresUtc,Db.HotelTimeZoneId)</small></div>
-        <strong class="kg-badge" data-timer>Held</strong>
+        <strong class="kg-badge" data-timer>@DeskText["Held"]</strong>
         @if(mine){<a class="btn btn-primary" href="@target">Resume booking</a>}
     </div>
-    <details class="mt-2"><summary>Release hold</summary>
+    <details class="mt-2"><summary>@DeskText["Release hold"]</summary>
     <form method="post" class="d-flex flex-wrap align-items-center gap-3 mt-2">
     <input name="id" value="@x.Id" type="hidden"/>
     @if(!mine){<label>Manager release reason<input class="form-control" name="reason" required maxlength="250"/></label>}
