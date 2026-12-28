@@ -37,7 +37,9 @@ document.querySelectorAll('[data-grid]').forEach(grid => {
         clearTimeout(timer);
         pending?.abort();
         results.inert = true;
+        results.setAttribute('aria-busy','true');
         timer = setTimeout(async () => {
+            const finish = window.pageProgress?.begin();
             const request = pending = new AbortController();
             const url = new URL(form.action);
             url.search = new URLSearchParams(new FormData(form));
@@ -54,7 +56,11 @@ document.querySelectorAll('[data-grid]').forEach(grid => {
             } catch {
                 if(!request.signal.aborted) form.requestSubmit();
             } finally {
-                if(!request.signal.aborted) results.inert = false;
+                finish?.();
+                if(!request.signal.aborted) {
+                    results.inert = false;
+                    results.removeAttribute('aria-busy');
+                }
             }
         },350);
     });

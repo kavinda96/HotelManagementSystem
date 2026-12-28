@@ -44,9 +44,12 @@
 
     async function send(handler, data) {
         data.set('__RequestVerificationToken',token);
-        const response = await fetch(endpoint(handler), {method:'POST',body:data});
-        if (!response.ok || response.redirected) throw new Error();
-        return response.json();
+        const finish = window.pageProgress?.begin();
+        try {
+            const response = await fetch(endpoint(handler), {method:'POST',body:data});
+            if (!response.ok || response.redirected) throw new Error();
+            return await response.json();
+        } finally { finish?.(); }
     }
     const uncertain = () => Swal.fire('Status unknown','Reload and check the saved record before retrying.','warning');
     root.querySelectorAll('form[data-confirm]').forEach(form => {
@@ -123,16 +126,25 @@
                 }
             });
         }
+    let notesRequest;
     async function loadNotes() {
+        notesRequest?.abort();
+        const request = notesRequest = new AbortController();
         const url = endpoint('Notes');
         url.searchParams.set('reservationId',id);
         const list = byId('notesList');
+        list.setAttribute('aria-busy','true');
         list.textContent = 'Loading notes…';
         try {
-            const response = await fetch(url);
+            const response = await fetch(url, {signal:request.signal});
             if (!response.ok || response.redirected) throw new Error();
-            list.innerHTML = await response.text();
-        } catch { list.textContent = 'Unable to load notes. Reopen Notes to retry.'; }
+            const html = await response.text();
+            if (request === notesRequest) list.innerHTML = html;
+        } catch {
+            if (request === notesRequest) list.textContent = 'Unable to load notes. Reopen Notes to retry.';
+        } finally {
+            if (request === notesRequest) list.removeAttribute('aria-busy');
+        }
     }
     byId('addNote')?.addEventListener('click',async event => {
         const button = event.currentTarget;

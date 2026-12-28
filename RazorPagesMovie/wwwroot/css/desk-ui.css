@@ -94,3 +94,22 @@
     .desk-wait::before,#availableRooms[aria-busy=true]:empty::before { animation:none }
   }
 }
+
+@media screen {
+  .kg [data-results][aria-busy=true] { position:relative; cursor:progress }
+  .kg [data-results][aria-busy=true]::after,
+  #notesList[aria-busy=true]::after {
+    content:""; display:block; border-radius:.75rem;
+    background:linear-gradient(110deg,var(--selected,#eee6ff) 30%,var(--surface,white) 50%,var(--selected,#eee6ff) 70%) 0 0/220% 100%;
+    animation:desk-sweep 1.6s linear infinite;
+  }
+  .kg [data-results][aria-busy=true]::after {
+    position:absolute; inset:0; opacity:.55;
+    animation:desk-reveal .15s .5s backwards,desk-sweep 1.6s .5s linear infinite;
+  }
+  #notesList[aria-busy=true]::after { height:4rem; margin-top:.75rem }
+  @keyframes desk-reveal { from { opacity:0 } }
+  @media(prefers-reduced-motion:reduce) {
+    .kg [data-results][aria-busy=true]::after,#notesList[aria-busy=true]::after { animation:none }
+  }
+}

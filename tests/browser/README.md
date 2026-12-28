@@ -26,3 +26,21 @@ The HTML report shows individual steps, failures and screenshots. The JSON repor
 The default command also runs a second suite on a generated `HotelPhase05Tenancy_*` database. It signs in through Identity, checks room isolation, edits the active hotel display name and confirms global account management stays blocked. Run only this suite with `node run-localdb.mjs --scoped`. The fixture uses a separate generated password and no external provider.
 
 The scoped suite checks KEEPER branding, time-zone conversion, shared desktop and mobile navigation, property settings and a reservation through its billing page. It uses a generated two-property fixture. Test accounts and records never come from the active development database.
+
+### KEEPER UI phases 1 and 2
+
+From the repository root, run `node tests/browser/page-progress.cjs` and
+`node tests/browser/desk-search.cjs` with Playwright installed. Set
+`CHROMIUM_PATH` to use a local Chromium executable. Both use synthetic data.
+
+- Phase 1 acceptance. Check the saved hotel colour on sign-in, authenticator
+  setup, recovery codes and the single receipt toolbar. Verify that empty lists
+  remain readable on narrow screens and that print layouts omit toolbar actions.
+- Phase 2 acceptance. Cancel must leave a form untouched. Accept must preserve
+  the selected action. Cancelled and overlapping searches must leave only the
+  newest results active. Verify progress clears on completion, back navigation
+  and errors. With reduced motion enabled the skeleton must remain still.
+
+The standalone checks cover progress, confirmation and search behaviour. Run
+the authenticated journeys on a disposable test property before rollout. Never
+record real authenticator keys, recovery codes, guest data or payments.

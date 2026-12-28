@@ -12,8 +12,9 @@ const fs = require('node:fs/promises');
         const layout = await fs.readFile(root + 'Pages/Shared/_Layout.cshtml', 'utf8');
         const occasions = await fs.readFile(root + 'Pages/Occasions.cshtml', 'utf8');
         const bar = layout.match(/<div id="loadingOverlay"[^]*?<\/div>/)[0];
-        const form = occasions.match(/<form [^>]*onsubmit="return confirm\('Retire[^>]*>/)[0];
-        await page.setContent(bar + form + '<button>Retire</button></form>');
+        const form = occasions.match(/<form [^>]*data-keeper-confirm="Retire[^>]*>/)[0];
+        await page.setContent(bar + form + '<button name="retire" value="7">Retire</button></form>');
+        await page.addScriptTag({ path: root + 'wwwroot/js/keeper-dialog.js' });
         await page.addStyleTag({ path: root + 'wwwroot/css/site.css' });
         await page.addScriptTag({ path: root + 'wwwroot/js/site.js' });
         const progress = page.locator('#loadingOverlay');
@@ -21,15 +22,24 @@ const fs = require('node:fs/promises');
             await page.waitForTimeout(260);
             assert.equal(await progress.isVisible(), expected);
         };
-        page.once('dialog', dialog => dialog.dismiss());
-        await page.click('button');
-        await visible(false);
         await page.evaluate(() => {
-            document.querySelector('form').removeAttribute('onsubmit');
-            document.addEventListener('submit', e => e.preventDefault(), { once: true });
+            window.attempts = [];
+            document.addEventListener('submit', e => {
+                e.preventDefault();
+                attempts.push(e.submitter.value);
+            }, {once: true});
         });
-        await page.click('button');
+        await page.click('form button');
+        await page.keyboard.press('Escape');
         await visible(false);
+        assert.deepEqual(await page.evaluate(() => attempts), []);
+        await page.click('form button');
+        await page.click('dialog[open] button:last-child');
+        await visible(false);
+        assert.deepEqual(await page.evaluate(() => attempts), ['7']);
+        await page.evaluate(() => {
+            document.querySelector('form').removeAttribute('data-keeper-confirm');
+        });
         await page.evaluate(() => {
             const form = document.querySelector('form');
             form.dispatchEvent(new SubmitEvent('submit', { bubbles: true, cancelable: true }));
