@@ -40,6 +40,12 @@
         });
         note.classList.add('desk-notice');
         note.append(dismiss);
+        // Keep the original message inline after its brief toast presentation.
+        if (note.matches('.alert-success') && note.textContent.length < 180 &&
+            !document.querySelector('.desk-toast') && note.getClientRects().length) {
+            note.classList.add('desk-toast');
+            setTimeout(() => note.classList.remove('desk-toast'), 5000);
+        }
     });
 
     const saving = document.createElement('dialog');

@@ -113,3 +113,41 @@
     .kg [data-results][aria-busy=true]::after,#notesList[aria-busy=true]::after { animation:none }
   }
 }
+
+@media screen {
+  #keeper-main .desk-notice.alert-success.desk-toast:has(.desk-dismiss), #desk-idle {
+    position:fixed; inset:auto 1rem 1rem auto; z-index:1080; margin:0;
+    width:min(24rem,calc(100vw - 2rem)); padding:1rem 3rem 1rem 1rem;
+    border:1px solid var(--line,#ccc); border-inline-start:4px solid var(--desk-ok);
+    border-radius:1rem; background:var(--surface,white); color:var(--ink,#222);
+    box-shadow:0 10px 36px #0002; overflow-wrap:anywhere;
+  }
+  #desk-idle { border-inline-start-color:var(--desk-warn); padding:1rem }
+  #keeper-main input:is([type=date],[type=datetime-local],[type=time]) {
+    color-scheme:light; accent-color:var(--action); min-width:0; max-width:100%;
+    border:1px solid var(--line); border-radius:.625rem; padding:.55rem .7rem;
+    background-color:var(--surface); color:var(--ink); font-variant-numeric:tabular-nums;
+  }
+  #keeper-main input::-webkit-calendar-picker-indicator { cursor:pointer; padding:.25rem }
+  :is(body[data-orchid=dark],html[data-account-theme=dark] body) #keeper-main input { color-scheme:dark }
+  .desk-choice { display:flex; gap:.375rem; min-width:0; align-items:stretch }
+  .desk-choice select { min-width:0; flex:1 }
+  .desk-choice select:is(:disabled,[hidden],.d-none) + button { display:none }
+  .desk-options {
+    width:min(28rem,94vw); max-height:85dvh; padding:1rem; margin:auto;
+    background:var(--surface); color:var(--ink); border:1px solid var(--line);
+    border-radius:1rem; box-shadow:0 24px 64px #0003; font-family:var(--desk-font);
+  }
+  .desk-options::backdrop { background:rgb(10 15 25 / .48) }
+  .desk-options header { display:flex; align-items:center; justify-content:space-between; gap:.75rem }
+  .desk-options input { width:100%; margin:.75rem 0; padding:.7rem; background:var(--wash); color:inherit; border-radius:.6rem; border:1px solid var(--line) }
+  .desk-options div { overflow:auto; max-height:45dvh; margin-top:.5rem; overscroll-behavior:contain }
+  .desk-options button, #keeper-main .desk-choice > button {
+    border:1px solid var(--line); border-radius:.6rem; background:var(--selected);
+    color:var(--action); padding:.5rem .8rem; font:inherit; font-weight:600; cursor:pointer;
+  }
+  .desk-options div button { width:100%; text-align:start; background:transparent; color:inherit; border-color:transparent; font-weight:400; overflow-wrap:anywhere }
+  .desk-options div button:is(:hover,[aria-pressed=true]) { background:var(--selected); color:var(--action) }
+  .desk-options :focus-visible, #keeper-main .desk-choice button:focus-visible { outline:2px solid var(--action); outline-offset:-2px }
+}
+@media print { .desk-choice button, .desk-options, #desk-idle { display:none!important } }

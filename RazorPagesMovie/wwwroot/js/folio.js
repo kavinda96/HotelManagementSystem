@@ -53,13 +53,17 @@
     }
     const uncertain = () => Swal.fire('Status unknown','Reload and check the saved record before retrying.','warning');
     root.querySelectorAll('form[data-confirm]').forEach(form => {
+        let submitting = false;
+        window.addEventListener('pageshow', () => submitting = false);
         form.addEventListener('submit',async event => {
             event.preventDefault();
             event.stopImmediatePropagation();
+            if (submitting) return;
+            submitting = true;
             if (await keeperConfirm(form.dataset.confirm, 'Yes, proceed!')) {
                 HTMLFormElement.prototype.submit.call(form);
                 pageProgress.begin();
-            }
+            } else submitting = false;
         },true);
         // Never allow the browser's default POST before confirmation is wired.
         const action = form.querySelector('[data-await-confirm]');
@@ -68,16 +72,8 @@
 
     byId('finalizeBillBtn')?.addEventListener('click',finalizeBill);
         function finalizeBill() {
-            Swal.fire({
-                title: 'Are you sure?',
-                text: "Do you want to finalize the bill?",
-                icon: 'warning',
-                showCancelButton: true,
-                confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--hotel-fill').trim() || '#3085d6',
-                cancelButtonColor: '#d33',
-                confirmButtonText: 'Yes, finalize it!'
-            }).then((result) => {
-                if (result.isConfirmed) {
+            keeperConfirm('Do you want to finalize the bill?', 'Yes, finalize it!').then(confirmed => {
+                if (confirmed) {
                     const button = document.getElementById('finalizeBillBtn');
                     if (button.disabled) return;
                     const finishLoading = pageProgress.begin();
@@ -312,8 +308,8 @@
             data.set('reservationId', id);
             data.set('pdf', invoicePdf(), 'Bill.pdf');
             const result = await send('SendEmailWithPDF',data);
-            await Swal.fire(result.success ? 'Invoice sent' : 'Delivery failed',result.message,
-                result.success ? 'success' : 'error');
+            await Swal.fire({ title: result.success ? 'Invoice sent' : 'Delivery failed',
+                text: result.message, icon: result.success ? 'success' : 'error' });
         } catch { uncertain(); }
         finally { button.disabled = false; }
     });
