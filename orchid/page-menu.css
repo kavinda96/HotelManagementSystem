@@ -1,4 +1,4 @@
-body:has(.page-menu[open]) { overflow:hidden }
+html:has(.page-menu[open]),body:has(.page-menu[open]) { overflow:hidden }
 dialog.page-menu {
   position:fixed; inset:0; margin:auto; width:min(90vw,1140px); max-width:none;
   max-height:90dvh; box-sizing:border-box; padding:24px; border:1px solid var(--line);
@@ -91,3 +91,5 @@ dialog.pm-all {
   .pm-all .pm-row button { width:44px; height:44px }
   .pm-all .pm-groups { column-gap:16px }
 }
+.page-menu .pm-find input::placeholder { color:var(--desk-muted,#655c78); opacity:1 }
+body[data-orchid=dark] .page-menu .pm-find input::placeholder { color:#c7bfdc }

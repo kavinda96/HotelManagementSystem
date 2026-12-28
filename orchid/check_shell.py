@@ -48,12 +48,13 @@ desk = {
         {"label": "Departures", "count": 0, "url": "/Reserve?departures=true", "stays": []},
         {"label": "In house", "count": 0, "url": "/Reserve?inHouse=true", "stays": []}
     ],
-    "conditions": [{"number": "101", "state": "Inspected"}], "total": 1, "care": "/Reserve/Care"
+    "conditions": [{"number": str(101+i), "state": "Inspected" if i else "Occupied"} for i in range(19)], "total": 19, "care": "/Reserve/Care"
 }
 overview = f"""
 <div class="orchid-overview" hidden>
   <div class="orchid-week"><section id="planner" data-plan-view="overview">
     <header><h1>Room plan</h1><span data-plan-tools></span></header>
+    <div class="cal-row"><input id="findRoom" type="search" aria-label="Room or guest"></div>
   </section></div>
   <aside data-desk="{markup_tools.escape(json.dumps(desk))}"></aside>
 </div>
@@ -160,7 +161,7 @@ with sync_playwright() as pw:
         expect(bell.locator("b")).to_have_text("1")
         page.keyboard.press("Escape")
         expect(bell).to_be_focused()
-        find = page.locator("#mainnavbar").get_by_role("button", name="All pages" if width < 768 else "Find a page")
+        find = page.locator("#mainnavbar").get_by_role("button", name="All pages" if width < 768 else "Universal search")
         find.click()
         search = page.get_by_role("searchbox")
         expect(search).to_be_focused()
@@ -169,7 +170,7 @@ with sync_playwright() as pw:
         search.fill("arr")
         expect(page.locator("dialog a")).to_have_attribute("href", "https://example.test/Reserve?arrivals=true")
         search.fill("finance")
-        expect(page.get_by_role("status")).to_have_text("No matching pages")
+        expect(page.get_by_role("status")).to_have_text("No matching pages" if width < 768 else "No matches found")
         expect(page.get_by_text("Use classic menu")).to_have_count(0)
         page.keyboard.press("Escape")
         expect(find).to_be_visible()
@@ -203,7 +204,16 @@ with sync_playwright() as pw:
             expect(page.locator(".hotel-home")).to_be_hidden()
             toggle.click()
         expect(page.locator(".op-guest")).to_contain_text("Guest <example>")
-        expect(page.locator(".op-tiles")).to_contain_text("Inspected")
+        tiles = page.locator(".op-tiles button")
+        expect(tiles).to_have_count(19)
+        page.locator(".op-filters").get_by_text("Occupied").click()
+        expect(tiles).to_have_count(1)
+        tiles.first.click()
+        expect(page.locator("#findRoom")).to_have_value("101")
+        tiles.first.click()
+        expect(page.locator("#findRoom")).to_have_value("")
+        page.locator(".op-filters button").first.click()
+        expect(tiles).to_have_count(19)
         page.get_by_role("button", name="Departures 0").click()
         expect(page.locator(".op-card").first).to_contain_text("No reservations")
         page.get_by_role("button", name="Compact").click()
@@ -319,7 +329,7 @@ with sync_playwright() as pw:
                 color = "rgb(36, 32, 54)" if dark else "rgb(255, 255, 255)"
                 expect(surface).to_have_css("background-color", color)
                 if case == "/Billing/Index":
-                    dialog = page.locator("dialog.keeper-dialog")
+                    dialog = page.locator("dialog.keeper-dialog[aria-labelledby=keeper-title]")
                     for action in ("Check in", "Check out"):
                         page.get_by_role("button", name=action, exact=True).click()
                         expect(dialog).to_be_visible()
