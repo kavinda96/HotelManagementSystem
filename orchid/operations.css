@@ -86,7 +86,9 @@ body.orchid-planning .keeper-workspace main {
 .op-switch { display: flex; flex-wrap: wrap; justify-content: space-between; margin-top: 8px; }
 .op-switch button { background: transparent; border: none; border-bottom: 3px solid transparent; color: var(--desk-muted); min-height: 44px; padding: 4px 2px; font-size: .82rem; }
 .op-switch button[aria-pressed=true] { color: var(--action); border-color: currentColor; }
-.op-card .op-guest { display: block; padding: 12px 4px; border-top: 1px solid var(--line); color: var(--ink); font-size: .93rem; }
+.op-card .op-guest { display: block; padding: 12px 4px; color: var(--ink); font-size: .93rem; }
+.op-card .op-guest:first-child { margin-top: 8px; }
+.op-card .op-guest + .op-guest { border-top: 1px solid var(--line); }
 .op-guest:hover { background: var(--wash); }
 .op-card p,.op-all { font-size: .88rem; display: block; margin: 12px 0 0; }
 .op-tiles { display: grid; grid-template-columns: repeat(auto-fit,minmax(74px,1fr)); gap: 7px; margin: 12px 0; }
