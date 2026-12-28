@@ -216,6 +216,8 @@ with sync_playwright() as pw:
         expect(tiles).to_have_count(19)
         page.locator(".op-filters").get_by_text("Occupied").click()
         expect(tiles).to_have_count(1)
+        expect(page.locator(".op-occupancy strong")).to_have_text("5.3%")
+        expect(page.locator(".op-occupancy small")).to_have_text("1 of 19 active rooms occupied")
         tiles.first.click()
         expect(page.locator("#findRoom")).to_have_value("101")
         tiles.first.click()

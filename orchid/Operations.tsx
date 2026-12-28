@@ -15,6 +15,7 @@ type DeskData = {
 function Desk({ data }: { data: DeskData }) {
   const [selected, select] = useState(0);
   const [condition, filter] = useState("");
+  const occupied = data.conditions.filter(room => room.state === "Occupied").length;
   const states = Array.from(new Set(data.conditions.map(room => room.state)));
   const rooms = data.conditions.filter(room => !condition || room.state === condition);
   function locate(number: string | null) {
@@ -53,7 +54,13 @@ function Desk({ data }: { data: DeskData }) {
     </section>}
     {data.care && <section className="op-card">
       <header><h2>Room board</h2><a href={data.care}>Housekeeping →</a></header>
-      <small>{data.total} active rooms · Today</small>
+      <div className="op-occupancy">
+        <div><b>Today’s occupancy</b>
+          <strong>{data.total ? (occupied / data.total).toLocaleString("en", {style:"percent", maximumFractionDigits:1}) : "—"}</strong>
+        </div>
+        <small>{occupied} of {data.total} active rooms occupied</small>
+        {data.total > 0 && <progress aria-label="Today’s occupancy" value={occupied} max={data.total}/>}
+      </div>
       <div className="op-filters" role="group" aria-label="Filter room board">
         {["", ...states].map(state => <button type="button" key={state} aria-pressed={condition === state}
           onClick={() => filter(state)}>{state || "All"} <b>{state ? data.conditions.filter(r => r.state === state).length : data.total}</b></button>)}
