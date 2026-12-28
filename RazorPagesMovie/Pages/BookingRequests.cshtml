@@ -114,7 +114,7 @@ else{
     
     @if(!Model.Owner && Model.Can("policy")){<details><summary>Direct booking policy</summary><partial name="_DirectPolicy" model="@(new RazorPagesMovie.Pages.BookingPolicyForm(Model.Policy))"/></details>}
     @if(!Model.Policy.Enabled){<p class="panel">Online requests are off. Existing requests remain available for review.</p>}
-    <form method="get" class="kg-tools">
+    <form method="get" class="kg-tools desk-find">
     <input type="search" name="search" placeholder="Guest, email or request reference" aria-label="Search requests" value="@q["search"]">
     <select aria-label="Status" name="status"><option value="">All statuses</option>@foreach(var s in states){<option value="@s" selected="@(q["status"]==s)">@(s=="Attention"?"Needs attention":s=="Due"?"Due within 2 hours":s=="PendingApproval"?"Pending approval":s=="AwaitingAdvancePayment"?"Awaiting payment":s=="Offered"?"Offer sent":s)</option>}</select>
     <label>From (UTC)<input type="date" name="from" value="@q["from"]"></label><label>To<input type="date" name="to" value="@q["to"]"></label>

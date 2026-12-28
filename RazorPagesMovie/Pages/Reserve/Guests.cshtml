@@ -11,8 +11,8 @@
 <h1>Guest directory</h1>
 @if(Model.Notice!=null){<p role="status" class="alert alert-info">@Model.Notice</p>}
 <div asp-validation-summary="All" role="alert" class="text-danger"></div>
-<form method="post" asp-page-handler="Search" class="d-flex gap-2 flex-wrap mb-3">
-<label>Guest name or contact <input name="term" required minlength="2" maxlength="180" autocomplete="off" /></label>
+<form method="post" asp-page-handler="Search" class="d-flex flex-wrap gap-2 desk-find mb-3">
+<label>Guest name or contact <input type="search" name="term" required minlength="2" maxlength="180" autocomplete="off" /></label>
 <button class="btn btn-primary">Search profiles</button>
 <a asp-page="Guests" class="btn btn-outline-primary">New profile</a>
 </form>

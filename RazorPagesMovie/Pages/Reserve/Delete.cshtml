@@ -10,17 +10,18 @@
 @if(Model.ViewName is {} view){
     var offset=(int)ViewData["Offset"]!;
     var search=Request.Query["query"].ToString();
-    <form method="get" class="d-flex gap-2 my-3">
+    <form method="get" class="d-flex flex-wrap gap-2 desk-find my-3" role="search">
         <input type="hidden" name="view" value="@view"/>
-        <input class="form-control" name="query" value="@search" aria-label="Find reservation" placeholder="Guest, reservation number or booking reference"/>
+        <input type="search" class="form-control" name="query" value="@search" aria-label="Find reservation" placeholder="Guest, ID or reference"/>
         <button class="btn btn-primary">Search</button>
+        @if(!string.IsNullOrWhiteSpace(search)){<a asp-page="./Delete" asp-route-view="@view">Reset</a>}
     </form>
-    <div class="table-responsive"><table class="table align-middle">
-    <thead><tr><th>Reservation</th><th>Guest</th><th>Stay</th><th>Reference</th><th>Actions</th></tr></thead>
+    <div class="table-responsive review-list"><table class="table align-middle">
+    <thead><tr><th scope="col">Reservation</th><th scope="col">Guest</th><th scope="col">Stay</th><th scope="col">Reference</th><th scope="col">Actions</th></tr></thead>
     <tbody>
     @foreach(var s in Model.Rows.Take(50)){
-        <tr><td>#@s.Id</td><td>@s.CustomerName</td><td>@s.CheckInDate.ToString("dd MMM yyyy") – @s.ExpectedCheckOutDate.ToString("dd MMM yyyy")</td><td>@s.BookingReference</td>
-        <td>
+        <tr><td data-label="Reservation">#@s.Id</td><td data-label="Guest">@s.CustomerName</td><td data-label="Stay">@s.CheckInDate.ToString("dd MMM yyyy") – @s.ExpectedCheckOutDate.ToString("dd MMM yyyy")</td><td data-label="Reference">@(string.IsNullOrWhiteSpace(s.BookingReference) ? "—" : s.BookingReference)</td>
+        <td data-label="Actions">
         @if(view is "pending" or "late"){
             <a asp-page="./Delete" asp-route-id="@s.Id" asp-route-missed="@(view=="late")">Review</a>
         }

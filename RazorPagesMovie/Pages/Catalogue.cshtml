@@ -37,8 +37,8 @@
     {
         <p>Review each type before mapping its numbered rooms. Rates and existing stays remain unchanged. Rate plans check the mapped capacity.</p>
     }
-    <form method="get" class="input-group mb-3">
-        <input asp-for="Search" class="form-control" aria-label="Find a type, code or room" placeholder="Find a type, code or room" />
+    <form method="get" class="d-flex flex-wrap gap-2 desk-find mb-3">
+        <input type="search" asp-for="Search" class="form-control" aria-label="Find a type, code or room" placeholder="Find a type, code or room" />
         <button class="btn btn-outline-secondary">Search</button>
     </form>
     @if (data.Unclassified.Count > 0)

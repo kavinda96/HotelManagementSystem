@@ -16,7 +16,7 @@
 <div class="ops">
 <h1 class="h3">Physical rooms and units</h1>
 <a asp-page="Create" class="btn btn-primary">Add rooms</a>
-<form class="input-group my-3" method="get"><input name="q" class="form-control" value="@query" aria-label="Number or type" /><button class="btn btn-outline-primary">Search</button></form>
+<form class="d-flex flex-wrap gap-2 desk-find my-3" method="get"><input type="search" name="q" class="form-control" value="@query" aria-label="Number or type" /><button class="btn btn-outline-primary">Search</button></form>
 <div class="table-responsive"><table class="table"><thead><tr><th>Number</th><th>Type</th><th>Beds</th><th>Today</th><th>Operations</th></tr></thead><tbody>
 @foreach (var r in rooms)
 {

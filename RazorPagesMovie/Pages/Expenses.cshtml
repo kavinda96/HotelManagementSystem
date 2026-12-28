@@ -87,7 +87,7 @@
         .Where(p=>($"{p.Value.Data.Name} {p.Value.Data.Supplier} {p.Value.Data.Category} {p.Value.Data.Reference}").Contains(q,StringComparison.OrdinalIgnoreCase)
             &&(status==""||status==p.Value.Status||status=="Overdue"&&unpaid.Contains(p.Value)&&p.Value.Data.Due<Model.Today)).ToList();
     int n=Math.Clamp(int.TryParse(Request.Query["n"],out var num)?num:1,1,Math.Max(1,(matches.Count+19)/20));
-    <form method="get"><input name="tab" type="hidden" value="@tab"/><input name="q" value="@q" placeholder="Supplier, bill or category" aria-label="Search expenses"/>
+    <form method="get" class="desk-find"><input name="tab" type="hidden" value="@tab"/><input type="search" name="q" value="@q" placeholder="Supplier, bill or category" aria-label="Search expenses"/>
     <select name="status" aria-label="Status"><option value="">All statuses</option>
     @foreach(var s in b.Bills.Values.Select(x=>x.Status).Append("Overdue").Distinct()){<option selected="@(status==s)">@s</option>}</select><button class="btn btn-primary">Search</button><a asp-page="/Expenses" asp-route-tab="@tab">Reset</a></form>
     @if(matches.Count==0){<p>No matching bills.</p>}

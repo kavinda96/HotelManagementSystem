@@ -77,8 +77,8 @@
     <button>Create order</button></form></details>
 }
 @if(tab is "Items" or "Lots" or "Orders" or "Movements"){
-    <form method="get" class="find"><input type="hidden" name="tab" value="@tab"/>
-    <input name="q" value="@q" aria-label="Search inventory" placeholder="Search @tab.ToLowerInvariant()"/>
+    <form method="get" class="find desk-find"><input type="hidden" name="tab" value="@tab"/>
+    <input type="search" name="q" value="@q" aria-label="Search inventory" placeholder="Search @tab.ToLowerInvariant()"/>
     <button>Search</button><a asp-page="/Stock" asp-route-tab="@tab">Reset</a></form>
 }
 @if(tab=="Items"){

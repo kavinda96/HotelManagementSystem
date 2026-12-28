@@ -99,4 +99,121 @@
   @container (max-width:55rem) {
     .orchid-active #keeper-main .op-directory.has-labels .table-responsive > table > tbody > tr > td { padding: .4rem }
   }
+
+  /* Keep actions at their natural width. Only the query field grows. */
+  .orchid-active #keeper-main .desk-find {
+    display:flex;
+    flex-wrap:wrap;
+    align-items:center;
+    gap:.625rem;
+    margin:0 0 1rem;
+    padding:.75rem;
+    border:1px solid var(--grid-rule);
+    border-radius:.875rem;
+    background:var(--surface);
+    color:var(--grid-text);
+    font-size:.9rem;
+  }
+  .orchid-active #keeper-main .desk-find > :is(input[type=search],label:has(input[type=search])) {
+    flex:1 1 15rem;
+    max-width:36rem;
+    min-width:0;
+    width:auto;
+  }
+  .orchid-active #keeper-main .desk-find:has(> label input[type=search]) { align-items:flex-end }
+  .orchid-active #keeper-main .desk-find > label:has(input[type=search]) input { display:block; width:100% }
+  .orchid-active #keeper-main :is(.desk-find,.filters,.rp-period,.kg-tools,.tent-tools,.care-tools,.av-fields,.cal-row,.staff-top,[data-search]) :is(input:not([type=hidden],[type=checkbox],[type=radio]),select) {
+    min-width:0;
+    max-width:100%;
+    min-height:2.625rem;
+    border:1px solid var(--grid-rule);
+    border-radius:.625rem;
+    background-color:var(--surface);
+    color:var(--grid-text);
+    font-size:.9375rem;
+  }
+  .orchid-active #keeper-main .desk-find input[type=search] {
+    padding:.5rem .75rem .5rem 2.375rem;
+    line-height:1.4;
+    background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23907cb2' stroke-width='2' stroke-linecap='round'%3E%3Ccircle cx='10' cy='10' r='7'/%3E%3Cpath d='m15 15 6 6'/%3E%3C/svg%3E");
+    background-repeat:no-repeat;
+    background-position:.75rem center;
+    background-size:1.1rem;
+  }
+  .orchid-active #keeper-main .desk-find :is(input,select):focus {
+    border-color:var(--grid-accent);
+    box-shadow:0 0 0 3px var(--selected);
+  }
+  .orchid-active #keeper-main :is(.desk-find,.filters,.rp-period,.kg-tools,.tent-tools,.care-tools,.av-fields,.cal-row,.op-buttons) > :is(button,a.btn) {
+    flex:none;
+    width:auto;
+    min-height:2.625rem;
+    white-space:nowrap;
+    overflow-wrap:normal;
+    border-radius:.625rem;
+    font:600 .875rem/1.35 "Inter","Segoe UI",system-ui,sans-serif;
+  }
+  .orchid-active #keeper-main .desk-find > button:not([type=button]) {
+    padding:.5rem 1.125rem;
+    color:white;
+    background:#6736b0;
+    border:1px solid transparent;
+  }
+  .orchid-active #keeper-main .desk-find > button:not([type=button]):hover { background:#532695 }
+  .orchid-active #keeper-main .desk-find > a:not(.btn) {
+    color:var(--grid-accent);
+    font-weight:600;
+    padding:.5rem;
+    text-decoration:none;
+  }
+  .orchid-active #keeper-main .desk-find > a:hover { text-decoration:underline }
+
+  /* Bootstrap draws a separate two-pixel rule on the body section. */
+  .orchid-active #keeper-main :is(.kg-scroll,.rp-scroll,.grid-scroll,.table-responsive) > table > thead + tbody { border-top:0 }
+  .orchid-active #keeper-main :is(.kg-scroll,.rp-scroll,.grid-scroll,.table-responsive) > table > thead > tr > th {
+    background:color-mix(in srgb,var(--selected) 48%,var(--surface));
+    border-bottom:1px solid var(--grid-rule);
+    letter-spacing:.012em;
+  }
+  .orchid-active #keeper-main .table-responsive > table > tbody > tr:last-child > td { border-bottom:0 }
+  .orchid-active #keeper-main .review-list { container-type:inline-size }
+  .orchid-active #keeper-main .review-list td { overflow-wrap:anywhere }
+  .orchid-active #keeper-main .review-list td:first-child:not([colspan]) { font-weight:600; color:var(--grid-accent) }
+  .orchid-active #keeper-main .review-list td:last-child a {
+    display:inline-block;
+    padding:.35rem .65rem;
+    margin:.1rem;
+    background:var(--selected);
+    color:var(--grid-accent);
+    border-radius:.5rem;
+    text-decoration:none;
+    font-size:.84375rem;
+    font-weight:600;
+  }
+  .orchid-active #keeper-main .review-list td:last-child a:hover { text-decoration:underline }
+  @container (max-width:45rem) {
+    .orchid-active #keeper-main .review-list :is(table,tbody,tr) { display:block }
+    .orchid-active #keeper-main .review-list thead { position:absolute; clip-path:inset(50%); width:1px; height:1px; overflow:hidden }
+    .orchid-active #keeper-main .review-list tr + tr { border-top:1px solid var(--grid-rule) }
+    .orchid-active #keeper-main .review-list tbody tr { padding:.5rem }
+    .orchid-active #keeper-main .review-list table tbody tr td[data-label] {
+      display:block;
+      padding:.35rem;
+      border:none;
+      padding-inline-start:7rem;
+    }
+    .orchid-active #keeper-main .review-list td[data-label]::before {
+      content:attr(data-label);
+      float:left;
+      margin-inline-start:-6.65rem;
+      color:var(--grid-text);
+      font-size:.8125rem;
+      font-weight:600;
+    }
+  }
+  .orchid-active #keeper-main h1:has(+ .desk-find) { color:var(--grid-text); font-weight:650 }
+  .orchid-active #keeper-main .desk-find > label { min-width:0; max-width:100% }
+  @media (max-width:30rem) {
+    .orchid-active #keeper-main .desk-find > button:not([type=button]) { flex:1 0 auto }
+  }
 }

@@ -22,7 +22,7 @@
             <partial name="_NewReservation"/>
         }
     </header>
-    <form method="get" class="kg-tools">
+    <form method="get" class="kg-tools desk-find">
         @foreach(var key in active){<input type="hidden" name="@key" value="true"/>}
         <input type="hidden" name="sort" value="@Context.Request.Query["sort"]"/>
         <input type="search" name="q" aria-label="Search reservations" placeholder="Guest, booking, room or phone" value="@Context.Request.Query["q"]" autocomplete="off"/>
