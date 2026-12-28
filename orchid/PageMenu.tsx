@@ -1,3 +1,4 @@
+import { useRecords, RecordResults } from "./RecordResults";
 import { useLayoutEffect, useRef, useState } from "react";
 import { Icon, PageLink, type IconName } from "./Controls";
 import type { Workspace, Destination } from "./management";
@@ -39,8 +40,10 @@ export function PageMenu({quick, model, close}: {quick: boolean; model: Workspac
   const query = term.toLowerCase().trim();
   const links = model.sections.flatMap(group => group.links);
   const allowed = new Map(links.map(l => [id(l), l]));
+  const canSearch = links.some(link => link.page === "/Reserve/Guests");
+  const {data, notice} = useRecords(term.trim(), quick && canSearch);
   const sections = model.booking ? [...model.sections, model.booking] : model.sections;
-  const groups = sections.map(group => ({
+  const groups = (quick && !query ? [] : sections).map(group => ({
     name: group === model.booking ? "Quick actions" : group.name,
     items: group.links.filter(link => {
       const alias = link.page === "/TypeRates" ? "room pricing" : "";
@@ -78,7 +81,7 @@ export function PageMenu({quick, model, close}: {quick: boolean; model: Workspac
     write("stars", next);
   }
   return <dialog ref={dialog} className={"page-menu " + (quick ? "pm-quick" : "pm-all")}
-    aria-label={quick ? "Find a page" : "All pages"} onCancel={close}
+    aria-label={quick ? "Universal search" : "All pages"} onCancel={close}
     onClick={e => {
       if (e.target !== e.currentTarget) return;
       const b = e.currentTarget.getBoundingClientRect();
@@ -89,7 +92,7 @@ export function PageMenu({quick, model, close}: {quick: boolean; model: Workspac
       const items = Array.from(e.currentTarget.querySelectorAll("a"));
       const index = items.indexOf(e.target as HTMLAnchorElement);
       if (e.key === "Escape") { e.preventDefault(); close(); }
-      if (e.key === "Enter" && e.target instanceof HTMLInputElement) items[0]?.click();
+      if (e.key === "Enter" && e.target instanceof HTMLInputElement && notice !== "Searching…") items[0]?.click();
       if (items.length && (e.key === "ArrowDown" || e.key === "ArrowUp")) {
         e.preventDefault();
         const next = e.key === "ArrowDown" ? index + 1 : index < 0 ? -1 : index - 1;
@@ -98,16 +101,22 @@ export function PageMenu({quick, model, close}: {quick: boolean; model: Workspac
     }}>
     {!quick && <div className="pm-title"><Icon name="overview"/>All pages</div>}
     <div className="pm-find"><Icon name="search"/>
-      <input aria-label="Filter navigation" type="search" placeholder="Search pages and actions"
+      <input aria-label={quick ? "Universal search" : "Filter navigation"} type="search"
+        maxLength={100} autoComplete="off" spellCheck={false}
+        placeholder={quick && canSearch ? "Guest, booking, room or page" : "Search pages and actions"}
         value={term} onChange={e => {setTerm(e.target.value); dialog.current!.querySelector(".pm-scroll")!.scrollTop = 0;}}/>
       <button type="button" aria-label="Close" onClick={close}>{quick ? "Esc" : "×"}</button>
     </div>
     <div className="pm-scroll">
       {!query && !quick && (shortcuts("Favourites", stars) ||
         <div className="pm-shortcuts">Select a star to pin a favourite page.</div>)}
-      {!query && shortcuts("Recent", read("recent").filter(k => !allowed.get(k)?.current).slice(0,5))}
-      {!groups.length && <p role="status">No matching pages</p>}
+      {!quick && !query && shortcuts("Recent", read("recent").filter(k => !allowed.get(k)?.current).slice(0,5))}
+      {quick && !query && <p>{canSearch ? "Search by name, phone, booking number, reference, room number or page." : "Type to find a page or action."}</p>}
+      {notice && <p role="status">{notice}</p>}
+      {query && !notice && !groups.length && !data?.guests.length && !data?.stays.length &&
+        <p role="status">{quick ? "No matches found" : "No matching pages"}</p>}
       <div className="pm-groups">
+        {data && <RecordResults data={data}/>}
         {groups.map(group => <section key={group.name}>
           <h3><Icon name={icons[group.name] ?? "bookings"}/>{group.name}</h3>
           {group.items.map(link => <div className="pm-row" key={link.href}>

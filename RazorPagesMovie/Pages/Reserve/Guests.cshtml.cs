@@ -35,9 +35,40 @@ public sealed class GuestsModel(RazorPagesMovieContext db):PageModel
         }
         return Page();
     }
-    public async Task<IActionResult> OnPostSearchAsync(string? term)
+    public async Task<IActionResult> OnPostSearchAsync(string? term, bool quick = false)
     {
         if(!Allowed) return Forbid();
+        if (quick)
+        {
+            var q = term?.Trim() ?? "";
+            if (q.Length is < 1 or > 100 || (q.Length == 1 && !char.IsDigit(q[0])))
+                return BadRequest();
+
+            var guests = (await Directory.Search(q)).Take(5)
+                .Select(g => new { id = g.Id, label = g.FullName }).ToArray();
+            var stays = new List<object>();
+            if (db.CanVisit("/Reserve/Index") && db.CanVisit("/Reserve/Details"))
+            {
+                int.TryParse(q.TrimStart('#'), out var number);
+                var matches = await db.Reservations.AsNoTracking()
+                    .Where(r => r.validity == 1 && (r.Id == number ||
+                        r.CustomerName.Contains(q) || r.BookingReference.Contains(q) ||
+                        (q.Length >= 3 && r.Mobile.Contains(q)) ||
+                        db.RoomReservationcs.Any(a => a.ResevationId == r.Id && a.Status == 1 &&
+                            db.Room.Any(u => u.Id == a.RoomId && u.RoomNo == q))))
+                    .OrderByDescending(r => r.Id == number)
+                    .ThenByDescending(r => r.BookingReference == q)
+                    .ThenByDescending(r => r.CheckInDate).ThenByDescending(r => r.Id)
+                    .Select(r => new { r.Id, r.CustomerName, r.CheckInDate, r.SelectedRoomsNos })
+                    .Take(6).ToListAsync(HttpContext.RequestAborted);
+                foreach (var r in matches)
+                {
+                    var rooms = string.IsNullOrWhiteSpace(r.SelectedRoomsNos) ? "" : $" · Room {r.SelectedRoomsNos}";
+                    stays.Add(new { id = r.Id, label = $"#{r.Id} · {r.CustomerName} · {r.CheckInDate:dd MMM yyyy}{rooms}" });
+                }
+            }
+            return new JsonResult(new { guests, stays });
+        }
         Results=await Directory.Search(term??"");
         if(Results.Count==0) ModelState.AddModelError("","No matches. Enter at least two characters or create a profile.");
         return Page();

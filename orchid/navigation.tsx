@@ -67,7 +67,7 @@ function Shell({ model, rail }: {
       ＋ New<span> reservation</span>
     </button>}
     <button className="orchid-search" type="button" aria-haspopup="dialog"
-      aria-label="Find a page" aria-keyshortcuts="Control+k Meta+k" onClick={() => setPanel("search")}><Icon name="search"/></button>
+      aria-label="Universal search" aria-keyshortcuts="Control+k Meta+k" onClick={() => setPanel("search")}><Icon name="search"/></button>
     <Notifications/>
     <ThemeSwitch/>
     {panel === "booking" && model.booking && createPortal(
