@@ -59,3 +59,24 @@
     --report-caption: white;
   }
 }
+
+.insights .report-snapshot {
+  display:grid; grid-template-columns:minmax(0,2fr) minmax(14rem,1fr);
+  gap:.85rem; margin:1rem 0;
+}
+.insights .report-snapshot article {
+  min-width:0; padding:1.1rem; background:var(--surface,#fff);
+  border:1px solid var(--line,#ded8ef); border-radius:1rem;
+}
+.report-snapshot article:last-child { text-align:center }
+.report-snapshot .sales-spark { display:block; color:var(--action,#6736b0); text-decoration:none; margin-top:1rem }
+.report-snapshot .sales-spark strong { margin-right:.75rem; font-size:1.25rem }
+.report-snapshot .sales-spark svg { display:block; width:100%; max-height:14rem; margin:.6rem 0 }
+.report-snapshot .sales-spark small { color:var(--ink,#272443) }
+.report-snapshot .stay-ring {
+  display:grid; place-items:center; aspect-ratio:1; width:min(100%,11rem); margin:1rem auto;
+  border-radius:50%; color:var(--ink,#272443); font-size:1.6rem; text-decoration:none;
+  background:radial-gradient(closest-side,var(--surface,white) 76%,transparent 77%),
+    conic-gradient(var(--action,#6736b0) var(--share),var(--line,#ded8ef) 0);
+}
+@media(max-width:760px){ .insights .report-snapshot { grid-template-columns:minmax(0,1fr) } }

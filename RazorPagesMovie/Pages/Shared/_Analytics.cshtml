@@ -61,6 +61,47 @@
 <button type="button" class="btn btn-outline-primary" data-save>Save favourite</button>
 <a data-favourite hidden>Open favourite</a></div>
 <p>@report.Caption</p>
+@if(key=="overview"){
+    var capacity=report.SellableNights;
+    var percent=capacity==0 ? 0 : 100m*report.StayedNights/capacity;
+    var seriesByCurrency=report.Trends.Where(t=>t.Chart=="Finalized sales").GroupBy(t=>t.Currency).ToArray();
+    <div class="report-snapshot">
+        <article>
+            <h2>Finalized sales</h2>
+            @if(seriesByCurrency.Length==0){<p>No finalized sales in this period.</p>}
+            @foreach(var series in seriesByCurrency){
+                var daily=(report.End-report.Start).Days<=31;
+                var format=daily?"yyyy-MM-dd":"yyyy-MM";
+                var totals=series.ToDictionary(t=>t.Label,t=>t.Total);
+                var dates=Enumerable.Range(0,(report.End-report.Start).Days)
+                    .Select(i=>report.Start.AddDays(i).ToString(format)).Distinct().ToArray();
+                var values=dates.Select(d=>totals.GetValueOrDefault(d)).ToArray();
+                var low=Math.Min(0m,values.Min());
+                var span=Math.Max(.01m,Math.Max(0m,values.Max())-low);
+                var points=values.Select((v,i)=>FormattableString.Invariant($"{(values.Length==1?250m:i*500m/(values.Length-1))},{108m-(v-low)*100m/span}")).ToArray();
+                <a class="sales-spark" href="@Detail("daily")">
+                    <strong>@series.Key @values.Sum().ToString("N2")</strong>
+                    <small>@(daily?"Daily":"Monthly") · checkout basis</small>
+                    <svg viewBox="-5 0 510 116" aria-hidden="true">
+                        <path d="M0 8H500 M0 58H500 M0 108H500" stroke="currentColor" opacity=".16"/>
+                        <polyline points="@string.Join(" ",points)" fill="none" stroke="currentColor" stroke-width="3" stroke-linejoin="round"/>
+                        @for(var i=0;i<points.Length;i++){
+                            <circle transform="translate(@points[i])" r="4" fill="currentColor"><title>@dates[i] · @values[i].ToString("N2")</title></circle>
+                        }
+                    </svg>
+                    <small>@dates.First() → @dates.Last() · View daily sales</small>
+                </a>
+            }
+        </article>
+        <article>
+            <h2>Stayed occupancy</h2>
+            <a class="stay-ring" href="@Detail("occupancy")" style="--share:@(percent.ToString(System.Globalization.CultureInfo.InvariantCulture))%">
+                <strong>@(capacity==0?"—":percent.ToString("0.#")+"%")</strong>
+            </a>
+            <p>@report.StayedNights of @capacity sellable room nights</p>
+        </article>
+    </div>
+}
 <div class="rp-grid metrics">
 @foreach(var card in report.Cards){
     <a href="@Detail(card.Report)" title="@card.Help"><span>@card.Label</span><strong>@card.Value</strong><small>@card.Help</small></a>

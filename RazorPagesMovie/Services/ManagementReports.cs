@@ -38,6 +38,8 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
     public readonly Dictionary<string,ReportTable> Tables=new();
     public readonly Dictionary<string,string[]> Options=new();
     public readonly List<(string Label,string Value,string Report,string Help)> Cards=[];
+    public int StayedNights { get; private set; }
+    public int SellableNights { get; private set; }
     public readonly List<(string Label,decimal Value,string Report)> Bars=[];
     public readonly List<(string Chart,string Currency,string Label,decimal Total,string Report)> Trends=[];
     public IReadOnlyDictionary<string,string> TypeLabels {get;private set;} = new Dictionary<string,string>();
@@ -423,6 +425,8 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
                 Caption+=" Forecasts use recorded nightly quotes for active bookings only. Legacy stays without nightly quotes are excluded from projected gross.";
             }
             if(view=="overview"){
+                StayedNights=used;
+                SellableNights=supply;
                 foreach(var g in sales.GroupBy(x=>x.Currency)){
                     var amount=g.Sum(x=>x.R.TotalFinalAmount);
                     Tables["mix"].Add(g.Key,supply,amount,filter.Room!=null||filter.Type!=null?null:Divide(amount,supply));

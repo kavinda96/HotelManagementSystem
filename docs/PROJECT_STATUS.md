@@ -109,3 +109,9 @@ Review the diagrams and proposed ADRs against the approved product, especially p
 ## Staff UI phases 1 and 2 · verification
 
 See the [page inventory and acceptance checks](DESK_UI_COVERAGE.md). Shared browser fixtures cover responsive controls and staff activity warnings. Authenticated property workflows and SQL-backed regression checks remain open.
+
+## Dashboard and report overview
+
+Keep the room plan on Overview. The desk count buttons switch reservation queues. Staff with housekeeping access can filter assigned active rooms by status and select a room to search the calendar. Select it again to clear the search. The board reflects the loaded hotel data, so refresh after changes elsewhere. Verify with 19 active rooms and with a restricted room assignment.
+
+Business overview in Reports charts finalized sales by checkout date, separated by currency, and stayed room nights over sellable capacity for the selected period. Verify a period with no sales, blocked rooms, mixed currencies and a range over 31 days. The dashboard does not receive these charts or financial totals.
