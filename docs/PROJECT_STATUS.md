@@ -105,3 +105,7 @@ The scan identifies vulnerable dependency versions. Runtime reachability, dev-on
 ### Owner review
 
 Review the diagrams and proposed ADRs against the approved product, especially payment settlement ownership, public API SQL permissions, property-specific configuration and the cutover order. The [testing strategy](TESTING_STRATEGY.md) has exact Windows commands and expected isolation. Re-run the appropriate checks on a disposable LocalDB instance when comparing baselines. Approve the [Phase 04 scope](ROADMAP.md#phase-04-implementation-scope) before implementation.
+
+## Staff UI phases 1 and 2 · verification
+
+See the [page inventory and acceptance checks](DESK_UI_COVERAGE.md). Shared browser fixtures cover responsive controls and staff activity warnings. Authenticated property workflows and SQL-backed regression checks remain open.
