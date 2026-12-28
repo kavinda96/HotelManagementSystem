@@ -1,7 +1,7 @@
 import { useEffect, useState } from "react";
 
 type Hit = { id: string | number; label: string };
-type Matches = { guests: Hit[]; stays: Hit[] };
+type Matches = { canBill?: boolean; guests: Hit[]; stays: Hit[] };
 type State = { query: string; data?: Matches; error?: boolean };
 
 export function useRecords(query: string, enabled: boolean) {
@@ -40,7 +40,7 @@ export function RecordResults({data}: {data: Matches}) {
     {data.stays.length > 0 && <section>
       <h3>Reservations</h3>
       {data.stays.map(hit => <div className="pm-row" key={hit.id}>
-        <a href={"/Reserve/Details?id=" + encodeURIComponent(hit.id)}>{hit.label}</a>
+        <a href={(data.canBill ? "/Billing?id=" : "/Reserve/Details?id=") + encodeURIComponent(hit.id)}>{hit.label}</a>
       </div>)}
     </section>}
     {data.guests.length > 0 && <section>

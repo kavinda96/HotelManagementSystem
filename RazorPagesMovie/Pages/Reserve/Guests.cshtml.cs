@@ -67,7 +67,7 @@ public sealed class GuestsModel(RazorPagesMovieContext db):PageModel
                     stays.Add(new { id = r.Id, label = $"#{r.Id} · {r.CustomerName} · {r.CheckInDate:dd MMM yyyy}{rooms}" });
                 }
             }
-            return new JsonResult(new { guests, stays });
+            return new JsonResult(new { guests, stays, canBill = db.CanVisit("/Billing/Index") });
         }
         Results=await Directory.Search(term??"");
         if(Results.Count==0) ModelState.AddModelError("","No matches. Enter at least two characters or create a profile.");
