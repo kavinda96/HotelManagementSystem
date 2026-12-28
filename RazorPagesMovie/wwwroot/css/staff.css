@@ -18,7 +18,7 @@ body .staff .staff-links a:is([aria-current],:hover,:focus-visible){background:v
 .staff summary .person-name{display:inline-block;min-width:min(42%,22rem);margin-right:.7rem}
 .staff summary small{font-weight:400;margin-left:.65rem}
 .staff-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(13rem,100%),1fr));align-items:center;gap:.35rem}
-.staff input[type=checkbox]{accent-color:#7040b4}
+.staff input[type=checkbox]{accent-color:var(--hotel-fill,#7040b4)}
 .staff-scroll{overflow:auto}
 .staff table{width:100%;min-width:700px;text-align:left;border-collapse:collapse;font-size:.92rem;color:inherit}
 .staff th,.staff td{padding:.75rem;border-bottom:1px solid var(--edge);vertical-align:top;max-width:25rem}

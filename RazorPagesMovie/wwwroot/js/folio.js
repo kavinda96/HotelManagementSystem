@@ -70,7 +70,7 @@
                 text: "Do you want to finalize the bill?",
                 icon: 'warning',
                 showCancelButton: true,
-                confirmButtonColor: '#3085d6',
+                confirmButtonColor: getComputedStyle(document.documentElement).getPropertyValue('--hotel-fill').trim() || '#3085d6',
                 cancelButtonColor: '#d33',
                 confirmButtonText: 'Yes, finalize it!'
             }).then((result) => {

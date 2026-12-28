@@ -156,10 +156,10 @@
   .orchid-active #keeper-main .desk-find > button:not([type=button]) {
     padding:.5rem 1.125rem;
     color:white;
-    background:#6736b0;
+    background:var(--hotel-fill,#6736b0);
     border:1px solid transparent;
   }
-  .orchid-active #keeper-main .desk-find > button:not([type=button]):hover { background:#532695 }
+  .orchid-active #keeper-main .desk-find > button:not([type=button]):hover { background:var(--hotel-hover,#532695) }
   .orchid-active #keeper-main .desk-find > a:not(.btn) {
     color:var(--grid-accent);
     font-weight:600;

@@ -21,7 +21,7 @@
 }
 
 <!DOCTYPE html>
-<html lang="en" data-desk-colour="@(orchid ? HoldContext.Staff?.DeskColour : null)">
+<html lang="en" data-desk-colour="@(orchid || accountTheme ? HoldContext.Staff?.DeskColour : null)">
 <head>
     <meta charset="utf-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
@@ -85,8 +85,14 @@
     @if (orchid)
     {
         <link rel="stylesheet" href="~/orchid/navigation.css" asp-append-version="true" />
+    }
+    @if (orchid || accountTheme)
+    {
         <link rel="stylesheet" href="~/css/desk-colour.css" asp-append-version="true" />
         <script src="~/js/desk-colour.js" asp-append-version="true"></script>
+    }
+    @if (orchid)
+    {
         <link rel="stylesheet" href="~/css/staff-tables.css" asp-append-version="true" />
     }
     @if (accountTheme)

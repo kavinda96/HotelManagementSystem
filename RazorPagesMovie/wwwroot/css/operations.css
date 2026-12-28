@@ -29,7 +29,7 @@
     padding:.55rem .75rem; border:1px solid #b8cad7; border-radius:.6rem; color:var(--ink); font-size:1rem;
 }
 .ops .form-select { padding-right:2.2rem; }
-.ops :is(.form-control,.form-select):focus { border-color:#187591; box-shadow:0 0 0 .18rem #18759121; }
+.ops :is(.form-control,.form-select):focus { border-color:var(--action,#187591); box-shadow:0 0 0 .18rem #18759121; }
 .ops .input-validation-error { border-color:#b02a37; }
 .ops input[type=checkbox] { accent-color:var(--accent); }
 .ops .btn { border-radius:.6rem; font-weight:600; padding:.55rem .95rem; }
@@ -139,7 +139,7 @@
 .care-meta,.care-unit form,.care-unit small { grid-column:1 / -1; }
 .care-meta { justify-content:space-between; font-size:.8rem; font-weight:600; color:#384f62; }
 .care-meta i { margin-right:.25rem; }
-.care-unit[data-occupancy=occupied] .care-meta span:last-child { color:#594293; }
+.care-unit[data-occupancy=occupied] .care-meta span:last-child { color:var(--action,#594293); }
 .ops .care-unit h2 { margin:0; font-size:1.18rem; font-variant-numeric:tabular-nums; }
 .care-state {
     display:inline-flex; align-items:center; gap:.35rem; font-size:.8rem; font-weight:700;

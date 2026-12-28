@@ -23,7 +23,7 @@
 .kg td:is([data-field=Guest],[data-field=Rooms]) { overflow-wrap:anywhere; min-width:7rem; }
 .kg tr { cursor:pointer; }
 .kg tbody tr:hover,.kg tbody tr:focus-within { background:#f4faff; }
-.kg a,.kg [data-open] { color:#125e88; font-weight:600; text-decoration:none; }
+.kg a,.kg [data-open] { color:var(--action,#125e88); font-weight:600; text-decoration:none; }
 .kg [data-open] { border:none; padding:0; background:none; text-align:left; }
 .kg a:hover,.kg [data-open]:hover { text-decoration:underline; }
 .kg small { display:block; color:#506679; margin-top:.2rem; }
@@ -50,7 +50,7 @@
 .kg-lead { color:#526779; }
 .kg-lead .kg-badge { margin-right:.45rem; }
 .kg-lead h2 { font-size:1.65rem; font-weight:700; color:#16354a; margin:.8rem 0 .25rem; }
-.kg-stay { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); padding:1rem; border-radius:.85rem; background:#edf6f8; color:#396271; font-size:.85rem; gap:.6rem; }
+.kg-stay { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); padding:1rem; border-radius:.85rem; background:var(--selected,#edf6f8); color:#396271; font-size:.85rem; gap:.6rem; }
 .kg-stay strong { display:block; margin-top:.25rem; color:#153f51; font-size:1rem; }
 .kg dialog h3 { margin:1.6rem 0 .8rem; font-size:1.05rem; font-weight:700; }
 .kg-rooms { display:flex; flex-wrap:wrap; gap:.45rem; }
@@ -59,15 +59,15 @@
 .kg dialog dt { font-weight:400; color:#526779; }
 .kg dialog dd { margin:0; font-weight:500; }
 .kg dialog details { padding:.8rem 0; border-block:1px solid var(--line); }
-.kg dialog summary { color:#125e88; }
+.kg dialog summary { color:var(--action,#125e88); }
 .kg-actions { bottom:0; margin:0 -1.3rem; justify-content:flex-end; border-top:1px solid var(--line); }
-.kg-actions a { padding:.6rem .9rem; border-radius:.55rem; background:#edf6f8; }
+.kg-actions a { padding:.6rem .9rem; border-radius:.55rem; background:var(--selected,#edf6f8); }
 .kg dialog .kg-actions a:last-child {
     color:#fff !important;
-    background:#6635ad !important;
+    background:var(--hotel-fill,#6635ad) !important;
 }
 .kg dialog .kg-actions a:last-child:is(:hover,:focus-visible) {
-    background:#502589 !important;
+    background:var(--hotel-hover,#502589) !important;
 }
 @media(max-height:28rem) { .kg-actions { position:static; } }
 .kg dialog::backdrop { background:#102c4670; }
@@ -91,4 +91,4 @@
 @container (min-width:56.01rem) { .kg td[data-field=Rooms] { max-width:12.5rem; } }
 
 .kg article[data-left] { scroll-margin-top:6rem; }
-.kg article[data-left]:target { outline:2px solid #106780; background:#f3fafb; }
+.kg article[data-left]:target { outline:2px solid var(--action,#106780); background:var(--selected,#f3fafb); }

@@ -1,5 +1,9 @@
 @media screen {
-  html[data-tinted] body.orchid-active {
+  html[data-tinted] {
+    --hotel-fill:var(--hotel-source);
+  }
+  html[data-tinted] body.orchid-active,
+  html[data-tinted][data-account-theme] {
     --action:var(--hotel-fill);
     --ink:color-mix(in srgb,var(--hotel-fill) 20%,#20242a);
     --wash:color-mix(in srgb,var(--hotel-fill) 4%,white);
@@ -8,7 +12,15 @@
     --hotel-rail:color-mix(in srgb,var(--hotel-fill) 53%,#080a0d);
     --hotel-hover:color-mix(in srgb,var(--hotel-fill) 79%,black);
   }
-  html[data-tinted] body.orchid-active[data-orchid=dark] {
+  html[data-tinted][data-account-theme] {
+    --acct-link:var(--action);
+    --acct-bg:var(--wash);
+    --acct-edge:var(--line);
+    --acct-ink:var(--ink);
+    --acct-card:var(--surface,white);
+  }
+  html[data-tinted] body.orchid-active[data-orchid=dark],
+  html[data-tinted][data-account-theme=dark] {
     --action:color-mix(in srgb,var(--hotel-fill) 30%,white);
     --ink:#f7f8fa;
     --surface:color-mix(in srgb,var(--hotel-fill) 17%,#202327);
@@ -37,6 +49,34 @@
     border-color:var(--hotel-hover);
     color:white;
   }
+  html[data-tinted] .orchid-active #keeper-main :is(.av,.ops,.folio,.fo-drawer) {
+    --accent:var(--action);
+  }
+  html[data-tinted] .orchid-active #keeper-main .av {
+    --line:var(--grid-rule);
+    --ink:var(--grid-text);
+  }
+  html[data-tinted] .orchid-active #keeper-main .av :is(.av-panel,article,button,.av-action) {
+    background:var(--surface);
+  }
+  html[data-tinted] .orchid-active #keeper-main .av :is(.av-note,#avStatus:not(:empty),article[data-linked]) {
+    background:var(--selected);
+  }
+  html[data-tinted] .orchid-active #keeper-main :is(.av button.av-action,.av button[aria-pressed=true],.av .av-action:hover,.kg-tools button[type=submit]) {
+    background:var(--hotel-fill); color:white; border-color:var(--hotel-fill);
+  }
+  html[data-tinted] .orchid-active #keeper-main :is(.form-control,.form-select):focus {
+    border-color:var(--action);
+    box-shadow:0 0 0 .18rem var(--selected);
+  }
+  html[data-tinted] .orchid-active #keeper-main :is(.form-check-input:checked,.pagination .active .page-link) {
+    background-color:var(--hotel-fill); border-color:var(--hotel-fill);
+  }
+  html[data-tinted] body.orchid-active #keeper-main :is(.desk-find,.kg-tools) > button[type=submit]:hover,
+  html[data-tinted] body.orchid-active #keeper-main .av button.av-action:hover {
+    background:var(--hotel-hover); border-color:var(--hotel-hover);
+  }
+  html[data-tinted] .orchid-active #keeper-main .page-item:not(.active,.disabled) .page-link {color:var(--action)}
   #desk-colour .desk-swatches:not([hidden]) { display:flex; flex-wrap:wrap; gap:.5rem; margin-bottom:1rem }
   #desk-colour .desk-swatches button {
     display:inline-flex; align-items:center; gap:.5rem; min-height:42px; padding:.5rem .8rem;

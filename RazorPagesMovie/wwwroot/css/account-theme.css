@@ -1,6 +1,6 @@
 @media screen {
   html[data-account-theme] {
-    --acct-bg:#f6f5fa; --acct-card:#fff; --acct-ink:#272443; --acct-edge:#e4def5;
+    --acct-bg:var(--wash,#f6f5fa); --acct-card:#fff; --acct-ink:#272443; --acct-edge:#e4def5;
     --acct-link:#6736b0; --acct-danger:#a12b3f;
   }
   html[data-account-theme=dark] {
@@ -19,7 +19,7 @@
   html[data-account-theme] :is(a:not(.btn),summary,.nav-link,.navbar-brand,[data-account-theme-toggle]) {
     background:transparent!important; color:var(--acct-link)!important;
   }
-  html[data-account-theme] :is(.btn-primary,.keeper-new > summary) { background:#6736b0!important; border-color:#6736b0; color:white!important; }
+  html[data-account-theme] :is(.btn-primary,.keeper-new > summary) { background:var(--hotel-fill,#6736b0)!important; border-color:var(--hotel-fill,#6736b0); color:white!important; }
   html[data-account-theme] :is(.text-danger,.btn-outline-danger:not(:hover)) { color:var(--acct-danger)!important; }
   html[data-account-theme] [data-account-theme-toggle] { border:1px solid var(--acct-link); border-radius:10px; padding:8px 14px; min-height:44px; margin-bottom:14px; }
   html[data-account-theme] .table { table-layout:fixed; margin-top:1rem; }
@@ -29,7 +29,7 @@
 
 @media screen {
   html[data-account-theme] .keeper-menu a[aria-current] {
-    background: #6736b0 !important;
+    background:var(--hotel-fill,#6736b0) !important;
     color: #fff !important;
     font-weight: 700;
   }

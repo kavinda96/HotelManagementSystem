@@ -19,7 +19,7 @@
 .costs .cost-grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,16rem),1fr));gap:.9rem;margin:.9rem 0}
 .costs article,.costs .create-cost,.costs .register,.costs>form,.costs nav{background:var(--paper);border:var(--rule);border-radius:1rem;padding:1rem 1.2rem;margin:.85rem 0;box-shadow:0 4px 16px #32195b06}
 .costs .cost-grid article{margin:0}
-.costs .metrics article:first-child{background:linear-gradient(110deg,#45246f,#6938ae);color:white;border:0}
+.costs .metrics article:first-child{background:linear-gradient(110deg,var(--hotel-rail,#45246f),var(--hotel-fill,#6938ae));color:white;border:0}
 .costs .metrics article:first-child :is(small,h3){color:white}
 .costs nav{padding:.35rem;gap:.25rem}
 .costs nav .nav-link{padding:.65rem 1rem;border:0;border-radius:.75rem;color:var(--purple)}
@@ -51,8 +51,8 @@
 .costs form[method=get] input[name=q]{flex:1 1 15rem}
 .costs .create-cost form{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,14rem),1fr))}
 .costs .btn{border-radius:.65rem;padding:.6rem 1rem;font-weight:600}
-.costs .btn-primary{background:#6736b0;border-color:#6736b0;color:white}
-.costs .btn-primary:hover{background:#50248e}
+.costs .btn-primary{background:var(--hotel-fill,#6736b0);border-color:var(--hotel-fill,#6736b0);color:white}
+.costs .btn-primary:hover{background:var(--hotel-hover,#50248e)}
 .costs :focus-visible{outline:2px solid var(--purple);outline-offset:-2px}
 @container(max-width:52rem){
   .costs .captions{display:none}

@@ -4,6 +4,7 @@
   function apply(hex) {
     if (!/^#[0-9a-f]{6}$/i.test(hex || '') || hex.toLowerCase() === original) {
       root.removeAttribute('data-tinted');
+      root.style.removeProperty('--hotel-source');
       return;
     }
     const rgb = hex.slice(1).match(/../g).map(pair => parseInt(pair, 16));
@@ -17,7 +18,7 @@
     }
     let fill = rgb;
     while (luminance(fill) > .14) fill = fill.map(v => Math.floor(v * .96));
-    root.style.setProperty('--hotel-fill', 'rgb(' + fill.join(',') + ')');
+    root.style.setProperty('--hotel-source', 'rgb(' + fill.join(',') + ')');
     root.setAttribute('data-tinted', '');
   }
   apply(root.dataset.deskColour);

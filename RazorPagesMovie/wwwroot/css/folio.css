@@ -39,8 +39,8 @@
 .fo-buttons { margin:1rem 0; }
 .folio .btn,.fo-drawer .btn { padding:.58rem 1rem; font-weight:600; border-radius:.6rem; }
 :is(.folio,.fo-drawer) .btn-primary { background:#105d76; border-color:#105d76; }
-:is(.folio,.fo-drawer) .btn-primary:hover { background:#113e54; }
-:is(.folio,.fo-drawer) :focus-visible { outline:3px solid #2989bc; outline-offset:2px; }
+:is(.folio,.fo-drawer) .btn-primary:hover { background:var(--hotel-hover,#113e54); }
+:is(.folio,.fo-drawer) :focus-visible { outline:3px solid var(--action,#2989bc); outline-offset:2px; }
 .folio summary { padding:.6rem; cursor:pointer; }
 .fo-scroll,#history details { overflow:auto; }
 .folio table { width:100%; border-collapse:collapse; font-size:.91rem; }
@@ -128,7 +128,7 @@
 .pay-strip { margin:1rem 0; padding:.55rem .85rem; border:1px solid var(--edge); border-radius:.85rem; font-size:.925rem; font-variant-numeric:tabular-nums; }
 .pay-tools { margin-inline-start:auto; gap:.45rem; max-width:100%; }
 .pay-state,.pay-warning,.pay-tools .pay-more,.pay-strip .pay-action>summary,.pay-popup button { border:0; padding:.45rem .8rem; border-radius:.6rem; font-weight:600; }
-.pay-state.draft,.pay-tools .pay-more {background:#eee6ff;color:#512c88}
+.pay-state.draft,.pay-tools .pay-more {background:var(--selected,#eee6ff);color:var(--action,#512c88)}
 .pay-state.paid {background:#d2f5eb;color:#005448}
 .pay-state.due,.pay-warning {background:#ffe7d5;color:#8b310a}
 .pay-tools .pay-more {font-size:1.25rem;line-height:1.25}
@@ -137,10 +137,10 @@
 body .folio .pay-strip .pay-action > summary,
 body .folio .pay-strip .pay-popup button {
     color:#fff !important;
-    background:#6635ad !important;
+    background:var(--hotel-fill,#6635ad) !important;
 }
 body .folio .pay-strip .pay-action > summary strong { color:inherit !important; }
-body .folio .pay-strip .pay-action > summary:is(:hover,:focus-visible) { background:#502589 !important; }
+body .folio .pay-strip .pay-action > summary:is(:hover,:focus-visible) { background:var(--hotel-hover,#502589) !important; }
 .pay-strip .pay-action>summary {min-height:2.5rem;list-style:none;display:flex;align-items:center;flex-wrap:wrap}
 .pay-strip:has(.pay-tools > details[open]) .pay-tools {width:100%;align-items:start}
 .pay-tools > details[open] {flex:1 1 22rem}
@@ -181,4 +181,4 @@ body[data-orchid=dark] #invoiceTable .folio-remove {color:#ff99aa}
 
 #menuMatches { max-height:14rem;overflow:auto;border:1px solid var(--edge,#b9b2cd);border-radius:.55rem }
 #menuMatches button:not([hidden]) { display:block;width:100%;padding:.6rem .8rem;text-align:left;color:inherit;background:transparent;border:0 }
-#menuMatches button:is(:hover,:focus-visible) {background:#6635ad;color:white}
+#menuMatches button:is(:hover,:focus-visible) {background:var(--hotel-fill,#6635ad);color:white}

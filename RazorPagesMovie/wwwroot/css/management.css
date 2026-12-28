@@ -19,7 +19,7 @@
 .rp-bars div:first-child i{background:#ffab79}
 .rp-period,.rp-total{display:flex;gap:.8rem;flex-wrap:wrap;align-items:center;margin:1rem 0}
 .rp-period :is(button,input){background:var(--wash,#f6f5fa);color:inherit;border:1px solid var(--line,#e4def5);padding:.55rem;border-radius:8px}
-.rp-period button{background:#6736b0;color:white;padding-inline:1.1rem}
+.rp-period button{background:var(--hotel-fill,#6736b0);color:white;padding-inline:1.1rem}
 .rp-scroll{overflow:auto;margin:.8rem 0}
 .rp table{width:100%;white-space:nowrap}
 .rp :is(td,th){padding:.65rem;border-bottom:1px solid var(--line,#e4def5)}
