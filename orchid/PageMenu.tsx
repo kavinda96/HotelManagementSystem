@@ -1,6 +1,7 @@
+import { MenuIcon } from "./MenuIcon";
 import { useRecords, RecordResults } from "./RecordResults";
 import { useLayoutEffect, useRef, useState } from "react";
-import { Icon, PageLink, type IconName } from "./Controls";
+import { Icon, PageLink } from "./Controls";
 import type { Workspace, Destination } from "./management";
 import "./page-menu.css";
 
@@ -28,11 +29,6 @@ export function recordVisit(model: Workspace) {
   const link = model.sections.flatMap(s => s.links).find(l => l.current && l.page === model.route);
   if (link) write("recent", [...new Set([id(link), ...read("recent")])].slice(0, 6));
 }
-const icons: Record<string, IconName> = {
-  Workspace: "overview", Accommodation: "rooms", Housekeeping: "rooms",
-  Administration: "guests", "Rates & pricing": "calendar", Reservations: "bookings"
-};
-
 export function PageMenu({quick, model, close}: {quick: boolean; model: Workspace; close: () => void}) {
   const dialog = useRef<HTMLDialogElement>(null);
   const [term, setTerm] = useState("");
@@ -72,7 +68,7 @@ export function PageMenu({quick, model, close}: {quick: boolean; model: Workspac
 
   function shortcuts(title: string, keys: string[]) {
     const items = keys.flatMap(key => allowed.get(key) ?? []);
-    return items.length > 0 && <div className="pm-shortcuts"><strong>{title}</strong>
+    return items.length > 0 && <div className="pm-shortcuts"><strong><MenuIcon name={title}/>{title}</strong>
       {items.map(link => <PageLink key={id(link)} link={link}/>)}</div>;
   }
   function toggle(key: string) {
@@ -109,7 +105,7 @@ export function PageMenu({quick, model, close}: {quick: boolean; model: Workspac
     </div>
     <div className="pm-scroll">
       {!query && !quick && (shortcuts("Favourites", stars) ||
-        <div className="pm-shortcuts">Select a star to pin a favourite page.</div>)}
+        <div className="pm-shortcuts"><strong><MenuIcon name="Favourites"/>Favourites</strong> Star a page to pin it here.</div>)}
       {!quick && !query && shortcuts("Recent", read("recent").filter(k => !allowed.get(k)?.current).slice(0,5))}
       {quick && !query && <p>{canSearch ? "Search by name, phone, booking number, reference, room number or page." : "Type to find a page or action."}</p>}
       {notice && <p role="status">{notice}</p>}
@@ -118,17 +114,17 @@ export function PageMenu({quick, model, close}: {quick: boolean; model: Workspac
       <div className="pm-groups">
         {data && <RecordResults data={data}/>}
         {groups.map(group => <section key={group.name}>
-          <h3><Icon name={icons[group.name] ?? "bookings"}/>{group.name}</h3>
+          <h3>{!quick && <span className="pm-symbol"><MenuIcon name={group.name}/></span>}{group.name}</h3>
           {group.items.map(link => <div className="pm-row" key={link.href}>
             <PageLink link={link}/>
             {!quick && link.page && <button type="button" aria-label={"Favourite " + link.label}
               aria-pressed={stars.includes(id(link))} onClick={() => toggle(id(link))}>
-              {stars.includes(id(link)) ? "★" : "☆"}
+              <MenuIcon name="Favourites"/>
             </button>}
           </div>)}
         </section>)}
       </div>
     </div>
-    <div className="pm-help">↑ ↓ Navigate　 Enter Open　 Esc Close</div>
+    <div className="pm-help">{quick ? "↑ ↓ Navigate　 Enter Open　 Esc Close" : <><kbd>↑</kbd><kbd>↓</kbd> Navigate <kbd>Enter</kbd> Open <kbd>Esc</kbd> Close</>}</div>
   </dialog>;
 }

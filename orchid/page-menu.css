@@ -48,3 +48,46 @@ dialog.pm-quick { inset:auto; width:min(420px,100vw - 16px); margin:0; padding:1
   .pm-help { display:none }
 }
 @media(max-width:580px) { .pm-all .pm-groups { columns:1 } }
+
+/* Directory typography and controls stay separate from the compact search popover. */
+dialog.pm-all {
+  width:min(94vw,1280px);
+  font:500 .9375rem/1.4 "Inter","Segoe UI",system-ui,sans-serif;
+  letter-spacing:-.01em;
+}
+.pm-all .pm-title { font-size:1.5rem; font-weight:700; letter-spacing:-.035em; gap:12px }
+.pm-all .pm-title svg,.pm-all .pm-find svg { color:var(--action) }
+.pm-all .pm-find input { font-family:inherit; font-weight:400 }
+.pm-all .pm-find button { font-size:1.6rem; line-height:1; background:var(--wash); top:22px }
+.pm-all .pm-groups { column-gap:32px; column-rule:1px solid var(--line) }
+.pm-all .pm-groups section { padding:2px 4px 18px }
+.pm-all h3 {
+  font-family:inherit; font-size:1.0625rem; font-weight:700; line-height:1.25;
+  letter-spacing:-.025em; gap:10px; margin:0 0 5px; color:var(--ink);
+}
+.pm-symbol {
+  display:grid; place-items:center; flex:none; width:32px; height:32px;
+  border-radius:10px; color:var(--action); background:var(--selected);
+}
+.pm-all .pm-row { margin-inline-start:33px; border-radius:8px }
+.pm-all .pm-row:hover { background:var(--wash) }
+.pm-all .pm-row a { padding:6px 9px; color:var(--ink); font-weight:500 }
+.pm-all .pm-row a:is([aria-current],:hover,:focus-visible) { color:var(--action); font-weight:600 }
+.pm-all .pm-row button { display:grid; place-items:center; height:34px; color:color-mix(in srgb,var(--ink) 56%,var(--surface)) }
+.pm-all .pm-row button:hover { color:var(--action) }
+.pm-all .pm-row button svg,.pm-all .pm-shortcuts svg { width:16px; height:16px }
+.pm-all .pm-row button[aria-pressed=true] svg,.pm-all .pm-shortcuts:first-child strong svg { fill:#ffc269; color:#ad6210 }
+.pm-all .pm-shortcuts strong { display:flex; align-items:center; gap:7px; margin-right:5px }
+.pm-all .pm-shortcuts a { font-weight:600; padding:6px 12px }
+.pm-all .pm-help { display:flex; align-items:center; justify-content:center; gap:6px; font-size:.8125rem }
+.pm-all kbd { padding:2px 6px; font-size:.75rem; font-family:inherit; background:var(--wash); color:var(--ink); border:1px solid var(--line); border-radius:5px }
+.pm-all kbd:nth-child(n+3) { margin-left:12px }
+@media(min-width:1260px) { .pm-all .pm-groups { columns:4 } }
+@media(max-width:767.98px) {
+  dialog.pm-all { width:100%; font-size:1rem }
+  .pm-all .pm-find button { top:15px }
+  .pm-all .pm-help { display:none }
+  .pm-all .pm-row a { padding-block:11px }
+  .pm-all .pm-row button { width:44px; height:44px }
+  .pm-all .pm-groups { column-gap:16px }
+}
