@@ -15,6 +15,7 @@ public sealed partial class StaffStore(RazorPagesMovieContext db)
     Guid T=>db.ActiveTenantId??throw new UnauthorizedAccessException();
     Guid H=>db.ActiveHotelId??throw new UnauthorizedAccessException();
     public StaffDirectory State {get;private set;}=new();
+    public string? DeskColour { get; set; }
     public WebsiteDomain? SiteDomain {get;set;}
     public long Version {get;private set;}
     public static void Check(bool ok,string message="Access changed. Refresh and try again.")
@@ -42,9 +43,12 @@ public sealed partial class StaffStore(RazorPagesMovieContext db)
             """).SingleOrDefaultAsync();
         State=row==null ? new() : JsonSerializer.Deserialize<StaffDirectory>(row.Document)!;
         SiteDomain=null;
+        DeskColour=null;
         if(row!=null)
         {
             using var doc=JsonDocument.Parse(row.Document);
+            if(doc.RootElement.TryGetProperty("DeskColour",out var colour) && colour.ValueKind==JsonValueKind.String)
+                DeskColour=colour.GetString();
             if(doc.RootElement.TryGetProperty("SiteDomain",out var domain))
                 SiteDomain=domain.Deserialize<WebsiteDomain>();
             State.Mail=JsonSerializer.Deserialize<HotelMail>(row.Mail)!;
@@ -59,6 +63,7 @@ public sealed partial class StaffStore(RazorPagesMovieContext db)
         if(policy){State.Epoch++;State.Decisions.Clear();}
         var directory=JsonSerializer.SerializeToNode(State)!.AsObject();
         if(SiteDomain!=null)directory["SiteDomain"]=JsonSerializer.SerializeToNode(SiteDomain);
+        if(DeskColour!=null)directory["DeskColour"]=DeskColour;
         var document=directory.ToJsonString();
         if(Version==0)
             await db.Database.ExecuteSqlInterpolatedAsync($"INSERT dbo.StaffControl(HotelId,TenantId,Revision,Document) VALUES({H},{T},1,{document})");

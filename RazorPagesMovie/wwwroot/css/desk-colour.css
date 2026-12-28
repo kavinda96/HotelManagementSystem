@@ -1,0 +1,50 @@
+@media screen {
+  html[data-tinted] body.orchid-active {
+    --action:var(--hotel-fill);
+    --ink:color-mix(in srgb,var(--hotel-fill) 20%,#20242a);
+    --wash:color-mix(in srgb,var(--hotel-fill) 4%,white);
+    --line:color-mix(in srgb,var(--hotel-fill) 17%,white);
+    --selected:color-mix(in srgb,var(--hotel-fill) 11%,white);
+    --hotel-rail:color-mix(in srgb,var(--hotel-fill) 53%,#080a0d);
+    --hotel-hover:color-mix(in srgb,var(--hotel-fill) 79%,black);
+  }
+  html[data-tinted] body.orchid-active[data-orchid=dark] {
+    --action:color-mix(in srgb,var(--hotel-fill) 30%,white);
+    --ink:#f7f8fa;
+    --surface:color-mix(in srgb,var(--hotel-fill) 17%,#202327);
+    --wash:color-mix(in srgb,var(--hotel-fill) 10%,#121417);
+    --line:color-mix(in srgb,var(--hotel-fill) 30%,#60656b);
+    --selected:color-mix(in srgb,var(--hotel-fill) 50%,#363b40);
+  }
+  html[data-tinted] body.orchid-active > nav.sidebar-left { background:var(--hotel-rail) !important }
+  html[data-tinted] .orchid-active .orchid-rail :is(a,button):is(:hover,[aria-current]) {
+    background:color-mix(in srgb,var(--hotel-rail) 76%,white);
+  }
+  html[data-tinted] body.orchid-active #keeper-main {
+    --rs-button:var(--hotel-fill);
+    --stay-total:var(--hotel-rail);
+    accent-color:var(--hotel-fill);
+  }
+  html[data-tinted] .orchid-active :is([data-orchid-shell] button.orchid-book,#sidebarOffcanvas a[aria-current],
+    #keeper-main .desk-find > button:not([type=button]),#keeper-main .btn-primary) {
+    background:var(--hotel-fill);
+    border-color:var(--hotel-fill);
+    color:white;
+  }
+  html[data-tinted] .orchid-active :is([data-orchid-shell] button.orchid-book,#keeper-main .desk-find > button:not([type=button]),
+    #keeper-main .btn-primary,#keeper-main .btn-outline-primary,#keeper-main .btn-outline-secondary):hover {
+    background:var(--hotel-hover);
+    border-color:var(--hotel-hover);
+    color:white;
+  }
+  #desk-colour .desk-swatches:not([hidden]) { display:flex; flex-wrap:wrap; gap:.5rem; margin-bottom:1rem }
+  #desk-colour .desk-swatches button {
+    display:inline-flex; align-items:center; gap:.5rem; min-height:42px; padding:.5rem .8rem;
+    border-radius:.7rem; border:1px solid var(--line); color:var(--ink); background:var(--surface);
+  }
+  #desk-colour .desk-swatches span { width:1rem; height:1rem; border-radius:50% }
+  #desk-colour .desk-swatches button[aria-pressed=true] { box-shadow:0 0 0 2px var(--action); background:var(--selected) }
+  #desk-colour input[type=color] { width:4rem; height:42px; padding:3px; vertical-align:middle; cursor:pointer }
+  #desk-colour output { padding:.5rem; font-family:monospace }
+  #desk-colour small { display:block; margin:.75rem 0 1rem }
+}

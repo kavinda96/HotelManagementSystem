@@ -166,6 +166,26 @@
     @if(PropertyClock.Rights?.Owner==true && PropertyClock.Staff is {} messages){
         var policy=messages.State.Terms;
         var automatic=await FinancialDesk.AutomaticMode(PropertyClock);
+        <section class="op-panel" id="desk-colour">
+            <h2>Staff workspace colour</h2>
+            <p>Preview a colour here. Saving applies it to this hotel's KEEPER workspace when staff next load a page. Each person keeps their light or dark mode.</p>
+            <form method="post">
+                <input type="hidden" name="id" value="-15"/>
+                <input type="hidden" name="property" value="@PropertyClock.ActiveHotelId"/>
+                <input type="hidden" name="revision" value="@messages.Version"/>
+                <div class="desk-swatches" hidden>
+                    @foreach(var choice in new[]{("Purple","#6736b0"),("Black","#121212"),("Grey","#56616e"),("Green","#12734e"),("Blue","#215bbe"),("Teal","#007477"),("Berry","#a33163")})
+                    {
+                        <button type="button" data-colour="@choice.Item2"><span style="background:@choice.Item2"></span>@choice.Item1</button>
+                    }
+                </div>
+                <label>Custom colour <input type="color" name="value" value="@(messages.DeskColour ?? "#6736b0")" required /></label>
+                <output></output>
+                <small>Light colours are adjusted for readability. Choose Purple to restore the original theme.</small>
+                <button class="btn btn-primary">Save workspace colour</button>
+                <button type="reset" class="btn btn-outline-secondary">Undo preview</button>
+            </form>
+        </section>
         <section class="op-panel" id="cashier-shifts">
             <h2>Cashier shifts</h2>
             <form method="post">

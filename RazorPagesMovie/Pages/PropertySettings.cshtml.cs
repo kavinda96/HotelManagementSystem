@@ -165,6 +165,22 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
     {
         if (!database.CanManageProperty) return Forbid();
         if(id==-12)return await SaveSite(property,revision,value);
+        if(id==-15)
+        {
+            if(database.Staff is not {} desk || database.Rights?.Owner!=true ||
+                property==null || property!=database.ActiveHotelId) return Forbid();
+            if(value is not { Length: 7 } || value[0]!='#' || !value.Skip(1).All(Uri.IsHexDigit))
+                return BadRequest("Choose a valid desk colour.");
+            await using var transaction=await database.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+            await desk.Load(true);
+            if(!await desk.Owner(database.Actor) || !await desk.Member(database.Actor))return Forbid();
+            if(revision!=desk.Version)return StatusCode(409,"Settings changed. Refresh and review.");
+            desk.DeskColour=value.ToLowerInvariant();
+            await desk.Save("Desk colour changed",property.ToString()!,desk.DeskColour,false);
+            await transaction.CommitAsync();
+            PolicyNotice="Desk colour saved for this hotel.";
+            return RedirectToPage();
+        }
         if(id==-4){
             if(database.Staff is not {} controls || database.Rights?.Owner!=true ||
                 property!=database.ActiveHotelId)return Forbid();
