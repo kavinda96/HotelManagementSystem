@@ -1,0 +1,64 @@
+// Keep every panel mounted so the existing quote, hold and validation handlers
+// see the same form. Steps guide the user without hiding invalid controls.
+(() => {
+    const form = document.querySelector('form[data-create-reservation]');
+    const nav = form?.querySelector('.booking-steps');
+    const panels = form?.querySelectorAll(':scope > section.op-panel');
+    if (!nav || panels.length !== 4) return;
+    const end = form.querySelector('.op-buttons');
+    const quote = form.querySelector('#stayQuote');
+    const agreed = form.querySelector('#saleResult');
+    const review = document.createElement('section');
+    review.className = 'booking-summary';
+    review.innerHTML = '<strong>Review stay</strong><span></span><b></b>';
+    end.before(review);
+    function refresh() {
+        const dates = ['checkInDate', 'checkOutDate'].map(id => document.getElementById(id)?.value);
+        const count = form.querySelectorAll('[name=SelectedRoomIds]:is(:checked,[type=hidden])').length;
+        const linked = form.querySelector('[name=linkedOffer]:is(:checked,[type=hidden])');
+        review.querySelector('span').textContent = (dates.every(Boolean) ? dates.join(' → ') + ' · ' : '') +
+            (linked ? 'Linked inventory' : count + (count === 1 ? ' room' : ' rooms'));
+        const price = agreed?.firstChild?.nodeType === Node.TEXT_NODE ? agreed.firstChild.textContent.trim() : '';
+        review.querySelector('b').textContent = price || quote?.textContent.trim() || 'Check stay pricing before confirming';
+    }
+    const labels = ['Stay', 'Rooms', 'Source', 'Guest', 'Review'];
+    const stops = [...panels, form.querySelector('#advanceBox') || review];
+    function mark(index) {
+        Array.from(nav.children).forEach((button, i) => {
+            if (i === index) button.setAttribute('aria-current', 'step');
+            else button.removeAttribute('aria-current');
+        });
+    }
+    function go(index) {
+        const panel = stops[index];
+        panel.tabIndex = -1;
+        panel.focus({preventScroll:true});
+        panel.scrollIntoView({block:'start'});
+        mark(index);
+    }
+    stops.forEach((panel, i) => {
+        panel.classList.add('booking-stop');
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.textContent = (i+1) + ' · ' + labels[i];
+        button.onclick = () => go(i);
+        nav.append(button);
+        panel.addEventListener('focusin', () => mark(i));
+        if (i === stops.length-1) return;
+        const next = document.createElement('button');
+        next.type = 'button';
+        next.className = 'btn btn-outline-primary booking-next';
+        next.textContent = 'Next · ' + labels[i+1] + ' →';
+        next.onclick = () => {
+            const invalid = panel.querySelector(':invalid:not(fieldset)');
+            if (invalid?.reportValidity) return invalid.reportValidity();
+            go(i+1);
+        };
+        panel.append(next);
+    });
+    nav.hidden = false;
+    mark(0);
+    form.addEventListener('change', refresh);
+    for (const output of [quote, agreed]) if (output) new MutationObserver(refresh).observe(output, {childList:true,subtree:true,characterData:true});
+    refresh();
+})();

@@ -1,5 +1,6 @@
 @page
 @model RazorPagesMovie.Pages.Reserve.GuestsModel
+@inject RazorPagesMovie.Data.RazorPagesMovieContext GuestsDb
 @{
     ViewData["Title"]="Guest directory";
     var card=Model.Profile;
@@ -7,8 +8,14 @@
 }
 <a asp-page="Index">All reservations</a>
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
-<div class="ops">
+<div class="ops profile-desk">
 <h1>Guest directory</h1>
+@if(existing){
+    <header class="guest-heading"><strong>@card.FullName</strong>
+        <span>@Model.History.Select(x=>x.Id).Distinct().Count() linked reservations</span>
+        <span>@(card.ContactConsent?"Contact consent recorded":"No optional contact")</span>
+    </header>
+}
 @if(Model.Notice!=null){<p role="status" class="alert alert-info">@Model.Notice</p>}
 <div asp-validation-summary="All" role="alert" class="text-danger"></div>
 <form method="post" asp-page-handler="Search" class="d-flex flex-wrap gap-2 desk-find mb-3">
@@ -52,16 +59,23 @@
 <button class="btn btn-primary">Register guest</button>
 </form>
 <h2 class="h4 mt-4">Stay history</h2>
-@foreach(var visit in Model.History){
-<p>#@visit.Id · Guest @visit.Slot · @visit.Arrival.ToString("d") – @visit.Departure.ToString("d") ·
+@if(Model.History.Count==0){<p class="desk-empty">No stays linked to this profile yet.</p>}
+@foreach(var visit in Model.History.OrderByDescending(x=>x.Arrival)){
+<article class="guest-visit">
+<strong>@visit.Arrival.ToString("dd MMM yyyy") – @visit.Departure.ToString("dd MMM yyyy")</strong>
+<p>Reservation #@visit.Id · Guest @visit.Slot ·
 @(!visit.Active?"Inactive":visit.Status switch {0=>"Booked",1=>"In house",2=>"Departed",_=>"Finalized"})</p>
+@if(visit.Active && GuestsDb.CanVisit("/Billing/Index")){
+    <a asp-page="/Billing/Index" asp-route-id="@visit.Id">View billing →</a>
+}
 @if(Model.Manager && visit.Active && visit.Status<2){
 <form method="post" asp-page-handler="Link">
 <input type="hidden" name="id" value="@card.Id"/><input type="hidden" name="version" value="@card.Revision"/>
 <input type="hidden" name="stay" value="@visit.Id"/><input type="hidden" name="slot" value="@visit.Slot"/>
 <label><input type="checkbox" required name="confirmed" value="true"/> Incorrect registration</label>
 <button class="btn btn-outline-danger" name="remove" value="true">Unlink guest</button>
-</form>}}
+</form>}
+</article>}
 </section>}
 </div>
 </div>

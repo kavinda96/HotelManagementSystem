@@ -197,3 +197,35 @@
 
 .op-settings .nav.nav-tabs { gap: .2rem; flex-wrap: wrap; }
 .op-settings .nav.nav-tabs .nav-link { font-size: .92rem; padding: .65rem .75rem; }
+
+@media screen {
+  .quick .booking-steps:not([hidden]), .profile-desk .guest-heading, .quick .booking-summary {
+    display:flex; align-items:center; gap:.5rem; flex-wrap:wrap; padding:.75rem;
+    margin:1rem 0; background:var(--surface,white); border:1px solid var(--line,#dadde4); border-radius:1rem;
+  }
+  .quick .booking-steps button {
+    flex:1 1 6rem; border:1px solid transparent; color:var(--ink,inherit); background:var(--wash,#f6f6fa);
+    padding:.6rem .45rem; border-radius:.65rem; font-size:.88rem; font-weight:600; min-height:44px;
+  }
+  .quick .booking-steps button:is(:hover,[aria-current]) {
+    background:var(--selected,#ede7fc); color:var(--action,#57369e); border-color:currentColor;
+  }
+  .quick .booking-stop { scroll-margin-top:6.5rem }
+  .quick .booking-stop:focus-visible { outline:2px solid var(--action,#57369e); outline-offset:2px }
+  .quick .booking-next { margin-top:.85rem }
+  .quick .booking-summary { padding:1rem; font-variant-numeric:tabular-nums }
+  .quick .booking-summary b { flex-basis:100%; color:var(--action,#57369e) }
+  .profile-desk .guest-heading strong { font-size:1.25rem; margin-inline-end:auto; overflow-wrap:anywhere }
+  .profile-desk .guest-heading span { font-size:.83rem; background:var(--selected,#ede7fc); color:var(--action,#57369e); padding:.4rem .7rem; border-radius:1rem }
+  .profile-desk .guest-visit { margin-block:.75rem; padding:.9rem; background:var(--wash,#f6f6fa);
+    border-inline-start:3px solid var(--action,#57369e); border-radius:.65rem; font-size:.9rem }
+  .profile-desk .guest-visit p { margin:.25rem 0 }
+  .profile-desk .guest-visit form { margin-top:.7rem; display:flex; flex-wrap:wrap; align-items:center; gap:.5rem }
+  .profile-desk :is(input,textarea,select) { min-width:0; max-width:100% }
+}
+@media screen and (max-width:600px) {
+  .quick .booking-steps:not([hidden]) { padding:.35rem; gap:.3rem }
+  .quick .booking-steps button { flex-basis:5rem; font-size:.78rem }
+  .quick .booking-next,.quick .op-buttons input[type=submit] { width:100% }
+  .profile-desk .guest-heading strong { flex-basis:100% }
+}
