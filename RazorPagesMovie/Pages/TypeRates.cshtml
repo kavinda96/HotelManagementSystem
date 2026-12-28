@@ -79,7 +79,7 @@
             @foreach (var w in c.Windows.OrderBy(x => x.Start))
             {
                 <div>@w.Start.ToString("yyyy-MM-dd") – @w.End.ToString("yyyy-MM-dd") · USD @w.Amount.USD / LKR @w.Amount.LKR · @w.Tax%
-                <button class="btn btn-link" name="remove" value="@(w.Start.ToString("yyyyMMdd") + "-" + w.End.ToString("yyyyMMdd"))">Retire rate</button></div>
+                <button data-keeper-confirm="Retire the rate for this date range?" data-keeper-action="Retire rate" class="btn btn-link" name="remove" value="@(w.Start.ToString("yyyyMMdd") + "-" + w.End.ToString("yyyyMMdd"))">Retire rate</button></div>
             }
             <div class="row g-2">
             <label class="col-md-3">First night<input type="date" name="start" class="form-control"/></label>

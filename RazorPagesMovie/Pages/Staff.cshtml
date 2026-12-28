@@ -94,7 +94,7 @@
     <button class="btn btn-primary" name="op" value="Assign">Save access</button>
     <button class="btn btn-outline-danger" name="op" value="Suspend" formnovalidate>Suspend</button>
     <button class="btn btn-outline-secondary" name="op" value="Recover" formnovalidate>Send password reset</button>
-    <button class="btn btn-outline-secondary" name="op" value="Revoke sessions" formnovalidate>Revoke sessions</button>
+    <button class="btn btn-outline-secondary" data-keeper-confirm="Sign this staff member out of their active sessions?" data-keeper-action="Revoke sessions" name="op" value="Revoke sessions" formnovalidate>Revoke sessions</button>
     </form>
     }
     @foreach(var session in Model.Devices.Where(s=>s.UserId==id)){<p>Last seen @session.Seen UTC · @(session.Revoked?"Revoked":"Recorded")</p>}

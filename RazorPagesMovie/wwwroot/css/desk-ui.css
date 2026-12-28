@@ -1,0 +1,96 @@
+/* Shared staff surfaces. Keep receipt and invoice printing independent. */
+@media screen {
+  html[data-tinted][data-orchid-boot] { color:var(--hotel-fill); background:color-mix(in srgb,var(--hotel-fill) 5%,white) }
+  html[data-tinted][data-orchid-boot=dark] { color:white; background:color-mix(in srgb,var(--hotel-fill) 28%,#141619) }
+  html[data-account-theme] body {
+    --surface:var(--acct-card); --ink:var(--acct-ink); --line:var(--acct-edge);
+    --action:var(--acct-link); --wash:var(--acct-bg);
+    --selected:color-mix(in srgb,var(--action) 12%,var(--surface));
+  }
+  :is(body.orchid-active,html[data-account-theme] body) {
+    --desk-font:"Inter","Segoe UI",system-ui,sans-serif;
+    --desk-fill:var(--hotel-fill,#6736b0);
+    --desk-danger:#a0233c; --desk-ok:#086247; --desk-warn:#88510b;
+    font-family:var(--desk-font);
+  }
+  :is(body[data-orchid=dark],html[data-account-theme=dark] body) {
+    --desk-danger:#ffacb9; --desk-ok:#8de4c6; --desk-warn:#ffcd87;
+  }
+  #keeper-main :is(h1,h2,h3):not(.fo-paper *) {
+    font-family:var(--desk-font);
+    font-weight:650;
+    line-height:1.25;
+    letter-spacing:-.025em;
+    overflow-wrap:anywhere;
+  }
+  #keeper-main h1:not(.fo-paper *) { font-size:clamp(1.5rem,2vw,1.875rem) }
+  #keeper-main :is(.op-panel,.card,.panel) > h2 { font-size:1.175rem }
+  #keeper-main :is(.btn,.form-control,.form-select):not(.input-group *,#planner *,.fo-paper *) {
+    border-radius:.625rem;
+    font-family:var(--desk-font);
+  }
+  #keeper-main .btn:not(.btn-sm,.btn-link,#planner *,.fo-paper *) {
+    min-height:2.625rem; font-size:.9rem; font-weight:600;
+    line-height:1.45; padding:.6rem .95rem; overflow-wrap:break-word;
+  }
+  #keeper-main :is(.btn-outline-primary,.btn-link):not(:hover,:active,.active) { color:var(--action) }
+  #keeper-main .btn-outline-primary { border-color:var(--line) }
+  #keeper-main .btn-outline-primary:is(:hover,:active,.active),
+  #keeper-main .btn-primary:not(:hover) { background:var(--desk-fill); border-color:var(--desk-fill); color:white }
+  #keeper-main :is(.btn,.form-control,.form-select):focus-visible,
+  .keeper-dialog button:focus-visible { outline:2px solid var(--action); outline-offset:2px; box-shadow:none }
+  #keeper-main :is(.alert-info,.desk-notice,.alert-success,.alert-danger,.alert-warning,.validation-summary-errors,.desk-empty):not(:empty) {
+    --signal:var(--action);
+    color:var(--ink);
+    background:color-mix(in srgb,var(--signal) 7%,var(--surface));
+    border:1px solid color-mix(in srgb,var(--signal) 25%,var(--surface));
+    border-inline-start:4px solid var(--signal);
+    padding:.9rem 1rem;
+    border-radius:.75rem;
+    margin-block: .75rem 1rem;
+    font:500 .9375rem/1.5 var(--desk-font);
+    overflow-wrap:anywhere;
+  }
+  #keeper-main .alert-success:not(:empty) { --signal:var(--desk-ok) }
+  #keeper-main .alert-warning:not(:empty) { --signal:var(--desk-warn) }
+  #keeper-main :is(.alert-danger,.validation-summary-errors):not(:empty) { --signal:var(--desk-danger) }
+  #keeper-main :is(.field-validation-error,.validation-summary-errors,.text-danger) { color:var(--desk-danger)!important }
+  #keeper-main .validation-summary-errors ul { margin:0; padding-inline-start:1.25rem }
+  #keeper-main .desk-notice:has(.desk-dismiss) { position:relative; padding-inline-end:3.25rem }
+  #keeper-main .desk-notice .desk-dismiss {
+    position:absolute; inset-inline-end:.25rem; top:50%; transform:translateY(-50%);
+    width:2.5rem; height:2.5rem; padding:0; border:0; border-radius:.5rem;
+    font:400 1.4rem/1 var(--desk-font); color:var(--ink); background:transparent;
+  }
+  #keeper-main .desk-notice .desk-dismiss:hover { background:var(--selected) }
+  #keeper-main .desk-empty:not(:empty) { width:100%; padding:1.5rem; border:1px dashed var(--line); text-align:center }
+  dialog.keeper-dialog { font-family:var(--desk-font); max-height:90dvh; overflow:auto }
+  .keeper-dialog footer { flex-wrap:wrap }
+  dialog.keeper-dialog footer button { min-height:44px; font-size:.9375rem }
+  dialog.keeper-dialog footer button:last-child { background:var(--desk-fill)!important; color:white!important }
+  .swal2-popup { background:var(--surface); color:var(--ink); border-radius:1rem }
+  .swal2-popup .swal2-confirm { background-color:var(--desk-fill)!important }
+  body #loadingOverlay { background:var(--selected); height:4px }
+  body #loadingOverlay::after { background:var(--action) }
+  .desk-wait {
+    position:fixed; bottom:1.25rem; left:50%; transform:translateX(-50%);
+    color:var(--ink); background:var(--surface); padding:.75rem 1.25rem;
+    border:1px solid var(--line); border-radius:2rem; box-shadow:0 .4rem 1.5rem #1112;
+    font:600 .9rem/1.4 var(--desk-font);
+  }
+  .desk-wait::before {
+    content:""; display:inline-block; width:1em; height:1em; vertical-align:-.15em;
+    margin-right:.55rem; border:2px solid var(--action); border-right-color:transparent;
+    border-radius:50%; animation:desk-spin .85s linear infinite;
+  }
+  #availableRooms[aria-busy=true]:empty::before {
+    content:""; display:block; grid-column:1/-1; height:7rem; border-radius:.875rem;
+    background:linear-gradient(105deg,var(--selected) 25%,var(--surface) 50%,var(--selected) 75%) 0 0/220% 100%;
+    animation:desk-sweep 1.6s linear infinite;
+  }
+  @keyframes desk-spin { to { transform:rotate(360deg) } }
+  @keyframes desk-sweep { to { background-position:-220% 0 } }
+  @media(prefers-reduced-motion:reduce) {
+    .desk-wait::before,#availableRooms[aria-busy=true]:empty::before { animation:none }
+  }
+}

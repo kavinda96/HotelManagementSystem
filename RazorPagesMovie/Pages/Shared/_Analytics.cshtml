@@ -22,7 +22,7 @@
 @if(key=="delivery"){
     <article>
     <h2>Daily Manager Report</h2>
-    @if(Model.Note!=null){<p role="status">@Model.Note</p>}
+    @if(Model.Note!=null){<p class="desk-notice" role="status">@Model.Note</p>}
     <p>Send a confidential summary once per hotel day to an authorized address. Requires enabled hotel email and an active mail worker. No guest contact details are sent.</p>
     <form method="post" asp-page-handler="Schedule" class="filters">
         <input type="hidden" name="property" value="@Db.ActiveHotelId"/>

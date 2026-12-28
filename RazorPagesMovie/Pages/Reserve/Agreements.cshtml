@@ -59,7 +59,7 @@
 <form method="post" asp-page-handler="Retire" class="border p-2">
 @a.Code · @Model.Sources.GetValueOrDefault(a.HandlerId) · @(Model.Plans.GetValueOrDefault(a.PlanId)??"Plan unavailable") · @a.Starts.ToString("d") – @a.Ends.ToString("d") · @a.Commission%
 <a asp-page="Agreements" asp-route-preview="@a.Id" asp-fragment="preview">View rates</a>
-<button class="btn btn-outline-danger" name="id" value="@a.Id">Retire</button></form>}
+<button class="btn btn-outline-danger" data-keeper-confirm="Retire this agreement?" data-keeper-action="Retire agreement" name="id" value="@a.Id">Retire</button></form>}
 <h2 class="h4 mt-4">Latest 100 accepted quotes</h2>
 <p>Original commission basis before later adjustments. These amounts are not posted to the ledger.</p>
 @foreach(var b in Model.Bookings){

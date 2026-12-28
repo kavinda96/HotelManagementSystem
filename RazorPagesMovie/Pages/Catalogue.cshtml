@@ -90,7 +90,7 @@
                     <div><button class="btn btn-primary">Save defaults and map @pending rooms</button>
                     @if (type != null && row.Rooms.All(r => data.Units.GetValueOrDefault(r.Id)?.Retired == true))
                     {
-                        <button class="btn btn-outline-danger" name="retire" value="true">Retire type</button>
+                        <button class="btn btn-outline-danger" name="retire" value="true" data-keeper-confirm="Retire this accommodation type?" data-keeper-action="Retire type">Retire type</button>
                     }</div>
                 </form>
             }

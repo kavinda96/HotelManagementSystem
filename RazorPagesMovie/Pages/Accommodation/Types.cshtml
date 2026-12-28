@@ -21,7 +21,7 @@
             <button class="btn btn-outline-primary">Rename</button>
             @if (used == 0)
             {
-                <button name="remove" value="true" class="btn btn-outline-danger" formnovalidate>Remove</button>
+                <button data-keeper-confirm="Remove this accommodation type?" data-keeper-action="Remove type" name="remove" value="true" class="btn btn-outline-danger" formnovalidate>Remove</button>
             }
         </form>
     }

@@ -12,7 +12,7 @@
 @if(Model.Types.Count>0){
 <form method="post" class="card p-3">
 <h2 class="h5">Current version @Model.Rules.Version</h2>
-<p role="status">@TempData["Published"]</p>
+<p class="desk-notice" role="status">@TempData["Published"]</p>
 <div asp-validation-summary="All" class="text-danger"></div>
 <input asp-for="TypeId" type="hidden"/><input asp-for="Rules.Version" type="hidden"/>
 <div class="row g-3">

@@ -101,6 +101,10 @@
         <script src="~/js/account-theme.js" asp-append-version="true"></script>
     }
     <link rel="stylesheet" href="~/css/keeper-dialog.css" asp-append-version="true" />
+    @if (orchid || accountTheme)
+    {
+        <link rel="stylesheet" href="~/css/desk-ui.css" asp-append-version="true" />
+    }
     <script defer src="~/js/keeper-dialog.js" asp-append-version="true"></script>
 </head>
 <body>
@@ -208,6 +212,10 @@
 
     <div id="loadingOverlay" role="status" hidden>
         <span class="visually-hidden">Loading…</span>
+        @if (orchid || accountTheme)
+        {
+            <span class="desk-wait" hidden aria-hidden="true">Working…</span>
+        }
     </div>
 
     <!-- Footer -->

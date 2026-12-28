@@ -37,12 +37,12 @@
             <link rel="stylesheet" href="~/css/direct.css" asp-append-version="true">
             <section class="direct">
             <a asp-page="/BookingRequests">← Booking requests</a>
-            @if(TempData["BookingPolicyNotice"] is string message){<p class="panel" role="status">@message</p>}
+            @if(TempData["BookingPolicyNotice"] is string message){<p class="desk-notice" role="status">@message</p>}
             <partial name="_DirectPolicy" model="bookingForm"/>
             </section>
             return;
         }
-        @if(Model.PolicyNotice!=null){<p role="status">@Model.PolicyNotice</p>}
+        @if(Model.PolicyNotice!=null){<p class="desk-notice" role="status">@Model.PolicyNotice</p>}
         @if(emailTab){
           <nav class="nav nav-pills mb-3 gap-2" aria-label="Email sections">
             <a class="nav-link @(!history?"active":"")" aria-current="@(!history?"page":null)" asp-page="/PropertySettings" asp-route-tab="email">Configuration</a>

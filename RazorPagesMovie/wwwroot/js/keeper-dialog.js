@@ -24,6 +24,24 @@
     window.keeperNotice = message => show(message, 'Please check');
     window.keeperConfirm = (message, action = 'Continue') => show(message, 'Confirm action', action);
 
+    // Only dismiss static server notices. Keep errors and live result counts intact.
+    if (document.querySelector('link[href*="desk-ui.css"]')) document.querySelectorAll('#keeper-main :is(.alert-success,.alert-info,.desk-notice)').forEach(note => {
+        if (!note.textContent.trim() || note.id || note.hidden || note.matches('[role=alert]') ||
+            note.querySelector('button,input,form,a,select,textarea')) return;
+        if (!note.hasAttribute('role')) note.setAttribute('role','status');
+        const dismiss = document.createElement('button');
+        dismiss.type = 'button';
+        dismiss.className = 'desk-dismiss';
+        dismiss.setAttribute('aria-label','Dismiss notification');
+        dismiss.textContent = '×';
+        dismiss.addEventListener('click', () => {
+            note.hidden = true;
+            document.getElementById('keeper-main')?.focus({preventScroll:true});
+        });
+        note.classList.add('desk-notice');
+        note.append(dismiss);
+    });
+
     const saving = document.createElement('dialog');
     saving.className = 'keeper-dialog saving-stay';
     saving.setAttribute('aria-label', 'Saving reservation');
@@ -72,7 +90,7 @@
         event.stopImmediatePropagation();
         const ok = form.hasAttribute('data-logout')
             ? await show(message, 'Log out of KEEPER?', 'Log out')
-            : await window.keeperConfirm(message);
+            : await window.keeperConfirm(message, submitter?.dataset.keeperAction || 'Continue');
         if (!ok || !form.isConnected || (submitter && submitter.form !== form)) return;
         approved.add(form);
         try { form.requestSubmit(submitter || undefined); }

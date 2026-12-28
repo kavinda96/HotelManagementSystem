@@ -37,7 +37,7 @@
 <section class="stock">
 <header><div><small>Operations · @day.ToString("dd MMM yyyy")</small><h1>Inventory &amp; stock</h1></div>
 @if(Model.Can("Order")){<div class="quick"><a asp-page="/Expenses" asp-route-tab="Suppliers">Suppliers</a><a asp-page="/Expenses">Expenses →</a></div>}</header>
-@if(Model.Notice!=null){<p class="notice" role="status">@Model.Notice</p>}
+@if(Model.Notice!=null){<p class="desk-notice" role="status">@Model.Notice</p>}
 <div class="meters">
 <a asp-route-tab="Items">Stock items<strong>@b.Products.Count</strong></a>
 <a asp-route-tab="Orders" asp-route-openOnly="true">Open orders<strong>@open.Count</strong></a>

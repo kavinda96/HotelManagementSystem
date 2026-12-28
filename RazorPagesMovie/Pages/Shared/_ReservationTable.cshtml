@@ -116,7 +116,7 @@
 </div>
 <footer>
 @if(Model.Reservations.Count==0){
-    <strong>No reservations on this page. Try changing the filters.</strong>
+    <p class="desk-empty" role="status">No reservations on this page. Try changing the filters.</p>
 }else{
     <span>@((Model.CurrentPage-1)*Model.PageSize+1)–@((Model.CurrentPage-1)*Model.PageSize+Model.Reservations.Count) of @Model.TotalRecords</span>
 }

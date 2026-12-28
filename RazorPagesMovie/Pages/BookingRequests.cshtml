@@ -36,7 +36,7 @@ else{
 }
 </div>
 </header>
-@if(Model.Notice!=null){<p class="panel" role="status">@Model.Notice</p>}
+@if(Model.Notice!=null){<p class="desk-notice" role="status">@Model.Notice</p>}
 @if(Model.ShowSimulator){
     <partial name="_BookingSimulator" model="Model"/>
 }else if(Model.Selected is {} r){
