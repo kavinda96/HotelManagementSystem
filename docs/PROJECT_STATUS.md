@@ -115,3 +115,12 @@ See the [page inventory and acceptance checks](DESK_UI_COVERAGE.md). Shared brow
 Keep the room plan on Overview. The desk count buttons switch reservation queues. Staff with housekeeping access can filter assigned active rooms by status and select a room to search the calendar. Select it again to clear the search. The board reflects the loaded hotel data, so refresh after changes elsewhere. Verify with 19 active rooms and with a restricted room assignment.
 
 Business overview in Reports charts finalized sales by checkout date, separated by currency, and stayed room nights over sellable capacity for the selected period. Verify a period with no sales, blocked rooms, mixed currencies and a range over 31 days. The dashboard does not receive these charts or financial totals.
+
+## Phase 3 staff workflow checks
+
+- Calendar and Overview remember compact density and preset spans separately in the browser. Explicit links with dates win. Check hover, keyboard preview, details, billing and full screen. The open room-night count uses visible rooms and excludes past nights, inactive units, stays, blocks and holds. Recheck eligibility and prices in booking.
+- Quick booking has a five-step guide. Fields stay on one form for validation and hold recovery. Review shows the existing quoted estimate or calculated source price. Verify negotiated prices, linked inventory, guest details, advance and confirmation in a test property.
+- Review the guest directory with linked and inactive stays. Check the billing link as a user with and without billing permission. Verify receipt and invoice output independently of screen styling.
+- Ctrl+K opens search with saved favourites. Ctrl+Shift+K opens All pages. Filter pending or cleared notifications by title or description. Check both display modes and narrow screens.
+
+Run the Orchid build and check_shell.py plus node tests/browser/phase3-controls.cjs. Browser fixtures use simulated records. They do not validate live prices, financial transactions or property permissions.

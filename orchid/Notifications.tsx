@@ -23,6 +23,7 @@ function readFeed():Feed|null {
 export function Notifications(){
   const [feed]=useState(readFeed);
   const [open,setOpen]=useState(false);
+  const [filter, setFilter] = useState("");
   const [archive,setArchive]=useState(false);
   const key="keeper.alerts."+feed?.scope;
   const [marks,setMarks]=useState<Marks>(()=>{
@@ -34,6 +35,8 @@ export function Notifications(){
   const active=feed.items.filter(x=>!archived(x));
   const saved=feed.items.filter(archived);
   const count=active.reduce((sum,x)=>sum+x.count,0);
+  const query = filter.trim().toLowerCase();
+  const visible = (archive?saved:active).filter(x => (x.title+" "+x.description).toLowerCase().includes(query));
   function mark(id:string,value?:"Done"|"Dismissed"){
     const next:Marks={};
     for(const item of saved)next[item.id]=marks[item.id]!;
@@ -43,7 +46,7 @@ export function Notifications(){
   }
   return <>
     <button type="button" aria-label="Notifications" title="Notifications" aria-haspopup="dialog" aria-expanded={open}
-      className="nc-bell" onClick={()=>{setArchive(false);setOpen(true)}}>
+      className="nc-bell" onClick={()=>{setFilter("");setArchive(false);setOpen(true)}}>
       <Glyph kind="bell"/>{count>0&&<b>{count>99?"99+":count}</b>}
     </button>
     {open&&createPortal(<Drawer title="Notifications" close={()=>setOpen(false)}>
@@ -52,10 +55,13 @@ export function Notifications(){
           <button type="button" aria-pressed={!archive} onClick={()=>setArchive(false)}>Pending · {count}</button>
           <button type="button" aria-pressed={archive} onClick={()=>setArchive(true)}>Cleared · {saved.reduce((sum,x)=>sum+x.count,0)}</button>
         </div>
+        <input type="search" className="nc-filter" aria-label="Filter notifications" placeholder="Filter notifications" autoComplete="off"
+          value={filter} onChange={e=>setFilter(e.target.value)}/>
+        {query && !visible.length && <p role="status">No matching notifications in this list.</p>}
         {feed.unavailable&&<p role="alert">Some updates are unavailable. Refresh before sending a message.</p>}
-        {(archive?saved:active).some(x=>!guest(x))&&<nav aria-label={archive?"Cleared alerts":"Needs attention"}>
+        {visible.some(x=>!guest(x))&&<nav aria-label={archive?"Cleared alerts":"Needs attention"}>
           <h3>{archive?"Cleared alerts":"Needs attention"}</h3>
-          {(archive?saved:active).filter(x=>!guest(x)).map(x=><div key={x.id}><a className="nc-row" data-queue={x.kind} href={x.url}>
+          {visible.filter(x=>!guest(x)).map(x=><div key={x.id}><a className="nc-row" data-queue={x.kind} href={x.url}>
             <i><Glyph kind={x.kind}/></i><span><strong>{x.title}</strong><small>{x.description}</small></span><b>{x.count}</b>
           </a>
           {<div className="nc-actions">
@@ -63,9 +69,9 @@ export function Notifications(){
             <small>Only on this browser. The task stays open.</small>
           </div>}</div>)}
         </nav>}
-        {(archive?saved:active).some(guest)&&<section>
+        {visible.some(guest)&&<section>
           <h3>Guest messages</h3>
-          {(archive?saved:active).filter(guest).map(x=><div key={x.id} className="nc-entry">
+          {visible.filter(guest).map(x=><div key={x.id} className="nc-entry">
             <a className="nc-row" href={x.url}><i><Glyph kind="mail"/></i><span><strong>{x.title}</strong><small>{x.description}</small></span>→</a>
             <div className="nc-actions">{archive?<><small>{marks[x.id]}</small><button onClick={()=>mark(x.id)}>Restore</button></>:
               <><button onClick={()=>mark(x.id,"Done")}>Mark as done</button><button onClick={()=>mark(x.id,"Dismissed")}>Dismiss</button></>}

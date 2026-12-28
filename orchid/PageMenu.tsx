@@ -107,6 +107,7 @@ export function PageMenu({quick, model, close}: {quick: boolean; model: Workspac
       {!query && !quick && (shortcuts("Favourites", stars) ||
         <div className="pm-shortcuts"><strong><MenuIcon name="Favourites"/>Favourites</strong> Star a page to pin it here.</div>)}
       {!quick && !query && shortcuts("Recent", read("recent").filter(k => !allowed.get(k)?.current).slice(0,5))}
+      {quick && !query && shortcuts("Favourites", stars)}
       {quick && !query && <p>{canSearch ? "Search by name, phone, booking number, reference, room number or page." : "Type to find a page or action."}</p>}
       {notice && <p role="status">{notice}</p>}
       {query && !notice && !groups.length && !data?.guests.length && !data?.stays.length &&
@@ -125,6 +126,6 @@ export function PageMenu({quick, model, close}: {quick: boolean; model: Workspac
         </section>)}
       </div>
     </div>
-    <div className="pm-help">{quick ? "↑ ↓ Navigate　 Enter Open　 Esc Close" : <><kbd>↑</kbd><kbd>↓</kbd> Navigate <kbd>Enter</kbd> Open <kbd>Esc</kbd> Close</>}</div>
+    <div className="pm-help">{quick ? "Ctrl+Shift+K All pages　 ↑ ↓ Navigate　 Enter Open　 Esc Close" : <><kbd>↑</kbd><kbd>↓</kbd> Navigate <kbd>Enter</kbd> Open <kbd>Esc</kbd> Close</>}</div>
   </dialog>;
 }

@@ -20,3 +20,6 @@
 .nc-empty svg{padding:8px}
 .orchid-active .nc .nc-history{margin-top:20px;color:var(--action);border-top:1px solid var(--line);font-weight:600}
 }
+.nc .nc-filter { display:block; width:100%; padding:.65rem .85rem; background:var(--wash); color:var(--ink);
+  border:1px solid var(--line); border-radius:.7rem; margin:.8rem 0; font:inherit }
+.nc .nc-filter:focus-visible { outline:2px solid var(--action) }

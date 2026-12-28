@@ -30,7 +30,7 @@ function Shell({ model, rail }: {
       if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "k" || e.altKey || e.isComposing) return;
       if (document.querySelector("dialog[open]:not(.page-menu)")) return;
       e.preventDefault();
-      setPanel("search");
+      setPanel(e.shiftKey ? "pages" : "search");
     }
     window.addEventListener("keydown", shortcut);
     return () => window.removeEventListener("keydown", shortcut);
