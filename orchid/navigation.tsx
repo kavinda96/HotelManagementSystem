@@ -9,6 +9,7 @@ import { ThemeSwitch } from "./ThemeSwitch";
 import { Drawer, Icon, PageLink, type IconName } from "./Controls";
 import { readWorkspace, type Workspace } from "./management";
 import "./navigation.css";
+import { PageMenu, recordVisit } from "./PageMenu";
 
 const shortcuts: [string, IconName, string][] = [
   ["/Homepage/Index", "overview", "Overview"],
@@ -21,24 +22,25 @@ const shortcuts: [string, IconName, string][] = [
 function Shell({ model, rail }: {
   model: Workspace; rail: HTMLElement
 }) {
-  const [panel, setPanel] = useState<"pages" | "booking" | null>(null);
-  const [term, setTerm] = useState("");
+  const [panel, setPanel] = useState<"pages" | "search" | "booking" | null>(null);
   const links = model.sections.flatMap(group => group.links);
-  const query = term.trim().toLowerCase();
-  const groups = panel === "booking" && model.booking ? [model.booking] : model.sections;
-  const results = groups.map(group => ({
-    ...group,
-    links: group.links.filter(link =>
-      (group.name + " " + link.label).toLowerCase().includes(query))
-  })).filter(group => group.links.length);
-
+  useLayoutEffect(() => {
+    recordVisit(model);
+    function shortcut(e: KeyboardEvent) {
+      if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "k" || e.altKey || e.isComposing) return;
+      if (document.querySelector("dialog[open]:not(.page-menu)")) return;
+      e.preventDefault();
+      setPanel("search");
+    }
+    window.addEventListener("keydown", shortcut);
+    return () => window.removeEventListener("keydown", shortcut);
+  }, [model]);
   useLayoutEffect(() => {
     document.body.classList.add("orchid-active");
     delete document.documentElement.dataset.orchidBoot;
     return () => document.body.classList.remove("orchid-active");
   }, []);
   function openPages() {
-    setTerm("");
     setPanel("pages");
   }
 
@@ -61,24 +63,20 @@ function Shell({ model, rail }: {
       <Icon name="more"/>All pages
     </button>
     {model.booking && <button type="button" className="orchid-book" aria-haspopup="dialog"
-      aria-label="New reservation" onClick={() => { setTerm(""); setPanel("booking"); }}>
+      aria-label="New reservation" onClick={() => { setPanel("booking"); }}>
       ＋ New<span> reservation</span>
     </button>}
     <button className="orchid-search" type="button" aria-haspopup="dialog"
-      aria-label="Find a page" onClick={openPages}><Icon name="search"/></button>
+      aria-label="Find a page" aria-keyshortcuts="Control+k Meta+k" onClick={() => setPanel("search")}><Icon name="search"/></button>
     <Notifications/>
     <ThemeSwitch/>
-    {panel && createPortal(<Drawer title={panel === "pages" ? "All pages" : "New reservation"}
-      close={() => setPanel(null)}>
-      {panel === "pages" && <input type="search" value={term} placeholder="Find a page"
-        aria-label="Filter navigation" onChange={event => setTerm(event.target.value)}/>}
-      {!results.length && <p role="status">No matching pages</p>}
-      {results.map(group => <section key={group.name}>
-        {panel === "pages" && <h3>{group.name}</h3>}
-        {group.links.map(link => <PageLink key={link.href} link={link}/>)}
-      </section>)}
-
-    </Drawer>, document.body)}
+    {panel === "booking" && model.booking && createPortal(
+      <Drawer title="New reservation" close={() => setPanel(null)}>
+        <section>{model.booking.links.map(link => <PageLink key={link.href} link={link}/>)}</section>
+      </Drawer>, document.body)}
+    {(panel === "pages" || panel === "search") && createPortal(
+      <PageMenu key={panel} quick={panel === "search"} model={model} close={() => setPanel(null)}/>,
+      document.body)}
   </>;
 }
 

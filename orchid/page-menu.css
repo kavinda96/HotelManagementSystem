@@ -1,0 +1,50 @@
+body:has(.page-menu[open]) { overflow:hidden }
+dialog.page-menu {
+  position:fixed; inset:0; margin:auto; width:min(90vw,1140px); max-width:none;
+  max-height:90dvh; box-sizing:border-box; padding:24px; border:1px solid var(--line);
+  border-radius:20px; background:var(--surface); color:var(--ink); overflow:hidden;
+  box-shadow:0 18px 65px #17062d33; font:15px/1.35 system-ui,sans-serif;
+}
+dialog.page-menu[open] { display:flex; flex-direction:column; gap:14px }
+.page-menu::backdrop { background:#1b112c66; backdrop-filter:blur(4px) }
+dialog.pm-quick { inset:auto; width:min(420px,100vw - 16px); margin:0; padding:12px; border-radius:16px }
+.pm-quick::backdrop { background:transparent; backdrop-filter:none }
+.pm-title,.pm-find,.pm-row,.pm-shortcuts,.page-menu h3 { display:flex; align-items:center; gap:9px }
+.pm-title { font-weight:700; font-size:1.3rem }
+.pm-find { padding:4px 8px 4px 12px; border-radius:11px; background:var(--wash); border:1px solid var(--line) }
+.pm-find:focus-within { border-color:var(--action); box-shadow:0 0 0 2px var(--selected) }
+.page-menu .pm-find input { flex:1; min-width:0; font-size:16px; color:inherit; background:none; border:none; padding:6px 0; outline:none }
+.pm-scroll { overflow:auto; overscroll-behavior:contain; min-height:0; padding:3px }
+.pm-groups { display:grid; grid-template-columns:repeat(3,minmax(0,1fr)); gap:20px 30px }
+.pm-all .pm-groups { display:block; columns:3; column-gap:26px }
+.pm-all .pm-groups section { break-inside:avoid; padding-bottom:16px }
+.pm-quick .pm-groups { grid-template-columns:1fr; gap:10px }
+.page-menu h3 { font:650 16px system-ui; margin:2px 0 6px; color:var(--action) }
+.pm-quick h3 { font-size:13px }
+.pm-quick h3 svg { display:none }
+.page-menu a,.page-menu button { color:inherit; background:none; border:none; border-radius:8px; text-decoration:none; padding:7px 9px }
+.page-menu button { cursor:pointer; font-size:18px; min-width:34px; padding:4px }
+.pm-quick .pm-find button { font-size:13px; border:1px solid var(--line) }
+.pm-all .pm-find button { position:absolute; top:18px; right:22px; font-size:22px }
+.pm-row { gap:0 }
+.pm-row a { flex:1; overflow-wrap:anywhere }
+.page-menu :is(a,button):is(:hover,:focus-visible),.pm-shortcuts a,.pm-row a[aria-current] { background:var(--selected); color:var(--action) }
+.page-menu :is(a,button):focus-visible { outline:2px solid var(--action) }
+.page-menu button[aria-pressed=true] { color:var(--action) }
+.pm-shortcuts { flex-wrap:wrap; border-bottom:1px solid var(--line); padding-bottom:12px; margin-bottom:14px; font-size:14px }
+.pm-help { border-top:1px solid var(--line); padding-top:10px; font-size:13px; text-align:center }
+@media(max-width:960px) { .pm-all .pm-groups { columns:2 } }
+@media(max-width:767.98px) {
+  .orchid-active #mainnavbar.navbar .container-fluid { grid-template-columns:auto minmax(0,1fr) auto auto auto }
+  .orchid-active #mainnavbar .container-fluid .orchid-search { display:flex; grid-area:2/2; justify-self:end }
+  .orchid-active #mainnavbar .container-fluid .nc-bell { grid-area:2/3 }
+  .orchid-active #mainnavbar .container-fluid .orchid-theme { grid-area:2/4 }
+  .orchid-active #mainnavbar .container-fluid .navbar-nav { grid-area:2/5 }
+  .orchid-active #mainnavbar .container-fluid .navbar-brand { grid-area:1/2/2/6 }
+  .orchid-active #mainnavbar .container-fluid .orchid-book span { display:none }
+  dialog.pm-all { width:100%; height:100dvh; max-height:100dvh; border-radius:0; padding:16px }
+  .pm-all .pm-find button { top:10px; right:14px }
+  .pm-row a { padding-block:11px }
+  .pm-help { display:none }
+}
+@media(max-width:580px) { .pm-all .pm-groups { columns:1 } }
