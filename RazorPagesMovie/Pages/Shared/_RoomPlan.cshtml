@@ -58,7 +58,13 @@
     </select>
     <div class="cal-key"><span class="booked">Confirmed</span><span class="arriving orchid-only">Arriving today</span><span class="inside">In-house</span><span class="away">Checked out</span><span class="held">Held</span><span class="tentative">Tentative</span><span class="party">Group</span><span class="down">Maintenance</span></div>
 </div>
-<p>Bars run from arrival afternoon to checkout morning. Choose an empty night to check availability for one adult in USD. Adjust details before booking.</p>
+@if (overview){
+    <details class="plan-help"><summary>How to read the calendar · @Db.HotelTimeZoneId</summary>
+    <p>Bars run from arrival afternoon to checkout morning. Choose an empty night to check availability for one adult in USD. Adjust details before booking.</p>
+    </details>
+}else{
+    <p>Bars run from arrival afternoon to checkout morning. Choose an empty night to check availability for one adult in USD. Adjust details before booking.</p>
+}
 <div class="cal-scroll" tabindex="0" role="region" aria-label="Room reservations by date">
 <table>
 <thead><tr><th scope="col">Room</th>

@@ -90,7 +90,7 @@ body.orchid-planning .keeper-workspace main {
 .op-guest:hover { background: var(--wash); }
 .op-card p,.op-all { font-size: .88rem; display: block; margin: 12px 0 0; }
 .op-tiles { display: grid; grid-template-columns: repeat(auto-fit,minmax(74px,1fr)); gap: 7px; margin: 12px 0; }
-.op-tiles div { background: var(--wash); color: var(--desk-muted); border-radius: 8px; text-align: center; padding: 7px 2px; }
+.op-tiles button { border:1px solid transparent; overflow-wrap:anywhere; background: var(--wash); color: var(--desk-muted); border-radius: 8px; text-align: center; padding: 7px 2px; }
 .op-tiles span { display: block; font-size: .72rem; }
 .op-tiles [data-condition="Inspected"] { background: var(--mint); color: var(--teal); }
 .op-tiles [data-condition="Occupied"] { background: var(--selected); color: var(--action); }
@@ -115,4 +115,31 @@ body.orchid-planning .keeper-workspace main {
   .orchid-planning[data-orchid="dark"] #planner .down { --ink: #ffbfc9; --fill: #552637; }
   .orchid-planning[data-orchid="dark"] #planner .tentative { --ink: var(--rust); --fill: var(--peach); }
   .orchid-planning #planner .night a:hover { background: var(--selected); color: var(--action); }
+}
+
+/* Keep date navigation and search in reach without reducing the calendar lanes. */
+.orchid-week #planner[data-plan-view=overview] { padding:12px 14px }
+.orchid-week #planner header small { display:none }
+.orchid-week #planner header h1 { font-size:1.15rem; margin:0 }
+.orchid-week #planner :is(header,#dates,.cal-row) { gap:6px; margin-bottom:0 }
+.orchid-week #planner :is(header,#dates) { margin-bottom:7px }
+.orchid-week #planner :is(header,#dates,.cal-row) :is(input,select,button,summary) {
+  min-height:34px; font-size:.84rem; padding:.32rem .6rem; max-width:100%;
+}
+.orchid-week #planner .cal-key { font-size:.75rem; gap:6px }
+.orchid-week #planner .plan-help > summary {
+  background:transparent; border:0; font-size:.75rem; color:var(--desk-muted);
+  padding:5px 0; min-height:0; cursor:pointer;
+}
+.op-card header { flex-wrap:wrap; gap:6px }
+.op-card .op-switch { gap:5px }
+.op-card .op-switch button { flex:1; border:1px solid var(--line); border-radius:9px; padding:.45rem .1rem; font-size:.77rem }
+.op-card .op-switch button b { display:block; font-size:1.2rem; line-height:1.3 }
+.op-filters { display:flex; flex-wrap:wrap; gap:5px; margin-top:.65rem }
+.op-filters button { border:1px solid var(--line); padding:.32rem .55rem; font-size:.76rem; border-radius:1rem; color:var(--ink); background:var(--surface) }
+.op-card :is(.op-switch,.op-filters) button[aria-pressed=true] { background:var(--selected); border-color:var(--action); color:var(--action) }
+.op-tiles button:hover { border-color:currentColor }
+.op-tiles button { min-width:0; font-size:.95rem }
+@media (pointer:coarse) {
+  .orchid-week #planner :is(header,#dates,.cal-row) :is(input,select,button,summary), .op-filters button { min-height:44px }
 }

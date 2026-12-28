@@ -27,7 +27,7 @@
                     Url.Page("/Reserve/Details", new { id = s.Id })
             })
         }),
-        conditions = Model.Conditions.Take(16),
+        conditions = Model.Conditions,
         total = Model.Conditions.Count,
         care = Can("/Reserve/Care") ? Url.Page("/Reserve/Care") : null,
         date = plan.Today.ToString("ddd, dd MMM yyyy")

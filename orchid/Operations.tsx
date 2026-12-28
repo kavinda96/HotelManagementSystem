@@ -14,6 +14,22 @@ type DeskData = {
 
 function Desk({ data }: { data: DeskData }) {
   const [selected, select] = useState(0);
+  const [condition, filter] = useState("");
+  const states = Array.from(new Set(data.conditions.map(room => room.state)));
+  const rooms = data.conditions.filter(room => !condition || room.state === condition);
+  function locate(number: string | null) {
+    const input = document.querySelector<HTMLInputElement>("#planner #findRoom");
+    const category = document.querySelector<HTMLSelectElement>("#planner #category");
+    if (!input || !number) return;
+    if (category) {
+      category.selectedIndex = 0;
+      category.dispatchEvent(new Event("change", { bubbles: true }));
+    }
+    input.value = input.value === number ? "" : number;
+    input.dispatchEvent(new Event("input", { bubbles: true }));
+    input.focus();
+    input.select();
+  }
   const queue = data.queues[selected];
   return <>
     {queue && <section className="op-card">
@@ -36,12 +52,17 @@ function Desk({ data }: { data: DeskData }) {
         <a className="op-all" href={queue.url}>View all {queue.count} →</a>}
     </section>}
     {data.care && <section className="op-card">
-      <header><h2>Housekeeping</h2><a href={data.care}>View →</a></header>
+      <header><h2>Room board</h2><a href={data.care}>Housekeeping →</a></header>
       <small>{data.total} active rooms · Today</small>
+      <div className="op-filters" role="group" aria-label="Filter room board">
+        {["", ...states].map(state => <button type="button" key={state} aria-pressed={condition === state}
+          onClick={() => filter(state)}>{state || "All"} <b>{state ? data.conditions.filter(r => r.state === state).length : data.total}</b></button>)}
+      </div>
       <div className="op-tiles">
-        {data.conditions.map((room, i) => <div key={i} data-condition={room.state}>
+        {rooms.map((room, i) => <button type="button" key={i} data-condition={room.state}
+          disabled={!room.number} title="Filter the calendar by room" onClick={() => locate(room.number)}>
           <b>{room.number}</b><span>{room.state}</span>
-        </div>)}
+        </button>)}
       </div>
       {data.total > data.conditions.length && <a href={data.care}>See all rooms →</a>}
     </section>}
