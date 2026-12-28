@@ -70,13 +70,21 @@ function Desk({ data }: { data: DeskData }) {
 }
 
 function PlanTools({ planner }: { planner: HTMLElement }) {
-  const [compact, setCompact] = useState(planner.dataset.planView === "overview");
+  const key = "keeper.plan.compact." + planner.dataset.planView;
+  const [compact, setCompact] = useState(() => {
+    const fallback = planner.dataset.planView === "overview";
+    try { return (localStorage.getItem(key) ?? String(fallback)) === "true"; }
+    catch { return fallback; }
+  });
   useLayoutEffect(() => {
     planner.classList.toggle("op-compact", compact);
     return () => planner.classList.remove("op-compact");
   }, [planner, compact]);
   return <button type="button" aria-pressed={compact}
-    onClick={() => setCompact(!compact)}>Compact</button>;
+    onClick={() => {
+      setCompact(!compact);
+      try { localStorage.setItem(key, String(!compact)); } catch { /* optional */ }
+    }}>Compact</button>;
 }
 
 export function Operations() {

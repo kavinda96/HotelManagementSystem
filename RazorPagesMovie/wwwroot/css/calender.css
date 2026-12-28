@@ -54,3 +54,5 @@
 #planner .cal-scroll tr[data-unit] > td:first-child { padding:.22rem .6rem; }
 #planner .cal-scroll tbody th span { padding:.22rem .6rem; }
 @media(pointer:coarse){ #planner .cal-scroll .lanes { min-height:2.85rem; } }
+#planner .plan-preview { position:fixed; z-index:1050; pointer-events:none; background:white; border-radius:.7rem; padding:.75rem; max-width:min(19rem,calc(100vw - 16px)); overflow-wrap:anywhere; box-shadow:0 6px 30px #0002 }
+#planner .night-summary { font-size:.78rem; margin:.4rem 0 }

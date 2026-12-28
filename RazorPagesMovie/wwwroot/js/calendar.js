@@ -27,7 +27,15 @@
     const first = start.valueAsDate, last = end.valueAsDate;
     const days = Math.round((last-first)/86400000)+1;
     const month = first.getUTCDate()===1 && add(last,1).getUTCDate()===1 && days<=31;
-    function go(date,span) {
+    const preference = 'keeper.calendar.span.' + root.dataset.planView;
+    if (!location.search && !location.hash) {
+        try {
+            const saved = localStorage.getItem(preference);
+            if (['7','14','month'].includes(saved) && saved !== (month?'month':String(days)))
+                go(first, saved, true);
+        } catch { /* Browser storage is optional. */ }
+    }
+    function go(date,span,replace=false) {
         const a = new Date(+date);
         if (span==='month') a.setUTCDate(1);
         const b = new Date(+a);
@@ -35,12 +43,15 @@
         else b.setUTCDate(b.getUTCDate()+Number(span)-1);
         const url = new URL(location.href);
         url.search = new URLSearchParams({startDate:iso(a),endDate:iso(b)});
-        location.assign(url);
+        if (replace) location.replace(url); else location.assign(url);
     }
     root.querySelectorAll('[data-span]').forEach(button=>{
         const span = button.dataset.span;
         button.setAttribute('aria-pressed',String(span===(month?'month':String(days))));
-        button.onclick=()=>go(first,span);
+        button.onclick=()=>{
+            try { localStorage.setItem(preference,span); } catch {}
+            go(first,span);
+        };
     });
     root.querySelectorAll('[data-step]').forEach(button=>button.onclick=()=>{
         const step=Number(button.dataset.step);
@@ -54,6 +65,28 @@
     };
     form.oninput();
     const query=root.querySelector('#findRoom'), type=root.querySelector('#category');
+    const summary=root.querySelector('.night-summary');
+    const preview=document.createElement('div');
+    preview.className='plan-preview';
+    preview.hidden=true;
+    root.append(preview);
+    function hidePreview(){ preview.hidden=true; }
+    function showPreview(e) {
+        const link=e.target.closest('a[data-ref]');
+        if(!link || e.pointerType==='touch') return;
+        const d=link.dataset;
+        preview.textContent=[d.guest,'Room '+d.room,d.status,d.arrive+' → '+d.leave,d.duration,d.source].filter(Boolean).join(' · ');
+        preview.hidden=false;
+        const rect=link.getBoundingClientRect();
+        preview.style.left=Math.max(8,Math.min(rect.left,innerWidth-preview.offsetWidth-8))+'px';
+        preview.style.top=(rect.bottom+preview.offsetHeight+10<innerHeight ? rect.bottom+6 : Math.max(8,rect.top-preview.offsetHeight-6))+'px';
+    }
+    root.addEventListener('pointerover',showPreview);
+    root.addEventListener('focusin',showPreview);
+    for(const event of ['pointerout','focusout','click','keydown','scroll'])
+        root.addEventListener(event,hidePreview,true);
+    window.addEventListener('scroll',hidePreview);
+    window.addEventListener('resize',hidePreview);
     function filter(){
         const term=query.value.trim().toLowerCase();
         let count=0;
@@ -68,6 +101,11 @@
             group.hidden=!visible;
         }
         root.querySelector('#noRooms').hidden=count>0;
+        if(summary) {
+            const open=root.querySelectorAll('tr[data-unit]:not([hidden]) [data-open-night=yes]').length;
+            summary.textContent=count+(count===1?' room':' rooms')+' shown · '+open+
+                ' open room nights from today in view · Confirm availability before booking';
+        }
     }
     query.oninput=type.onchange=filter;
     filter();
@@ -93,6 +131,12 @@
         }
         const billing=dialog.querySelector('#openStay');
         if(billing) billing.href=link.href;
+        const inspect=dialog.querySelector('#inspectStay');
+        if(inspect){
+            const url=new URL(inspect.href);
+            url.searchParams.set('id',data.ref);
+            inspect.href=url;
+        }
         dialog.showModal();
         dialog.scrollTop=0;
     });

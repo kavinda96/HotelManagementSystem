@@ -65,6 +65,7 @@
 }else{
     <p>Bars run from arrival afternoon to checkout morning. Choose an empty night to check availability for one adult in USD. Adjust details before booking.</p>
 }
+<div class="night-summary" aria-live="polite"></div>
 <div class="cal-scroll" tabindex="0" role="region" aria-label="Room reservations by date">
 <table>
 <thead><tr><th scope="col">Room</th>
@@ -88,7 +89,7 @@
         var day=Model.DateRange[i];
         var busy=stays.Any(r=>r.CheckInDate.Date<=day && day<r.CheckOutDate.Date) ||
             blocked.Any(b=>b.Start<=day && day<b.End) || held.Any(h=>h.Start<=day && day<h.End);
-        <div class="night @(stays.Any(r=>r.CheckOutDate.Date==day) || held.Any(h=>h.End.Date==day) ? "turnover" : "") @(day==Model.Today?"now":"")" style="grid-column:@(i+1);grid-row:1">
+        <div data-open-night="@(!busy && day>=Model.Today && room.IsAvailable==1 ? "yes" : "no")" class="night @(stays.Any(r=>r.CheckOutDate.Date==day) || held.Any(h=>h.End.Date==day) ? "turnover" : "") @(day==Model.Today?"now":"")" style="grid-column:@(i+1);grid-row:1">
         @if(!busy && day>=Model.Today && room.IsAvailable==1 && Can("/Reserve/Create")){
             <a asp-page="/Reserve/Create" asp-route-fromAvailability="1" asp-route-room="@room.Id" asp-route-arrival="@Iso(day)" asp-route-departure="@Iso(day.AddDays(1))" asp-route-adults="1" asp-route-currency="USD" aria-label="Check room @room.RoomNo on @Iso(day)">+</a>
         }
@@ -138,6 +139,7 @@
 <h3>Rooms and beds</h3><div class="kg-rooms"></div>
 <h3>Source</h3><p data-key="source"></p>
 <div class="kg-actions">
+@if(Can("/Reserve/Details")){<a class="btn btn-outline-primary" id="inspectStay" asp-page="/Reserve/Details">Stay details</a>}
 @if(Can("/Billing/Index")){<a class="btn btn-primary" id="openStay">Open billing</a>}
 </div></div></dialog></div>
 </section>
