@@ -15,7 +15,7 @@
 </header>
 <partial name="_AccountingDay" model="book"/>
 @if(Model.Reports && book.Base!=""){
-<p><a asp-page="/Transactions" asp-route-from="@Model.ReportDate.ToString("yyyy-MM-dd")" asp-route-to="@Model.ReportDate.ToString("yyyy-MM-dd")">Transactions by type →</a></p>
+<p><a asp-page="/Transactions" asp-route-from="@Model.ReportDate.ToString("yyyy-MM-dd")" asp-route-to="@Model.ReportDate.ToString("yyyy-MM-dd")">@DeskText["Transactions by type →"]</a></p>
 }
 @if(Model.Notice!=null){<p class="alert alert-info" role="status">@Model.Notice</p>}
 @if(book.Base==""){
@@ -24,8 +24,8 @@
 }else{
 <form method="get" class="op-buttons">
 <label>@DeskText["Reservation number"]<input type="number" class="form-control" min="1" name="stay" value="@Model.Stay"/></label>
-@if(Model.Reports){<label>Report date<input class="form-control" type="date" name="date" value="@Model.ReportDate.ToString("yyyy-MM-dd")"/></label>}
-<button class="btn btn-outline-primary">View balances</button><a asp-page="/Finance">@DeskText["Clear"]</a>
+@if(Model.Reports){<label>@DeskText["Report date"]<input class="form-control" type="date" name="date" value="@Model.ReportDate.ToString("yyyy-MM-dd")"/></label>}
+<button class="btn btn-outline-primary">@DeskText["View balances"]</button><a asp-page="/Finance">@DeskText["Clear"]</a>
 </form>
 @if(Model.Stay.HasValue){
 <section class="op-panel">
@@ -84,57 +84,57 @@
 }
 <div class="row g-3">
 <label class="col-md-6">@DeskText["Action"]<select class="form-select" asp-for="Entry.Kind" required>
-<option value="">Choose an action</option>
-@if(book.Base==""){@if(Model.Can("Open")){<option value="Open">Open books in selected currency</option>}}
+<option value="">@DeskText["Choose an action"]</option>
+@if(book.Base==""){@if(Model.Can("Open")){<option value="Open">@DeskText["Open books in selected currency"]</option>}}
 else{
 <optgroup label="Cashier">
-@if(Model.Can("Float")){<option value="Float">Start shift with opening float</option>}
-@if(Model.Can("Count")){<option value="Count">End shift with counted cash</option>}
-@if(Model.Can("Expense")){<option value="Expense">Cash paid out</option>}
+@if(Model.Can("Float")){<option value="Float">@DeskText["Start shift with opening float"]</option>}
+@if(Model.Can("Count")){<option value="Count">@DeskText["End shift with counted cash"]</option>}
+@if(Model.Can("Expense")){<option value="Expense">@DeskText["Cash paid out"]</option>}
 </optgroup>
 <optgroup label="Settlement">
-@if(Model.Can("Apply")){<option value="Apply">Apply deposit</option>}
-@if(Model.Can("Transfer")){<option value="Transfer">Transfer folio balance</option>}
+@if(Model.Can("Apply")){<option value="Apply">@DeskText["Apply deposit"]</option>}
+@if(Model.Can("Transfer")){<option value="Transfer">@DeskText["Transfer folio balance"]</option>}
 
 </optgroup>
 @if(Model.Manager || Model.Can("Close") || Model.Can("Reverse") || Model.Can("RefundDeposit")){
 <optgroup label="Manager">
-@if(book.CanImportOpening){@if(Model.Can("Opening")){<option value="Opening">Opening safe cash</option>}@if(Model.Can("CarryForward")){<option value="CarryForward">Import opening trial balance</option>}}
-@if(Model.Can("MoveDeposit")){<option value="MoveDeposit">Transfer retained deposit</option>}
-@if(Model.Can("Complimentary")){<option value="Complimentary">Approve complimentary allowance</option>}
+@if(book.CanImportOpening){@if(Model.Can("Opening")){<option value="Opening">@DeskText["Opening safe cash"]</option>}@if(Model.Can("CarryForward")){<option value="CarryForward">@DeskText["Import opening trial balance"]</option>}}
+@if(Model.Can("MoveDeposit")){<option value="MoveDeposit">@DeskText["Transfer retained deposit"]</option>}
+@if(Model.Can("Complimentary")){<option value="Complimentary">@DeskText["Approve complimentary allowance"]</option>}
 @if(Model.Can("ServiceCharge")){<option value="ServiceCharge">Service charge · enter percentage in Amount</option>}
 @if(Model.Can("Reconcile")){<option value="Reconcile">Reconcile treasury balance</option>}
-@if(Model.Can("Rate")){<option value="Rate">Set foreign rate for this day</option>}
+@if(Model.Can("Rate")){<option value="Rate">@DeskText["Set foreign rate for this day"]</option>}
 @if(Model.Can("RefundDeposit")){<option value="RefundDeposit">Return transferred or imported credit</option>}
-@if(Model.Can("InvoiceAR")){<option value="InvoiceAR">Move to receivables</option>}@if(Model.Can("Reverse")){<option value="Reverse">Reverse posting</option>}
-@if(Model.Can("ApproveVariance")){<option value="ApproveVariance">Approve variance</option>}@if(Model.Can("Close")){<option value="Close">Run night audit and close day</option>}
+@if(Model.Can("InvoiceAR")){<option value="InvoiceAR">@DeskText["Move to receivables"]</option>}@if(Model.Can("Reverse")){<option value="Reverse">@DeskText["Reverse posting"]</option>}
+@if(Model.Can("ApproveVariance")){<option value="ApproveVariance">@DeskText["Approve variance"]</option>}@if(Model.Can("Close")){<option value="Close">@DeskText["Run night audit and close day"]</option>}
 </optgroup>
 }
 }
 </select></label>
-<label class="col-md-3">@DeskText["Currency"]<select asp-for="Entry.Currency" required class="form-select"><option value="">Select</option><option>USD</option><option>LKR</option></select></label>
+<label class="col-md-3">@DeskText["Currency"]<select asp-for="Entry.Currency" required class="form-select"><option value="">@DeskText["Select"]</option><option>USD</option><option>LKR</option></select></label>
 @if(book.Base!=""){
 <label class="col-md-3">@DeskText["Amount"]<input asp-for="Entry.Amount" type="number" min="0" step=".01" class="form-control"/></label>
 <label class="col-md-3">@DeskText["Reservation"]<input asp-for="Entry.StayId" class="form-control" min="1"/></label>
-<label class="col-md-3">Tender<select asp-for="Entry.Tender" class="form-select"><option>Cash</option><option>Card</option><option>Bank</option><option value="Petty cash">Petty cash (reconcile only)</option></select></label>
+<label class="col-md-3">@DeskText["Tender"]<select asp-for="Entry.Tender" class="form-select"><option value="Cash">@DeskText["Cash"]</option><option value="Card">@DeskText["Card"]</option><option value="Bank">@DeskText["Bank"]</option><option value="Petty cash">@DeskText["Petty cash (reconcile only)"]</option></select></label>
 <label class="col-md-3">@DeskText["Folio"]<select asp-for="Entry.Window" class="form-select"><option>Guest</option><option>Room</option><option>Company</option></select></label>
-<label class="col-md-3">Transfer to<select asp-for="Entry.Destination" class="form-select"><option>Company</option><option>Guest</option><option>Room</option></select></label>
+<label class="col-md-3">@DeskText["Transfer to"]<select asp-for="Entry.Destination" class="form-select"><option>Company</option><option>Guest</option><option>Room</option></select></label>
 <label class="col-md-3">Source journal #<input asp-for="Entry.Original" class="form-control" min="1"/></label>
 @if(Model.Manager || Model.Can("Close") || Model.Can("Reverse") || Model.Can("RefundDeposit")){
-<label class="col-md-3">Replacement reservation<input asp-for="Entry.ReplacementStayId" class="form-control" min="1"/></label>
-<label class="col-md-3">Debtor reference<input asp-for="Entry.Debtor" class="form-control" maxlength="60"/></label>
+<label class="col-md-3">@DeskText["Replacement reservation"]<input asp-for="Entry.ReplacementStayId" class="form-control" min="1"/></label>
+<label class="col-md-3">@DeskText["Debtor reference"]<input asp-for="Entry.Debtor" class="form-control" maxlength="60"/></label>
 <label class="col-md-3">@DeskText["Due date"]<input asp-for="Entry.Due" type="date" class="form-control"/></label>
 <label class="col-md-3">@book.Base per foreign unit<input asp-for="Entry.Rate" type="number" step=".000001" min="0" class="form-control"/></label>
 }
 }
 @if(Model.Manager && book.Base!=""){
 <details class="col-12">
-<summary>Manager adjustments</summary>
+<summary>@DeskText["Manager adjustments"]</summary>
 <p>For a postponed stay, cancel the original booking first. Enter its number and the replacement number. Both must share a registered lead guest and currency. Unused credit stays on the original.</p>
 <p>Service charge uses Amount as a percentage of invoiced food, drinks and other extras. Select Guest. This separate journal adjustment leaves the issued invoice unchanged. For complimentary allowances enter the approved monetary amount and reason.</p>
 </details>
 <details class="col-12">
-<summary>Night audit and reconciliation</summary>
+<summary>@DeskText["Night audit and reconciliation"]</summary>
 <p>Close calculates available, occupied and sold units for @book.AuditDate.ToString("dd MMM yyyy"). Dual-use rooms count in the bed pool unless sold as a whole. Adjustments without a sold night appear separately.</p>
 <p>To reconcile, choose Cash for safe cash, Card for card clearing or Bank for the bank ledger. Enter the observed cumulative balance in Amount and the statement reference in Reason. Resolve any difference before close.</p>
 </details>
@@ -163,7 +163,7 @@ else{
 <p>Cash includes drawers and safe. Opening is the previous balance. The current day is provisional until closed.</p>
 <div class="table-responsive">
 <table class="table grid-money">
-<thead><tr><th>@DeskText["Method"]</th><th>Opening</th><th>Net movement</th><th>End balance</th></tr></thead>
+<thead><tr><th>@DeskText["Method"]</th><th>@DeskText["Opening"]</th><th>@DeskText["Net movement"]</th><th>@DeskText["End balance"]</th></tr></thead>
 <tbody>
 @foreach(var item in await book.Balances(Model.ReportDate)){
 <tr><th>@item.Currency · @item.Method</th><td>@item.Opening.ToString("N2")</td>
@@ -171,10 +171,10 @@ else{
 }
 </tbody></table></div>
 <h2>Daily operations · @book.Base</h2>
-<p>Revenue after allowances <strong>@income.ToString("N2")</strong> · Operating costs <strong>@expenses.ToString("N2")</strong> · Difference <strong>@((income-expenses).ToString("N2"))</strong></p>
+<p>@DeskText["Revenue after allowances"] <strong>@income.ToString("N2")</strong> · Operating costs <strong>@expenses.ToString("N2")</strong> · Difference <strong>@((income-expenses).ToString("N2"))</strong></p>
 @if(daily.Any(x=>x.Kind.StartsWith("Supply"))){
     <h3>Purchasing movements · @book.Base</h3>
-    <p>Inventory change <strong>@lines.Where(l=>l.Account=="Inventory").Sum(l=>l.Functional).ToString("N2")</strong>
+    <p>@DeskText["Inventory change"] <strong>@lines.Where(l=>l.Account=="Inventory").Sum(l=>l.Functional).ToString("N2")</strong>
     · Supplier debt change <strong>@((-lines.Where(l=>l.Account=="Accounts payable").Sum(l=>l.Functional)).ToString("N2"))</strong>
     · Stock clearing <strong>@lines.Where(l=>l.Account=="Stock clearing").Sum(l=>l.Functional).ToString("N2")</strong></p>
     <p>Positive clearing is invoiced stock awaiting delivery. Negative clearing is received stock awaiting approval or credit. Supplier cards and external cash are separate from guest collections.</p>
@@ -184,7 +184,7 @@ else{
 @foreach(var group in daily.GroupBy(x=>x.Currency)){
 <div class="table-responsive" role="region" aria-label="Trial balance" tabindex="0">
 <table class="table grid-money"><caption>@group.Key · @group.Count() journal records</caption>
-<thead><tr><th>Account</th><th>Debit</th><th>Credit</th><th>Net @book.Base</th></tr></thead><tbody>
+<thead><tr><th>@DeskText["Account"]</th><th>@DeskText["Debit"]</th><th>@DeskText["Credit"]</th><th>Net @book.Base</th></tr></thead><tbody>
 @foreach(var a in group.SelectMany(x=>x.Read()).GroupBy(x=>x.Account)){
 <tr><td>@a.Key</td><td>@a.Sum(x=>Math.Max(x.Amount,0)).ToString("N2")</td>
 <td>@a.Sum(x=>Math.Max(-x.Amount,0)).ToString("N2")</td><td>@a.Sum(x=>x.Functional).ToString("N2")</td></tr>
@@ -197,13 +197,13 @@ var snapshot=System.Text.Json.JsonSerializer.Deserialize<CloseSummary>(data)!;
 @if(snapshot.UncountedShifts is {Length:>0} shifts){
     <p role="note">Automatically closed shifts · opening entries @string.Join(", ",shifts). No physical cash count recorded at close.</p>
 }
-<h2>Closed day · inventory</h2>
+<h2>@DeskText["Closed day · inventory"]</h2>
 <p>Adjustments without sold nights · Rooms @snapshot.RoomCorrections.ToString("N2") · Beds @snapshot.BedCorrections.ToString("N2")</p>
 @foreach(var item in new[]{("Rooms",snapshot.Rooms),("Beds",snapshot.Beds)}){
 <p>@item.Item1 · Available @item.Item2.Available · Occupied @item.Item2.Occupied · Sold @item.Item2.Sold · Net @item.Item2.Revenue.ToString("N2") · Occupancy @(item.Item2.Occupancy==null ? "Unavailable" : item.Item2.Occupancy+"%") · ADR @(item.Item2.Adr?.ToString("N2")??"Unavailable") · Revenue per available unit @(item.Item2.RevPar?.ToString("N2")??"Unavailable") @book.Base</p>
 }
 }
-<h2>Outstanding receivables</h2>
+<h2>@DeskText["Outstanding receivables"]</h2>
 @foreach(var debt in Model.Debts){
 var parts=debt.Account.Split('|');
 var days=(Model.ReportDate-DateTime.ParseExact(parts[1],"yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture)).Days;
@@ -239,7 +239,7 @@ var statement=System.Text.Json.JsonSerializer.Deserialize<Reconciliation>(row.St
         @foreach(var tender in row.Read().Where(x=>x.Account is "Cash" or "Card" or "Bank")){
             <strong>@tender.Account · @row.Currency @Math.Abs(tender.Amount).ToString("N2")</strong>
         }
-        @if(rows.Any(x=>x.Kind=="Reverse" && x.Original==row.Id)){<strong>Reversed</strong>}
+        @if(rows.Any(x=>x.Kind=="Reverse" && x.Original==row.Id)){<strong>@DeskText["Reversed"]</strong>}
     </section>
 }
 </details>

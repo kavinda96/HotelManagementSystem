@@ -1,7 +1,7 @@
 @model RazorPagesMovie.Pages.Billing.IndexModel
 <div class="offcanvas offcanvas-end fo-drawer" id="foodDrawer" tabindex="-1" aria-labelledby="foodTitle">
     <div class="offcanvas-header">
-        <h2 id="foodTitle">Food &amp; beverage</h2>
+        <h2 id="foodTitle">@DeskText["Food & beverage"]</h2>
         <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="@DeskText["Close"]"></button>
     </div>
     <div class="offcanvas-body">
@@ -39,7 +39,7 @@
 </div>
 <div class="offcanvas offcanvas-end fo-drawer" id="additionalChargesModal" tabindex="-1" aria-labelledby="extraTitle">
     <div class="offcanvas-header">
-        <h2 id="extraTitle">Additional charges</h2>
+        <h2 id="extraTitle">@DeskText["Additional charges"]</h2>
         <button type="button" class="btn-close" data-bs-dismiss="offcanvas" aria-label="@DeskText["Close"]"></button>
     </div>
     <div class="offcanvas-body">
@@ -47,7 +47,7 @@
         <form id="additionalChargesForm" asp-page-handler="AddAdditionalCharges" method="post">
             <input type="hidden" name="invoiceNo" value="@Model.Reservation.Id"/>
             <label>@DeskText["Category"]<select class="form-select" name="category">
-                <option value="3">Additional charges</option><option value="4">VAS</option><option value="5">Other</option>
+                <option value="3">@DeskText["Additional charges"]</option><option value="4">VAS</option><option value="5">Other</option>
             </select></label>
             <label>@DeskText["Item"]<input class="form-control" name="item" maxlength="200" required/></label>
             <label>Unit price · @Model.Reservation.SelectedCurrency<input type="number" class="form-control" name="amount" min="0" max="100000000" step="0.01" required/></label>

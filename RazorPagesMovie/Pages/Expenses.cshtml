@@ -130,7 +130,7 @@
             @if(bill.Review==""&&bill.Balance>0){
                 <form method="post" class="settle" enctype="multipart/form-data" data-currency="@x.Currency">@{Fields("Pay",id,x.Currency);Amount(bill.Balance);}
                 <input type="hidden" name="Name" value="Settlement"/>
-                <label>@DeskText["Method"]<select name="Method"><option>Bank</option><option>Card</option><option>Petty cash</option><option>External cash</option></select></label>
+                <label>@DeskText["Method"]<select name="Method"><option value="Bank">@DeskText["Bank"]</option><option value="Card">@DeskText["Card"]</option><option>Petty cash</option><option>External cash</option></select></label>
                 <label>@DeskText["Receipt"]<input type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png"/></label>
                 <button class="btn btn-primary">@DeskText["Record payment"]</button><output aria-live="polite"></output></form>
             }
@@ -147,7 +147,7 @@
     </div>
     <small>@matches.Count bills · Page @n of @Math.Max(1,(matches.Count+19)/20)</small>
     @if(n>1){<a asp-route-tab="@tab" asp-route-q="@q" asp-route-status="@status" asp-route-n="@(n-1)">← Previous</a>}
-    @if(matches.Count>20*n){<a asp-route-tab="@tab" asp-route-q="@q" asp-route-status="@status" asp-route-n="@(n+1)">Next →</a>}
+    @if(matches.Count>20*n){<a asp-route-tab="@tab" asp-route-q="@q" asp-route-status="@status" asp-route-n="@(n+1)">@DeskText["Next →"]</a>}
 }
 @if(tab is "Categories" or "Suppliers" or "Petty cash"){
     var fund=tab=="Petty cash";
@@ -189,6 +189,6 @@
     }
     </div>
     @if(pageNo>1){<a asp-route-tab="@tab" asp-route-n="@(pageNo-1)">← Previous</a>}
-    @if(events.Count>20*pageNo){<a asp-route-tab="@tab" asp-route-n="@(pageNo+1)">Next →</a>}
+    @if(events.Count>20*pageNo){<a asp-route-tab="@tab" asp-route-n="@(pageNo+1)">@DeskText["Next →"]</a>}
 }
 </section>

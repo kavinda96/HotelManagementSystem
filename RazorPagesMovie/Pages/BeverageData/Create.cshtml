@@ -42,7 +42,7 @@
 
 
             <div class="form-group">
-                <label asp-for="Beverage.IsAvailable" class="control-label">Is Available? </label>
+                <label asp-for="Beverage.IsAvailable" class="control-label">@DeskText["Is Available?"] </label>
                 <select asp-for="Beverage.IsAvailable" class="form-control">
                     <option value="1">@DeskText["Yes"]</option>
                     <option value="0">@DeskText["No"]</option>

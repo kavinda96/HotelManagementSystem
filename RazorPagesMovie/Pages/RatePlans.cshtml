@@ -5,7 +5,7 @@
 @{ ViewData["Title"] = "Rate plans"; }
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
 <div class="ops">
-<h1 class="h3">Rates and pricing</h1>
+<h1 class="h3">@DeskText["Rates and pricing"]</h1>
 <partial name="_SectionTabs" />
 <details><summary>Publication history</summary>
 @foreach (var v in Model.History)
@@ -31,20 +31,20 @@
         <label><input asp-for="Terms.PartnerOnly" /> Partner-exclusive rate</label>
         <p class="small mb-0">Only sell through an active trade agreement for this version. After publishing, link it under Sales &amp; partners.</p>
     </div>
-    <fieldset class="mb-3"><legend class="h5">Eligible accommodation types</legend>
+    <fieldset class="mb-3"><legend class="h5">@DeskText["Eligible accommodation types"]</legend>
         @foreach (var type in Model.Types)
         {
             <label class="me-3"><input type="checkbox" name="Terms.Types" value="@type.Id" checked="@Model.Terms.Types.Contains(type.Id)" /> @type.Code</label>
         }
-        <a asp-page="/Catalogue">Review mapping</a>
+        <a asp-page="/Catalogue">@DeskText["Review mapping"]</a>
     </fieldset>
     <div class="row g-3 mb-3">
-        <label class="col-md-5">Calculation<select asp-for="Terms.Mode" class="form-select">
+        <label class="col-md-5">@DeskText["Calculation"]<select asp-for="Terms.Mode" class="form-select">
             <option value="Fixed">Type price plus or minus fixed amount</option>
             <option value="Percent">Type price adjusted by % plus fixed amount</option>
-            <option value="Absolute">Absolute nightly price</option>
+            <option value="Absolute">@DeskText["Absolute nightly price"]</option>
         </select></label>
-        <label class="col-md-4">Signed adjustment %<input asp-for="Terms.Percent" type="number" step="0.01" class="form-control" /></label>
+        <label class="col-md-4">@DeskText["Signed adjustment %"]<input asp-for="Terms.Percent" type="number" step="0.01" class="form-control" /></label>
         <label class="col-md-3"><input asp-for="Terms.Subtract" /> Subtract fixed adjustment</label>
     </div>
     <div class="row g-3">
@@ -57,29 +57,29 @@
     <h3 class="h5 mt-4">@DeskText["Guests and restrictions"]</h3>
     <div class="row g-3">
         <label class="col-md-4">@DeskText["Adults included"]<input asp-for="Terms.IncludedAdults" class="form-control" required /></label>
-        <label class="col-md-4">Younger children through age<input asp-for="Terms.YoungThrough" class="form-control" required /></label>
-        <label class="col-md-4">Older children through age<input asp-for="Terms.ChildThrough" class="form-control" required /></label>
+        <label class="col-md-4">@DeskText["Younger children through age"]<input asp-for="Terms.YoungThrough" class="form-control" required /></label>
+        <label class="col-md-4">@DeskText["Older children through age"]<input asp-for="Terms.ChildThrough" class="form-control" required /></label>
         <label class="col-md-4">@DeskText["Minimum nights"]<input asp-for="Terms.Minimum" class="form-control" required /></label>
         <label class="col-md-4">@DeskText["Maximum nights"]<input asp-for="Terms.Maximum" class="form-control" required /></label>
-        <label class="col-md-4">Minimum lead days<input asp-for="Terms.Lead" class="form-control" required /></label>
-        <label class="col-md-4">Maximum lead days<input asp-for="Terms.Advance" class="form-control" required /></label>
+        <label class="col-md-4">@DeskText["Minimum lead days"]<input asp-for="Terms.Lead" class="form-control" required /></label>
+        <label class="col-md-4">@DeskText["Maximum lead days"]<input asp-for="Terms.Advance" class="form-control" required /></label>
     </div>
     <h3 class="h5 mt-4">@DeskText["Nightly supplements"]</h3>
     <p>Regular and seasonal amounts follow the selected calculation. Meals apply once per room per night. The seasonal supplement replaces the plan’s regular supplement inside the window. Occupancy charges still apply.</p>
     <div class="table-responsive" role="region" aria-label="@DeskText["Nightly supplements"]" tabindex="0">
-<table class="table"><thead><tr><th>Charge</th><th>USD</th><th>LKR</th></tr></thead><tbody>
-    <tr><th>Regular per room</th><td><input aria-label="Regular per room USD" asp-for="Terms.Nightly.USD" type="number" min="0" step="0.01" required class="form-control" /></td><td><input aria-label="Regular per room LKR" asp-for="Terms.Nightly.LKR" type="number" min="0" step="0.01" required class="form-control" /></td></tr>
-    <tr><th>Seasonal per room</th><td><input aria-label="Seasonal per room USD" asp-for="Terms.Seasonal.USD" type="number" min="0" step="0.01" required class="form-control" /></td><td><input aria-label="Seasonal per room LKR" asp-for="Terms.Seasonal.LKR" type="number" min="0" step="0.01" required class="form-control" /></td></tr>
-    <tr><th>Per extra adult</th><td><input aria-label="Per extra adult USD" asp-for="Terms.ExtraAdult.USD" type="number" min="0" step="0.01" required class="form-control" /></td><td><input aria-label="Per extra adult LKR" asp-for="Terms.ExtraAdult.LKR" type="number" min="0" step="0.01" required class="form-control" /></td></tr>
-    <tr><th>Per younger child</th><td><input aria-label="Per younger child USD" asp-for="Terms.Young.USD" type="number" min="0" step="0.01" required class="form-control" /></td><td><input aria-label="Per younger child LKR" asp-for="Terms.Young.LKR" type="number" min="0" step="0.01" required class="form-control" /></td></tr>
-    <tr><th>Per older child</th><td><input aria-label="Per older child USD" asp-for="Terms.Child.USD" type="number" min="0" step="0.01" required class="form-control" /></td><td><input aria-label="Per older child LKR" asp-for="Terms.Child.LKR" type="number" min="0" step="0.01" required class="form-control" /></td></tr>
-    <tr><th>Meals per room</th><td><input aria-label="Meals USD" asp-for="Terms.Meal.USD" type="number" step="0.01" class="form-control"/></td><td><input aria-label="Meals LKR" asp-for="Terms.Meal.LKR" type="number" step="0.01" class="form-control"/></td></tr>
+<table class="table"><thead><tr><th>@DeskText["Charge"]</th><th>USD</th><th>LKR</th></tr></thead><tbody>
+    <tr><th>@DeskText["Regular per room"]</th><td><input aria-label="Regular per room USD" asp-for="Terms.Nightly.USD" type="number" min="0" step="0.01" required class="form-control" /></td><td><input aria-label="Regular per room LKR" asp-for="Terms.Nightly.LKR" type="number" min="0" step="0.01" required class="form-control" /></td></tr>
+    <tr><th>@DeskText["Seasonal per room"]</th><td><input aria-label="Seasonal per room USD" asp-for="Terms.Seasonal.USD" type="number" min="0" step="0.01" required class="form-control" /></td><td><input aria-label="Seasonal per room LKR" asp-for="Terms.Seasonal.LKR" type="number" min="0" step="0.01" required class="form-control" /></td></tr>
+    <tr><th>@DeskText["Per extra adult"]</th><td><input aria-label="Per extra adult USD" asp-for="Terms.ExtraAdult.USD" type="number" min="0" step="0.01" required class="form-control" /></td><td><input aria-label="Per extra adult LKR" asp-for="Terms.ExtraAdult.LKR" type="number" min="0" step="0.01" required class="form-control" /></td></tr>
+    <tr><th>@DeskText["Per younger child"]</th><td><input aria-label="Per younger child USD" asp-for="Terms.Young.USD" type="number" min="0" step="0.01" required class="form-control" /></td><td><input aria-label="Per younger child LKR" asp-for="Terms.Young.LKR" type="number" min="0" step="0.01" required class="form-control" /></td></tr>
+    <tr><th>@DeskText["Per older child"]</th><td><input aria-label="Per older child USD" asp-for="Terms.Child.USD" type="number" min="0" step="0.01" required class="form-control" /></td><td><input aria-label="Per older child LKR" asp-for="Terms.Child.LKR" type="number" min="0" step="0.01" required class="form-control" /></td></tr>
+    <tr><th>@DeskText["Meals per room"]</th><td><input aria-label="Meals USD" asp-for="Terms.Meal.USD" type="number" step="0.01" class="form-control"/></td><td><input aria-label="Meals LKR" asp-for="Terms.Meal.LKR" type="number" step="0.01" class="form-control"/></td></tr>
     </tbody></table>
 </div>
-    <h3 class="h5 mt-3">Optional date window</h3>
+    <h3 class="h5 mt-3">@DeskText["Optional date window"]</h3>
     <div class="d-flex flex-wrap gap-3">
-        <label>First date<input type="date" asp-for="Terms.From" class="form-control" /></label>
-        <label>End date (excluded)<input type="date" asp-for="Terms.Until" class="form-control" /></label>
+        <label>@DeskText["First date"]<input type="date" asp-for="Terms.From" class="form-control" /></label>
+        <label>@DeskText["End date (excluded)"]<input type="date" asp-for="Terms.Until" class="form-control" /></label>
     </div>
     <div class="d-flex flex-wrap gap-3 my-3">
         <label><input asp-for="Terms.StopSell" /> Stop sales on these nights</label>
@@ -87,6 +87,6 @@
         <label><input asp-for="Terms.NoDeparture" /> Close departures</label>
     </div>
     <label><input asp-for="Closed" /> Close this plan for all new bookings</label>
-    <div class="mt-4"><button class="btn btn-primary">Publish version</button> <a asp-page="/RatePlans" class="btn btn-link">New plan</a></div>
+    <div class="mt-4"><button class="btn btn-primary">Publish version</button> <a asp-page="/RatePlans" class="btn btn-link">@DeskText["New plan"]</a></div>
 </form>
 </div>

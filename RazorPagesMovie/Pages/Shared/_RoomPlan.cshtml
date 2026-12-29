@@ -60,10 +60,10 @@
 </div>
 @if (overview){
     <details class="plan-help"><summary>@DeskText["How to read the calendar"] · @Db.HotelTimeZoneId</summary>
-    <p>Bars run from arrival afternoon to checkout morning. Choose an empty night to check availability for one adult in USD. Adjust details before booking.</p>
+    <p>@DeskText["Bars run from arrival afternoon to checkout morning. Choose an empty night to check availability for one adult in USD. Adjust details before booking."]</p>
     </details>
 }else{
-    <p>Bars run from arrival afternoon to checkout morning. Choose an empty night to check availability for one adult in USD. Adjust details before booking.</p>
+    <p>@DeskText["Bars run from arrival afternoon to checkout morning. Choose an empty night to check availability for one adult in USD. Adjust details before booking."]</p>
 }
 <div class="night-summary" aria-live="polite"></div>
 <div class="cal-scroll" tabindex="0" role="region" aria-label="Room reservations by date">

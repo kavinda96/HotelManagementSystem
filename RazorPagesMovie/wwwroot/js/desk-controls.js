@@ -1,4 +1,7 @@
 (() => {
+    const resource = document.getElementById('keeper-si');
+    const dictionary = JSON.parse(resource?.textContent || '{}');
+    const ui = key => dictionary[key] || key;
     const main = document.getElementById('keeper-main');
     if (!main) return;
 
@@ -77,6 +80,9 @@
         '<input type="search" aria-label="Filter options" placeholder="Filter options…" autofocus>' +
         '<small role="status"></small><div></div>';
     const search = dialog.querySelector('input');
+    dialog.querySelector('button').textContent = ui('Close');
+    search.setAttribute('aria-label', ui('Filter options'));
+    search.placeholder = ui('Filter options') + '…';
     const list = dialog.querySelector('div');
     const title = dialog.querySelector('strong');
     const status = dialog.querySelector('small');
@@ -88,8 +94,8 @@
         const matches = Array.from(active.options).filter(option =>
             !option.matches(':disabled') && !option.closest('[hidden]') &&
             option.label.toLowerCase().includes(term));
-        status.textContent = matches.length > 100 ? 'Showing first 100. Refine your search.' :
-            matches.length ? matches.length + ' available' : 'No matches';
+        status.textContent = matches.length > 100 ? ui('Showing first 100. Refine your search.') :
+            matches.length ? matches.length + (resource ? ' ක් ඇත' : ' available') : ui('No matches');
         list.replaceChildren();
         for (const option of matches.slice(0, 100)) {
             const choice = document.createElement('button');
@@ -128,10 +134,10 @@
         wrap.className = 'desk-choice';
         const find = document.createElement('button');
         find.type = 'button';
-        find.textContent = 'Find';
+        find.textContent = ui('Find');
         find.setAttribute('aria-haspopup', 'dialog');
-        const label = select.labels?.[0]?.textContent.trim() || select.getAttribute('aria-label') || 'Options';
-        find.setAttribute('aria-label', 'Find · ' + label);
+        const label = select.labels?.[0]?.textContent.trim() || select.getAttribute('aria-label') || ui('Options');
+        find.setAttribute('aria-label', ui('Find') + ' · ' + label);
         find.onclick = () => {
             active = select;
             title.textContent = label;

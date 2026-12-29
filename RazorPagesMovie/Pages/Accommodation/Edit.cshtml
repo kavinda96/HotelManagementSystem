@@ -15,7 +15,7 @@
     <label class="col-md-4">@DeskText["Type"]<select asp-for="Room.RoomType" class="form-select" required>
         @foreach (var t in types) { <option value="@t.Key">@t.Value</option> }
     </select></label>
-    <label class="col-md-4">Beds<input asp-for="Room.BedsCount" readonly="@mapped" class="form-control" /></label>
+    <label class="col-md-4">@DeskText["Beds"]<input asp-for="Room.BedsCount" readonly="@mapped" class="form-control" /></label>
     <label class="col-md-4">Building<input asp-for="Info.Building" class="form-control"/></label>
     <label class="col-md-4">Floor<input asp-for="Info.Floor" class="form-control"/></label>
     <label class="col-md-4">Wing<input asp-for="Info.Wing" class="form-control"/></label>

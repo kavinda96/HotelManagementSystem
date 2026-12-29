@@ -22,13 +22,13 @@
     <a href="@href" aria-current="@(tab==item.Item1?"page":null)">@item.Item2</a>
 }
 </nav>
-<h1>Users &amp; access</h1>
+<h1>@DeskText["Users & access"]</h1>
 @if(Model.Activity!=null){
     <partial name="_HotelActivity" model="Model"/>
 }else{
 @if(Model.Notice!=null){<p class="alert alert-info" role="status">@Model.Notice</p>}
 @if(tab=="reviews"){
-<section class="staff-box" id="reviews"><h2>Approvals</h2>
+<section class="staff-box" id="reviews"><h2>@DeskText["Approvals"]</h2>
 @if(Model.Owner || Model.Store.State.Releases.Count>0){
     <a asp-page="/Reserve/Delete" asp-route-view="pending">Reservation approvals (@directory.Releases.Count)</a>
 }
@@ -46,7 +46,7 @@
 }
 @if(Model.Owner && tab=="people"){
 <section class="staff-box" id="people">
-<div class="staff-top"><h2>Staff directory</h2>
+<div class="staff-top"><h2>@DeskText["Staff directory"]</h2>
 <label>Find staff<input type="search" class="form-control" id="staff-search" placeholder="Search by email"></label></div>
 @foreach(var (id,email) in Model.People){
     var profile=await Model.Store.EffectiveProfile(id);
@@ -103,7 +103,7 @@
 </section>
 }
 @if(Model.Owner && tab=="invites"){
-<section class="staff-box" id="invites"><h2>Invitations</h2>
+<section class="staff-box" id="invites"><h2>@DeskText["Invitations"]</h2>
 <p>For setup without email, use a unique login such as <strong>bluesky.desk1@@staff.invalid</strong>.
 Give the employee the login and one-time code privately. They open <a asp-page="/Join">/Join</a> signed out and set their own password.
 These logins cannot receive email resets.</p>
@@ -118,13 +118,13 @@ These logins cannot receive email resets.</p>
 @invite.Email · @invite.Role · expires @invite.Until UTC
 <input type="hidden" name="email" value="@invite.Email"><input type="hidden" name="role" value="@invite.Role">
 <partial name="_StaffReason" model="Model"/>
-<button class="btn btn-primary">Resend</button><button name="cancel" value="true" class="btn btn-outline-danger">Cancel invitation</button>
+<button class="btn btn-primary">@DeskText["Resend"]</button><button name="cancel" value="true" class="btn btn-outline-danger">Cancel invitation</button>
 </form>
 }
 </section>
 }
 @if(Model.Owner && tab=="roles"){
-<section class="staff-box" id="roles"><h2>Role designer</h2>
+<section class="staff-box" id="roles"><h2>@DeskText["Role designer"]</h2>
 <p>Save with a new name to copy a role. Updating a custom role signs out its members.</p>
 @foreach(var role in Model.Roles){
     var template=HotelRights.Templates.ContainsKey(role);
@@ -143,7 +143,7 @@ These logins cannot receive email resets.</p>
 }
 @if(Model.Owner && tab=="activity"){
 <section class="staff-box kg history-grid" id="activity">
-<h2>Access history</h2>
+<h2>@DeskText["Access history"]</h2>
 <form method="get" class="kg-tools">
     <input type="hidden" name="tab" value="activity">
     <span>Newest first · UTC</span>

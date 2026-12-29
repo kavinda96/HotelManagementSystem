@@ -28,7 +28,7 @@
     }
 }
 @if(Model.Targets.Count==0){<p>No inspected rooms available.</p>}
-<a asp-page="/Reserve/Index">Return to reservations</a>
+<a asp-page="/Reserve/Index">@DeskText["Return to reservations"]</a>
 return;
 }
 <p>Keep the same accommodation type, booked dates and accepted nightly prices.</p>
@@ -76,7 +76,7 @@ return;
         <button class="btn btn-primary mt-2">Confirm move</button>
     </form>
 }
-<a asp-page="/Reserve/Index">Return to reservations</a>
+<a asp-page="/Reserve/Index">@DeskText["Return to reservations"]</a>
 @if(Model.Removable is {} sale){
 <details class="mt-4">
 <summary>Separate or cancel one room and its guests</summary>

@@ -15,7 +15,7 @@
 <p>One lead guest, shared dates unless changed per item and separate reservation numbers and bills for each item.</p>
 @if(Model.Notice!=null){<p class="alert alert-info" role="status">@Model.Notice</p>}
 @if(Model.Sale is {} sale && Model.Order is {} order){
-<h2 class="h4">Review stay dates and terms</h2>
+<h2 class="h4">@DeskText["Review stay dates and terms"]</h2>
 @foreach(var item in sale.Parts){
 <details class="border rounded p-2 mb-2">
 <summary>@item.Name · @string.Join(", ",item.Numbers) · @((item.Choice.Arrival??sale.Start).ToString("d MMM yyyy")) – @((item.Choice.Departure??sale.End).ToString("d MMM yyyy")) · Adults @item.Choice.Adults · @sale.Currency @item.Nights.Sum(x=>x.Gross).ToString("N2")</summary>

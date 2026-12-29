@@ -132,3 +132,9 @@ In All pages → Property settings → Workspace language, the owner or an activ
 Sign-in uses Staff:SignInHotelCode or a single unambiguous property. Ambiguous sign-in pages use English. Staff views share Languages/si.json with the Orchid bundle. Rebuild Orchid after pulling. The bundled Noto Sans Sinhala font is distributed under the included SIL OFL. Keep user data, identifiers, posted values and accounting formats separate from translated UI labels.
 
 Acceptance on a disposable SQL database is pending. Verify a manager can change language but cannot edit unrelated settings, another staff session picks up the change on reload, another hotel stays unchanged, and stale, unauthorized and cross-property submissions fail. Check sign-in, two-factor verification, navigation, a reservation and billing in both languages. Review Sinhala wording with hotel staff. Missing labels, some help, errors and dynamic controls remain English. Guest websites and outbound correspondence do not inherit this staff preference.
+
+### Staff UI phase 4.1 · localization review
+
+Run `python orchid/check_language.py` to check literal translation keys in staff Razor, TypeScript and JavaScript. Add `--review` to list possible remaining English markup. The list includes currency codes, options with implicit submission values, and content outside the staff UI. It does not detect every dynamic string. Preserve submitted values when translating options.
+
+The staff catalog now covers more billing, finance, inventory and rate plan controls, notification search, availability and booking validation. The browser fixture checks Sinhala notification filtering, reservation confirmation and unchanged example record text at phone and desktop widths. Tests cover rejected property changes and document serialization. These checks leave live SQL persistence, cross-hotel sessions, remaining English prompts and native speaker review open.

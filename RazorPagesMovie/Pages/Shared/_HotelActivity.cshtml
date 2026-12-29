@@ -3,7 +3,7 @@
     var log=Model.Activity!;
     var day=log.Day.ToString("yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture);
 }
-<section class="staff-box kg history-grid"><h2>Audit log</h2>
+<section class="staff-box kg history-grid"><h2>@DeskText["Audit log"]</h2>
 <form method="get" class="kg-tools audit-filter">
 <input type="hidden" name="audit" value="true">
 <label>Hotel date<input class="form-control" type="date" name="day" value="@day"></label>

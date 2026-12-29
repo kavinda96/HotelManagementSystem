@@ -1,3 +1,4 @@
+import { ui } from "./language";
 import { useEffect, useState } from "react";
 
 type Hit = { id: string | number; label: string };
@@ -38,13 +39,13 @@ export function useRecords(query: string, enabled: boolean) {
 export function RecordResults({data}: {data: Matches}) {
   return <>
     {data.stays.length > 0 && <section>
-      <h3>Reservations</h3>
+      <h3>{ui("Reservations")}</h3>
       {data.stays.map(hit => <div className="pm-row" key={hit.id}>
         <a href={(data.canBill ? "/Billing?id=" : "/Reserve/Details?id=") + encodeURIComponent(hit.id)}>{hit.label}</a>
       </div>)}
     </section>}
     {data.guests.length > 0 && <section>
-      <h3>Guests</h3>
+      <h3>{ui("Guests")}</h3>
       {data.guests.map(hit => <div className="pm-row" key={hit.id}>
         <a href={"/Reserve/Guests?id=" + encodeURIComponent(hit.id)}>{hit.label}</a>
       </div>)}

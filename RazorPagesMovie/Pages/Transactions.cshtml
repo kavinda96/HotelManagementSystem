@@ -9,7 +9,7 @@
 <section class="rp">
     <header><a asp-page="/Finance">← Finance</a><h1>@DeskText["Transactions by type"]</h1></header>
     <article>
-        <h2>Journal activity · business date</h2>
+        <h2>@DeskText["Journal activity · business date"]</h2>
         <partial name="_ReportPeriod" model="Model"/>
         <p>Choose a type to inspect its entries. Sales, tax and money received describe different parts of a stay. Keep these totals separate.</p>
         @if(Model.Totals.Count==0){<p class="desk-empty" role="status">No posted activity for these dates. Unposted and paused periods are excluded.</p>}
@@ -47,7 +47,7 @@
         </table>
         </div>
         @if(Model.Number>1){<a href="@Link(Model.TypeFilter,Model.Number-1)">← Previous</a>}
-        @if(Model.Number*TransactionsModel.Size<Model.Count){<a href="@Link(Model.TypeFilter,Model.Number+1)">Next →</a>}
+        @if(Model.Number*TransactionsModel.Size<Model.Count){<a href="@Link(Model.TypeFilter,Model.Number+1)">@DeskText["Next →"]</a>}
         <p>Shifts, transfers, opening balances and administrative corrections are available in the full Finance journal.</p>
     </article>
 </section>

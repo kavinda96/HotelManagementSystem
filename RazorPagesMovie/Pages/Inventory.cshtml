@@ -28,7 +28,7 @@
         </div>
         <div class="col-lg-6">
             <form method="post" class="card p-3 gap-2 h-100">
-                <h2 class="h5">Exclusive villa or room group</h2>
+                <h2 class="h5">@DeskText["Exclusive villa or room group"]</h2>
                 <label>@DeskText["Group name"]<input name="name" maxlength="80" required class="form-control" /></label>
                 <p>Select at least two mapped rooms. The price is the sum of their nightly rates. Membership stays fixed when rooms are added later.</p>
                 <fieldset><legend class="fs-6">Included rooms</legend>
@@ -41,7 +41,7 @@
             </form>
         </div>
     </div>
-    <h2 class="h5">Published offers</h2>
+    <h2 class="h5">@DeskText["Published offers"]</h2>
     @if (Model.Offers.Count == 0) { <p>No offers published.</p> }
     @foreach (var offer in Model.Offers)
     {

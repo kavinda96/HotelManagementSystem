@@ -5,7 +5,7 @@
 @{ViewData["Title"]="Holds & Tentative";}
 <link rel="stylesheet" href="~/css/keeper-grid.css" asp-append-version="true"/>
 <section class="kg">
-<header><h1>Holds &amp; Tentative</h1><a class="btn btn-primary" asp-page="Create">+ Quick booking</a></header>
+<header><h1>@DeskText["Holds & Tentative"]</h1><a class="btn btn-primary" asp-page="Create">+ Quick booking</a></header>
 <partial name="_HoldTabs"/>
 @if(Model.Notice!=null){<p class="alert alert-info" role="status">@Model.Notice</p>}
 <p>New holds last @Model.Minutes minutes. Resuming keeps the original deadline · @Db.HotelTimeZoneId</p>

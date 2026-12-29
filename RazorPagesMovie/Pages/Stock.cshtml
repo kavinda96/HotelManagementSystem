@@ -29,26 +29,26 @@
         <label>@label<input type="number" name="Quantity" min="@min" max="@max" step=".001" required/></label>
     }
     void Reason(){
-        <label>Reason or reference<input name="Note" maxlength="160" required/></label>
+        <label>@DeskText["Reason or reference"]<input name="Note" maxlength="160" required/></label>
     }
 }
 <link rel="stylesheet" href="~/css/stock.css" asp-append-version="true"/>
 <script src="~/js/purchasing.js" asp-append-version="true" defer></script>
 <section class="stock">
-<header><div><small>Operations · @day.ToString("dd MMM yyyy")</small><h1>Inventory &amp; stock</h1></div>
-@if(Model.Can("Order")){<div class="quick"><a asp-page="/Expenses" asp-route-tab="Suppliers">Suppliers</a><a asp-page="/Expenses">Expenses →</a></div>}</header>
+<header><div><small>Operations · @day.ToString("dd MMM yyyy")</small><h1>@DeskText["Inventory & stock"]</h1></div>
+@if(Model.Can("Order")){<div class="quick"><a asp-page="/Expenses" asp-route-tab="Suppliers">@DeskText["Suppliers"]</a><a asp-page="/Expenses">@DeskText["Expenses →"]</a></div>}</header>
 @if(Model.Notice!=null){<p class="desk-notice" role="status">@Model.Notice</p>}
 <div class="meters">
-<a asp-route-tab="Items">Stock items<strong>@b.Products.Count</strong></a>
-<a asp-route-tab="Orders" asp-route-openOnly="true">Open orders<strong>@open.Count</strong></a>
-<a asp-route-tab="Items" asp-route-low="true">Low stock<strong>@low.Count</strong></a>
-<a asp-route-tab="Lots" asp-route-due="true">Expiry alerts<strong>@due.Count</strong></a>
+<a asp-route-tab="Items">@DeskText["Stock items"]<strong>@b.Products.Count</strong></a>
+<a asp-route-tab="Orders" asp-route-openOnly="true">@DeskText["Open orders"]<strong>@open.Count</strong></a>
+<a asp-route-tab="Items" asp-route-low="true">@DeskText["Low stock"]<strong>@low.Count</strong></a>
+<a asp-route-tab="Lots" asp-route-due="true">@DeskText["Expiry alerts"]<strong>@due.Count</strong></a>
 </div>
 <nav aria-label="Inventory">
 @foreach(var t in tabs){<a asp-page="/Stock" asp-route-tab="@t" aria-current="@(t==tab?"page":null)">@t</a>}
 </nav>
 @if(tab=="Setup"){
-    <h2>Stock settings</h2>
+    <h2>@DeskText["Stock settings"]</h2>
     foreach(var type in new[]{"Category","Unit","Location"}){
         var names=type=="Category"?b.Categories:type=="Unit"?b.Units:b.Locations;
         <article><h3>@(type=="Location"?"Departments and stores":type=="Unit"?"Measurement units":"Categories")</h3>
@@ -59,11 +59,11 @@
 @if(tab=="Items"&&Model.Can("Item")){
     <details class="add"><summary>＋ Add item</summary>
     <form method="post">@{Fields("Item");}
-    <label>Item name<input name="Name" required maxlength="160"/></label>
+    <label>@DeskText["Item name"]<input name="Name" required maxlength="160"/></label>
     <label>@DeskText["Category"]<select name="Category">@foreach(var name in b.Categories){<option>@name</option>}</select></label>
-    <label>Unit<select name="Unit">@foreach(var name in b.Units){<option>@name</option>}</select></label>
+    <label>@DeskText["Unit"]<select name="Unit">@foreach(var name in b.Units){<option>@name</option>}</select></label>
     @{Amount("Minimum stock",0);}
-    <button>Save item</button></form><small>Use one unit for every purchase and movement of this item.</small></details>
+    <button>@DeskText["Save item"]</button></form><small>Use one unit for every purchase and movement of this item.</small></details>
 }
 @if(tab=="Orders"&&Model.Can("Order")){
     <details class="add" open="@(Request.Query.ContainsKey("item"))"><summary>＋ Purchase order</summary>
@@ -73,8 +73,8 @@
     <label>@DeskText["Supplier"]<select name="Supplier" required>@foreach(var name in Model.Costs.Suppliers){<option>@name</option>}</select></label>
     @{Amount();}
     <label>@DeskText["Currency"]<select name="Currency"><option>LKR</option><option>USD</option></select></label>
-    <label>Unit cost<input name="Price" required type="number" step=".0001" min=".0001"/></label>
-    <button>Create order</button></form></details>
+    <label>@DeskText["Unit cost"]<input name="Price" required type="number" step=".0001" min=".0001"/></label>
+    <button>@DeskText["Create order"]</button></form></details>
 }
 @if(tab is "Items" or "Lots" or "Orders" or "Movements"){
     <form method="get" class="find desk-find"><input type="hidden" name="tab" value="@tab"/>
@@ -93,7 +93,7 @@
         <span class="tag @(qty<=item.Input.Quantity?"warn":"ok")">@(qty<=item.Input.Quantity?"Reorder":"In stock")</span></summary>
         <a asp-route-tab="Lots" asp-route-q="@item.Input.Name">View lots →</a>
         @if(Model.Can("Order")){<a class="linked" asp-route-tab="Orders" asp-route-item="@item.Id">Order this item →</a>}
-        @if(Model.Can("Minimum")){<form method="post">@{Fields("Minimum",item.Id);Amount("Minimum stock",0);}<button>Update minimum</button></form>}
+        @if(Model.Can("Minimum")){<form method="post">@{Fields("Minimum",item.Id);Amount("Minimum stock",0);}<button>@DeskText["Update minimum"]</button></form>}
         </details>
     }
 }
@@ -129,21 +129,21 @@
                 @foreach(var pair in bills){<option value="@pair.Key">Link · @pair.Value.Data.Name @pair.Value.Data.Reference · @o.Currency @((pair.Value.Data.Amount-b.Allocated(pair.Key)).ToString("N2")) available</option>}
             </select></label>
             <fieldset class="new-bill wide">
-            <label>Invoice number<input name="InvoiceNumber" maxlength="80" placeholder="Supplier reference"/></label>
-            <label>Expense category<select name="ExpenseCategory">@foreach(var name in Model.Costs.Categories){<option selected="@(name==mapped)">@name</option>}</select></label>
-            <label>Invoice date<input type="date" name="InvoiceDate" value="@day.ToString("yyyy-MM-dd")" max="@day.ToString("yyyy-MM-dd")"/></label>
+            <label>@DeskText["Invoice number"]<input name="InvoiceNumber" maxlength="80" placeholder="Supplier reference"/></label>
+            <label>@DeskText["Expense category"]<select name="ExpenseCategory">@foreach(var name in Model.Costs.Categories){<option selected="@(name==mapped)">@name</option>}</select></label>
+            <label>@DeskText["Invoice date"]<input type="date" name="InvoiceDate" value="@day.ToString("yyyy-MM-dd")" max="@day.ToString("yyyy-MM-dd")"/></label>
             <label>Due date (optional)<input type="date" name="DueDate"/></label>
             <label>Full invoice amount (optional)<input name="InvoiceTotal" type="number" min=".01" step=".01" placeholder="Delivery value"/></label>
             <label>Invoice · PDF, JPG or PNG up to 2 MB<input type="file" name="attachment" accept=".pdf,.jpg,.jpeg,.png"/></label>
             <small class="wide">For one invoice covering multiple deliveries, enter its full value once. Link the same bill for later receipts.</small>
             <div class="steps"><strong>3 · Payment</strong><span>Approval rules apply</span></div>
-            <label>Payment status<select name="Settlement"><option value="Unpaid">Unpaid</option><option value="Partial">Partially paid</option><option value="Full">Paid in full</option></select></label>
-            <label class="part">Amount paid<input type="number" min=".01" step=".01" name="PaidNow"/></label>
-            <label class="method">Payment method<select name="Tender"><option>Bank</option><option>Card</option><option>Petty cash</option><option>External cash</option></select></label>
+            <label>@DeskText["Payment status"]<select name="Settlement"><option value="Unpaid">@DeskText["Unpaid"]</option><option value="Partial">@DeskText["Partially paid"]</option><option value="Full">@DeskText["Paid in full"]</option></select></label>
+            <label class="part">@DeskText["Amount paid"]<input type="number" min=".01" step=".01" name="PaidNow"/></label>
+            <label class="method">@DeskText["Payment method"]<select name="Tender"><option value="Bank">@DeskText["Bank"]</option><option value="Card">@DeskText["Card"]</option><option>Petty cash</option><option>External cash</option></select></label>
             <output class="wide balance" aria-live="polite"></output>
             </fieldset>
             <small class="existing wide" hidden>This allocation moves the cost into inventory. Manage invoice payments in Expenses.</small>
-            <button class="wide">Receive goods</button>
+            <button class="wide">@DeskText["Receive goods"]</button>
             </form>
             <details class="caution"><summary>Cancel outstanding quantity</summary>
             <form method="post">@{Fields("Close",o.Id);Reason();}<button class="minor">Cancel remaining order</button></form></details>
@@ -185,10 +185,10 @@
         <span>@Qty(e.Delta) @Model.Unit(e.Product)<small>@e.Input.Location @(e.Input.Action=="Transfer"?"→ "+e.Input.Destination:"")</small></span></article>
     }
     @if(n>1){<a asp-route-tab="@tab" asp-route-q="@q" asp-route-n="@(n-1)">← Previous</a>}
-    @if(n*20<events.Count){<a asp-route-tab="@tab" asp-route-q="@q" asp-route-n="@(n+1)">Next →</a>}
+    @if(n*20<events.Count){<a asp-route-tab="@tab" asp-route-q="@q" asp-route-n="@(n+1)">@DeskText["Next →"]</a>}
 }
 @if(tab=="Reports"){
-    <h2>Stock on hand</h2>
+    <h2>@DeskText["Stock on hand"]</h2>
     @if(Model.Export){<a asp-route-export="xlsx">Download stock ledger · Excel ↓</a>}
     @if(Model.Finance){
         <p>At purchase cost, including expired lots until written off. Issues and waste become costs when posted. Transfers keep their value.</p>
@@ -200,7 +200,7 @@
         <article class="row-stock"><span>@group.Key.Location · @Model.Product(group.Key.Product)</span><span>@Qty(group.Sum(p=>p.Value.Quantity)) @Model.Unit(group.Key.Product)</span>
         @if(Model.Finance){<strong>@group.Key.Currency @group.Sum(p=>p.Value.Value).ToString("N2")</strong>}</article>
     }
-    <h2>Consumption and adjustments · month to date</h2>
+    <h2>@DeskText["Consumption and adjustments · month to date"]</h2>
     @foreach(var group in b.History.Where(e=>e.Day>=day.AddDays(1-day.Day)&&e.Day<=day&&e.Input.Action is "Issue" or "Waste" or "Count").GroupBy(e=>(e.Input.Action,e.Input.Location,e.Product,e.Currency))){
         <article class="row-stock"><span>@group.Key.Action · @group.Key.Location<small>@Model.Product(group.Key.Product)</small></span><span>@Qty(group.Sum(e=>e.Delta)) @Model.Unit(group.Key.Product)</span>
         @if(Model.Finance){<strong>@group.Key.Currency @group.Sum(e=>e.Value).ToString("N2")</strong>}</article>

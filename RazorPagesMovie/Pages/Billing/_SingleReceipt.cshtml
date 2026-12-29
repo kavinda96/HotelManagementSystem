@@ -27,4 +27,4 @@ button {background:#6736b0;color:white;border:none;border-radius:.6rem;padding:.
 <body>
 <div class="content"><main><div class="folio"><div class="fo-layout"><div class="fo-main"><section id="invoice"><partial name="_Invoice" model="Model"/></section></div></div></div></main></div>
 <nav><a asp-page="/Billing/Index" asp-route-id="@Model.Reservation.Id" asp-fragment="folio">Back to folio</a>
-<button type="button" onclick="window.print()">Print / Save PDF</button></nav></body></html>
+<button type="button" onclick="window.print()">@DeskText["Print / Save PDF"]</button></nav></body></html>

@@ -16,7 +16,7 @@
 <div><span>Scheduled arrivals</span><strong>@Model.Rows.Count(x=>x.Arrival)</strong></div>
 <div><span>@DeskText["Departures"]</span><strong>@Model.Rows.Count(x=>x.Departure)</strong></div>
 <div><span>Assigned room nights</span><strong>@Model.Rows.Sum(x=>x.Nights)</strong></div>
-<div><span>Exceptions</span><strong>@Model.Rows.Count(x=>x.Warning!=null)</strong></div>
+<div><span>@DeskText["Exceptions"]</span><strong>@Model.Rows.Count(x=>x.Warning!=null)</strong></div>
 </div><article>
 <p>Accepted prices before booking discounts. Desk sales are checked against sold lines, assignments, supplements and included tax. Exceptions are excluded from totals. These figures do not represent payments.</p>
 @foreach(var group in Model.Rows.Where(x=>x.Warning==null).GroupBy(x=>x.Currency)){

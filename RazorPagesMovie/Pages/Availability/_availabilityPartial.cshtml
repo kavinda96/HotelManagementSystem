@@ -25,7 +25,7 @@
                     <div class="av-price"><span data-money="USD">USD @room.QuotedUsd.ToString("F2", CultureInfo.InvariantCulture)</span><span data-money="LKR">LKR @room.QuotedLkr.ToString("F2", CultureInfo.InvariantCulture)</span></div>
                     @if (book)
                     {
-                        <a class="av-action" asp-page="/Reserve/Create" aria-label="Quick booking for room @room.RoomNo">Quick booking →</a>
+                        <a class="av-action" asp-page="/Reserve/Create" aria-label="Quick booking for room @room.RoomNo">@DeskText["Quick booking →"]</a>
                     }
                 </article>
             }
@@ -37,7 +37,7 @@
                 <div class="av-price"><span data-money="USD">USD @offer.USD.ToString("F2", CultureInfo.InvariantCulture)</span><span data-money="LKR">LKR @offer.LKR.ToString("F2", CultureInfo.InvariantCulture)</span></div>
                 @if (book)
                 {
-                    <a class="av-action" asp-page="/Reserve/Create" aria-label="Quick booking for @offer.Product.Name">Quick booking →</a>
+                    <a class="av-action" asp-page="/Reserve/Create" aria-label="Quick booking for @offer.Product.Name">@DeskText["Quick booking →"]</a>
                 }
             </article>
         }

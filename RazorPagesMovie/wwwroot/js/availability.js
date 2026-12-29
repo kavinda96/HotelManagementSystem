@@ -1,4 +1,7 @@
 (() => {
+    const resource = document.getElementById('keeper-si');
+    const dictionary = JSON.parse(resource?.textContent || '{}');
+    const ui = key => dictionary[key] || key;
     const by = id => document.getElementById(id);
     const root = by('inventorySearch'), form = by('avSearch'), results = by('availableRooms');
     const start = by('checkInDate'), end = by('checkOutDate'), currency = by('avCurrency');
@@ -51,8 +54,8 @@
             a.dataset.label.localeCompare(b.dataset.label) ||
             a.querySelector('h3').textContent.localeCompare(b.querySelector('h3').textContent,undefined,{numeric:true}));
         grid.replaceChildren(...cards);
-        by('avMatches').textContent = !shown ? 'No matches. Clear filters to see all options.' :
-            shown===cards.length ? '' : 'Showing '+shown+' of '+cards.length+' options';
+        by('avMatches').textContent = !shown ? ui('No matches. Clear filters to see all options.') :
+            shown===cards.length ? '' : resource ? ui('Options') + ' ' + shown + ' / ' + cards.length : 'Showing '+shown+' of '+cards.length+' options';
     }
     function reset() {
         find.value = types.value = '';
@@ -60,7 +63,7 @@
         render();
     }
     async function search() {
-        clear('Checking availability…');
+        clear(ui('Checking availability…'));
         const controller = request = new AbortController();
         results.setAttribute('aria-busy','true');
         const args = new URLSearchParams({checkInDate:start.value,checkOutDate:end.value});
@@ -87,16 +90,18 @@
             results.replaceChildren(content);
             cards = Array.from(results.querySelectorAll('.av-grid > article'));
             const rooms = cards.filter(c=>c.dataset.room).length, linked = cards.length-rooms;
-            status.textContent = cards.length ? '' : 'No priced options for this stay.';
+            status.textContent = cards.length ? '' : ui('No priced options for this stay.');
             if (!cards.length) return;
-            by('avCount').textContent = rooms+(rooms===1?' room':' rooms') +
+            by('avCount').textContent = resource
+                ? ui('Rooms') + ' ' + rooms + (linked ? ' · ' + ui('Linked offers') + ' ' + linked : '')
+                : rooms+(rooms===1?' room':' rooms') +
                 (linked ? ' · '+linked+(linked===1?' linked offer':' linked offers') : '');
             const filters = new Map();
             for (const {dataset:d} of cards) {
                 d.filter = d.room ? 'type:'+d.type : 'linked';
-                filters.set(d.filter,d.room ? d.label : 'Linked offers');
+                filters.set(d.filter,d.room ? d.label : ui('Linked offers'));
             }
-            types.replaceChildren(new Option('All accommodation',''));
+            types.replaceChildren(new Option(ui('All accommodation'),''));
             filters.forEach((label,key)=>types.add(new Option(label,key)));
             tools.hidden = false;
             reset();

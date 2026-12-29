@@ -8,7 +8,7 @@
     @if (plans.Count > 0)
     {
         <div class="border rounded p-3 mb-3">
-            <label for="planId">Rate plan</label>
+            <label for="planId">@DeskText["Rate plan"]</label>
             <select id="planId" name="planId" class="form-select">
                 <option value="">Standard rates and linked offers</option>
                 @foreach (var p in plans)
@@ -21,7 +21,7 @@
                 {
                     <label>@DeskText["Guests including children"]<input id="party" type="number" min="1" max="10" value="1" class="form-control" /></label>
                 }
-                <label class="d-block mt-2">Child ages at arrival, separated by commas
+                <label class="d-block mt-2">@DeskText["Child ages at arrival, separated by commas"]
                     <input name="ages" id="ages" class="form-control" placeholder="Leave blank for adults only" maxlength="40" />
                 </label>
                 <small>Include children in the guest count. Select one mapped private room with at least one adult.</small>

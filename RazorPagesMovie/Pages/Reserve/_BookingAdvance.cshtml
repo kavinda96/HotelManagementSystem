@@ -13,8 +13,8 @@
             <input type="hidden" name="PaymentDay" value="@(desk.Standalone?"":desk.Day.ToString("yyyy-MM-dd"))" />
             <div class="row g-2">
                 <label class="col-md-4">@DeskText["Amount received"]<input class="form-control" id="advanceAmount" name="Received" type="number" min="0.01" step="0.01" required /></label>
-                <label class="col-md-3">@DeskText["Method"]<select class="form-select" id="advanceMethod" name="Method"><option>Cash</option><option>Card</option><option value="Bank">@DeskText["Bank transfer"]</option></select></label>
-                <label class="col-md-5">Reference (optional)<input id="advanceReference" name="PaymentReference" class="form-control" maxlength="120" placeholder="No card details" /></label>
+                <label class="col-md-3">@DeskText["Method"]<select class="form-select" id="advanceMethod" name="Method"><option value="Cash">@DeskText["Cash"]</option><option value="Card">@DeskText["Card"]</option><option value="Bank">@DeskText["Bank transfer"]</option></select></label>
+                <label class="col-md-5">@DeskText["Reference (optional)"]<input id="advanceReference" name="PaymentReference" class="form-control" maxlength="120" placeholder="No card details" /></label>
             </div>
             @if(!desk.Standalone)
             {

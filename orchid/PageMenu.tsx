@@ -78,7 +78,7 @@ export function PageMenu({quick, model, close}: {quick: boolean; model: Workspac
     write("stars", next);
   }
   return <dialog ref={dialog} className={"page-menu " + (quick ? "pm-quick" : "pm-all")}
-    aria-label={quick ? "Universal search" : "All pages"} onCancel={close}
+    aria-label={ui(quick ? "Universal search" : "All pages")} onCancel={close}
     onClick={e => {
       if (e.target !== e.currentTarget) return;
       const b = e.currentTarget.getBoundingClientRect();
@@ -110,7 +110,7 @@ export function PageMenu({quick, model, close}: {quick: boolean; model: Workspac
       {!quick && !query && shortcuts("Recent", read("recent").filter(k => !allowed.get(k)?.current).slice(0,5))}
       {quick && !query && shortcuts("Favourites", stars)}
       {quick && !query && <p>{canSearch ? "Search by name, phone, booking number, reference, room number or page." : "Type to find a page or action."}</p>}
-      {notice && <p role="status">{notice}</p>}
+      {notice && <p role="status">{ui(notice)}</p>}
       {query && !notice && !groups.length && !data?.guests.length && !data?.stays.length &&
         <p role="status">{ui(quick ? "No matches found" : "No matching pages")}</p>}
       <div className="pm-groups">
@@ -119,7 +119,7 @@ export function PageMenu({quick, model, close}: {quick: boolean; model: Workspac
           <h3>{!quick && <span className="pm-symbol"><MenuIcon name={group.name}/></span>}{ui(group.name)}</h3>
           {group.items.map(link => <div className="pm-row" key={link.href}>
             <PageLink link={link}/>
-            {!quick && link.page && <button type="button" aria-label={"Favourite " + link.label}
+            {!quick && link.page && <button type="button" aria-label={ui("Favourite") + " " + link.label}
               aria-pressed={stars.includes(id(link))} onClick={() => toggle(id(link))}>
               <MenuIcon name="Favourites"/>
             </button>}

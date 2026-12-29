@@ -15,7 +15,7 @@
 <label class="col-md-4">@DeskText["Arrival"]<input type="date" name="start" required class="form-control"/></label>
 <label class="col-md-4">@DeskText["Departure"]<input type="date" name="end" required class="form-control"/></label>
 <label class="col-md-4">Release unused rooms (@PropertyClock.HotelTimeZoneId)<input type="datetime-local" name="hotelCutoff" required class="form-control"/></label>
-<label class="col-md-4">Adults per room<input type="number" name="adults" value="1" min="1" required class="form-control"/></label>
+<label class="col-md-4">@DeskText["Adults per room"]<input type="number" name="adults" value="1" min="1" required class="form-control"/></label>
 <label class="col-md-4">@DeskText["Currency"]<select name="currency" class="form-select"><option>USD</option><option>LKR</option></select></label>
 </div>
 <fieldset class="my-3 op-picks"><legend>@DeskText["Rooms"]</legend>
@@ -38,7 +38,7 @@ var q=item.Sale;
 <label>@DeskText["Country"]<input name="country" maxlength="100" class="form-control"/></label>
 <label>@DeskText["Phone"]<input name="phone" maxlength="40" class="form-control"/></label>
 <label><input type="checkbox" name="verified" value="true" required/> I verified this room and action</label>
-<button class="btn btn-primary">Confirm reservation</button>
+<button class="btn btn-primary">@DeskText["Confirm reservation"]</button>
 <button class="btn btn-outline-danger" name="release" value="true">Release without booking</button>
 </form></details>}
 </div>}}

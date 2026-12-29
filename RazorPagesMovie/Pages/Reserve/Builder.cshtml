@@ -10,7 +10,7 @@
 }
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
 <section class="ops" id="desk" data-zone="@PropertyClock.HotelTimeZoneId">
-<header class="op-head"><div><span>Multi-room &amp; partner booking</span><h1>Reservation builder</h1></div>
+<header class="op-head"><div><span>Multi-room &amp; partner booking</span><h1>@DeskText["Reservation builder"]</h1></div>
 <a asp-page="/Reserve/Create">Quick booking · individual beds and exclusive groups</a>
 </header>
 <ol class="desk-path" id="bookingPath" aria-label="Booking progress">
@@ -19,18 +19,18 @@
 <p>Compare suggestions or choose rooms manually. Reviewing a quote does not reserve rooms.</p>
 @Html.AntiForgeryToken()
 <fieldset id="editor">
-<div class="card p-3 mb-3"><h2>Stay and party</h2>
+<div class="card p-3 mb-3"><h2>@DeskText["Stay and party"]</h2>
 <div class="row g-2">
 <label class="col-sm-6 col-xl-3">@DeskText["Check-in"]<input class="form-control" id="d0" type="date" value="@arrivalIso" /></label>
-<label class="col-sm-6 col-xl-3">Check-out<input class="form-control" id="d1" type="date" value="@departureIso" /></label>
+<label class="col-sm-6 col-xl-3">@DeskText["Check-out"]<input class="form-control" id="d1" type="date" value="@departureIso" /></label>
 <label class="col-sm-6 col-xl-3">@DeskText["Adults"]<input class="form-control" id="d2" type="number" value="2" min="0" max="100"/></label>
-<label class="col-sm-6 col-xl-3">Child ages at arrival, separated by commas<input class="form-control" id="d3" type="text" value="" /></label>
-<label class="col-sm-6 col-xl-3">Infants<input class="form-control" id="d4" type="number" value="0" min="0" max="100"/></label>
+<label class="col-sm-6 col-xl-3">@DeskText["Child ages at arrival, separated by commas"]<input class="form-control" id="d3" type="text" value="" /></label>
+<label class="col-sm-6 col-xl-3">@DeskText["Infants"]<input class="form-control" id="d4" type="number" value="0" min="0" max="100"/></label>
 <label class="col-sm-6 col-xl-3">@DeskText["Currency"]<select class="form-select" id="d5"></select></label>
-</div><h3>Room preferences</h3><div class="row g-2">
+</div><h3>@DeskText["Room preferences"]</h3><div class="row g-2">
 <label class="col-sm-6 col-xl-3">Room count · 0 for any<input class="form-control" id="d6" type="number" value="0" min="0" max="100"/></label>
 <label class="col-sm-6 col-xl-3">Preferred type<select class="form-select" id="d7"></select></label>
-<label class="col-sm-6 col-xl-3">Rate plan<select class="form-select" id="d8"></select></label>
+<label class="col-sm-6 col-xl-3">@DeskText["Rate plan"]<select class="form-select" id="d8"></select></label>
 <label class="col-sm-6 col-xl-3">Rank by<select class="form-select" id="d9"></select></label>
 <label class="col-sm-6 col-xl-3">Required access feature<input class="form-control" id="d10" type="text" value="" /></label>
 <label class="col-sm-6 col-xl-3">Preferred bed layout<input class="form-control" id="d11" type="text" value="" /></label>
@@ -52,7 +52,7 @@
 <button id="findLinked" class="btn btn-outline-primary">Check linked offers</button>
 <div id="linkedResults"></div></details></div>
 <div class="card p-3" id="roomSelection" tabindex="-1">
-<h2 class="h5">Your rooms</h2>
+<h2 class="h5">@DeskText["Your rooms"]</h2>
 <p>Assign each guest once. Choose “By type” for a provisional room or select a specific room number to guarantee it. Comparison preferences only apply to suggestions.</p>
 <div id="lines"></div>
 <p id="remaining" aria-live="polite"></p>
@@ -85,20 +85,20 @@
 <label class="col-md-4">@DeskText["Guest name"]<input class="form-control" id="leadName"/></label>
 <label class="col-md-4">@DeskText["Document"]<input class="form-control" id="leadDocument"/></label>
 <label class="col-md-4">@DeskText["Country"]<select class="form-select" id="leadCountry" autocomplete="country-name">
-<option value="">Select country</option>
+<option value="">@DeskText["Select country"]</option>
 @foreach(var country in RazorPagesMovie.Services.GuestCountries.Names){
     <option value="@country">@country</option>
 }
 </select></label>
 <label class="col-md-4">@DeskText["Address"]<input class="form-control" id="leadAddress"/></label>
 <label class="col-md-4">@DeskText["Mobile"]<input class="form-control" id="leadMobile"/></label>
-<label class="col-md-4">Email (optional)<input class="form-control" id="leadEmail"/></label>
+<label class="col-md-4">@DeskText["Email (optional)"]<input class="form-control" id="leadEmail"/></label>
 </div>
 @if(Model.Payments is { } desk)
 {
     <partial name="_BookingAdvance" model="desk" />
 }
-<div class="mt-3"><button id="confirm" class="btn btn-primary">Confirm booking</button>
+<div class="mt-3"><button id="confirm" class="btn btn-primary">@DeskText["Confirm booking"]</button>
 <button id="release" class="btn btn-outline-secondary">@DeskText["Release hold"]</button></div>
 </div>
 <button id="audit" class="btn btn-outline-dark">Review exception requests</button>

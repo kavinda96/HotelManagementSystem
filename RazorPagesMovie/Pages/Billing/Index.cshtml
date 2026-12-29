@@ -25,7 +25,7 @@
     }else{
         <article>@letter.Body</article>
     }
-    <nav><button onclick="window.print()">Print / Save PDF</button><a asp-page="/Billing/Index" asp-route-id="@Model.Reservation.Id">Back to billing</a>
+    <nav><button onclick="window.print()">@DeskText["Print / Save PDF"]</button><a asp-page="/Billing/Index" asp-route-id="@Model.Reservation.Id">@DeskText["Back to billing"]</a>
     @if(Model.CanDeliver){
         <form method="post" asp-page-handler="GuestMail" asp-route-id="@Model.Reservation.Id">
         <input type="hidden" name="document" value="@letter.Kind"/>
@@ -33,7 +33,7 @@
         @if(letter.Paper!=null){<p>Includes a PDF copy of this document.</p>}
         <input type="hidden" name="stamp" value="@letter.Stamp"/>
         <input type="hidden" name="property" value="@Db.ActiveHotelId"/>
-        <p>Recipient · @letter.Address</p><button type="submit">Send email</button></form>
+        <p>Recipient · @letter.Address</p><button type="submit">@DeskText["Send email"]</button></form>
     }else{<p>Email unavailable. Check the guest address and Property settings → Email configuration.</p>}
     </nav></body></html>
     return;
@@ -56,7 +56,7 @@
     </table>
     </div>
     <a asp-page="/Reserve/Index">@DeskText["Reservations"]</a>
-    @if(Model.NextBalance is int next){<a asp-route-balances="true" asp-route-before="@next">Review older reservations →</a>}
+    @if(Model.NextBalance is int next){<a asp-route-balances="true" asp-route-before="@next">@DeskText["Review older reservations →"]</a>}
 }
 else if(Model.SingleReceipt is { } receiptRow)
 {
@@ -65,7 +65,7 @@ else if(Model.SingleReceipt is { } receiptRow)
 }
 else if (Model.Reservation is not { } stay)
 {
-    <p>No reservation data available.</p>
+    <p>@DeskText["No reservation data available."]</p>
 }
 else
 {
@@ -115,10 +115,10 @@ else
                     <button class="btn btn-primary" id="checkOutBtn" disabled data-await-confirm>@DeskText["Check out"]</button>
                 </form>
             } else if (active && stay.status == 2 && Db.Rights?.Has("finalize")!=false) {
-                <button type="button" id="finalizeBillBtn" class="btn btn-primary">Finalize bill</button>
+                <button type="button" id="finalizeBillBtn" class="btn btn-primary">@DeskText["Finalize bill"]</button>
             } else if (final) {
                 <button type="button" id="finalizeBillBtn" hidden disabled>@DeskText["Finalized"]</button>
-                <a href="#invoice" class="btn btn-primary">View invoice</a>
+                <a href="#invoice" class="btn btn-primary">@DeskText["View invoice"]</a>
             }
             @if (TempData["ReservationError"] is string error) {
                 <div class="alert alert-danger w-100 mb-0" role="alert" tabindex="-1" autofocus>@error</div>
@@ -148,7 +148,7 @@ else
                 </div></details>
             }
             @if(stay.validity==2 && Model.MayTransfer && statement.Received>0){
-                <details class="op-panel my-2"><summary>Transfer advance</summary>
+                <details class="op-panel my-2"><summary>@DeskText["Transfer advance"]</summary>
                 <p>Use an active replacement in @currency with the same registered lead guest. No cash changes hands.</p>
                 <form method="post" asp-page-handler="Reassign" asp-route-id="@stay.Id" class="d-flex flex-wrap gap-2 align-items-end">
                 <input type="hidden" name="property" value="@Db.ActiveHotelId"/>
@@ -156,15 +156,15 @@ else
                 <input type="hidden" name="token" value="@Guid.NewGuid()"/>
                 <label>Replacement reservation #<input class="form-control" type="number" min="1" name="target" required/></label>
                 @if(statement.Desk.Standalone){
-                    <label>Whole advance<select class="form-select" name="source" required>
-                    <option value="">Choose receipt</option>
+                    <label>@DeskText["Whole advance"]<select class="form-select" name="source" required>
+                    <option value="">@DeskText["Choose receipt"]</option>
                     @foreach(var r in statement.Desk.Receipts.Where(r=>r.Kind=="Deposit" && r.ChargeId==null && !statement.Desk.Receipts.Any(x=>x.Original==r.Id))){
                         <option value="@r.Id">R@r.Id · @r.Amount.ToString("N2")</option>
                     }</select></label>
                 }else{
                     <label>@DeskText["Amount"]<input class="form-control" type="number" step=".01" min=".01" name="amount" required/></label>
                 }
-                <button class="btn btn-primary">Transfer advance</button>
+                <button class="btn btn-primary">@DeskText["Transfer advance"]</button>
                 </form></details>
             }
         }
@@ -198,11 +198,11 @@ else
                                         <input type="hidden" name="sid" value="@Model.Reservation.Id" />
                                         <input type="hidden" name="nights" value="@Model.ExtraNights" />
                                         <input type="hidden" name="extra" value="@Model.ExtraRoomCharge" />
-                                        <strong>Manager approval</strong>
+                                        <strong>@DeskText["Manager approval"]</strong>
                                         <p>Move arrival from @stay.CheckInDate.ToString("dd MMM yyyy") to @Model.HotelTime.ToString("dd MMM yyyy") · @Model.ExtraNights extra night(s)<br />
                                         @Model.Reservation.SelectedCurrency @Model.ExtraRoomCharge.ToString("N2") before discounts
                                         @(Model.Reservation.IsThirdPartyBooking ? "(agency rate, no guest room charge)" : "")</p>
-                                        <button class="btn btn-outline-primary btn-sm" type="submit">Approve early check-in</button>
+                                        <button class="btn btn-outline-primary btn-sm" type="submit">@DeskText["Approve early check-in"]</button>
                                     </form>
                                 }
                                 else if (Model.ExtraNights > 0)
@@ -211,26 +211,26 @@ else
                                 }
                     }
                     @if (live && canEdit) {
-                        <h3>Change checkout date</h3>
+                        <h3>@DeskText["Change checkout date"]</h3>
                         <form method="post" asp-page-handler="EditCheckoutDate" class="fo-inline">
                             <input type="hidden" name="sid" value="@stay.Id"/>
                             <input asp-for="Reservation.ExpectedCheckOutDate" type="date" aria-label="New checkout date" class="form-control" required/>
-                            <button class="btn btn-outline-primary">Update date</button>
+                            <button class="btn btn-outline-primary">@DeskText["Update date"]</button>
                         </form>
                     }
                     @if (live && (Db.Rights?.Has("discount") ?? StaffPolicy.Billing(Db.Access,"OnPostDiscountAsync"))) {
-                        <h3>Room discount</h3>
+                        <h3>@DeskText["Room discount"]</h3>
                         <form method="post" asp-page-handler="Discount" id="discountForm" class="fo-inline" data-confirm="Update the room discount?">
                             <input type="hidden" name="sid" value="@stay.Id"/>
                             <input asp-for="Reservation.DiscountRate" type="number" aria-label="Discount percentage" min="0" max="100" step="0.01" required class="form-control"/> %
-                            <button id="updateDiscountBtn" class="btn btn-outline-primary">Update discount</button>
+                            <button id="updateDiscountBtn" class="btn btn-outline-primary">@DeskText["Update discount"]</button>
                         </form>
                     }
-                    <a href="#folio" class="fo-link">Review folio →</a>
+                    <a href="#folio" class="fo-link">@DeskText["Review folio →"]</a>
                 </section>
 
                 <section id="folio" data-panel>
-                    <h2>Guest folio</h2>
+                    <h2>@DeskText["Guest folio"]</h2>
                     @if (canCharge) {
                         <div class="fo-buttons">
                             <button type="button" class="btn btn-primary" data-bs-toggle="offcanvas" data-bs-target="#foodDrawer">+ Food &amp; beverage</button>
@@ -238,11 +238,11 @@ else
                         </div>
                     }
                     @if (!posted.Any()) {
-                        <p class="desk-empty" role="status">No charges have been posted yet.</p>
+                        <p class="desk-empty" role="status">@DeskText["No charges have been posted yet."]</p>
                     } else {
                         <div class="fo-scroll" tabindex="0" role="region" aria-label="Posted transactions">
                             <table id="invoiceTable">
-                                <thead><tr><th>Posted</th><th>Transaction</th><th>@DeskText["Qty"]</th><th>Unit price</th><th>Total (@currency)</th><th></th></tr></thead>
+                                <thead><tr><th>Posted</th><th>@DeskText["Transaction"]</th><th>@DeskText["Qty"]</th><th>@DeskText["Unit price"]</th><th>Total (@currency)</th><th></th></tr></thead>
                                 <tbody>
                                 @foreach (var line in posted) {
                                     var systemLine = line.Category == "3" && string.IsNullOrEmpty(line.BillingItem);
@@ -257,7 +257,7 @@ else
                                                 && Db.Rights?.Money("Deposit")!=false && (Db.CanManageProperty || Db.Access.HasFlag(StaffAccess.Cashier)))
                                             {
                                                 <details class="item-collect">
-                                                    <summary>Pay item <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="m4 6 4 4 4-4"/></svg></summary>
+                                                    <summary>@DeskText["Pay item"] <svg aria-hidden="true" width="14" height="14" viewBox="0 0 16 16" fill="none" stroke="currentColor" stroke-width="2"><path d="m4 6 4 4 4-4"/></svg></summary>
                                                     <div class="mb-2">Due · @currency @outstanding.ToString("N2")</div>
                                                     <form method="post" asp-page="./Index" data-confirm="Record payment for this item?">
                                                         <input name="Reservation.Id" type="hidden" value="@stay.Id"/>
@@ -286,7 +286,7 @@ else
                                     </tr>
                                 }
                                 </tbody>
-                                <tfoot><tr><th colspan="4">Grand Total</th><td>@grand.ToString("N2")</td><td></td></tr></tfoot>
+                                <tfoot><tr><th colspan="4">@DeskText["Grand Total"]</th><td>@grand.ToString("N2")</td><td></td></tr></tfoot>
                             </table>
                         </div>
                     }
@@ -301,32 +301,32 @@ else
                         <dt>@DeskText["Country"]</dt><dd>@stay.Country</dd>
                         <dt>Party size</dt><dd>@stay.GuestCount</dd>
                     </dl>
-                    <details><summary>Document and address</summary><dl><dt>@DeskText["Document"]</dt><dd>@stay.NIN</dd><dt>@DeskText["Address"]</dt><dd>@stay.Address</dd></dl></details>
+                    <details><summary>@DeskText["Document and address"]</summary><dl><dt>@DeskText["Document"]</dt><dd>@stay.NIN</dd><dt>@DeskText["Address"]</dt><dd>@stay.Address</dd></dl></details>
                     @if (Model.CanViewGuestProfiles) {
-                        <h3>Registered guests</h3>
-                        @if (!Model.RegisteredGuests.Any()) { <p>No linked profiles.</p> }
+                        <h3>@DeskText["Registered guests"]</h3>
+                        @if (!Model.RegisteredGuests.Any()) { <p>@DeskText["No linked profiles."]</p> }
                         @foreach (var person in Model.RegisteredGuests) {
                             <p>Guest @person.Slot · @person.Name</p>
                         }
-                        <a class="fo-link" asp-page="/Reserve/Guests">Guest directory →</a>
+                        <a class="fo-link" asp-page="/Reserve/Guests">@DeskText["Guest directory →"]</a>
                     }
                 </section>
                 <section id="notes" data-panel>
                     <h2>@DeskText["Internal notes"]</h2>
                     <p>Visible to staff only. Notes are excluded from the invoice.</p>
                     @if (active) {
-                        <label for="noteDescription">New note</label>
+                        <label for="noteDescription">@DeskText["New note"]</label>
                         <textarea id="noteDescription" class="form-control my-2" rows="4" maxlength="2000"></textarea>
-                        <button type="button" class="btn btn-primary" id="addNote">Add note</button>
+                        <button type="button" class="btn btn-primary" id="addNote">@DeskText["Add note"]</button>
                     }
                     <h3>Previous notes</h3><div id="notesList" aria-live="polite"></div>
                 </section>
                 <section id="history" data-panel>
-                    <h2>Reservation history</h2>
-                    @if (Model.HistoryRows.Count == 0) { <p>No recorded revisions.</p> }
+                    <h2>@DeskText["Reservation history"]</h2>
+                    @if (Model.HistoryRows.Count == 0) { <p>@DeskText["No recorded revisions."]</p> }
                     <partial name="_History" model="Model"/>
                     @if(Model.Payments is { } paymentLog){
-                        <h3>Extra charges</h3>
+                        <h3>@DeskText["Extra charges"]</h3>
                         @foreach(var charge in Model.BillingTransactions.Where(x=>!string.IsNullOrEmpty(x.BillingItem) && x.ItemPrice.HasValue)){
                             <p>#@charge.Id · @charge.BillingItem · @currency @((charge.ItemPrice*charge.ItemQty)?.ToString("N2")) @(charge.tranStatus==2?"· Voided":"")</p>
                         }
@@ -339,10 +339,10 @@ else
                         <div class="fo-buttons">
                             <button type="button" id="printInvoice" class="btn btn-primary">@(receipt?"Print receipt / Save PDF":"Print / Save PDF")</button>
                             @if (!receipt && final && active && Model.CanDocument) {
-                                <a class="btn btn-outline-primary" asp-page="/Billing/Index" asp-route-id="@stay.Id" asp-route-document="invoice">Email invoice</a>
+                                <a class="btn btn-outline-primary" asp-page="/Billing/Index" asp-route-id="@stay.Id" asp-route-document="invoice">@DeskText["Email invoice"]</a>
                             }
                             @if (!receipt && canEmail) {
-                                <button type="button" class="btn btn-outline-primary" id="sendBillButton">Email invoice</button>
+                                <button type="button" class="btn btn-outline-primary" id="sendBillButton">@DeskText["Email invoice"]</button>
                             }
                         </div>
                         @if (final && !canEmail && !Model.CanDocument) { <p>Email delivery is unavailable for this property or staff role.</p> }
@@ -353,13 +353,13 @@ else
                 <h2>@DeskText["Bill summary"]</h2>
                 @if(Model.Payments?.Desk.Standalone==false && Db.CanVisit("/Finance"))
                 {
-                    <a class="fo-link" asp-page="/Finance" asp-route-stay="@stay.Id">Accounting journal →</a>
+                    <a class="fo-link" asp-page="/Finance" asp-route-stay="@stay.Id">@DeskText["Accounting journal →"]</a>
                 }
                 <small>Invoice @invoice · @currency</small>
                 @if (canSeeRates && Model.BookingValue.HasValue) {
                     <div class="fo-value">@DeskText["Booking value"] <strong>@currency @Model.BookingValue.Value.ToString("N2")</strong></div>
                 }
-                @if (!Model.BookingValue.HasValue && !final) { <p>Booking value unavailable</p> }
+                @if (!Model.BookingValue.HasValue && !final) { <p>@DeskText["Booking value unavailable"]</p> }
                 @if (stay.IsThirdPartyBooking) {
                     <p class="fo-info">Agency booking. Room charges are excluded from the guest folio.</p>
                 } else if (stay.status < 2) {
@@ -368,7 +368,7 @@ else
                 <dl>
                     <dt>@DeskText["Room charges"]</dt><dd>@((room - stay.DiscountedPrice).ToString("N2"))</dd>
                     <dt>@DeskText["Discount"]</dt><dd>@stay.DiscountedPrice.ToString("N2")</dd>
-                    <dt>Food &amp; beverage</dt><dd>@meal.ToString("N2")</dd>
+                    <dt>@DeskText["Food & beverage"]</dt><dd>@meal.ToString("N2")</dd>
                     <dt>Other charges</dt><dd>@((total-room-meal).ToString("N2"))</dd>
                 </dl>
                 <div class="fo-total">@DeskText[final?"Final amount":"Posted total"]<strong>@currency @grand.ToString("N2")</strong></div>

@@ -56,7 +56,7 @@
                     @foreach(var room in DisplayValue(item.SelectedRoomsNos).Split(',',StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)){
                         <span>@room</span>
                     }
-                    @if(item.Linked){<span>Linked stay</span>}
+                    @if(item.Linked){<span>@DeskText["Linked stay"]</span>}
                 </div>
                 <h3>@DeskText["Guest contact"]</h3>
                 <dl>
@@ -64,7 +64,7 @@
                     <dt>@DeskText["Email"]</dt><dd>@DisplayValue(item.Email)</dd>
                 </dl>
                 <details>
-                    <summary>Document and address</summary>
+                    <summary>@DeskText["Document and address"]</summary>
                     <dl>
                         <dt>@DeskText["Document"]</dt><dd>@DisplayValue(item.NIN)</dd>
                         <dt>@DeskText["Address"]</dt><dd>@DisplayValue(item.Address)</dd>
@@ -92,7 +92,7 @@
             </template>
         </td>
         <td data-field="Stay">@item.CheckInDate.ToString("d MMM yyyy")<small>to @item.ExpectedCheckOutDate.ToString("d MMM yyyy") · @nights @(nights==1?"night":"nights")</small></td>
-        <td data-field="Rooms"><partial name="_RoomNumbers" model="DisplayValue(item.SelectedRoomsNos)"/> @if(item.Linked){<small>Linked stay</small>}</td>
+        <td data-field="Rooms"><partial name="_RoomNumbers" model="DisplayValue(item.SelectedRoomsNos)"/> @if(item.Linked){<small>@DeskText["Linked stay"]</small>}</td>
         <td data-field="Status"><span class="kg-badge">@DeskText[status]</span></td>
         <td data-field="Amount">@amount<small>@DeskText[item.AmountLabel]</small>
             @if(Model.PaymentMethods.TryGetValue(item.Id,out var methods)){<small>Method · @methods</small>}

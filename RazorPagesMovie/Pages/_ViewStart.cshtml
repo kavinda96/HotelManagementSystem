@@ -1,4 +1,16 @@
 ﻿@{
+   if (DeskText.Language == "si")
+   {
+       foreach (var state in ViewData.ModelState.Values)
+       {
+           for (int i = 0; i < state.Errors.Count; i++)
+           {
+               var error = state.Errors[i];
+               if (error.Exception == null && DeskText[error.ErrorMessage] != error.ErrorMessage)
+                   state.Errors[i] = new Microsoft.AspNetCore.Mvc.ModelBinding.ModelError(DeskText[error.ErrorMessage]);
+           }
+       }
+   }
    Layout = "_Layout";
 }
 @using Microsoft.AspNetCore.Builder

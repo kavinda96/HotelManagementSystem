@@ -10,7 +10,7 @@
 <header class="op-head">
     <div><span>@DeskText["Reservations"]</span><h1>@DeskText["Quick booking"]</h1></div>
     @if (DeskDb.RequiresPropertyScope) {
-        <a asp-page="/Reserve/Builder">Build a multi-room stay or compare options</a>
+        <a asp-page="/Reserve/Builder">@DeskText["Build a multi-room stay or compare options"]</a>
     }
 </header>
 @if(Model.ResumeJson!=null){
@@ -30,7 +30,7 @@
         </div>
 
         <div class="form-group">
-            <label asp-for="Reservations.ExpectedCheckOutDate" for="checkOutDate" class="control-label">Check-out</label>
+            <label asp-for="Reservations.ExpectedCheckOutDate" for="checkOutDate" class="control-label">@DeskText["Check-out"]</label>
             <input asp-for="Reservations.ExpectedCheckOutDate" class="form-control" id="checkOutDate" name="checkOutDate" />
             <span asp-validation-for="Reservations.ExpectedCheckOutDate" class="text-danger"></span>
         </div>
@@ -51,7 +51,7 @@
         </div>
         </div>
         <partial name="_PlanPicker" />
-        <button type="button" onclick="checkAvailability()" class="btn btn-primary">Check Availability</button>
+        <button type="button" onclick="checkAvailability()" class="btn btn-primary">@DeskText["Check Availability"]</button>
     </section>
     <section class="op-panel">
         <h2>@DeskText["Available Rooms"]</h2>
@@ -68,7 +68,7 @@
     <section class="op-panel">
         <h2>@DeskText["Booking source"]</h2>
         <div class="form-group">
-            <label class="control-label">Third-Party Booking</label>
+            <label class="control-label">@DeskText["Third-Party Booking"]</label>
             <div class="form-check form-switch">
                 <!-- Add the onchange event here -->
                 <input asp-for="Reservations.IsThirdPartyBooking"
@@ -84,7 +84,7 @@
         <div class="form-group">
             <label asp-for="Reservations.ThirdPartyHandlerId" class="control-label" >@DeskText["Booking source"]</label>
             <select asp-for="Reservations.ThirdPartyHandlerId" class="form-control">
-                <option value="">Select Third Party</option>
+                <option value="">@DeskText["Select Third Party"]</option>
                 @foreach (var handler in Model.ThirdPartyHandlers)
                 {
                     <option value="@handler.Id">@handler.CompanyName</option>
@@ -124,7 +124,7 @@
         <div class="form-group">
             <label asp-for="Reservations.Country" class="control-label">@DeskText["Country"]</label>
             <select asp-for="Reservations.Country" class="form-select" autocomplete="country-name">
-                <option value="">Select country</option>
+                <option value="">@DeskText["Select country"]</option>
                 @foreach(var country in RazorPagesMovie.Services.GuestCountries.Names){
                     <option value="@country">@country</option>
                 }
@@ -139,7 +139,7 @@
 
     
         <div class="form-group">
-            <label asp-for="Reservations.Email" class="control-label">Email (optional)</label>
+            <label asp-for="Reservations.Email" class="control-label">@DeskText["Email (optional)"]</label>
             <input asp-for="Reservations.Email" class="form-control" />
             <span asp-validation-for="Reservations.Email" class="text-danger"></span>
         </div>

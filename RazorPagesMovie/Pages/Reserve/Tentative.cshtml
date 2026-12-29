@@ -9,7 +9,7 @@
 <link rel="stylesheet" href="~/css/keeper-grid.css" asp-append-version="true"/>
 <link rel="stylesheet" href="~/css/tentative.css" asp-append-version="true"/>
 <section class="kg tent" data-start="@DateTimeOffset.UtcNow.ToUnixTimeMilliseconds()">
-<header><div><small>Reservations / My holds</small><h1>Holds &amp; Tentative</h1></div>
+<header><div><small>Reservations / My holds</small><h1>@DeskText["Holds & Tentative"]</h1></div>
 <a class="btn btn-primary" asp-page="Builder">+ New tentative stay</a></header>
 <partial name="_HoldTabs"/>
 @if(Model.Notice!=null){<p role="status" class="alert alert-info">@Model.Notice</p>}
@@ -32,7 +32,7 @@
 }
 </details></div>
 <div class="tent-list">
-<div class="tent-row tent-head" aria-hidden="true"><span>@DeskText["Guest"]</span><span>@DeskText["Stay"]</span><span>@DeskText["Rooms"]</span><span>Quoted total</span><span>Expiry</span><span>@DeskText["Status"]</span></div>
+<div class="tent-row tent-head" aria-hidden="true"><span>@DeskText["Guest"]</span><span>@DeskText["Stay"]</span><span>@DeskText["Rooms"]</span><span>@DeskText["Quoted total"]</span><span>@DeskText["Expiry"]</span><span>@DeskText["Status"]</span></div>
 @if(Model.Items.Count==0){<p class="p-4">No holds yet. Review a quote and choose Save as tentative.</p>}
 <p class="desk-empty" role="status" hidden data-empty>No matching holds. Try another search or status.</p>
 @foreach(var item in Model.Items){
@@ -48,8 +48,8 @@
             <span data-find><strong>@item.Guest</strong><small>@item.ContactInfo</small></span>
             <span>@request.Arrival.ToString("d MMM yyyy")<small>to @request.Departure.ToString("d MMM yyyy") · @nights @(nights==1?"night":"nights")</small></span>
             <span data-find><span class="tent-label">@DeskText["Rooms"]</span><partial name="_RoomNumbers" model="numbers"/></span>
-            <span><span class="tent-label">Quoted total</span><strong>@request.Currency @quote.Total.ToString("N2")</strong></span>
-            <span title="@Local(item.DeadlineUtc)"><span class="tent-label">Expiry</span>@deadline.ToString("d MMM yyyy · HH:mm")<small data-clock></small></span>
+            <span><span class="tent-label">@DeskText["Quoted total"]</span><strong>@request.Currency @quote.Total.ToString("N2")</strong></span>
+            <span title="@Local(item.DeadlineUtc)"><span class="tent-label">@DeskText["Expiry"]</span>@deadline.ToString("d MMM yyyy · HH:mm")<small data-clock></small></span>
             <span><span class="kg-badge">@(active?"Tentative":item.State)</span></span>
         </summary>
         <div class="tent-body">
@@ -62,7 +62,7 @@
         </div></div>
         @if(item.ReservationId.HasValue){<p>Reservation #@item.ReservationId</p>}
         @if(active){
-        <details class="mt-3"><summary>Confirm reservation</summary>
+        <details class="mt-3"><summary>@DeskText["Confirm reservation"]</summary>
         <form method="post" class="row g-2">
         <input type="hidden" name="id" value="@item.QuoteId"/>
         <label class="col-md-4">@DeskText["Name"]<input class="form-control" name="name" required value="@item.Guest"/></label>
@@ -71,7 +71,7 @@
         <label class="col-md-4">@DeskText["Address"]<input class="form-control" name="address" required/></label>
         <label class="col-md-4">@DeskText["Mobile"]<input class="form-control" name="mobile" required value="@(item.ContactInfo.Contains('@')?"":item.ContactInfo)"/></label>
         <label class="col-md-4">@DeskText["Email"]<input class="form-control" name="email" type="email" value="@(item.ContactInfo.Contains('@')?item.ContactInfo:"")"/></label>
-        <div><button name="action" value="confirm" class="btn btn-primary">Confirm booking</button></div></form></details>
+        <div><button name="action" value="confirm" class="btn btn-primary">@DeskText["Confirm booking"]</button></div></form></details>
         <details class="mt-2"><summary>Change deadline or release</summary>
         @if(ExpiryWindow.For(DateTime.UtcNow,request.Arrival,Db.HotelTimeZoneId,Model.Limit,item.RecordedUtc,item.DeadlineUtc) is { } window){
         <form method="post" class="my-2"><input type="hidden" name="id" value="@item.QuoteId"/>

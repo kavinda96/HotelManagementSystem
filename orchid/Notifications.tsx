@@ -37,7 +37,7 @@ export function Notifications(){
   const saved=feed.items.filter(archived);
   const count=active.reduce((sum,x)=>sum+x.count,0);
   const query = filter.trim().toLowerCase();
-  const visible = (archive?saved:active).filter(x => (x.title+" "+x.description).toLowerCase().includes(query));
+  const visible = (archive?saved:active).filter(x => (ui(x.title)+" "+ui(x.description)+" "+x.title+" "+x.description).toLowerCase().includes(query));
   function mark(id:string,value?:"Done"|"Dismissed"){
     const next:Marks={};
     for(const item of saved)next[item.id]=marks[item.id]!;
@@ -63,7 +63,7 @@ export function Notifications(){
         {visible.some(x=>!guest(x))&&<nav aria-label={ui(archive?"Cleared alerts":"Needs attention")}>
           <h3>{ui(archive?"Cleared alerts":"Needs attention")}</h3>
           {visible.filter(x=>!guest(x)).map(x=><div key={x.id}><a className="nc-row" data-queue={x.kind} href={x.url}>
-            <i><Glyph kind={x.kind}/></i><span><strong>{x.title}</strong><small>{x.description}</small></span><b>{x.count}</b>
+            <i><Glyph kind={x.kind}/></i><span><strong>{ui(x.title)}</strong><small>{ui(x.description)}</small></span><b>{x.count}</b>
           </a>
           {<div className="nc-actions">
             <button type="button" onClick={()=>mark(x.id,archive?undefined:"Dismissed")}>{ui(archive?"Restore":"Clear")}</button>
@@ -73,8 +73,8 @@ export function Notifications(){
         {visible.some(guest)&&<section>
           <h3>{ui("Guest messages")}</h3>
           {visible.filter(guest).map(x=><div key={x.id} className="nc-entry">
-            <a className="nc-row" href={x.url}><i><Glyph kind="mail"/></i><span><strong>{x.title}</strong><small>{x.description}</small></span>→</a>
-            <div className="nc-actions">{archive?<><small>{marks[x.id]}</small><button onClick={()=>mark(x.id)}>{ui("Restore")}</button></>:
+            <a className="nc-row" href={x.url}><i><Glyph kind="mail"/></i><span><strong>{ui(x.title)}</strong><small>{ui(x.description)}</small></span>→</a>
+            <div className="nc-actions">{archive?<><small>{ui(marks[x.id] || "")}</small><button onClick={()=>mark(x.id)}>{ui("Restore")}</button></>:
               <><button onClick={()=>mark(x.id,"Done")}>{ui("Mark as done")}</button><button onClick={()=>mark(x.id,"Dismissed")}>{ui("Dismiss")}</button></>}
             </div>
           </div>)}

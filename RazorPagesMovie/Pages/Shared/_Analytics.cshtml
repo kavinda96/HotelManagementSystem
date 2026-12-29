@@ -34,7 +34,7 @@
     </form>
     <a asp-page="/PropertySettings" asp-route-tab="history">Email delivery history →</a>
     </article>
-    <article><h2>Download a report</h2><p>Open any report and choose PDF, Excel or CSV. Downloads include all matching pages. The daily PDF includes every section.</p></article>
+    <article><h2>@DeskText["Download a report"]</h2><p>Open any report and choose PDF, Excel or CSV. Downloads include all matching pages. The daily PDF includes every section.</p></article>
     return;
 }
 @if(report.Warning!=null){<p role="alert">@report.Warning</p>}

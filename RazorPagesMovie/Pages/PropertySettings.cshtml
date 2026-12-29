@@ -84,11 +84,11 @@
             <input type="hidden" name="revision" value="@store.Version"/>
             <label><input type="checkbox" name="delivery.Enabled" value="true" checked="@mail.Enabled"/> Enable email for this hotel</label>
             <div class="row g-2 my-2">
-              <label class="col-md-5">SMTP server<input class="form-control" name="delivery.Host" value="@(string.IsNullOrEmpty(mail.Host)?"smtp.gmail.com":mail.Host)"/></label>
+              <label class="col-md-5">@DeskText["SMTP server"]<input class="form-control" name="delivery.Host" value="@(string.IsNullOrEmpty(mail.Host)?"smtp.gmail.com":mail.Host)"/></label>
               <label class="col-md-2">STARTTLS port<input class="form-control" name="delivery.Port" value="@mail.Port" type="number"/></label>
-              <label class="col-md-5">Sender email<input class="form-control" name="delivery.Sender" type="email" value="@mail.Sender"/></label>
-              <label class="col-md-5">App password<input class="form-control" name="delivery.Password" type="password" autocomplete="new-password" placeholder="Leave blank to keep saved password"/></label>
-              <label class="col-md-7">Email signature<textarea class="form-control" name="delivery.Signature" maxlength="400">@mail.Signature</textarea></label>
+              <label class="col-md-5">@DeskText["Sender email"]<input class="form-control" name="delivery.Sender" type="email" value="@mail.Sender"/></label>
+              <label class="col-md-5">@DeskText["App password"]<input class="form-control" name="delivery.Password" type="password" autocomplete="new-password" placeholder="Leave blank to keep saved password"/></label>
+              <label class="col-md-7">@DeskText["Email signature"]<textarea class="form-control" name="delivery.Signature" maxlength="400">@mail.Signature</textarea></label>
             </div>
             <p>Use an approved SMTP server and port 587 or 2525. Save your settings before sending a test.</p>
             <h3>Customer booking page</h3>
@@ -102,7 +102,7 @@
                 <label class="col-md-6"><input type="checkbox" name="delivery.Automatic" value="@item.Key" checked="@mail.Automatic.Contains(item.Key)"/> @item.Value</label>
               }
             </div>
-            <button name="mailAction" value="save" class="btn btn-primary">Save email settings</button>
+            <button name="mailAction" value="save" class="btn btn-primary">@DeskText["Save email settings"]</button>
           </form>
           @if(store.State.Mail.Enabled && Model.MailLive && Model.MailError==null){
             <form method="post" class="mt-2">
@@ -114,7 +114,7 @@
           </section>
           }else{
           <section class="op-panel mb-3">
-          <h2>Email delivery history</h2>
+          <h2>@DeskText["Email delivery history"]</h2>
           <p>Latest 100 attempts in UTC. SMTP acceptance does not confirm inbox delivery. Check unconfirmed sends before retrying. Reissue failed invitations in Users &amp; Access.</p>
           @if(!Model.Deliveries.Any()){<p>No email activity yet.</p>}
           else{
@@ -127,7 +127,7 @@
                 <td>@if(Model.MailLive && mail.Enabled && job.Kind is not ("invite" or "customer") && job.State is ("Failed" or "Unconfirmed")){
                     <form method="post"><input type="hidden" name="id" value="-2"/><input type="hidden" name="property" value="@PropertyClock.ActiveHotelId"/>
                     <input type="hidden" name="revision" value="@store.Version"/><input type="hidden" name="retry" value="@job.Id"/>
-                    <button class="btn btn-outline-primary" name="mailAction" value="retry">Retry</button></form>
+                    <button class="btn btn-outline-primary" name="mailAction" value="retry">@DeskText["Retry"]</button></form>
                 }</td></tr>
               }
               </tbody>
@@ -140,7 +140,7 @@
 
         if (policies) {
         <section id="reservation-policies" class="op-panel mb-3">
-        <h2>Cancellation and no-shows</h2>
+        <h2>@DeskText["Cancellation and no-shows"]</h2>
         <form method="post">
         <input type="hidden" name="id" value="-1"/>
         <input type="hidden" name="property" value="@PropertyClock.ActiveHotelId"/>
@@ -151,7 +151,7 @@
             <label class="col-md-4">@field.Item2<input class="form-control" type="number" name="terms.@field.Item1" value="@field.Item3.ToString(System.Globalization.CultureInfo.InvariantCulture)" min="0" step="@(field.Item1=="FreeDays"?"1":"0.01")" required/></label>
         }
         </div>
-        <button class="btn btn-primary mt-3">Save cancellation policy</button>
+        <button class="btn btn-primary mt-3">@DeskText["Save cancellation policy"]</button>
         </form></section>
         return;
         }
