@@ -78,13 +78,16 @@ public partial class IndexModel
             }
             paper.Totals.Add([$"Net paid · {stay.SelectedCurrency}",bill.Received.ToString("N2")]);
             if(bill.OnAccount>0)paper.Totals.Add(["On account",$"{stay.SelectedCurrency} {bill.OnAccount:N2}"]);
-            if(stay.validity==1 && stay.status is 0 or 1 && !stay.IsThirdPartyBooking && bill.Received>0){
+            if(stay.validity==1 && stay.status is 0 or 1 && bill.Received>0){
                 var booking=new ReservationViewModel {
                     Id=stay.Id, CheckInDate=stay.CheckInDate, ExpectedCheckOutDate=stay.ExpectedCheckOutDate,
                     SelectedCurrency=stay.SelectedCurrency, SelectedRooms=stay.SelectedRooms
                 };
                 await ReservationAmounts.LoadAsync(_context,[booking]);
-                if(booking.BookingValue is decimal value){
+                var json=await _context.Revisions.AsNoTracking().Where(x=>x.ReservationId==stay.Id)
+                    .OrderByDescending(x=>x.Id).Select(x=>x.Snapshot).FirstOrDefaultAsync();
+                var snapshot=json==null?null:System.Text.Json.JsonSerializer.Deserialize<StaySnapshot>(json);
+                if(DepartureTerms.GuestEstimate(snapshot,stay.IsThirdPartyBooking?null:booking.BookingValue) is decimal value){
                     var extras=_billingTransactionService.GetBillingTransactionsByReservationId(stay.Id)
                         .Where(x=>x.tranStatus==1).Sum(x=>x.ItemPrice*x.ItemQty)??0m;
                     var remaining=value+extras-bill.Received;

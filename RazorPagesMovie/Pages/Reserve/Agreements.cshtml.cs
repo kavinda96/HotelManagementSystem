@@ -73,6 +73,7 @@ public sealed class AgreementsModel(RazorPagesMovieContext db):PageModel
             Notice="Pending independent approval. Submit the same change after approval.";
             return RedirectToPage();
         }
+        if(nights.Any(n=>n.Payer!=null)) return BadRequest("Review the departure amendment before repricing.");
         var amended=nights.Select((n,i)=>SourcePricing.Reprice(n,values[i])).ToList();
         var rooms=await db.RoomReservationcs.Where(r=>r.ResevationId==stayId && r.Status==1).ToListAsync();
         if(!rooms.Select(r=>r.RoomId).Order().SequenceEqual(nights.Select(n=>n.RoomId).Distinct().Order()))return StatusCode(409);

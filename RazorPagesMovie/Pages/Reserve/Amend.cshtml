@@ -1,18 +1,53 @@
 @page
 @model RazorPagesMovie.Pages.Reserve.AmendModel
-@{ ViewData["Title"]="Review departure"; }
-<a asp-page="Index">@DeskText["All reservations"]</a>
-<h1>@DeskText["Change departure"] · #@Model.Id</h1>
-<p>Direct Standard reservations only. This changes all rooms. Retained nights keep their prices. Shortening releases the removed nights without a fee.</p>
-<div asp-validation-summary="All" role="alert" class="text-danger"></div>
-<form method="post">
-<input type="hidden" asp-for="Id"/><input type="hidden" asp-for="Revision"/>
-<label>New departure <input asp-for="Departure" type="date" required/></label>
-<button class="btn btn-outline-primary">@DeskText["Review nights"]</button>
-@if(Model.Quote is {} q){
-<p class="mt-3">@q.Previous.ToString("d") → @q.Departure.ToString("d") · @q.Currency @q.Before.ToString("N2") → @q.Nights.Sum(x=>x.Gross).ToString("N2")</p>
-<strong>@DeskText["Price difference"] · @q.Currency @((q.Nights.Sum(x=>x.Gross)-q.Before).ToString("+0.00;-0.00;0.00"))</strong>
-@foreach(var night in q.Nights.GroupBy(x=>x.Date).OrderBy(x=>x.Key)){
-<p data-page-row>@night.Key.ToString("d") · @night.Sum(x=>x.Gross).ToString("N2") · @(night.Key>=q.Previous?"Added":"Retained")</p>}
-<button class="btn btn-primary" name="stamp" value="@q.Stamp">@DeskText["Accept departure and total"]</button>}
-</form>
+@{
+    ViewData["Title"]=DeskText["Change departure"];
+    var partner=Model.Channel?.Partner==true;
+}
+<div class="move-desk">
+    <div class="move-heading">
+        <div><span>@DeskText["Reservation"] #@Model.Id</span><h1>@DeskText["Change departure"]</h1></div>
+        <a asp-page="/Calender/CalenderView">@DeskText["Reservation calendar"]</a>
+    </div>
+    <section class="move-body">
+    @if(partner){
+        <div class="cal-partner" role="note"><strong>@DeskText["Partner booking"] · @Model.Channel!.Label</strong>
+        @DeskText["Confirm changes with the partner. KEEPER does not update their system."]</div>
+    }
+    <div asp-validation-summary="All" role="alert" class="text-danger"></div>
+    <form method="post" class="departure-form">
+        <input type="hidden" asp-for="Id"/><input type="hidden" asp-for="Revision"/>
+        @if(Model.Quote is {} q){
+            <input type="hidden" asp-for="Departure"/><input type="hidden" asp-for="Payer"/>
+            <input type="hidden" asp-for="Reason"/><input type="hidden" asp-for="Direction"/>
+            <h2 class="h5">@(q.Departure>q.Previous?DeskText["Extend stay"]:DeskText["Shorten stay"]) · @q.Previous.ToString("d MMM yyyy") → @q.Departure.ToString("d MMM yyyy")</h2>
+            <p>@DeskText["Applies to all rooms. Review the price before saving."]</p>
+            @if(q.Departure>q.Previous){
+                <strong>@(q.Decision.Payer=="Free"?DeskText["Complimentary · manager approval"]:q.Decision.Payer=="Partner"?DeskText["Partner pays"]:DeskText["Guest pays"])</strong>
+            }else{
+                <p>@DeskText["Removed nights are released without an automatic fee or refund."]</p>
+            }
+            @foreach(var term in q.Cancellation){<p>@DeskText["Cancellation terms"] · @term</p>}
+            <div class="move-price"><b>@DeskText["Booking value"]</b><span>@q.Currency @q.Before.ToString("N2") → @q.Nights.Sum(n=>n.Gross).ToString("N2")</span></div>
+            <div class="move-price"><b>@DeskText["Price difference"]</b><strong>@q.Currency @((q.Nights.Sum(n=>n.Gross)-q.Before).ToString("+0.00;-0.00;0.00"))</strong></div>
+            <div class="move-price"><b>@DeskText["Guest room charges"]</b><span>@q.Currency @q.GuestBefore.ToString("N2") → @q.GuestAfter.ToString("N2")</span></div>
+            <div class="move-price"><b>@DeskText["Partner room charges"]</b><span>@q.Currency @((q.Before-q.GuestBefore).ToString("N2")) → @((q.Nights.Sum(n=>n.Gross)-q.GuestAfter).ToString("N2"))</span></div>
+            @foreach(var night in q.Nights.Concat(q.Removed).GroupBy(n=>n.Date).OrderBy(g=>g.Key)){
+                <div data-page-row>@night.Key.ToString("d MMM yyyy") · @q.Currency @night.Sum(n=>n.Gross).ToString("N2") · @(night.Key>=q.Departure?DeskText["Removed"]:night.Key>=q.Previous?DeskText["Added"]:DeskText["Retained"])</div>
+            }
+            <p>@q.Decision.Reason</p>
+            <label><input asp-for="Reviewed" required/> @DeskText["I approve the charges and have checked applicable partner and cancellation terms."]</label>
+            <button class="btn btn-primary" name="stamp" value="@q.Stamp">@DeskText["Accept departure and total"]</button>
+        }else{
+            <label>@DeskText["Change departure"]<input class="form-control" asp-for="Departure" type="date" required/></label>
+            <label>@DeskText["Additional nights"]<select asp-for="Payer" class="form-select">
+                <option value="Guest">@DeskText["Guest pays"]</option>
+                @if(partner){<option value="Partner">@DeskText["Partner pays"]</option>}
+                @if(Model.AllowFree){<option value="Free">@DeskText["Complimentary · manager approval"]</option>}
+            </select></label>
+            <label>@DeskText["Partner reference or approval reason"]<input class="form-control" asp-for="Reason" maxlength="200"/></label>
+            <button class="btn btn-primary">@DeskText["Review nights"]</button>
+        }
+    </form>
+    </section>
+</div>

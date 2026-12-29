@@ -172,3 +172,10 @@ The move review carries source, destination and transfer labels in its view mode
 ### Room change review layout
 
 Calendar moves compare room numbers, type codes and adult and child limits alongside reservation dates and the unchanged price in the accepted currency. Confirm through the existing move handler. Check both languages, consent for transfers and navigation back to the room picker. Browser fixtures fit 320, 390, 820 and 1440 pixel widths. Live SQL confirmation remains unverified.
+
+### Smart calendar — departure changes
+
+- Dashboard and calendar reservation drawers offer Extend stay and Shorten stay alongside room changes and history. Managers review a fresh quote before applying a change. Existing retained nights keep their recorded prices.
+- Named partner warnings require a reference or reason and partner pricing permission. Partner changes create a manual channel follow-up. Staff must separately update the external booking and handle any fees or refunds.
+- Added nights record the payer. Guest checkout excludes partner and complimentary nights. Complimentary extensions require free pricing permission and approval. Guest-paid extensions cannot reuse partner-only plans.
+- Verify on SQL Server before rollout with direct and agency stays, mixed payers at checkout, room conflicts, concurrent edits and channel follow-up. Linked inventory, discounted bookings and unsupported legacy configurations remain restricted.

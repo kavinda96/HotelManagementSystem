@@ -211,7 +211,8 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
         if (rooms.Count != roomIds.Count)
             return "One or more assigned rooms are missing.";
 
-        var charge = (await new StayBook(context).ForStay(reservation, assignments)).Sum(n => n.Gross);
+        var accepted = await new StayBook(context).ForStay(reservation, assignments);
+        var charge = accepted.Where(n=>DepartureTerms.Guest(n,reservation.IsThirdPartyBooking)).Sum(n=>n.Gross);
         var nights = (reservation.ExpectedCheckOutDate.Date - reservation.CheckInDate.Date).Days;
         foreach(var roomId in roomIds)
             await new Housekeeping(context).Departure(roomId,reservation.Id);
@@ -221,7 +222,7 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
 
         if (reservation.IsThirdPartyBooking)
         {
-            AddBill(reservation.Id, "Check out : 3rd Party Booking", 0);
+            AddBill(reservation.Id, charge>0 ? "Guest-paid extension" : "Check out : 3rd Party Booking", charge);
             return null;
         }
 

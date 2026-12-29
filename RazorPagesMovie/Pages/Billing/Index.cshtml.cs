@@ -72,6 +72,8 @@ namespace RazorPagesMovie.Pages.Billing
         public List<GuestDirectory.RegisteredGuest> RegisteredGuests { get; private set; } = [];
         public PaymentStatement? Payments {get;private set;}
         public decimal? BookingValue { get; private set; }
+        public decimal? GuestEstimate => DepartureTerms.GuestEstimate(HistoryRows.FirstOrDefault()?.Stay,
+            Reservation.IsThirdPartyBooking ? null : BookingValue);
         public List<Bill> PostedLines { get; private set; } = [];
         public decimal PostedTotal => PostedLines.Sum(t => t.ItemPrice * t.ItemQty) ?? 0m;
         public decimal FolioTotal => Reservation.status == ReservationLifecycle.Finalized

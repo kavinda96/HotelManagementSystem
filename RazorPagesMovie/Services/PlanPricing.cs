@@ -87,6 +87,6 @@ public sealed class PlanPricing(RazorPagesMovieContext db)
         if (!db.RequiresPropertyScope) return false;
         var data = await db.Revisions.Where(r => r.ReservationId == id).OrderByDescending(r => r.Id)
             .Select(r => r.Snapshot).FirstOrDefaultAsync();
-        return data != null && JsonSerializer.Deserialize<StaySnapshot>(data)!.Nights.Any(n => n.Plan != null || n.Allocation != null);
+        return data != null && JsonSerializer.Deserialize<StaySnapshot>(data)!.Nights.Any(n => n.Plan != null || n.Allocation != null || n.Payer!=null);
     }
 }

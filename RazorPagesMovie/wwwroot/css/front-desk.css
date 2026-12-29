@@ -183,3 +183,15 @@
 #keeper-main .move-actions .btn-outline-primary:hover { background:var(--selected); color:var(--action) }
 #keeper-main .move-actions .btn-primary { background:var(--action); border-color:var(--action); color:var(--on-action,white); font-weight:600 }
 #keeper-main .move-actions .btn-primary:hover { filter:brightness(.92) }
+
+.cal-partner { padding:.85rem 1rem; margin:.75rem 0; border-radius:.65rem; border-inline-start:4px solid var(--action); background:var(--selected); font-size:.9rem }
+.cal-partner strong { display:block; color:var(--action); margin-bottom:.25rem }
+#planner .cal-actions button { border:1px solid var(--line); padding:.55rem .75rem; background:var(--selected); color:var(--action); border-radius:.6rem; font-weight:600 }
+#planner .cal-actions button[aria-pressed=true] { background:var(--action); color:var(--on-action,white) }
+#planner .cal-actions :is(:disabled,[aria-disabled=true]) { opacity:.65; cursor:not-allowed }
+#planner #amendStay label { flex:1 1 12rem; min-width:0 }
+#planner #amendStay { margin-top:.8rem }
+#planner #amendStay [hidden],#planner .cal-partner[hidden],#planner #moveReason[hidden] { display:none }
+.departure-form { display:grid; gap:.8rem }
+.departure-form .move-price { padding:.45rem 0; border-bottom:1px solid var(--line) }
+.departure-form p { margin:0 }

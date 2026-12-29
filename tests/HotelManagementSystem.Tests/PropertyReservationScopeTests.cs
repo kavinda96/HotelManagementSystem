@@ -414,6 +414,7 @@ public sealed class PropertyReservationScopeTests
             await RequestAsync(member.Id, "/Reserve/Create", async (db, http, users) =>
             {
                 Assert.Empty(await SourcePricing.Labels(db,[otherStay.Id]));
+                Assert.Empty(await DepartureSource.Load(db,[otherStay.Id]));
                 await Assert.ThrowsAsync<PricingUnavailable>(()=>new SourcePricing(db).Review(
                     new SaleInput(),handler.Id,"FOREIGN",null,"USD",[[new Night(firstRoom.Id,start,50,0,0,null,null,null)]]));
                 var guest = Guest("Rejected agency", start);
@@ -1013,6 +1014,8 @@ public sealed class PropertyReservationScopeTests
                     Assert.NotEmpty((await DeskSearch.Load(db,busy)).Recommend().Choices);
                     var change=new StayAmendment(db);
                     var extension=await change.Review(group.Id,reduced.Id,busy.Departure.AddDays(1));
+                    await Assert.ThrowsAsync<PricingUnavailable>(()=>change.Review(group.Id,reduced.Id,extension.Departure,payer:"Partner"));
+                    await Assert.ThrowsAsync<PricingUnavailable>(()=>change.Review(group.Id,reduced.Id,extension.Departure,payer:"Free"));
                     Assert.Equal(remainder.Nights.Sum(x=>x.Gross),extension.Before);
                     Assert.Equal(3,extension.Nights.Count);
                     await Assert.ThrowsAsync<PricingUnavailable>(()=>change.Review(group.Id,reduced.Id,extension.Departure,"stale"));

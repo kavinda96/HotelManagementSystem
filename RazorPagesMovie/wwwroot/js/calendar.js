@@ -231,16 +231,53 @@
             inspect.href=url;
         }
         const move=dialog.querySelector('#moveStay'), amend=dialog.querySelector('#amendStay');
+        const partner=data.partner==='yes';
+        const warning=dialog.querySelector('#partnerWarning');
+        if(warning) warning.hidden=!partner;
         if(move){
-            move.hidden=!data.move;
+            move.hidden=false;
+            move.setAttribute('aria-disabled',String(!data.move));
             if(data.move) move.href=data.move;
             else move.removeAttribute('href');
+            const message=dialog.querySelector('#moveReason');
+            if(message) message.hidden=!!data.move;
         }
+        const controls=dialog.querySelectorAll('[data-direction]');
+        const reason=dialog.querySelector('#amendReason');
+        const eligible=!!amend && data.amend==='yes';
+        const earliest=data.arrival?[root.dataset.today,iso(add(new Date(data.arrival),1))].sort().pop():'';
+        if(reason) reason.textContent=!eligible?data.reason:earliest>=data.departure?ui('No earlier checkout is available.'):'';
         if(amend){
-            amend.hidden=data.amend!=='yes';
+            amend.reset();
+            amend.hidden=true;
             amend.elements.Id.value=data.ref;
             amend.elements.Revision.value=data.version || '';
-            amend.elements.Departure.value=data.departure || '';
+        }
+        for(const button of controls){
+            const extend=button.dataset.direction==='Extend';
+            button.disabled=!eligible || (!extend && earliest>=data.departure);
+            button.setAttribute('aria-pressed','false');
+            button.onclick=()=>{
+                const fields=amend.elements;
+                for(const item of controls) item.setAttribute('aria-pressed',String(item===button));
+                fields.Direction.value=button.dataset.direction;
+                const date=fields.Departure, payer=fields.Payer, note=fields.Reason;
+                date.min=extend?iso(add(new Date(data.departure),1)):earliest;
+                date.max=iso(add(new Date(extend?data.arrival:data.departure),extend?366:-1));
+                date.value=extend?date.min:date.max;
+                payer.closest('label').hidden=!extend;
+                payer.querySelector('[value="Partner"]').disabled=!partner;
+                payer.value=extend && partner?'':'Guest';
+                payer.onchange=()=>{
+                    note.required=partner || payer.value==='Free';
+                    note.closest('label').hidden=!note.required;
+                    if(!note.required) note.value='';
+                };
+                payer.onchange();
+                amend.hidden=false;
+                date.focus();
+                amend.scrollIntoView({block:'nearest'});
+            };
         }
         const history=dialog.querySelector('#stayHistory');
         if(history) history.href=link.href+'#history';

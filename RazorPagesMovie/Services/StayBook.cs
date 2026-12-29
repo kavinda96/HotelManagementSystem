@@ -8,10 +8,17 @@ namespace RazorPagesMovie.Services;
 public record Allocation(Guid QuoteId,Guid LineId,PartySlot[] Guests,int PolicyVersion,bool Exact,int Beds,int Cots,string Access);
 public record Night(int RoomId, DateTime Date, decimal Gross, decimal TaxPercent,
     decimal IncludedTax, int? SeasonId, decimal? LkrPerUsd, int? ExchangeRateId, string? SoldType = null, SoldPlan? Plan = null, decimal Supplement = 0,
-    string? TypeKey = null, Guid? Tariff = null, int? TariffVersion = null, string? Source = null, Allocation? Allocation = null);
+    string? TypeKey = null, Guid? Tariff = null, int? TariffVersion = null, string? Source = null, Allocation? Allocation = null)
+{
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
+    public string? Payer { get; init; }
+}
 public record StaySnapshot(DateTime Arrival, DateTime Departure, string? Currency, int Guests,
     bool Agency, int? Handler, decimal Discount, int Status, int Validity, decimal Final,
-    List<Night> Nights, Dictionary<int,string?>? RoomNumbers = null);
+    List<Night> Nights, Dictionary<int,string?>? RoomNumbers = null)
+{
+    public DepartureDecision? DepartureChange { get; init; }
+}
 
 public sealed class StayBook(RazorPagesMovieContext db)
 {
@@ -106,7 +113,7 @@ public sealed class StayBook(RazorPagesMovieContext db)
             departure ?? stay.ExpectedCheckOutDate.Date, stay.SelectedCurrency ?? "LKR");
     }
 
-    public async Task SaveRecord(Reservations stay, string action, List<Night> nights, IReadOnlyDictionary<int,int>? replacements = null)
+    public async Task SaveRecord(Reservations stay, string action, List<Night> nights, IReadOnlyDictionary<int,int>? replacements = null, DepartureDecision? decision=null)
     {
         var fields = db.Entry(stay).Properties.Where(p => p.IsModified ||
             !Equals(p.OriginalValue, p.CurrentValue)).Select(p => p.Metadata.Name);
@@ -116,7 +123,7 @@ public sealed class StayBook(RazorPagesMovieContext db)
             .ToDictionaryAsync(r => r.Id, r => (string?)r.RoomNo);
         var data = new StaySnapshot(stay.CheckInDate, stay.ExpectedCheckOutDate, stay.SelectedCurrency,
             stay.GuestCount, stay.IsThirdPartyBooking, stay.ThirdPartyHandlerId, stay.DiscountRate,
-            stay.status, stay.validity, stay.TotalFinalAmount, nights, numbers);
+            stay.status, stay.validity, stay.TotalFinalAmount, nights, numbers){DepartureChange=decision};
         var revision = new StayRevision { Actor = db.Actor, RecordedUtc = DateTime.UtcNow,
             ReservationId = stay.Id, Action = action, Fields = string.Join(", ", fields),
             Snapshot = JsonSerializer.Serialize(data) };

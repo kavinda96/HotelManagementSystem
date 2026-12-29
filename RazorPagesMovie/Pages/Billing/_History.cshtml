@@ -9,13 +9,16 @@
         {
             var entry = row.Entry;
             var stay = row.Stay;
-            if(stay.Agency && !(PropertyClock.Rights?.Has("price.contract")??PropertyClock.CanManageProperty)){
+            if((stay.Agency || stay.Nights.Any(n=>n.Payer=="Partner")) && !(PropertyClock.Rights?.Has("price.contract")??PropertyClock.CanManageProperty)){
                 <p data-page-row>@HotelClock.Display(entry.RecordedUtc,PropertyClock.HotelTimeZoneId) · @entry.Action · Confidential partner price</p>
                 continue;
             }
             <details data-page-row class="mt-2">
                 <summary>@HotelClock.Display(entry.RecordedUtc, PropertyClock.HotelTimeZoneId) · @entry.Action · @stay.Currency @stay.Nights.Sum(n => n.Gross).ToString("N2") gross</summary>
                 <div>Staff ID @entry.Actor · @stay.Guests guest(s) · Discount @stay.Discount% · @(stay.Agency ? "Agency" : "Direct")</div>
+                @if(stay.DepartureChange is {} change){
+                    <p>@change.Source · @change.Previous.ToString("d MMM yyyy") → @stay.Departure.ToString("d MMM yyyy") · @change.Payer · @change.Reason</p>
+                }
                 @if (stay.Nights.FirstOrDefault()?.Allocation is {} allocation)
                 {
                     <div>Quote @allocation.QuoteId</div>

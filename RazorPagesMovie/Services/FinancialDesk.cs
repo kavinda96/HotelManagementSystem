@@ -522,7 +522,7 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
     private async Task Accrue()
     {
         var stays=await db.Reservations.AsNoTracking().Where(x=>x.validity==1 && x.status==1 &&
-            x.CheckInDate<Day.AddDays(1) && !x.IsThirdPartyBooking).ToListAsync();
+            x.CheckInDate<Day.AddDays(1)).ToListAsync();
         var ids=stays.Select(x=>x.Id).ToList();
         if(ids.Count==0) return;
         var assignments=(await db.RoomReservationcs.AsNoTracking().Where(x=>ids.Contains(x.ResevationId) && x.Status==1)
@@ -533,6 +533,8 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
             .ToDictionaryAsync(x=>x.ReservationId,x=>x.Snapshot);
         foreach(var stay in stays)
         {
+            if(stay.IsThirdPartyBooking && (!snapshots.TryGetValue(stay.Id,out var agencySnapshot) ||
+                !JsonSerializer.Deserialize<StaySnapshot>(agencySnapshot)!.Nights.Any(n=>n.Date==Day && DepartureTerms.Guest(n,true)))) continue;
             var rooms=assignments[stay.Id].Where(x=>x.CheckInDate<Day.AddDays(1) && x.CheckOutDate>Day).ToList();
             Require(rooms.Count>0,"Review missing room nights.");
             List<Night> nights;
@@ -549,9 +551,11 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
                 Require(rooms.All(r=>r.roomPrice>0),"Missing legacy rate. Review before close.");
                 nights=rooms.Select(r=>new Night(r.RoomId,Day,r.roomPrice,0,0,null,null,null)).ToList();
             }
+            nights=nights.Where(n=>DepartureTerms.Guest(n,stay.IsThirdPartyBooking)).ToList();
+            if(nights.Count==0) continue;
             Require(!Rows.Any(x=>x.Kind=="Night" && x.StayId==stay.Id && x.BusinessDate==Day),
                 "Night already posted. Reconcile before closing.");
-            var factor=1-stay.DiscountRate/100;
+            var factor=stay.IsThirdPartyBooking?1m:1-stay.DiscountRate/100;
             Require(!NeedsRate(stay.SelectedCurrency),RateHint(stay.SelectedCurrency));
         var rate=Rate(stay.SelectedCurrency!);
             await Write(new(){RequestId=Guid.NewGuid(),Kind="Night",Currency=stay.SelectedCurrency!,StayId=stay.Id},
@@ -583,8 +587,9 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
         Require(stay.SelectedCurrency is "USD" or "LKR","Check invoice currency.");
         var rooms=await db.RoomReservationcs.Where(x=>x.ResevationId==stay.Id && x.Status==1).ToListAsync();
         var nights=await new StayBook(db).ForStay(stay,rooms);
-        var gross=stay.IsThirdPartyBooking?0:nights.Sum(x=>x.Gross)+stay.DiscountedPrice;
-        var tax=stay.IsThirdPartyBooking?0:Round(nights.Sum(x=>x.IncludedTax)*(1-stay.DiscountRate/100));
+        nights=nights.Where(n=>DepartureTerms.Guest(n,stay.IsThirdPartyBooking)).ToList();
+        var gross=nights.Sum(x=>x.Gross)+(stay.IsThirdPartyBooking?0:stay.DiscountedPrice);
+        var tax=Round(nights.Sum(x=>x.IncludedTax)*(stay.IsThirdPartyBooking?1:1-stay.DiscountRate/100));
         Require(!Rows.Any(x=>x.StayId==stay.Id && x.Currency!=stay.SelectedCurrency &&
             Net(Rows.Where(y=>y.StayId==stay.Id && y.Currency==x.Currency),"Deposit")!=0),
             "Resolve deposits in the original currency before finalising.");

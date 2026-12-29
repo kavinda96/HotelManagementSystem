@@ -69,7 +69,7 @@ else if (Model.Reservation is not { } stay)
 }
 else
 {
-    var canSeeRates = !stay.IsThirdPartyBooking || (Db.Rights?.Has("price.contract")??Db.CanManageProperty);
+    var canSeeRates = (!stay.IsThirdPartyBooking && Model.HistoryRows.FirstOrDefault()?.Stay.Nights.Any(n=>n.Payer=="Partner")!=true) || (Db.Rights?.Has("price.contract")??Db.CanManageProperty);
     var final = stay.status == ReservationLifecycle.Finalized;
     var active = stay.validity == 1;
     var receipt = active && stay.status is 0 or 1 && Model.Payments is { Received: > 0 };
@@ -135,7 +135,7 @@ else
         }
         @if (Model.Payments is { } statement)
         {
-            ViewData["BookingEstimate"]=canSeeRates && !stay.IsThirdPartyBooking ? Model.BookingValue : null;
+            ViewData["BookingEstimate"]=Model.GuestEstimate;
             <partial name="_Settlement" model="statement" />
             @if(stay.validity==2 && Model.MayTransfer && statement.Received>0){
                 <details class="op-panel my-2"><summary>@DeskText["Transfer advance"]</summary>
@@ -374,8 +374,11 @@ else
                     <div class="fo-value">@DeskText["Booking value"] <strong>@currency @Model.BookingValue.Value.ToString("N2")</strong></div>
                 }
                 @if (!Model.BookingValue.HasValue && !final) { <p>@DeskText["Booking value unavailable"]</p> }
-                @if (stay.IsThirdPartyBooking) {
-                    <p class="fo-info">Agency booking. Room charges are excluded from the guest folio.</p>
+                @if (Model.HistoryRows.FirstOrDefault()?.Stay.Nights.Any(n=>n.Payer!=null)==true && Model.GuestEstimate is decimal guestTotal) {
+                    <div class="fo-value">@DeskText["Guest room charges"] <strong>@currency @guestTotal.ToString("N2")</strong></div>
+                }
+                @if (stay.IsThirdPartyBooking || Model.HistoryRows.FirstOrDefault()?.Stay.Nights.Any(n=>n.Payer=="Partner")==true) {
+                    <p class="fo-info">@DeskText["Partner-paid nights are excluded from the guest folio."]</p>
                 } else if (stay.status < 2) {
                     <p class="fo-info">Room charges and discounts post at checkout.</p>
                 }
