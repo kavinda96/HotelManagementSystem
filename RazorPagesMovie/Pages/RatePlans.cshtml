@@ -10,14 +10,14 @@
 <details><summary>Publication history</summary>
 @foreach (var v in Model.History)
 {
-    <p>@v.Code v@(v.Version) · @HotelClock.Display(v.PublishedUtc, PropertyClock.HotelTimeZoneId) · @v.Terms.Name · @v.Terms.Mode · @v.Terms.Deposit · @v.Terms.Cancellation</p>
+    <p data-page-row>@v.Code v@(v.Version) · @HotelClock.Display(v.PublishedUtc, PropertyClock.HotelTimeZoneId) · @v.Terms.Name · @v.Terms.Mode · @v.Terms.Deposit · @v.Terms.Cancellation</p>
 }
 </details>
 <p>Optional rates for mapped private rooms. Standard rates, beds and groups remain available separately.</p>
 @if (Model.Notice != null) { <div role="status" class="alert alert-success">@Model.Notice</div> }
 @foreach (var p in Model.Plans)
 {
-    <div class="d-flex flex-wrap justify-content-between border-bottom py-2">
+    <div data-page-row class="d-flex flex-wrap justify-content-between border-bottom py-2">
         <strong>@p.Terms.Name · @p.Code v@(p.Version)</strong>
         <span>@(p.Terms.Types.Length == 0 ? "Associate types before selling · " : "")@p.Terms.Meals · @(p.Terms.PartnerOnly?"Partner exclusive":"Public") · @(p.Closed ? "Closed" : "Published")</span>
         <a asp-page="/RatePlans" asp-route-revise="@p.Id">Revise @p.Code</a>

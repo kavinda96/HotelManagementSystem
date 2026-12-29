@@ -15,7 +15,7 @@
 </header>
 @if(Model.ResumeJson!=null){
     <script type="application/json" id="resumeQuick">@Html.Raw(Model.ResumeJson)</script>
-    <p class="alert alert-info">Resumed hold. Review room selections and prices. Re-enter guest and booking source details before confirming.</p>
+    <p class="alert alert-info">@DeskText["Resumed hold. Review room selections and prices. Re-enter guest and booking source details before confirming."]</p>
 }
 <form method="post" data-create-reservation>
     <nav class="booking-steps" aria-label="Quick booking steps" hidden></nav>
@@ -61,8 +61,8 @@
             <p class="op-hint">@DeskText["Choose your dates and check availability to see rooms and stay prices."]</p>
         </div>
         @if(DeskDb.RequiresPropertyScope){
-            <button type="button" class="btn btn-outline-primary" id="tentativeQuick">Hold reservation · review as tentative</button>
-            <small>Direct room bookings only. Select rooms before placing a temporary hold. Review guest allocation and pricing in the builder.</small>
+            <button type="button" class="btn btn-outline-primary" id="tentativeQuick">@DeskText["Hold reservation · review as tentative"]</button>
+            <small>@DeskText["Direct room bookings only. Select rooms before placing a temporary hold. Review guest allocation and pricing in the builder."]</small>
         }
     </section>
     <section class="op-panel">
@@ -76,7 +76,7 @@
                        type="checkbox"
                        id="thirdPartyBooking"
                        onchange="toggleThirdPartyFields()" />
-                <label class="form-check-label" for="thirdPartyBooking">Booked through a third party</label>
+                <label class="form-check-label" for="thirdPartyBooking">@DeskText["Booked through a third party"]</label>
             </div>
             <span asp-validation-for="Reservations.IsThirdPartyBooking" class="text-danger"></span>
         </div>

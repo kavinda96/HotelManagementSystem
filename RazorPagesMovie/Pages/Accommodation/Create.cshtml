@@ -17,7 +17,7 @@
 
 <partial name="_AccommodationNav" />
 <h1>@DeskText["Add rooms"]</h1>
-<p>Choose a type, then add one or more rooms with the same bed count.</p>
+<p>@DeskText["Choose a type, then add one or more rooms with the same bed count."]</p>
 <hr />
 <div class="row">
     <div class="col-md-6">
@@ -27,19 +27,19 @@
             <div class="mb-3">
                 <label asp-for="Room.RoomType" class="control-label"></label>
                 <select asp-for="Room.RoomType" class="form-select" required>
-                    <option value="">Choose a room type</option>
+                    <option value="">@DeskText["Choose a room type"]</option>
                     @foreach (var type in typeLabels)
                     {
                         <option value="@type.Key">@type.Value</option>
                     }
                 </select>
-                <a asp-page="/Accommodation/Types" asp-fragment="room-types">Manage room types</a>
+                <a asp-page="/Accommodation/Types" asp-fragment="room-types">@DeskText["Manage room types"]</a>
                 <span asp-validation-for="Room.RoomType" class="text-danger"></span>
             </div>
             <div class="mb-3">
-                <label asp-for="Room.RoomNo" class="control-label">Room numbers</label>
+                <label asp-for="Room.RoomNo" class="control-label">@DeskText["Room numbers"]</label>
                 <input asp-for="Room.RoomNo" class="form-control" required placeholder="001, 002, A-12" />
-                <small>Separate numbers with commas. Leading zeros are kept.</small>
+                <small>@DeskText["Separate numbers with commas. Leading zeros are kept."]</small>
                 <span asp-validation-for="Room.RoomNo" class="text-danger"></span>
             </div>
 

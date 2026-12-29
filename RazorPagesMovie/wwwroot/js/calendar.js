@@ -1,4 +1,7 @@
 (() => {
+    const resource = document.getElementById('keeper-si');
+    const labels = JSON.parse(resource?.textContent || '{}');
+    const ui = key => labels[key] || key;
     const root = document.querySelector('#planner');
     const today = root.querySelector('th.now');
     if (today) {
@@ -11,7 +14,7 @@
                 clock.formatToParts(new Date()).map(part=>[part.type,part.value]));
             if ([year,month,day].join('-') !== root.dataset.today) {
                 delete root.dataset.clock;
-                today.querySelector('small').textContent = 'Refresh dates';
+                today.querySelector('small').textContent = ui('Refresh dates');
                 return;
             }
             today.dataset.clock = root.dataset.clock = hour+':'+minute;
@@ -75,7 +78,7 @@
         const link=e.target.closest('a[data-ref]');
         if(!link || e.pointerType==='touch') return;
         const d=link.dataset;
-        preview.textContent=[d.guest,'Room '+d.room,d.status,d.arrive+' → '+d.leave,d.duration,d.source].filter(Boolean).join(' · ');
+        preview.textContent=[d.guest,ui('Room')+' '+d.room,d.status,d.arrive+' → '+d.leave,d.duration,d.source].filter(Boolean).join(' · ');
         preview.hidden=false;
         const rect=link.getBoundingClientRect();
         preview.style.left=Math.max(8,Math.min(rect.left,innerWidth-preview.offsetWidth-8))+'px';
@@ -103,7 +106,7 @@
         root.querySelector('#noRooms').hidden=count>0;
         if(summary) {
             const open=root.querySelectorAll('tr[data-unit]:not([hidden]) [data-open-night=yes]').length;
-            summary.textContent=count+(count===1?' room':' rooms')+' shown · '+open+
+            summary.textContent=resource ? 'කාමර '+count+' · අද සිට ලබාගත හැකි කාමර රාත්‍රී '+open+' · වෙන්කිරීමට පෙර තහවුරු කරන්න' : count+(count===1?' room':' rooms')+' shown · '+open+
                 ' open room nights from today in view · Confirm availability before booking';
         }
     }
@@ -112,7 +115,7 @@
     const expand=root.querySelector('#expand');
     expand.hidden=!document.fullscreenEnabled;
     expand.onclick=()=>document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen();
-    document.addEventListener('fullscreenchange',()=>expand.textContent=document.fullscreenElement?'Exit full screen':'Full screen');
+    document.addEventListener('fullscreenchange',()=>expand.textContent=document.fullscreenElement?ui('Exit full screen'):ui('Full screen'));
     const dialog=root.querySelector('dialog');
     dialog.querySelector('button').onclick=()=>dialog.close();
     root.addEventListener('click',e=>{

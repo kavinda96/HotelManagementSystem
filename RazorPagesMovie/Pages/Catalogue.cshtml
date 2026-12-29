@@ -52,7 +52,7 @@
         if (!string.IsNullOrWhiteSpace(Model.Search) &&
             !string.Join(" ", row.Rooms.Select(r => r.RoomNo).Append(row.Name).Append(type?.Code))
                 .Contains(Model.Search.Trim(), StringComparison.OrdinalIgnoreCase)) continue;
-        <section class="card p-3 mb-3">
+        <section data-page-row class="card p-3 mb-3">
             <h2 class="h5">@row.Name <small class="text-muted">@type?.Code</small></h2>
             <p>@row.Rooms.Length rooms · @pending awaiting mapping @(type?.Retired == true ? "· Retired" : "")</p>
             @foreach (var issue in row.Errors) { <p class="text-danger">@issue</p> }
@@ -97,7 +97,7 @@
             @foreach (var room in row.Rooms)
             {
                 var unit = data.Units.GetValueOrDefault(room.Id);
-                <div class="border-top py-2">
+                <div data-page-row class="border-top py-2">
                     <strong>Room @room.RoomNo</strong> · @room.BedsCount beds
                     @(unit == null ? "· Pending" : unit.Retired ? "· Retired" : "· Mapped")
                     @if (unit != null && type != null)

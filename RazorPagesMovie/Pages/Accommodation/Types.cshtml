@@ -4,7 +4,7 @@
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
 <section class="ops">
     <h1 id="room-types">@DeskText["Accommodation types"]</h1>
-    <p>Define the names used at this property. Renaming a type updates its label across rooms and availability.</p>
+    <p>@DeskText["Define the names used at this property. Renaming a type updates its label across rooms and availability."]</p>
     @if (Model.Notice != null) { <p class="alert alert-info" role="status">@Model.Notice</p> }
     <form method="post" asp-page-handler="RoomType" class="input-group mb-3">
         <input name="typeName" class="form-control" aria-label="@DeskText["New room type"]" placeholder="@DeskText["New room type"]" maxlength="80" required />
@@ -13,7 +13,7 @@
     @foreach (var type in Model.Types)
     {
         var used = Model.Rooms.Count(r => r.RoomType == type.Key);
-        <form method="post" asp-page-handler="RoomType" class="input-group mb-2">
+        <form data-page-row method="post" asp-page-handler="RoomType" class="input-group mb-2">
             <input type="hidden" name="code" value="@type.Key" />
             <input name="typeName" aria-label="Rename @type.Value" class="form-control" value="@type.Value" maxlength="80" required />
             <input name="description" aria-label="Description @type.Value" value="@(Model.Descriptions.GetValueOrDefault("DESCRIPTION:" + type.Key))" placeholder="@DeskText["Description"]" maxlength="200" class="form-control" />
@@ -21,7 +21,7 @@
             <button class="btn btn-outline-primary">@DeskText["Rename"]</button>
             @if (used == 0)
             {
-                <button data-keeper-confirm="Remove this accommodation type?" data-keeper-action="Remove type" name="remove" value="true" class="btn btn-outline-danger" formnovalidate>Remove</button>
+                <button data-keeper-confirm="Remove this accommodation type?" data-keeper-action="Remove type" name="remove" value="true" class="btn btn-outline-danger" formnovalidate>@DeskText["Remove"]</button>
             }
         </form>
     }

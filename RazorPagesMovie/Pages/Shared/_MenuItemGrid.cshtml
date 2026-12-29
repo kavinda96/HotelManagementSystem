@@ -1,7 +1,7 @@
 @model IEnumerable<RazorPagesMovie.Pages.Shared.MenuItemRow>
 @{
     var search = ViewContext.RouteData.Values["page"]?.ToString() == "/FoodData/Index"
-        ? "Search foods" : "Search beverages";
+        ? DeskText["Search foods"] : DeskText["Search beverages"];
 }
 <div class="op-buttons mb-3" hidden data-search>
     <input type="search" aria-label="@search" class="form-control" placeholder="@search" autocomplete="off" />
@@ -26,7 +26,7 @@
                 </td>
                 <td class="menu-price">@Html.DisplayFor(_ => item.Price)</td>
                 <td class="menu-price">@Html.DisplayFor(_ => item.PriceUSD)</td>
-                <td class="menu-status"><span class="op-state" data-available="@status">@(status == "Yes" ? "Available" : status == "No" ? "Unavailable" : status)</span></td>
+                <td class="menu-status"><span class="op-state" data-available="@status">@(status == "Yes" ? DeskText["Available"] : status == "No" ? DeskText["Unavailable"] : status)</span></td>
                 <td class="menu-actions">
                     <a asp-page="./Edit" asp-route-id="@item.Id">@DeskText["Edit"]</a>
                     <a asp-page="./Details" asp-route-id="@item.Id">@DeskText["Details"]</a>

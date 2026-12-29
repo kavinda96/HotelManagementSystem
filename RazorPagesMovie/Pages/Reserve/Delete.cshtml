@@ -16,7 +16,7 @@
         <button class="btn btn-primary">@DeskText["Search"]</button>
         @if(!string.IsNullOrWhiteSpace(search)){<a asp-page="./Delete" asp-route-view="@view">@DeskText["Reset"]</a>}
     </form>
-    <div class="table-responsive review-list"><table class="table align-middle">
+    <div class="table-responsive review-list"><table data-server-pages class="table align-middle">
     <thead><tr><th scope="col">@DeskText["Reservation"]</th><th scope="col">@DeskText["Guest"]</th><th scope="col">@DeskText["Stay"]</th><th scope="col">@DeskText["Reference"]</th><th scope="col">@DeskText["Actions"]</th></tr></thead>
     <tbody>
     @foreach(var s in Model.Rows.Take(50)){
@@ -46,15 +46,15 @@
         <p>Net received · @stay.SelectedCurrency @bill.Received.ToString("N2")</p>
     }
     @if(Model.Quote is {} quote){
-        <p>Suggested fee <strong>@quote.Currency @quote.Fee.ToString("N2")</strong> · Suggested refund <strong>@quote.Currency @quote.Refundable(quote.Paid).ToString("N2")</strong></p>
-        <small>Review the terms agreed with the guest. Release does not move money or post income.</small>
+        <p>@DeskText["Suggested fee"] <strong>@quote.Currency @quote.Fee.ToString("N2")</strong> · Suggested refund <strong>@quote.Currency @quote.Refundable(quote.Paid).ToString("N2")</strong></p>
+        <small>@DeskText["Review the terms agreed with the guest. Release does not move money or post income."]</small>
     }
     @if(pending!=null){
         <p role="status">Pending approval · @pending.RequestedUtc.ToString("u") · @pending.Reason</p>
     }else if(Db.RequiresPropertyScope && stay.CheckInDate<Model.Today){
         <a asp-page="./Delete" asp-route-id="@stay.Id" asp-route-missed="@(!Model.Missed)">@(Model.Missed?"Switch to cancellation":"Switch to no-show")</a>
     }
-    <p>Approval releases all rooms. Payments stay on the booking for separate review in Billing.</p>
+    <p>@DeskText["Approval releases all rooms. Payments stay on the booking for separate review in Billing."]</p>
     @if(pending==null || Model.Manager && pending.Actor!=Db.Actor){
         <form method="post" asp-route-id="@stay.Id">
         <input type="hidden" name="fee" value="@Model.Quote?.Fee"/>
@@ -64,7 +64,7 @@
         <input type="hidden" name="missed" value="@Model.Missed.ToString()"/>
         <input type="hidden" name="key" value="@pending?.Key"/>
         @if(Db.RequiresPropertyScope){
-            <label class="w-100">Reason (omit guest and card details)<input name="reason" maxlength="250" required class="form-control mb-3"/></label>
+            <label class="w-100">@DeskText["Reason (omit guest and card details)"]<input name="reason" maxlength="250" required class="form-control mb-3"/></label>
         }
         @if(!Db.RequiresPropertyScope){
             <button class="btn btn-danger" id="legacy-delete" data-keeper-confirm="Cancel this reservation?" data-keeper-action="Cancel reservation">@DeskText["Delete"]</button>
@@ -73,9 +73,9 @@
             <button class="btn btn-danger" name="decision" value="release">@(pending!=null?"Approve and release rooms":title)</button>
             @if(pending!=null){<button class="btn btn-outline-primary" name="decision" value="reject">@DeskText["Decline"]</button>}
         }else{
-            <button class="btn btn-primary" name="decision" value="request">Request approval</button>
+            <button class="btn btn-primary" name="decision" value="request">@DeskText["Request approval"]</button>
         }
-        <a asp-page="./Index">Keep reservation</a>
+        <a asp-page="./Index">@DeskText["Keep reservation"]</a>
         </form>
     }
 }

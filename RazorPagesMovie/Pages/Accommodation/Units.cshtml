@@ -17,14 +17,14 @@
 <h1 class="h3">@DeskText["Physical rooms and units"]</h1>
 <a asp-page="Create" class="btn btn-primary">@DeskText["Add rooms"]</a>
 <form class="d-flex flex-wrap gap-2 desk-find my-3" method="get"><input type="search" name="q" class="form-control" value="@query" aria-label="Number or type" /><button class="btn btn-outline-primary">@DeskText["Search"]</button></form>
-<div class="table-responsive"><table class="table"><thead><tr><th>Number</th><th>@DeskText["Type"]</th><th>@DeskText["Beds"]</th><th>@DeskText["Today"]</th><th>Operations</th></tr></thead><tbody>
+<div class="table-responsive"><table class="table"><thead><tr><th>@DeskText["Number"]</th><th>@DeskText["Type"]</th><th>@DeskText["Beds"]</th><th>@DeskText["Today"]</th><th>@DeskText["Operations"]</th></tr></thead><tbody>
 @foreach (var r in rooms)
 {
     var name = RazorPagesMovie.Models.RoomTypeNames.Display(labels,r.RoomType);
     if (!($"{r.RoomNo} {name}").Contains(query,StringComparison.OrdinalIgnoreCase)) continue;
     <tr><td>@r.RoomNo</td><td>@name</td><td>@r.BedsCount</td>
     <td>@(retired.Contains(r.Id) ? "Retired" : blocked.Contains(r.Id) ? "Out of order" : occupied.Contains(r.Id) ? "Occupied" : r.IsAvailable == 1 ? "Vacant" : "Inactive")</td>
-    <td>@if (!retired.Contains(r.Id)) { <a asp-page="Edit" asp-route-id="@r.Id">Edit unit</a> } <a asp-page="/Catalogue" asp-route-search="@r.RoomNo">Mapping and retirement</a></td></tr>
+    <td>@if (!retired.Contains(r.Id)) { <a asp-page="Edit" asp-route-id="@r.Id">@DeskText["Edit unit"]</a> } <a asp-page="/Catalogue" asp-route-search="@r.RoomNo">@DeskText["Mapping and retirement"]</a></td></tr>
 }
 </tbody></table></div>
 </div>

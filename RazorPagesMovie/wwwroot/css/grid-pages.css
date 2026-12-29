@@ -1,0 +1,61 @@
+@media screen {
+  #keeper-main .kp-offpage, #keeper-main .kp-pages[hidden] { display:none!important }
+  #keeper-main .kp-pages {
+    --kp-edge:var(--line,#d4d9df);
+    --kp-button:var(--hotel-fill,var(--action,#35354c));
+    display:flex; align-items:center; justify-content:flex-end; flex-wrap:wrap;
+    grid-column:1/-1; gap:.375rem; margin:.5rem 0 1rem; padding:.625rem 0;
+    border-top:1px solid var(--kp-edge); color:var(--ink,inherit);
+    font-size:.875rem; font-variant-numeric:tabular-nums;
+  }
+  #keeper-main .kp-pages label { display:flex; flex-direction:row; align-items:center; gap:.5rem; margin:0 auto 0 0; font:inherit }
+  #keeper-main .kp-pages span { padding-inline:.375rem }
+  #keeper-main .kp-pages b { min-width:3.5rem; text-align:center; font-weight:600 }
+  #keeper-main .kp-pages :is(button,select) {
+    display:inline-flex; justify-content:center; align-items:center; margin:0; padding:0 .375rem;
+    width:auto; min-width:2.25rem; height:2.25rem; min-height:0; border-radius:.55rem;
+    border:1px solid var(--kp-edge); background:var(--surface,white); color:inherit;
+    font:inherit; box-shadow:none; cursor:pointer;
+  }
+  #keeper-main .kp-pages button { font-size:1.25rem; line-height:1 }
+  #keeper-main .kp-pages button:disabled { opacity:.45; cursor:default }
+  #keeper-main .kp-pages button:enabled:hover { background:var(--kp-button); color:white }
+  #keeper-main .kp-pages :focus-visible { outline:2px solid var(--action,currentColor); outline-offset:2px }
+  #keeper-main :is(.desk-find,.kg-tools,.input-group) :is(button,.btn) {
+    flex-shrink:0; white-space:normal; word-break:normal; overflow-wrap:normal; max-width:100%;
+  }
+  #keeper-main :is(.desk-find,.kg-tools) input[type=search] { min-width:0; flex:1 1 14rem }
+  #keeper-main :is(.table-responsive,.kg-scroll,.grid-scroll) { max-width:100%; overflow-x:auto }
+  #keeper-main :is(.table-responsive,.kg-scroll,.grid-scroll) thead th {
+    position:sticky; top:0; background:var(--wash,var(--surface,white)); color:var(--ink,inherit);
+  }
+  #keeper-main :is(.table-responsive,.kg-scroll,.grid-scroll) tbody tr:hover > :is(th,td) {
+    background-color:var(--selected,var(--wash)); color:var(--ink,inherit)
+  }
+  html[data-tinted] .orchid-active #sidebarOffcanvas a[aria-current] { background:var(--hotel-fill); color:white }
+  @media(max-width:600px) {
+    #keeper-main .kp-pages { justify-content:center; gap:.25rem }
+    #keeper-main .kp-pages span { text-align:right; flex:1 0 42% }
+    #keeper-main .kp-pages label { flex:1 0 47%; flex-wrap:wrap }
+    #keeper-main .desk-find { display:flex; flex-wrap:wrap }
+  }
+}
+@media print { .kp-pages { display:none!important } }
+@media screen {
+  #keeper-main .kp-pages button[aria-pressed=true] { background:var(--kp-button); color:white }
+  #keeper-main table.kp-compact > tbody > tr > :is(th,td) { padding-block:.3rem!important }
+  #keeper-main :is(.kg,.history-grid) footer nav { display:flex; align-items:center; flex-wrap:wrap; gap:.5rem }
+  #keeper-main :is(.kg,.history-grid) footer nav a { border:1px solid var(--line); border-radius:.55rem; padding:.4rem .6rem; color:var(--action); background:var(--surface) }
+  #keeper-main :is(.kg,.history-grid) footer nav a:hover { background:var(--selected) }
+  #keeper-main [data-page-row]:is(label) + .kp-pages { flex-basis:100% }
+}
+@media screen {
+  @container (max-width:56rem) { #keeper-main .kg td[data-field-label]::before { content:attr(data-field-label); color:var(--ink,inherit) } }
+  body.orchid-active #keeper-main .kg { color:var(--ink); --line:var(--grid-rule) }
+  body.orchid-active #keeper-main .kg-tools :is(input,select,details[open]) {
+    background-color:var(--surface); color:var(--ink); border-color:var(--line)
+  }
+  body.orchid-active #keeper-main .kg-tools button[type=submit] {
+    background:var(--hotel-fill,var(--action)); border-color:transparent; color:white
+  }
+}

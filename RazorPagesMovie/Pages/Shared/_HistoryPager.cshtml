@@ -10,9 +10,9 @@
     })!;
 }
 <footer>
-<span>@(p.Total==0?"0 results":$"{p.Offset+1}–{p.Offset+Math.Min(p.Size,p.Total-p.Offset)} of {p.Total}")</span>
-<nav aria-label="@(log==null?"Access history pages":"Audit log pages")">
-@if(p.Page>1){<a href="@Link(1)">First</a><a href="@Link(p.Page-1)">@DeskText["Previous"]</a>}
+<span>@(p.Total==0?DeskText["0 results"]:$"{p.Offset+1}–{p.Offset+Math.Min(p.Size,p.Total-p.Offset)} / {p.Total}")</span>
+<nav aria-label="@(DeskText[log==null?"Access history pages":"Audit log pages"])">
+@if(p.Page>1){<a href="@Link(1)">@DeskText["First"]</a><a href="@Link(p.Page-1)">@DeskText["Previous"]</a>}
 @if(p.Total>0){<span>@p.Page / @p.Pages</span>}
 @if(p.Page<p.Pages){<a href="@Link(p.Page+1)">@DeskText["Next"]</a>}
 </nav>

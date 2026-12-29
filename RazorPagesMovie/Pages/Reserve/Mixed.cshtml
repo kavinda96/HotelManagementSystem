@@ -17,7 +17,7 @@
 @if(Model.Sale is {} sale && Model.Order is {} order){
 <h2 class="h4">@DeskText["Review stay dates and terms"]</h2>
 @foreach(var item in sale.Parts){
-<details class="border rounded p-2 mb-2">
+<details data-page-row class="border rounded p-2 mb-2">
 <summary>@item.Name · @string.Join(", ",item.Numbers) · @((item.Choice.Arrival??sale.Start).ToString("d MMM yyyy")) – @((item.Choice.Departure??sale.End).ToString("d MMM yyyy")) · Adults @item.Choice.Adults · @sale.Currency @item.Nights.Sum(x=>x.Gross).ToString("N2")</summary>
 @if(item.Nights.First().Plan is {} plan){
 <p>@plan.Name v@(plan.Version) · @plan.Meals · Children @plan.Ages.Length</p>
@@ -51,7 +51,7 @@ else{
 </div>
 <p>Select 2–10 items. Each bed takes one adult. Availability is checked when you hold.</p>
 @foreach(var entry in Model.Options){
-<div class="op-choice">
+<div data-page-row class="op-choice">
 <label><input type="checkbox" value="@entry.Key" name="selected"/> @entry.Name</label>
 <label>@DeskText["Adults"] <input type="number" name="adults-@entry.Key" value="1" min="1" max="10"/></label>
 <details><summary>Dates and pricing</summary>

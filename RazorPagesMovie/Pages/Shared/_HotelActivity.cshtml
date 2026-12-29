@@ -6,12 +6,12 @@
 <section class="staff-box kg history-grid"><h2>@DeskText["Audit log"]</h2>
 <form method="get" class="kg-tools audit-filter">
 <input type="hidden" name="audit" value="true">
-<label>Hotel date<input class="form-control" type="date" name="day" value="@day"></label>
-<label>@DeskText["User"]<select class="form-select" name="person"><option value="">All users</option>
+<label>@DeskText["Hotel date"]<input class="form-control" type="date" name="day" value="@day"></label>
+<label>@DeskText["User"]<select class="form-select" name="person"><option value="">@DeskText["All users"]</option>
 @foreach(var person in Model.People.OrderBy(x=>x.Value)){
 <option value="@person.Key" selected="@(log.Person==person.Key)">@person.Value</option>
 }</select></label>
-<label>Activity<select class="form-select" name="kind">
+<label>@DeskText["Activity"]<select class="form-select" name="kind">
 @foreach(var kind in new[]{("","Activity"),("confirmed","Confirmed changes"),("writes","Form submissions"),("issues","Errors and denials"),("changes","Database changes"),("all","All events")}){
 <option value="@kind.Item1" selected="@(log.Kind==kind.Item1)">@kind.Item2</option>
 }</select></label>
@@ -22,8 +22,8 @@
 </form>
 @if(log.Warning!=null){<p role="alert">@log.Warning</p>}
 <p>@log.Zone.Id · Newest first · Submitted requests may still need approval. Use Confirmed changes to see saved activity.</p>
-<div class="kg-scroll" role="region" tabindex="0" aria-label="Audit events"><table aria-label="Hotel activity">
-<thead><tr><th>Time</th><th>User / role</th><th>@DeskText["Action"]</th><th>@DeskText["Reference"]</th><th>@DeskText["Details"]</th></tr></thead><tbody>
+<div class="kg-scroll" role="region" tabindex="0" aria-label="@DeskText["Audit events"]"><table data-server-pages aria-label="@DeskText["Hotel activity"]">
+<thead><tr><th>@DeskText["Time"]</th><th>@DeskText["User / role"]</th><th>@DeskText["Action"]</th><th>@DeskText["Reference"]</th><th>@DeskText["Details"]</th></tr></thead><tbody>
 @foreach(var row in log.Rows){
     var a=row.Item;
     <tr><td data-field="Time">@TimeZoneInfo.ConvertTime(a.Utc,log.Zone).ToString("h:mm:ss tt")</td>
@@ -33,12 +33,12 @@
         @if(a.Status>=400){<small>HTTP @a.Status</small>}
     </td>
     <td data-field="Reference">@log.DisplayReference(a)</td>
-    <td data-field="Details"><details><summary>Inspect</summary>
+    <td data-field="Details"><details><summary>@DeskText["Inspect"]</summary>
     <p>@a.Verb @a.Page · @a.Handler · @a.Action @a.Status</p>
     <p>@a.Utc.UtcDateTime.ToString("yyyy-MM-dd HH:mm:ss") UTC</p>
     <p>User ID · @(a.Actor??"Unavailable")</p>
     @if(a.Resource!=null){<p>@a.Resource</p>}
-    <a asp-page="/Staff" asp-route-audit="true" asp-route-day="@day" asp-route-kind="all" asp-route-find="@a.Correlation">Trace request</a>
+    <a asp-page="/Staff" asp-route-audit="true" asp-route-day="@day" asp-route-kind="all" asp-route-find="@a.Correlation">@DeskText["Trace request"]</a>
     <small>@a.Correlation</small></details></td></tr>
 }
 @if(log.Rows.Count==0){<tr><td colspan="5" class="desk-empty">No matching events.</td></tr>}

@@ -145,8 +145,8 @@
         </div></details>
     }
     </div>
-    <small>@matches.Count bills · Page @n of @Math.Max(1,(matches.Count+19)/20)</small>
-    @if(n>1){<a asp-route-tab="@tab" asp-route-q="@q" asp-route-status="@status" asp-route-n="@(n-1)">← Previous</a>}
+    <small>@matches.Count @DeskText["Bills"] · @DeskText["Page"] @n / @Math.Max(1,(matches.Count+19)/20)</small>
+    @if(n>1){<a asp-route-tab="@tab" asp-route-q="@q" asp-route-status="@status" asp-route-n="@(n-1)">@DeskText["← Previous"]</a>}
     @if(matches.Count>20*n){<a asp-route-tab="@tab" asp-route-q="@q" asp-route-status="@status" asp-route-n="@(n+1)">@DeskText["Next →"]</a>}
 }
 @if(tab is "Categories" or "Suppliers" or "Petty cash"){
@@ -188,7 +188,7 @@
         </div>
     }
     </div>
-    @if(pageNo>1){<a asp-route-tab="@tab" asp-route-n="@(pageNo-1)">← Previous</a>}
+    @if(pageNo>1){<a asp-route-tab="@tab" asp-route-n="@(pageNo-1)">@DeskText["← Previous"]</a>}
     @if(events.Count>20*pageNo){<a asp-route-tab="@tab" asp-route-n="@(pageNo+1)">@DeskText["Next →"]</a>}
 }
 </section>

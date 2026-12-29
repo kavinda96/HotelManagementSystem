@@ -13,7 +13,7 @@
 <section class="card p-3 mb-4" id="preview">
 <h2 class="h4">@DeskText["Compare room rates"]</h2>
 <form method="get" class="row g-2 align-items-end">
-<label class="col-lg-4">Agreement<select class="form-select" asp-for="Preview" required>
+<label class="col-lg-4">@DeskText["Agreement"]<select class="form-select" asp-for="Preview" required>
 <option value="">Choose an agreement</option>
 @foreach(var a in Model.Terms){<option value="@a.Id">@Model.Sources.GetValueOrDefault(a.HandlerId) · @a.Code</option>}
 </select></label>
@@ -29,14 +29,14 @@
 <a asp-page="/RatePlans" asp-route-revise="@contract.PlanId">Manage plan</a></p>
 <p>Full stay in @Model.Currency per unit. Standard includes seasonal and date overrides. Commission is rounded on the full gross. Preview does not hold inventory.</p>
 <div class="table-responsive"><table class="table">
-<thead><tr><th>@DeskText["Accommodation"]</th><th>@DeskText["Standard"]</th><th>Agreed</th><th>Commission</th><th>Hotel net</th></tr></thead>
+<thead><tr><th>@DeskText["Accommodation"]</th><th>@DeskText["Standard"]</th><th>@DeskText["Agreed"]</th><th>@DeskText["Commission"]</th><th>Hotel net</th></tr></thead>
 <tbody>
 @foreach(var row in Model.Samples){
     if(row.Problem!=null){<tr><th>@row.Name</th><td colspan="4">@row.Problem</td></tr>continue;}
     var total=row.Nights.Sum(x=>x.Gross);
     var fee=contract.Fee(total);
     <tr><th scope="row">@row.Name</th><td>@row.Nights.Sum(x=>x.Gross-x.Supplement).ToString("N2")</td><td>@total.ToString("N2")</td><td>@fee.ToString("N2")</td><td>@((total-fee).ToString("N2"))</td></tr>
-    <tr><td colspan="5"><details><summary>Nightly breakdown · @row.Name</summary>
+    <tr data-line-detail><td colspan="5"><details><summary>Nightly breakdown · @row.Name</summary>
     @foreach(var n in row.Nights){
         <p>@n.Date.ToString("d") · Standard @((n.Gross-n.Supplement).ToString("N2")) · Plan and guest adjustment @n.Supplement.ToString("N2") · Agreed @n.Gross.ToString("N2") · Included tax @n.IncludedTax.ToString("N2")</p>
     }</details></td></tr>
@@ -56,14 +56,14 @@
 <label class="col-sm-4">Commission % of gross<input class="form-control" name="commission" type="number" min="0" max="100" step=".01" required/></label>
 <div><button class="btn btn-primary">@DeskText["Publish agreement"]</button></div></form>
 @foreach(var a in Model.Terms){
-<form method="post" asp-page-handler="Retire" class="border p-2">
+<form data-page-row method="post" asp-page-handler="Retire" class="border p-2">
 @a.Code · @Model.Sources.GetValueOrDefault(a.HandlerId) · @(Model.Plans.GetValueOrDefault(a.PlanId)??"Plan unavailable") · @a.Starts.ToString("d") – @a.Ends.ToString("d") · @a.Commission%
-<a asp-page="Agreements" asp-route-preview="@a.Id" asp-fragment="preview">View rates</a>
+<a asp-page="Agreements" asp-route-preview="@a.Id" asp-fragment="preview">@DeskText["View rates"]</a>
 <button class="btn btn-outline-danger" data-keeper-confirm="Retire this agreement?" data-keeper-action="Retire agreement" name="id" value="@a.Id">Retire</button></form>}
 <h2 class="h4 mt-4">@DeskText["Latest 100 accepted quotes"]</h2>
 <p>Original commission basis before later adjustments. These amounts are not posted to the ledger.</p>
 @foreach(var b in Model.Bookings){
 var terms=b.Quote.Terms!;
-<p>#@b.Stay · @(b.Active?"Valid":"Inactive") · @terms.Code · @b.Quote.Request.Currency @b.Quote.Total.ToString("N2") × @terms.Commission% = @terms.Fee(b.Quote.Total).ToString("N2")</p>}
+<p data-page-secondary>#@b.Stay · @(b.Active?"Valid":"Inactive") · @terms.Code · @b.Quote.Request.Currency @b.Quote.Total.ToString("N2") × @terms.Commission% = @terms.Fee(b.Quote.Total).ToString("N2")</p>}
 
 </div>

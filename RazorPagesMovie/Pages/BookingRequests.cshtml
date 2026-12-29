@@ -121,7 +121,7 @@ else{
     <button>@DeskText["Search"]</button><a asp-page="/BookingRequests">@DeskText["Reset"]</a>
     </form>
     @if(Model.Results.Count==0){<div class="panel dr-empty"><h2>@DeskText["No matching requests"]</h2><p>Try a wider date range or reset the filters.</p></div>}else{
-    <div class="kg-scroll"><table aria-label="Direct requests"><thead><tr><th>@DeskText["Guest"]</th><th>@DeskText["Stay"]</th><th>@DeskText["Status"]</th><th>Quote</th><th>Deadline (UTC)</th><th>@DeskText["Action"]</th></tr></thead><tbody>
+    <div class="kg-scroll"><table data-server-pages aria-label="@DeskText["Direct requests"]"><thead><tr><th>@DeskText["Guest"]</th><th>@DeskText["Stay"]</th><th>@DeskText["Status"]</th><th>Quote</th><th>Deadline (UTC)</th><th>@DeskText["Action"]</th></tr></thead><tbody>
     @foreach(var row in Model.Results.Skip((Model.PageNumber-1)*20).Take(20)){
         <tr><td data-field="Guest"><a asp-route-reference="@row.Ref">@(row.Simulation?"[Test] ":"")@row.Guest!.Name</a><small>@row.Ref</small></td>
         <td data-field="Stay">@row.Current.Stay.Arrival.ToString("dd MMM yy") – @row.Current.Stay.Departure.ToString("dd MMM yy")<small>@row.Current.Stay.Rooms.Length room(s) · @row.Current.Quote.Request.Party().Length guest(s)</small></td>
@@ -130,8 +130,8 @@ else{
         <td data-field="Action"><a asp-page="/BookingRequests" asp-route-reference="@row.Ref">@(row.Active()?"Review":"View") →</a></td></tr>
     }
     </tbody></table></div>
-    <footer>@Model.Results.Count matching requests
-    <nav aria-label="Request pages">@if(Model.PageNumber>1){<a href="@Link(Model.PageNumber-1)">@DeskText["Previous"]</a>}
+    <footer>@Model.Results.Count @DeskText["Matching requests"]
+    <nav aria-label="@DeskText["Request pages"]">@if(Model.PageNumber>1){<a href="@Link(Model.PageNumber-1)">@DeskText["Previous"]</a>}
     @if(Model.Results.Count>Model.PageNumber*20){<a href="@Link(Model.PageNumber+1)">@DeskText["Next"]</a>}</nav></footer>
     }
     <details class="panel"><summary>Conversion and quoted value · @(q["from"].Count==0?"Last 31 days": "Selected period")</summary>

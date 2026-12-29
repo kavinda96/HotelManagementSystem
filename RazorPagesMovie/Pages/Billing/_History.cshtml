@@ -4,16 +4,16 @@
 @if (Model.HistoryRows.Count > 0)
 {
     <details class="border rounded p-2 my-3">
-        <summary>Reservation history · @Model.HistoryRows.Count revision(s)</summary>
+        <summary>@DeskText["Reservation history"] · @Model.HistoryRows.Count revision(s)</summary>
         @foreach (var row in Model.HistoryRows)
         {
             var entry = row.Entry;
             var stay = row.Stay;
             if(stay.Agency && !(PropertyClock.Rights?.Has("price.contract")??PropertyClock.CanManageProperty)){
-                <p>@HotelClock.Display(entry.RecordedUtc,PropertyClock.HotelTimeZoneId) · @entry.Action · Confidential partner price</p>
+                <p data-page-row>@HotelClock.Display(entry.RecordedUtc,PropertyClock.HotelTimeZoneId) · @entry.Action · Confidential partner price</p>
                 continue;
             }
-            <details class="mt-2">
+            <details data-page-row class="mt-2">
                 <summary>@HotelClock.Display(entry.RecordedUtc, PropertyClock.HotelTimeZoneId) · @entry.Action · @stay.Currency @stay.Nights.Sum(n => n.Gross).ToString("N2") gross</summary>
                 <div>Staff ID @entry.Actor · @stay.Guests guest(s) · Discount @stay.Discount% · @(stay.Agency ? "Agency" : "Direct")</div>
                 @if (stay.Nights.FirstOrDefault()?.Allocation is {} allocation)
@@ -42,7 +42,7 @@
                 <small>Changed fields @entry.Fields</small>
                 <div class="table-responsive">
                     <table class="table table-sm">
-                        <thead><tr><th>@DeskText["Night"]</th><th>Room No.</th><th>Sold type</th><th>@DeskText["Gross"]</th><th>@DeskText["Included tax"]</th><th>LKR per USD</th><th>Rate version</th></tr></thead>
+                        <thead><tr><th>@DeskText["Night"]</th><th>@DeskText["Room No."]</th><th>@DeskText["Sold type"]</th><th>@DeskText["Gross"]</th><th>@DeskText["Included tax"]</th><th>LKR per USD</th><th>Rate version</th></tr></thead>
                         <tbody>
                         @foreach (var n in stay.Nights)
                         {

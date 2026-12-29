@@ -34,7 +34,7 @@
 }
 <p>Requests expire in 30 minutes. After approval, the requester repeats the same action.</p>
 @foreach(var pair in directory.Decisions.Where(x=>x.Value.Until>now && x.Value.Reviewer==null && x.Value.Actor!=Model.Actor)){
-<form method="post" asp-page-handler="Review" class="op-panel">
+<form data-page-row method="post" asp-page-handler="Review" class="op-panel">
 <input type="hidden" name="key" value="@pair.Key">
 <strong>@pair.Value.Summary</strong> · @pair.Value.Actor · until @pair.Value.Until UTC
 <partial name="_StaffReason" model="Model"/>
@@ -114,7 +114,7 @@ These logins cannot receive email resets.</p>
 <button class="btn btn-primary">Invite staff</button>
 </form>
 @foreach(var invite in directory.Invites.Values){
-<form class="op-panel" method="post" asp-page-handler="Invite">
+<form data-page-row class="op-panel" method="post" asp-page-handler="Invite">
 @invite.Email · @invite.Role · expires @invite.Until UTC
 <input type="hidden" name="email" value="@invite.Email"><input type="hidden" name="role" value="@invite.Role">
 <partial name="_StaffReason" model="Model"/>
@@ -128,7 +128,7 @@ These logins cannot receive email resets.</p>
 <p>Save with a new name to copy a role. Updating a custom role signs out its members.</p>
 @foreach(var role in Model.Roles){
     var template=HotelRights.Templates.ContainsKey(role);
-    <details class="op-panel"><summary>@role · @(template?"Template":"Custom")</summary>
+    <details data-page-row class="op-panel"><summary>@role · @(template?"Template":"Custom")</summary>
     <p>Assigned staff · @string.Join(", ",Model.People.Where(x=>directory.Profiles.GetValueOrDefault(x.Key)?.Role==role).Select(x=>x.Value))</p>
     <form method="post" asp-page-handler="Role">
     <label>Custom role name<input class="form-control" name="role" value="@(template?"":role)" required maxlength="48"></label>
@@ -151,7 +151,7 @@ These logins cannot receive email resets.</p>
     <button type="submit">Refresh</button>
 </form>
 <div class="kg-scroll" tabindex="0" role="region" aria-label="Staff events">
-<table aria-label="Access history">
+<table data-server-pages aria-label="@DeskText["Access history"]">
 <thead><tr><th>Time (UTC)</th><th>@DeskText["User"]</th><th>@DeskText["Action"]</th><th>Subject</th><th>@DeskText["Reason"]</th></tr></thead>
 <tbody>
 @foreach(var item in Model.History){

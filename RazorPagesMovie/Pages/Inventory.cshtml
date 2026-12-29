@@ -45,7 +45,7 @@
     @if (Model.Offers.Count == 0) { <p>No offers published.</p> }
     @foreach (var offer in Model.Offers)
     {
-        <form method="post" class="border-bottom py-2 d-flex justify-content-between align-items-center">
+        <form data-page-row method="post" class="border-bottom py-2 d-flex justify-content-between align-items-center">
             <input type="hidden" name="id" value="@offer.Id" />
             <div><strong>@offer.Name</strong> · @(offer.BedId is Guid bedId ? Model.BedLabels.GetValueOrDefault(bedId) : string.Join(", ", Model.Members.Where(m => m.ProductId == offer.Id).Select(m => Model.Units.GetValueOrDefault(m.UnitId))))
             @(offer.BedId == null ? " · Exclusive" : " · Type bed rate")</div>
@@ -72,7 +72,7 @@
     }
     @foreach (var item in Model.Blocks)
     {
-        <form method="post" class="d-flex flex-wrap gap-2 align-items-center justify-content-between py-2">
+        <form data-page-row method="post" class="d-flex flex-wrap gap-2 align-items-center justify-content-between py-2">
             <input type="hidden" name="id" value="@item.Id" />
             <span>@Model.Rooms.GetValueOrDefault(item.RoomId) · @item.Start.ToString("yyyy-MM-dd") to @item.End.ToString("yyyy-MM-dd") · @item.Reason</span>
             <button name="operation" value="release" class="btn btn-outline-secondary">Release block</button>

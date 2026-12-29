@@ -19,7 +19,7 @@
             <input type="hidden" name="members-@key" value="@string.Join(",", offer.Rooms)" />
             <input type="hidden" name="offer-USD-@key" value="@usd" />
             <input type="hidden" name="offer-LKR-@key" value="@lkr" />
-            <label class="d-block mb-2 border rounded p-2">
+            <label data-page-row class="d-block mb-2 border rounded p-2">
                 <input type="radio" name="linkedOffer" class="form-check-input me-1" value="@key" data-usd="@usd" data-lkr="@lkr" />
                 <strong>@offer.Product.Name</strong> · @offer.Description · USD @usd / LKR @lkr
             </label>
@@ -70,7 +70,7 @@ else
                     var lkr = room.QuotedLkr.ToString(CultureInfo.InvariantCulture);
                     <input type="hidden" name="preview-USD-@room.Id" value="@usd" />
                     <input type="hidden" name="preview-LKR-@room.Id" value="@lkr" />
-                    <label class="border rounded px-3 py-2">
+                    <label data-page-row class="border rounded px-3 py-2">
                         <input type="checkbox" class="form-check-input me-1" name="SelectedRoomIds"
                                id="selected-room-@room.Id" value="@room.Id" checked="@room.IsSelected"
                                data-usd="@usd" data-lkr="@lkr" />

@@ -80,7 +80,7 @@
     else
     {
     <div class="fo-scroll">
-        <table data-invoice-lines aria-label="Itemized charges">
+        <table data-invoice-lines aria-label="@DeskText["Itemized charges"]">
             <thead><tr><th scope="col">@DeskText["Description"]</th><th scope="col">@DeskText["Qty"]</th><th scope="col">@DeskText["Rate"]</th><th scope="col">@DeskText["Amount"] (@stay.SelectedCurrency)</th></tr></thead>
             <tbody>
                 @foreach (var line in Model.PostedLines.Where(t=>t.ItemPrice.HasValue && t.ItemQty.HasValue)) {

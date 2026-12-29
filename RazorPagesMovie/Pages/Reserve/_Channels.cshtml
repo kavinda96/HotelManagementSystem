@@ -13,7 +13,7 @@
 }
 @foreach(var rule in Model.Channels.Append(new SourceRule("","",true,false,0))){
 var profile=rule.Profile==null?null:JsonSerializer.Deserialize<AgreementsModel.Profile>(rule.Profile);
-<details class="mb-2">
+<details data-page-row class="mb-2">
 <summary>@(rule.Code==""?"Add source or partner settings":rule.Label+" · "+rule.Code+" · "+rule.Adjustment+"%"+(rule.Active?"":" · Inactive"))</summary>
 <form method="post" asp-page-handler="Source" class="row g-2 mt-2">
 <label class="col-md-3">Source code<input class="form-control" name="sourceKey" value="@rule.Code" readonly="@(rule.Code!="")" maxlength="40" required /></label>
@@ -38,7 +38,7 @@ var profile=rule.Profile==null?null:JsonSerializer.Deserialize<AgreementsModel.P
 <label class="col-md-4">Agreement document reference<input class="form-control" name="documentReference" value="@profile?.DocumentReference" maxlength="300"/></label>
 <label class="col-md-4">@DeskText["Internal notes"]<input class="form-control" name="notes" value="@profile?.Notes"/></label>
 }
-<div><button class="btn btn-primary">Save source</button></div>
+<div><button class="btn btn-primary">@DeskText["Save source"]</button></div>
 </form></details>
 }
 </details>
@@ -46,15 +46,16 @@ var profile=rule.Profile==null?null:JsonSerializer.Deserialize<AgreementsModel.P
 <summary>Manual channel updates · @Model.Tasks.Count(x=>x.CompletedUtc==null) pending in latest list</summary>
 <p>Update the external calendar yourself. An unchecked calendar can cause double bookings. Completion is a staff confirmation only.</p>
 @foreach(var task in Model.Tasks){
-<p>@task.Label · @task.EventName · @task.CreatedUtc.ToString("u")</p>
+<div data-page-row><p>@task.Label · @task.EventName · @task.CreatedUtc.ToString("u")</p>
 @if(task.CompletedUtc==null){
 <form method="post" asp-page-handler="Task" class="row g-2 mb-2">
 <input type="hidden" name="taskId" value="@task.Id"/>
-<label class="col-md-3">Assigned to<input class="form-control" name="assigned" value="@task.Assigned" maxlength="100"/></label>
-<label class="col-md-4">Update notes<input class="form-control" name="notes" value="@task.Notes" maxlength="300"/></label>
-<div class="col-md-5"><button class="btn btn-outline-primary">@DeskText["Save"]</button> <button class="btn btn-primary" name="complete" value="true">Confirm manual update</button></div>
+<label class="col-md-3">@DeskText["Assigned to"]<input class="form-control" name="assigned" value="@task.Assigned" maxlength="100"/></label>
+<label class="col-md-4">@DeskText["Update notes"]<input class="form-control" name="notes" value="@task.Notes" maxlength="300"/></label>
+<div class="col-md-5"><button class="btn btn-outline-primary">@DeskText["Save"]</button> <button class="btn btn-primary" name="complete" value="true">@DeskText["Confirm manual update"]</button></div>
 </form>
 }else{<p>Confirmed by @task.CompletedBy · @task.CompletedUtc · @task.Assigned · @task.Notes</p>}
+</div>
 }
 </details>
 <details class="card p-3 mb-3">
@@ -62,7 +63,7 @@ var profile=rule.Profile==null?null:JsonSerializer.Deserialize<AgreementsModel.P
 @foreach(var row in Model.Prices){
 using var doc=JsonDocument.Parse(row.Document);
 var sale=doc.RootElement.GetProperty("sale").Deserialize<SaleReview>()!;
-<details class="text-break mb-2">
+<details data-page-row class="text-break mb-2">
 <summary>#@row.StayId · @sale.Label · @sale.Currency @sale.Final.Sum().ToString("N2") · @sale.Input.Method</summary>
 <p>@row.RecordedUtc.ToString("u") · @row.Actor · @row.ExternalRef · @sale.Input.Reason</p>
 <p>Original @sale.Original.Sum() · Source @sale.Basis.Sum() · Agreed @sale.Final.Sum() · Change @(sale.Final.Sum()-sale.Basis.Sum()) · Commission @sale.Commission</p>

@@ -20,21 +20,21 @@
 <div asp-validation-summary="All" role="alert" class="text-danger"></div>
 <form method="post" asp-page-handler="Search" class="d-flex flex-wrap gap-2 desk-find mb-3">
 <label>@DeskText["Guest name or contact"] <input type="search" name="term" required minlength="2" maxlength="180" autocomplete="off" /></label>
-<button class="btn btn-primary">Search profiles</button>
+<button class="btn btn-primary">@DeskText["Search profiles"]</button>
 <a asp-page="Guests" class="btn btn-outline-primary">@DeskText["New profile"]</a>
 </form>
 @if(Model.Results.Count>0){
 <h2 class="h5">@(existing?"Possible duplicates":"Matching profiles")</h2>
 @foreach(var match in Model.Results){
-<div class="border-bottom py-2">
+<div data-page-row class="border-bottom py-2">
 <a asp-page="Guests" asp-route-id="@match.Id">@match.FullName</a> @match.Contact
 @if(existing && Model.Manager){
-<details><summary>Merge into this match</summary>
+<details><summary>@DeskText["Merge into this match"]</summary>
 <form method="post" asp-page-handler="Merge">
 <input type="hidden" name="id" value="@card.Id"/><input type="hidden" name="version" value="@card.Revision"/>
 <input type="hidden" name="target" value="@match.Id"/><input type="hidden" name="targetVersion" value="@match.Revision"/>
 <label><input type="checkbox" required name="confirmed" value="true"/> Move all registrations from @card.FullName to @match.FullName, keep the destination details and reset consent. This cannot be undone here.</label>
-<button class="btn btn-danger">Confirm merge</button>
+<button class="btn btn-danger">@DeskText["Confirm merge"]</button>
 </form></details>}
 </div>}}
 <div class="row g-4 my-2">
@@ -50,7 +50,7 @@
 </form></section>
 @if(existing){
 <section class="col-lg-6"><h2 class="h4">Register @card.FullName</h2>
-<p>Use the guest number from the booking. Registration keeps the accepted prices and lead details unchanged.</p>
+<p>@DeskText["Use the guest number from the booking. Registration keeps the accepted prices and lead details unchanged."]</p>
 <form method="post" asp-page-handler="Link" class="d-grid gap-2">
 <input type="hidden" name="id" value="@card.Id"/><input type="hidden" name="version" value="@card.Revision"/>
 <label>@DeskText["Reservation number"]<input class="form-control" type="number" min="1" required name="stay"/></label>
@@ -73,7 +73,7 @@
 <input type="hidden" name="id" value="@card.Id"/><input type="hidden" name="version" value="@card.Revision"/>
 <input type="hidden" name="stay" value="@visit.Id"/><input type="hidden" name="slot" value="@visit.Slot"/>
 <label><input type="checkbox" required name="confirmed" value="true"/> Incorrect registration</label>
-<button class="btn btn-outline-danger" name="remove" value="true">Unlink guest</button>
+<button class="btn btn-outline-danger" name="remove" value="true">@DeskText["Unlink guest"]</button>
 </form>}
 </article>}
 </section>}

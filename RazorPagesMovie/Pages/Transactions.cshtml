@@ -35,7 +35,7 @@
         <h2>@(Model.TypeFilter??"All types") · @Model.Count lines</h2>
         <a href="@Link(null)">All types</a>
         <div class="rp-scroll" tabindex="0" role="region" aria-label="Journal activity">
-        <table class="journal-grid">
+        <table data-server-pages class="journal-grid">
             <thead><tr><th>@DeskText["Business date"]</th><th>@DeskText["Journal"]</th><th>@DeskText["Type"]</th><th>@DeskText["Action"]</th><th>@DeskText["Reservation"]</th><th>@DeskText["Amount"]</th></tr></thead>
             <tbody>
             @foreach(var line in Model.Lines){
@@ -46,7 +46,7 @@
             </tbody>
         </table>
         </div>
-        @if(Model.Number>1){<a href="@Link(Model.TypeFilter,Model.Number-1)">← Previous</a>}
+        @if(Model.Number>1){<a href="@Link(Model.TypeFilter,Model.Number-1)">@DeskText["← Previous"]</a>}
         @if(Model.Number*TransactionsModel.Size<Model.Count){<a href="@Link(Model.TypeFilter,Model.Number+1)">@DeskText["Next →"]</a>}
         <p>Shifts, transfers, opening balances and administrative corrections are available in the full Finance journal.</p>
     </article>

@@ -48,7 +48,7 @@
     var rate = Model.Current.GetValueOrDefault(pair.Key);
     var c = rate == null ? new RateCalendar() : RateCalendar.Read(rate);
     var legacy = Model.Legacy.Where(r => r.RoomType == pair.Key).ToList();
-    <section class="card p-3 mb-3">
+    <section data-page-row class="card p-3 mb-3">
         <h2 class="h5">@pair.Value · @(rate == null ? "Not configured" : $"v{rate.Version}")</h2>
         <details><summary>Legacy reconciliation · @(legacy.Select(r => (r.Price,r.PriceUSD)).Distinct().Count() > 1 ? "Conflicting prices" : "Review")</summary>
         @foreach (var r in legacy)

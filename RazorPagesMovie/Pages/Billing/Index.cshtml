@@ -51,7 +51,7 @@
             <tr><td><a asp-page="/Billing/Index" asp-route-id="@entry.Id">Billing #@entry.Id</a></td>
                 <td>@entry.Guest</td><td>@entry.Reason</td><td class="text-end">@entry.Currency @entry.Amount.ToString("N2")</td></tr>
         }
-        @if(!balances.Any()){<tr><td colspan="4">No open balances in this group of reservations.</td></tr>}
+        @if(!balances.Any()){<tr><td colspan="4">@DeskText["No open balances in this group of reservations."]</td></tr>}
         </tbody>
     </table>
     </div>
@@ -242,7 +242,7 @@ else
                     } else {
                         <div class="fo-scroll" tabindex="0" role="region" aria-label="Posted transactions">
                             <table id="invoiceTable">
-                                <thead><tr><th>Posted</th><th>@DeskText["Transaction"]</th><th>@DeskText["Qty"]</th><th>@DeskText["Unit price"]</th><th>Total (@currency)</th><th></th></tr></thead>
+                                <thead><tr><th>@DeskText["Posted"]</th><th>@DeskText["Transaction"]</th><th>@DeskText["Qty"]</th><th>@DeskText["Unit price"]</th><th>Total (@currency)</th><th></th></tr></thead>
                                 <tbody>
                                 @foreach (var line in posted) {
                                     var systemLine = line.Category == "3" && string.IsNullOrEmpty(line.BillingItem);
@@ -306,7 +306,7 @@ else
                         <h3>@DeskText["Registered guests"]</h3>
                         @if (!Model.RegisteredGuests.Any()) { <p>@DeskText["No linked profiles."]</p> }
                         @foreach (var person in Model.RegisteredGuests) {
-                            <p>Guest @person.Slot · @person.Name</p>
+                            <p data-page-row>@DeskText["Guest"] @person.Slot · @person.Name</p>
                         }
                         <a class="fo-link" asp-page="/Reserve/Guests">@DeskText["Guest directory →"]</a>
                     }
@@ -328,7 +328,7 @@ else
                     @if(Model.Payments is { } paymentLog){
                         <h3>@DeskText["Extra charges"]</h3>
                         @foreach(var charge in Model.BillingTransactions.Where(x=>!string.IsNullOrEmpty(x.BillingItem) && x.ItemPrice.HasValue)){
-                            <p>#@charge.Id · @charge.BillingItem · @currency @((charge.ItemPrice*charge.ItemQty)?.ToString("N2")) @(charge.tranStatus==2?"· Voided":"")</p>
+                            <p data-page-row>#@charge.Id · @charge.BillingItem · @currency @((charge.ItemPrice*charge.ItemQty)?.ToString("N2")) @(charge.tranStatus==2?"· Voided":"")</p>
                         }
                         <partial name="_PaymentHistory" model="paymentLog"/>
                     }

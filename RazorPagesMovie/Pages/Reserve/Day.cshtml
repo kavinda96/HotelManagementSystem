@@ -4,13 +4,13 @@
 <link rel="stylesheet" href="~/css/management.css" asp-append-version="true"/>
 <link rel="stylesheet" href="~/css/analytics.css" asp-append-version="true"/>
 <section class="rp insights">
-<header class="report-banner"><small>Room nights and pricing checks</small><h1>@DeskText["Daily reconciliation"]</h1></header>
+<header class="report-banner"><small>@DeskText["Room nights and pricing checks"]</small><h1>@DeskText["Daily reconciliation"]</h1></header>
 <div class="tools"><a asp-page="Index">@DeskText["All reservations"]</a></div>
 @if(Model.Notice!=null){<p role="status" class="alert alert-info">@Model.Notice</p>}
 <form method="get" class="filters">
-<label asp-for="BusinessDate">Property date</label>
+<label asp-for="BusinessDate">@DeskText["Property date"]</label>
 <input asp-for="BusinessDate" type="date" required />
-<button class="btn btn-primary">Review day</button>
+<button class="btn btn-primary">@DeskText["Review day"]</button>
 </form>
 <div class="rp-grid metrics">
 <div><span>Scheduled arrivals</span><strong>@Model.Rows.Count(x=>x.Arrival)</strong></div>
@@ -24,7 +24,7 @@
 }
 <div class="table-responsive">
 <table class="table">
-<thead><tr><th>@DeskText["Reservation"]</th><th>@DeskText["Rooms"]</th><th>Schedule</th><th>Night gross</th><th>@DeskText["Review"]</th></tr></thead>
+<thead><tr><th>@DeskText["Reservation"]</th><th>@DeskText["Rooms"]</th><th>@DeskText["Schedule"]</th><th>@DeskText["Night gross"]</th><th>@DeskText["Review"]</th></tr></thead>
 <tbody>
 @foreach(var row in Model.Rows){
 <tr><th scope="row">#@row.Id</th><td>@row.Rooms</td>
@@ -32,8 +32,8 @@
 <td>@row.Currency @(row.Gross?.ToString("N2")??"—")</td>
 <td>@row.Warning
 @if(row.Overdue && row.Warning==null){
-<details><summary>Overdue arrival</summary>
-<a asp-page="./Delete" asp-route-id="@row.Id" asp-route-missed="true">Review no-show</a></details>
+<details><summary>@DeskText["Overdue arrival"]</summary>
+<a asp-page="./Delete" asp-route-id="@row.Id" asp-route-missed="true">@DeskText["Review no-show"]</a></details>
 }
 </td></tr>
 }

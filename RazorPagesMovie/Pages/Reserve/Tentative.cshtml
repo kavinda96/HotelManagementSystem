@@ -34,7 +34,7 @@
 <div class="tent-list">
 <div class="tent-row tent-head" aria-hidden="true"><span>@DeskText["Guest"]</span><span>@DeskText["Stay"]</span><span>@DeskText["Rooms"]</span><span>@DeskText["Quoted total"]</span><span>@DeskText["Expiry"]</span><span>@DeskText["Status"]</span></div>
 @if(Model.Items.Count==0){<p class="p-4">No holds yet. Review a quote and choose Save as tentative.</p>}
-<p class="desk-empty" role="status" hidden data-empty>No matching holds. Try another search or status.</p>
+<p class="desk-empty" role="status" hidden data-empty>@DeskText["No matching holds. Try another search or status."]</p>
 @foreach(var item in Model.Items){
     var quote=System.Text.Json.JsonSerializer.Deserialize<DeskQuote>(item.Document)!;
     var request=quote.Request;

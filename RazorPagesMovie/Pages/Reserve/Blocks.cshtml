@@ -25,11 +25,12 @@
 <h2 class="h4">@group.First().Pick.Label · @group.Count(x=>x.Pick.State=="Confirmed") of @group.Count() picked up</h2>
 <progress class="keeper-pickup" hidden aria-label="Rooms picked up" value="@(group.Count(x => x.Pick.State == "Confirmed"))" max="@group.Count()"></progress>
 <p>Cutoff @HotelClock.Display(group.First().Pick.CutoffUtc, PropertyClock.HotelTimeZoneId)</p>
+<div>
 @foreach(var item in group){
 var q=item.Sale;
-<div class="border rounded p-3 mb-2">Room @q.Lines.Single().Number · @q.Request.Arrival.ToString("d") – @q.Request.Departure.ToString("d") · @q.Request.Adults adults · @q.Request.Currency @q.Total.ToString("N2") · @item.Pick.State @item.Pick.ReservationId
+<div data-page-row class="border rounded p-3 mb-2">Room @q.Lines.Single().Number · @q.Request.Arrival.ToString("d") – @q.Request.Departure.ToString("d") · @q.Request.Adults adults · @q.Request.Currency @q.Total.ToString("N2") · @item.Pick.State @item.Pick.ReservationId
 @if(item.Pick.State=="Held"){
-<details><summary>Pick up or release</summary>
+<details><summary>@DeskText["Pick up or release"]</summary>
 <form method="post" asp-page-handler="Pick" class="d-grid gap-2">
 <input type="hidden" name="quote" value="@item.Pick.QuoteId"/>
 <label>@DeskText["Lead guest"]<input name="guest" maxlength="100" class="form-control"/></label>
@@ -39,8 +40,9 @@ var q=item.Sale;
 <label>@DeskText["Phone"]<input name="phone" maxlength="40" class="form-control"/></label>
 <label><input type="checkbox" name="verified" value="true" required/> I verified this room and action</label>
 <button class="btn btn-primary">@DeskText["Confirm reservation"]</button>
-<button class="btn btn-outline-danger" name="release" value="true">Release without booking</button>
+<button class="btn btn-outline-danger" name="release" value="true">@DeskText["Release without booking"]</button>
 </form></details>}
-</div>}}
+</div>}
+</div>}
 
 </div>

@@ -39,7 +39,7 @@
 <h2 class="h4 mt-4">@DeskText["Published occasions"]</h2>
 @foreach(var group in Model.Types.SelectMany(t=>t.Calendar.Occasions.Select(o=>new {Rule=o,t.Name})).GroupBy(x=>x.Rule).OrderBy(x=>x.Key.Start)){
     var o=group.Key;
-    <div class="card p-3 mb-2">
+    <div data-page-row class="card p-3 mb-2">
     <strong>@o.Name · @o.Start.ToString("yyyy-MM-dd") – @o.End.ToString("yyyy-MM-dd") (excluded)</strong>
     <p>@(o.Percent!=0?$"{o.Percent}%":$"USD {o.USD} / LKR {o.LKR}") · @string.Join(", ",group.Select(t=>t.Name))</p>
     <form method="post" data-keeper-confirm="Retire this occasion for all listed types?">
