@@ -140,7 +140,10 @@ public sealed class UnitTransfer(RazorPagesMovieContext db)
                 if(!candidate.HasValue) return "No better continuous placement found. Room remains unchanged.";
                 target=candidate.Value;
             }
-            if (old == null || !confirm && assignments.Any(r => r.RoomId == target) ||
+            if (old == null) return "The original room is no longer assigned to this stay.";
+            if (!confirm && assignments.Any(r => r.RoomId == target))
+                return "This room is already assigned to the reservation.";
+            if (
                 await ReservationBookingGuard.HasConflictAsync(db,[target],transfer?today:stay.CheckInDate,stay.ExpectedCheckOutDate,id))
                 return "Target is unavailable.";
             var room = await db.Room.SingleOrDefaultAsync(r => r.Id == target && r.IsAvailable == 1);
@@ -204,11 +207,14 @@ public sealed class UnitTransfer(RazorPagesMovieContext db)
             }
             else if (first.Allocation is {} a)
             {
-                if (a.Exact || type.Retired || first.TypeKey!=type.LegacyKey ||
+                if (a.Exact) return "This room assignment is locked.";
+                if (type.Retired || first.TypeKey!=type.LegacyKey) return "Choose a mapped unit of the same type.";
+                if (
                     a.Access.Length>0 && !(to.Accessibility??type.Accessibility??"").Split(',',StringSplitOptions.TrimEntries).Contains(a.Access,StringComparer.OrdinalIgnoreCase))
-                    return "The exact room, type or accessibility commitment prevents this move.";
+                    return "The destination does not meet the booked accessibility requirements.";
                 var rule=(await new DeskPolicy(db).Read()).GetValueOrDefault(type.Id)??OccupancyRules.Default(type);
-                if (rule.Version!=a.PolicyVersion || (to.Adults??type.Adults)<(from.Adults??type.Adults))
+                if ((to.Adults??type.Adults)<(from.Adults??type.Adults)) return "The destination has less capacity.";
+                if (rule.Version!=a.PolicyVersion)
                     return "Capacity or policy changed. Review the accepted allocation.";
                 rule.Check(a.Guests,a.Beds,a.Cots,to.Adults??type.Adults,to.Children??type.Children);
                 var (tenant,hotel)=DeskPolicy.Scope(db);

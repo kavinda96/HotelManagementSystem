@@ -887,5 +887,19 @@
   "Updates paused · Refresh": "යාවත්කාලීන කිරීම නතර වී ඇත · යළි පූරණය කරන්න",
   "Review nights": "රාත්‍රී ගණන සමාලෝචනය කරන්න",
   "Direct Standard stays only. Applies to all rooms.": "සෘජු සම්මත වෙන්කිරීම් සඳහා පමණි. සියලුම කාමරවලට අදාළ වේ.",
-  "Accept departure and total": "පිටත්වන දිනය සහ මුළු මුදල පිළිගන්න"
+  "Accept departure and total": "පිටත්වන දිනය සහ මුළු මුදල පිළිගන්න",
+  "Room change not saved": "කාමර මාරුව සුරැකී නැත",
+  "Booking changed. Refresh the calendar before moving.": "වෙන්කිරීම වෙනස් වී ඇත. කාමරය මාරු කිරීමට පෙර දින දර්ශනය යළි පූරණය කරන්න.",
+  "Incomplete room selection. Open the latest room list and select again.": "කාමර තේරීම අසම්පූර්ණයි. නවතම කාමර ලැයිස්තුව විවෘත කර නැවත තෝරන්න.",
+  "The original room is no longer assigned to this stay.": "මුල් කාමරය තවදුරටත් මෙම වෙන්කිරීමට අයත් නොවේ.",
+  "This room is already assigned to the reservation.": "මෙම කාමරය දැනටමත් මෙම වෙන්කිරීමට අයත් වේ.",
+  "Target is unavailable.": "තෝරාගත් කාලය සඳහා නව කාමරය ලබා ගත නොහැක.",
+  "This room assignment is locked.": "මෙම කාමර වෙන්කිරීම අගුළු දමා ඇත.",
+  "Choose a mapped unit of the same type.": "එම වර්ගයටම අදාළ වෙනත් කාමරයක් තෝරන්න.",
+  "Choose an inspected, vacant destination.": "පරීක්ෂා කළ හිස් කාමරයක් තෝරන්න.",
+  "The destination has less capacity.": "නව කාමරයේ ඉඩ ප්‍රමාණය අඩුය.",
+  "Review inventory claims.": "වෙන් කර ඇති කාමර රාත්‍රී පරීක්ෂා කරන්න.",
+  "Capacity or policy changed. Review the accepted allocation.": "ධාරිතාව හෝ ප්‍රතිපත්තිය වෙනස් වී ඇත. මුල් වෙන්කිරීම පරීක්ෂා කරන්න.",
+  "Booking changed or unavailable. Reload before moving.": "වෙන්කිරීම වෙනස් වී ඇත හෝ නොපවතී. කාමරය මාරු කිරීමට පෙර යළි පූරණය කරන්න.",
+  "Availability changed. Reload before retrying.": "කාමර ලබාගත හැකි තත්ත්වය වෙනස් වී ඇත. යළි පූරණය කරන්න."
 }

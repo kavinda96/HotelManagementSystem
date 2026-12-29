@@ -42,9 +42,8 @@ namespace RazorPagesMovie.Pages.Reserve
             var revision = await _context.Revisions.Where(v => v.ReservationId == id).MaxAsync(v => (long?)v.Id);
             if (revision == null) return BadRequest("Review the historical booking contract first.");
             if (!ModelState.IsValid || (expected.HasValue && expected != revision))
-                return StatusCode(409,"Booking changed. Refresh the calendar before moving.");
-            ViewData["FromRoom"]=fromRoom;
-            ViewData["Destination"]=destination;
+                return MoveConflict(id,"Booking changed. Refresh the calendar before moving.");
+            Dictionary<Guid,string>? codes=null;
             var assigned = await _context.RoomReservationcs.Where(a => a.ResevationId == id && a.Status == 1).Select(a => a.RoomId).ToListAsync();
             var units = await _context.AccommodationUnits.Where(u => !u.Retired).ToListAsync();
             var transfer=stay.status==ReservationLifecycle.CheckedIn;
@@ -52,7 +51,7 @@ namespace RazorPagesMovie.Pages.Reserve
             {
                 if(stay.ExpectedCheckOutDate<=ReservationBookingGuard.HotelToday(_context))
                     return BadRequest("Review the overdue departure before transferring this guest.");
-                ViewData["TransferTypes"]=await _context.AccommodationTypes.Where(t=>!t.Retired).ToDictionaryAsync(t=>t.Id,t=>t.Code);
+                codes=await _context.AccommodationTypes.Where(t=>!t.Retired).ToDictionaryAsync(t=>t.Id,t=>t.Code);
             }
             var available = await _reservationService.GetAvailableRooms(transfer?ReservationBookingGuard.HotelToday(_context):stay.CheckInDate,stay.ExpectedCheckOutDate);
             if(transfer)
@@ -69,9 +68,10 @@ namespace RazorPagesMovie.Pages.Reserve
             return Partial("_Move", new MoveOptions(id,revision.Value,units.Where(u => assigned.Contains(u.RoomId)).ToList(),
                 units.Where(u => available.Any(r => r.Id == u.RoomId)).ToList(),locks,
                 _context.CanManageProperty && !stay.IsThirdPartyBooking && stay.DiscountRate==0 && assigned.Count>1 &&
-                accepted.Nights.All(n=>n.Plan==null && n.Allocation!=null) ? accepted : null,transfer));
+                accepted.Nights.All(n=>n.Plan==null && n.Allocation!=null) ? accepted : null,transfer,fromRoom,destination,codes));
         }
-        public record MoveOptions(int Booking, long Revision, List<AccommodationUnit> Sources, List<AccommodationUnit> Targets,Dictionary<int,bool> Locks, StaySnapshot? Removable,bool Transfer=false);
+        public record MoveOptions(int Booking, long Revision, List<AccommodationUnit> Sources, List<AccommodationUnit> Targets,Dictionary<int,bool> Locks, StaySnapshot? Removable,bool Transfer=false,
+            int? FromRoom=null, int? Destination=null, Dictionary<Guid,string>? TransferTypes=null);
 
         public async Task<IActionResult> OnPostReleaseLineAsync(int id,int source,long revision,decimal gross,bool confirmed,bool separate=false)
         {
@@ -96,11 +96,23 @@ namespace RazorPagesMovie.Pages.Reserve
             return RedirectToPage("./Index");
         }
 
+        public record MoveFailure(int Booking, string Reason);
+
+        private IActionResult MoveConflict(int id, string reason)
+        {
+            if (!KeeperScreen.IsDocument(Request)) return StatusCode(409, reason);
+            var result = Partial("_MoveConflict", new MoveFailure(id, reason));
+            result.StatusCode = StatusCodes.Status409Conflict;
+            return result;
+        }
+
         public async Task<IActionResult> OnPostMoveAsync(int id,int source,int target,long revision,bool confirm=false,bool transfer=false,bool upgrade=false,bool consent=false)
         {
+            if(id<=0 || source<=0 || target<=0 || revision<=0)
+                return MoveConflict(id,"Incomplete room selection. Open the latest room list and select again.");
             if(transfer && (!consent || !_context.CanManageProperty)) return BadRequest("Manager and guest confirmation required.");
             var error = await new UnitTransfer(_context).Move(id, source, target, revision,confirm,transfer:transfer,upgrade:upgrade);
-            if (error != null) return StatusCode(409,error);
+            if (error != null) return MoveConflict(id,error);
             return RedirectToPage("./Index");
         }
 

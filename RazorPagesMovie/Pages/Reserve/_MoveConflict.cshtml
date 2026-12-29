@@ -1,0 +1,16 @@
+@model RazorPagesMovie.Pages.Reserve.EditModel.MoveFailure
+@{
+    Layout = "/Pages/Shared/_Layout.cshtml";
+    ViewData["Title"] = DeskText["Room change not saved"];
+}
+<section class="op-panel cal-review">
+    <h1 class="h4">@DeskText["Room change not saved"]</h1>
+    <p role="alert">@DeskText[Model.Reason]</p>
+    <div class="d-flex flex-wrap gap-2">
+        @if(Model.Booking>0){
+            <a class="btn btn-primary" asp-page="/Reserve/Edit" asp-page-handler="Move" asp-route-id="@Model.Booking">@DeskText["Review room change"] · #@Model.Booking</a>
+        }
+        <a class="btn btn-outline-primary" asp-page="/Calender/CalenderView">@DeskText["Reservation calendar"]</a>
+    </div>
+    <small class="d-block mt-3">@Context.TraceIdentifier</small>
+</section>

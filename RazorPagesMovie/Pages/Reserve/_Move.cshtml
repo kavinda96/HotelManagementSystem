@@ -2,7 +2,7 @@
 @inject RazorPagesMovie.Data.RazorPagesMovieContext Scope
 @{ Layout = "/Pages/Shared/_Layout.cshtml"; ViewData["Title"] = "Move a reservation"; }
 <h1 class="h3">Change room · reservation @Model.Booking</h1>
-@if(ViewData["Destination"] is int destination && ViewData["FromRoom"] is int roomId){
+@if(Model.Destination is int destination && Model.FromRoom is int roomId){
     var origin=Model.Sources.FirstOrDefault(x=>x.RoomId==roomId);
     var next=Model.Targets.FirstOrDefault(x=>x.RoomId==destination);
     <section class="op-panel cal-review">
@@ -40,7 +40,7 @@
 <a asp-page="/Reserve/Amend" asp-route-id="@Model.Booking" asp-route-revision="@Model.Revision">Review departure change</a>
 }
 @if(Model.Transfer){
-    var codes=ViewData["TransferTypes"] as Dictionary<Guid,string>;
+    var codes=Model.TransferTypes;
 <p>Transfer from today, with the original sold type and nightly charges preserved. The vacated room will need inspection.</p>
 @foreach(var source in Model.Sources){
     @foreach(var upgrade in new[]{false,true}){
