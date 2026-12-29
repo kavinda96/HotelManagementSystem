@@ -152,3 +152,7 @@ Run `CHROMIUM_PATH=/usr/bin/chromium node tests/browser/grid-pages.cjs` after th
 Owners can set a hotel logo and dashboard greeting in Property settings. Check that the header, invoice and receipt show the correct property logo and that switching properties isolates branding and grid preferences. Alt+Q opens quick actions. Confirm available destinations for each staff role. Check calendar availability with filters, room board paging, the reservation timeline, and access to the bill summary on mobile. The dashboard retains its room plan and omits revenue. Room reassignment by dragging remains separate.
 
 The frontend and .NET builds passed. The language check covered 874 catalogue entries. Targeted Chromium fixtures covered English and Sinhala controls and dashboard interactions at narrow and wide widths. Of 262 .NET tests, 252 passed and 10 were skipped. Live SQL Server, authenticated property switching and printed output still need verification before release.
+
+### Compact billing header
+
+Keep the stay identity and payment balance above the tabs. Check that guest documents expand inline, all tabs remain reachable on narrow screens, and the timeline still reflects the reservation state. Chromium fixture checks at 320, 390, 768 and 1440 pixels passed with English and Sinhala labels. Authenticated checkout and document generation remain live acceptance checks.

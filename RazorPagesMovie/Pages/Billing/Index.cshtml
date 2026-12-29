@@ -93,13 +93,17 @@ else
         @Html.AntiForgeryToken()
         <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
         <header class="fo-head">
-            <div>
-                <a asp-page="/Reserve/Index">← @DeskText["Reservations"]</a> / #@stay.Id
-                <h1><span class="guest-initial" aria-hidden="true">@System.Globalization.StringInfo.GetNextTextElement((stay.CustomerName??"").Trim()).ToUpperInvariant()</span>@stay.CustomerName</h1>
-                <span class="fo-status">@DeskText[status]</span>
-                <span>@stay.CheckInDate.ToString("d MMM yyyy") – @stay.ExpectedCheckOutDate.ToString("d MMM yyyy")</span>
-                <span> · @nights @(nights==1?"night":"nights") · @stay.GuestCount @(stay.GuestCount==1?"guest":"guests")</span>
-                <p>Rooms · @stay.SelectedRoomsNos</p>
+            <div class="fo-identity">
+                <div class="fo-title">
+                    <h1><span class="guest-initial" aria-hidden="true">@System.Globalization.StringInfo.GetNextTextElement((stay.CustomerName??"").Trim()).ToUpperInvariant()</span>@stay.CustomerName</h1>
+                    <span class="fo-status">@DeskText[status]</span>
+                    <a asp-page="/Reserve/Index">← @DeskText["Reservations"] · #@stay.Id</a>
+                </div>
+                <div class="fo-facts">
+                    <span>@stay.CheckInDate.ToString("d MMM yyyy") – @stay.ExpectedCheckOutDate.ToString("d MMM yyyy")</span>
+                    <span>@nights @(nights==1?DeskText["Night"]:DeskText["Nights"]) · @stay.GuestCount @(stay.GuestCount==1?DeskText["Guest"]:DeskText["Guests"])</span>
+                    <strong>@DeskText["Rooms"] · @stay.SelectedRoomsNos</strong>
+                </div>
                 @if (active && stay.status == 0) {
                     <small>Hotel time at page load · @Model.HotelTime.ToString("dd MMM yyyy, HH:mm") (@Db.HotelTimeZoneId)</small>
                 }
@@ -133,20 +137,6 @@ else
         {
             ViewData["BookingEstimate"]=canSeeRates && !stay.IsThirdPartyBooking ? Model.BookingValue : null;
             <partial name="_Settlement" model="statement" />
-            @if(Model.CanDocument){
-                <details class="op-panel my-2">
-                <summary>@DeskText["Guest documents"]</summary>
-                <div class="d-flex flex-wrap gap-2 py-2">
-                @foreach(var doc in new[]{("confirmation","Booking confirmation",active && stay.status==0),
-                    ("arrival","Arrival reminder",active && stay.status==0 && stay.CheckInDate.Date>=ReservationBookingGuard.HotelToday(Db)),
-                    ("receipt","Payment receipt",statement.Lines.Count>0),
-                    ("refund","Refund receipt",statement.Lines.Any(x=>x.Row.IsRefund)),
-                    ("checkout","Checkout confirmation",active && stay.status>=2),
-                    ("cancel","Cancellation / no-show receipt",stay.validity==2)}.Where(d=>d.Item3)){
-                    <a class="btn btn-outline-primary" asp-page="/Billing/Index" asp-route-id="@stay.Id" asp-route-document="@doc.Item1">@doc.Item2</a>
-                }
-                </div></details>
-            }
             @if(stay.validity==2 && Model.MayTransfer && statement.Received>0){
                 <details class="op-panel my-2"><summary>@DeskText["Transfer advance"]</summary>
                 <p>Use an active replacement in @currency with the same registered lead guest. No cash changes hands.</p>
@@ -168,13 +158,29 @@ else
                 </form></details>
             }
         }
-        @if(active && stay.status is >=0 and <=3){
-            <ol class="stay-progress" aria-label="@DeskText["Reservation progress"]">
-                @foreach(var step in new[]{"Booked","Checked in","Checked out","Finalized"}.Select((title,i)=>(title,i))){
-                    <li class="@(step.i<stay.status?"done":"")" aria-current="@(step.i==stay.status?"step":null)">@DeskText[step.title]</li>
+        <div class="fo-track">
+            @if(active && stay.status is >=0 and <=3){
+                <ol class="stay-progress" aria-label="@DeskText["Reservation progress"]">
+                    @foreach(var step in new[]{"Booked","Checked in","Checked out","Finalized"}.Select((title,i)=>(title,i))){
+                        <li class="@(step.i<stay.status?"done":"")" aria-current="@(step.i==stay.status?"step":null)">@DeskText[step.title]</li>
+                    }
+                </ol>
+            }
+            @if(Model.Payments is { } documents && Model.CanDocument){
+                <details class="fo-documents">
+                <summary>@DeskText["Guest documents"]</summary>
+                <div class="d-flex flex-wrap gap-2 py-2">
+                @foreach(var doc in new[]{("confirmation","Booking confirmation",active && stay.status==0),
+                    ("arrival","Arrival reminder",active && stay.status==0 && stay.CheckInDate.Date>=ReservationBookingGuard.HotelToday(Db)),
+                    ("receipt","Payment receipt",documents.Lines.Count>0),
+                    ("refund","Refund receipt",documents.Lines.Any(x=>x.Row.IsRefund)),
+                    ("checkout","Checkout confirmation",active && stay.status>=2),
+                    ("cancel","Cancellation / no-show receipt",stay.validity==2)}.Where(d=>d.Item3)){
+                    <a class="btn btn-outline-primary" asp-page="/Billing/Index" asp-route-id="@stay.Id" asp-route-document="@doc.Item1">@doc.Item2</a>
                 }
-            </ol>
-        }
+                </div></details>
+            }
+        </div>
         <button type="button" class="summary-jump">@DeskText["Jump to summary"] · @currency @grand.ToString("N2") ↓</button>
         <nav class="fo-nav" aria-label="Reservation sections">
             <a href="#overview">@DeskText["Overview"]</a><a href="#folio">@DeskText["Folio"]</a><a href="#guest">@DeskText["Guest details"]</a>

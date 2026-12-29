@@ -73,3 +73,57 @@
     .fo-layout > aside { scroll-margin-top:calc(var(--bar,80px) + 4rem) }
   }
 }
+
+/* Billing workspace: keep identity, money and progress visible above the tabs. */
+@media screen {
+  #keeper-main .folio .fo-head {
+    padding:0 0 .65rem; border:0; gap:.6rem 1rem;
+    flex-direction:row; align-items:center;
+  }
+  .fo-identity { flex:1 1 30rem; min-width:0; overflow-wrap:anywhere }
+  .fo-title,.fo-facts,.fo-track { display:flex; align-items:center; flex-wrap:wrap; gap:.3rem .85rem }
+  #keeper-main .fo-title h1 { display:flex; align-items:center; font-size:1.42rem; margin:0; letter-spacing:-.025em }
+  #keeper-main .fo-title .guest-initial { flex:none; width:2rem; height:2rem; font-size:1rem; margin-right:.5rem }
+  .fo-title .fo-status { margin:0; padding:.22rem .65rem; font-size:.78rem }
+  #keeper-main .fo-title a { font-size:.82rem; text-decoration:none }
+  #keeper-main .fo-title a:hover { text-decoration:underline }
+  .fo-facts { margin-top:.3rem; font-size:.88rem }
+  .fo-facts > * + * { padding-inline-start:.85rem; border-inline-start:1px solid var(--line,var(--edge)) }
+  .fo-facts strong { font-weight:600 }
+  #keeper-main .folio .pay-strip {
+    margin:0; padding:.36rem .65rem; gap:.35rem 1rem;
+    background:var(--surface,transparent); border-radius:.7rem;
+  }
+  #keeper-main .pay-strip .pay-state { padding:.24rem .55rem; font-size:.8rem }
+  #keeper-main .fo-track { margin:.25rem 0; justify-content:flex-end }
+  #keeper-main .fo-track .stay-progress { flex:1 1 29rem; margin:0; gap:0; min-width:0 }
+  #keeper-main .fo-track li {
+    display:flex; align-items:center; gap:.32rem; border:0; background:none;
+    padding:.35rem 0; font-size:.8rem; flex:1 1 auto;
+  }
+  #keeper-main .fo-track li:last-child { flex:0 1 auto }
+  .fo-track li:not(:last-child)::after {
+    content:""; flex:1; height:1px; background:var(--line,var(--edge)); margin-inline:.35rem .65rem;
+  }
+  .fo-track li.done::after { background:var(--action); opacity:.5 }
+  .fo-track li::before {
+    content:""; display:grid; place-items:center; flex:none; width:1rem; height:1rem;
+    border:1px solid var(--line,var(--edge)); border-radius:50%; font-size:.7rem;
+  }
+  .fo-track li.done::before { content:"✓"; background:var(--selected); color:var(--action); border-color:transparent }
+  .fo-track li[aria-current]::before { background:var(--action); border:3px solid var(--selected) }
+  #keeper-main .fo-documents { padding:0; margin:0; border:0; box-shadow:none; max-width:100% }
+  .fo-documents[open] { flex-basis:100% }
+  #keeper-main .fo-documents summary { padding:.45rem .7rem; font-size:.85rem; border-radius:.5rem; background:var(--selected); width:fit-content; margin-inline-start:auto }
+  #keeper-main .folio .fo-nav { margin:0 0 .72rem; padding:.2rem; gap:.2rem }
+  #keeper-main .folio .fo-nav a { min-height:2.2rem; padding:.4rem .78rem; font-size:.9rem }
+  @container (max-width: 38rem) {
+    #keeper-main .folio .fo-nav { display:flex; flex-wrap:nowrap; overflow-x:auto }
+    #keeper-main .folio .fo-nav a { flex:none; min-height:44px }
+    #keeper-main .fo-track li { flex:1; flex-direction:column; text-align:center; font-size:.75rem }
+    .fo-track li:not(:last-child)::after { display:none }
+    .fo-facts > * + * { padding:0; border:0 }
+    #keeper-main .fo-documents summary { min-height:44px; display:list-item; padding:.65rem }
+  }
+}
+@media print { .fo-track { display:none } }
