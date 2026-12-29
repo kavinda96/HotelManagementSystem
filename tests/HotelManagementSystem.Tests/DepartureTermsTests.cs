@@ -70,4 +70,19 @@ public class DepartureTermsTests
         foreach(var amount in new[]{90m,120m})
             Assert.Throws<PricingUnavailable>(()=>DepartureTerms.PriceExtension(added,Rate.Date,"Guest","Agreed",amount,p=>p=="price.negotiate"));
     }
+
+    [Theory]
+    [InlineData("Published",null,330)]
+    [InlineData("Agreed","100",210)]
+    public void DirectExtensionKeepsOriginalAndBillsOnlySelectedAddition(string mode,string? input,int expected)
+    {
+        var start=Rate.Date;
+        List<Night> nights=[Rate,Rate with {Date=start.AddDays(1),Payer="Guest"},
+            Rate with {Date=start.AddDays(2),Payer="Guest"}];
+        DepartureTerms.PriceExtension(nights,start.AddDays(1),"Guest",mode,
+            input==null?null:decimal.Parse(input,System.Globalization.CultureInfo.InvariantCulture),_=>true);
+        var sale=new StaySnapshot(start,start.AddDays(3),"USD",2,false,null,0,1,1,0,nights);
+        Assert.Equal(Rate,nights[0]);
+        Assert.Equal((decimal)expected,DepartureTerms.GuestEstimate(sale,0));
+    }
 }

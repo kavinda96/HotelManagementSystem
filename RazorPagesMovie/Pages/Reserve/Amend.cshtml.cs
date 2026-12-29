@@ -21,7 +21,7 @@ public sealed class AmendModel(RazorPagesMovieContext db):PageModel
     [BindProperty] public decimal? AgreedTotal {get;set;}
     public string? Currency {get;private set;}
     public int AddedDays {get;private set;}
-    public bool ChoosePrice=>Channel?.Partner==true && AddedDays>0 && Payer is "Partner" or "Guest";
+    public bool ChoosePrice=>AddedDays>0 && (Payer=="Guest" || Payer=="Partner" && Channel?.Partner==true);
     public DepartureSource? Channel {get;private set;}
     public bool AllowFree=>new SourcePricing(db).Allowed("price.free");
     public StayAmendment.Preview? Quote {get;set;}
@@ -35,7 +35,7 @@ public sealed class AmendModel(RazorPagesMovieContext db):PageModel
         if(!db.RequiresPropertyScope || !db.CanManageProperty) return Forbid();
         Channel=(await DepartureSource.Load(db,[Id])).GetValueOrDefault(Id);
         if(Channel==null)return NotFound();
-        if(Channel.Partner && Departure is DateTime date){
+        if(Departure is DateTime date){
             var stay=await db.Reservations.Where(r=>r.Id==Id).Select(r=>new {r.SelectedCurrency,r.ExpectedCheckOutDate}).SingleAsync();
             Currency=stay.SelectedCurrency;
             AddedDays=(date-stay.ExpectedCheckOutDate).Days;

@@ -46,7 +46,8 @@ public sealed class StayAmendment(RazorPagesMovieContext db)
             throw new PricingUnavailable("Enter a partner confirmation reference or approval reason (3–200 characters).");
         if(accepted!=null && (channel.Partner || payer=="Free" || !extend && sale.Nights.Any(n=>n.Plan!=null || n.Payer=="Free")) && !reviewed)
             throw new PricingUnavailable("Confirm the booking terms before saving.");
-        var priceExtension=extend && channel.Partner && payer!="Free";
+        var priceExtension=extend && payer!="Free";
+        if(priceExtension && !channel.Partner) priceMode??="Published";
         if(!priceExtension && (priceMode!=null || agreedTotal!=null)) throw Changed();
         var decision=new DepartureDecision(channel.Label,payer,reason,sale.Departure,reviewed,priceMode,agreedTotal);
         var assignments=await db.RoomReservationcs.Where(x=>x.ResevationId==id && x.Status==1).ToListAsync();

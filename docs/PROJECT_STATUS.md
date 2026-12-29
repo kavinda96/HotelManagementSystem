@@ -185,3 +185,8 @@ Calendar moves compare room numbers, type codes and adult and child limits along
 - On a partner booking, partner payment requires an agreed total in the existing booking currency. Guest payment offers published pricing or an agreed total. Agreed totals use negotiated pricing and applicable discount or increase permissions.
 - Acceptance example: adding three equal nights for USD 100 allocates USD 33.33, 33.34 and 33.33 using cumulative proportional rounding. Existing nights stay unchanged. Only guest-paid additions increase guest charges.
 - Review the payer, method, dates and total before confirmation. Editing requires another review. The reservation revision records the method and agreed amount. Existing availability, source and plan checks still apply.
+
+### Direct stay extensions
+
+- Direct guest extensions default to published pricing. Staff with negotiated pricing permission can enter an agreed total for added nights only, subject to discount and increase permissions. No partner reference is needed.
+- Verify that the original room charges plus the selected extension appear on the guest bill. Shortening and complimentary stays skip the price selector.

@@ -64,7 +64,11 @@
                 </label>
                 <small class="d-block">@DeskText["Enter one total for all added nights and rooms. Exclude the original booking."]</small>
             </div>
-            <label>@DeskText["Partner reference or approval reason"]<input class="form-control" asp-for="Reason" minlength="3" maxlength="200" required/></label>
+            @if(partner){
+                <label>@DeskText["Partner reference or approval reason"]<input class="form-control" asp-for="Reason" minlength="3" maxlength="200" required/></label>
+            }else{
+                <input type="hidden" asp-for="Reason"/>
+            }
             <button class="btn btn-primary">@DeskText["Review nights"]</button>
             <script src="~/js/extension-price.js" asp-append-version="true" defer></script>
         }else{
