@@ -179,3 +179,9 @@ Calendar moves compare room numbers, type codes and adult and child limits along
 - Named partner warnings require a reference or reason and partner pricing permission. Partner changes create a manual channel follow-up. Staff must separately update the external booking and handle any fees or refunds.
 - Added nights record the payer. Guest checkout excludes partner and complimentary nights. Complimentary extensions require free pricing permission and approval. Guest-paid extensions cannot reuse partner-only plans.
 - Verify on SQL Server before rollout with direct and agency stays, mixed payers at checkout, room conflicts, concurrent edits and channel follow-up. Linked inventory, discounted bookings and unsupported legacy configurations remain restricted.
+
+### Partner extension totals
+
+- On a partner booking, partner payment requires an agreed total in the existing booking currency. Guest payment offers published pricing or an agreed total. Agreed totals use negotiated pricing and applicable discount or increase permissions.
+- Acceptance example: adding three equal nights for USD 100 allocates USD 33.33, 33.34 and 33.33 using cumulative proportional rounding. Existing nights stay unchanged. Only guest-paid additions increase guest charges.
+- Review the payer, method, dates and total before confirmation. Editing requires another review. The reservation revision records the method and agreed amount. Existing availability, source and plan checks still apply.

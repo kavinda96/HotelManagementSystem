@@ -20,6 +20,11 @@
         @if(Model.Quote is {} q){
             <input type="hidden" asp-for="Departure"/><input type="hidden" asp-for="Payer"/>
             <input type="hidden" asp-for="Reason"/><input type="hidden" asp-for="Direction"/>
+            @if(q.Decision.PriceMode!=null){
+                <input type="hidden" asp-for="PriceMode"/><input type="hidden" asp-for="AgreedTotal"/>
+                <p>@(q.Decision.PriceMode=="Agreed"?DeskText["Agreed total"]:DeskText["Published price"]) · @DeskText["Additional nights"] @Model.AddedDays · <strong>@q.Currency @((q.Nights.Sum(n=>n.Gross)-q.Before).ToString("N2"))</strong></p>
+                <button class="btn btn-outline-primary" name="editPrice" value="true" formnovalidate>@DeskText["Edit extension price"]</button>
+            }
             <h2 class="h5">@(q.Departure>q.Previous?DeskText["Extend stay"]:DeskText["Shorten stay"]) · @q.Previous.ToString("d MMM yyyy") → @q.Departure.ToString("d MMM yyyy")</h2>
             <p>@DeskText["Applies to all rooms. Review the price before saving."]</p>
             @if(q.Departure>q.Previous){
@@ -38,6 +43,30 @@
             <p>@q.Decision.Reason</p>
             <label><input asp-for="Reviewed" required/> @DeskText["I approve the charges and have checked applicable partner and cancellation terms."]</label>
             <button class="btn btn-primary" name="stamp" value="@q.Stamp">@DeskText["Accept departure and total"]</button>
+        }else if(Model.ChoosePrice){
+            <input type="hidden" asp-for="Departure"/><input type="hidden" asp-for="Payer"/>
+            <input type="hidden" asp-for="Direction"/>
+            <h2 class="h5">@(Model.Payer=="Partner"?DeskText["Partner pays"]:DeskText["Guest pays"]) · @DeskText["Additional nights"] @Model.AddedDays</h2>
+            <p>@DeskText["Checkout"] · @Model.Departure?.ToString("d MMM yyyy")</p>
+            @if(Model.Payer=="Guest"){
+                <label>@DeskText["Extension price"]
+                    <select asp-for="PriceMode" class="form-select">
+                        <option value="Published">@DeskText["Published price"]</option>
+                        <option value="Agreed">@DeskText["Agreed total"]</option>
+                    </select>
+                </label>
+            }else{
+                <input type="hidden" name="PriceMode" value="Agreed"/>
+            }
+            <div id="extensionAmount">
+                <label>@DeskText["Agreed total"] (@Model.Currency)
+                    <input asp-for="AgreedTotal" class="form-control" type="number" inputmode="decimal" step="0.01" min="0.01" max="9999999999"/>
+                </label>
+                <small class="d-block">@DeskText["Enter one total for all added nights and rooms. Exclude the original booking."]</small>
+            </div>
+            <label>@DeskText["Partner reference or approval reason"]<input class="form-control" asp-for="Reason" minlength="3" maxlength="200" required/></label>
+            <button class="btn btn-primary">@DeskText["Review nights"]</button>
+            <script src="~/js/extension-price.js" asp-append-version="true" defer></script>
         }else{
             <label>@DeskText["Change departure"]<input class="form-control" asp-for="Departure" type="date" required/></label>
             <label>@DeskText["Additional nights"]<select asp-for="Payer" class="form-select">

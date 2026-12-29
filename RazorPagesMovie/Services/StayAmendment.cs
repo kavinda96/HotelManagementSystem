@@ -14,7 +14,8 @@ public sealed class StayAmendment(RazorPagesMovieContext db)
     static PricingUnavailable Changed()=>new("Review the latest booking, dates, room capacity and prices. Reload the reservation and check the terms.");
 
     public async Task<Preview> Review(int id,long revision,DateTime departure,string? accepted=null,
-        string payer="Guest",string? reason=null,bool reviewed=false,string? direction=null)
+        string payer="Guest",string? reason=null,bool reviewed=false,string? direction=null,
+        string? priceMode=null,decimal? agreedTotal=null)
     {
         var (t,h)=DeskPolicy.Scope(db);
         if(!db.CanManageProperty || !db.CanVisit("/Reserve/Amend")) throw new UnauthorizedAccessException();
@@ -45,7 +46,9 @@ public sealed class StayAmendment(RazorPagesMovieContext db)
             throw new PricingUnavailable("Enter a partner confirmation reference or approval reason (3–200 characters).");
         if(accepted!=null && (channel.Partner || payer=="Free" || !extend && sale.Nights.Any(n=>n.Plan!=null || n.Payer=="Free")) && !reviewed)
             throw new PricingUnavailable("Confirm the booking terms before saving.");
-        var decision=new DepartureDecision(channel.Label,payer,reason,sale.Departure,reviewed);
+        var priceExtension=extend && channel.Partner && payer!="Free";
+        if(!priceExtension && (priceMode!=null || agreedTotal!=null)) throw Changed();
+        var decision=new DepartureDecision(channel.Label,payer,reason,sale.Departure,reviewed,priceMode,agreedTotal);
         var assignments=await db.RoomReservationcs.Where(x=>x.ResevationId==id && x.Status==1).ToListAsync();
         var original=sale.Nights.DistinctBy(n=>n.RoomId).OrderBy(n=>n.RoomId).ToArray();
         if(sale.Nights.GroupBy(n=>n.RoomId).Any(g=>g.Select(n=>n.Date).Distinct().Count()!=(sale.Departure-sale.Arrival).Days ||
@@ -59,7 +62,7 @@ public sealed class StayAmendment(RazorPagesMovieContext db)
                 if(active==null || active.Version!=plan.Version || (departure-sale.Arrival).Days<active.Terms.Minimum || (departure-sale.Arrival).Days>active.Terms.Maximum ||
                     active.Terms.NoDeparture && departure>=active.Terms.From && departure<active.Terms.Until)
                     throw new PricingUnavailable("Check the booked plan version and minimum stay.");
-                if(extend && payer=="Guest" && active.Terms.PartnerOnly)
+                if(extend && payer=="Guest" && priceMode!="Agreed" && active.Terms.PartnerOnly)
                     throw new PricingUnavailable("Use a separate guest booking for a partner-only plan.");
             }
         }
@@ -109,7 +112,9 @@ public sealed class StayAmendment(RazorPagesMovieContext db)
                 }
             }
         }
-        var stamp=Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new {t,h,id,revision,departure,nights,channel,payer,reason,db.Actor})));
+        if(priceExtension)
+            DepartureTerms.PriceExtension(nights,sale.Departure,payer,priceMode,agreedTotal,pricing.Allowed);
+        var stamp=Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new {t,h,id,revision,departure,nights,channel,payer,reason,priceMode,agreedTotal,db.Actor})));
         var preview=new Preview(sale.Departure,departure,sale.Currency,sale.Nights.Sum(x=>x.Gross),nights,stamp,decision,
             sale.Nights.Where(n=>DepartureTerms.Guest(n,sale.Agency)).Sum(n=>n.Gross),
             nights.Where(n=>DepartureTerms.Guest(n,sale.Agency)).Sum(n=>n.Gross),

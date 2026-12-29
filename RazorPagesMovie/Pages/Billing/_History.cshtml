@@ -17,7 +17,7 @@
                 <summary>@HotelClock.Display(entry.RecordedUtc, PropertyClock.HotelTimeZoneId) · @entry.Action · @stay.Currency @stay.Nights.Sum(n => n.Gross).ToString("N2") gross</summary>
                 <div>Staff ID @entry.Actor · @stay.Guests guest(s) · Discount @stay.Discount% · @(stay.Agency ? "Agency" : "Direct")</div>
                 @if(stay.DepartureChange is {} change){
-                    <p>@change.Source · @change.Previous.ToString("d MMM yyyy") → @stay.Departure.ToString("d MMM yyyy") · @change.Payer · @change.Reason</p>
+                    <p>@change.Source · @change.Previous.ToString("d MMM yyyy") → @stay.Departure.ToString("d MMM yyyy") · @change.Payer @if(change.PriceMode is {} mode){<span>· @(mode=="Agreed"?DeskText["Agreed total"]:DeskText["Published price"]) @change.ExtensionTotal?.ToString("N2")</span>} · @change.Reason</p>
                 }
                 @if (stay.Nights.FirstOrDefault()?.Allocation is {} allocation)
                 {

@@ -56,6 +56,24 @@ const assert=require('node:assert/strict');
         await Promise.all([page.waitForURL('**/Reserve/Edit?*'),page.dragAndDrop('.stay','#target')]);
         const params=new URL(page.url()).searchParams;
         assert.deepEqual(Object.fromEntries(params),{handler:'Move',id:'1',fromRoom:'3',expected:'8',destination:'4'});
+        for(const partnerPays of [true,false]){
+            await page.setContent(`<form class="departure-form">
+                ${partnerPays?'<input type="hidden" name="PriceMode" value="Agreed">':'<select name="PriceMode"><option>Published</option><option>Agreed</option></select>'}
+                <div id="extensionAmount"><input name="AgreedTotal" type="number" step="0.01" min="0.01"></div></form>`);
+            await page.addScriptTag({path:'RazorPagesMovie/wwwroot/js/extension-price.js'});
+            if(!partnerPays){
+                assert.equal(await page.isVisible('#extensionAmount'),false);
+                await page.selectOption('select','Agreed');
+            }
+            assert.equal(await page.isVisible('#extensionAmount'),true);
+            assert.equal(await page.evaluate(()=>document.forms[0].checkValidity()),false);
+            await page.fill('[name=AgreedTotal]','100');
+            assert.equal(await page.evaluate(()=>document.forms[0].checkValidity()),true);
+            if(!partnerPays){
+                await page.selectOption('select','Published');
+                assert.equal(await page.evaluate(()=>new FormData(document.forms[0]).has('AgreedTotal')),false);
+            }
+        }
         assert.deepEqual(errors,[]);
         console.log('Review links, disabled actions, update notice and drag passed');
     } finally {await browser.close();}

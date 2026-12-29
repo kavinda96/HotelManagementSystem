@@ -3,7 +3,8 @@ using RazorPagesMovie.Data;
 
 namespace RazorPagesMovie.Services;
 
-public record DepartureDecision(string Source,string Payer,string Reason,DateTime Previous,bool TermsReviewed);
+public record DepartureDecision(string Source,string Payer,string Reason,DateTime Previous,bool TermsReviewed,
+    string? PriceMode=null, decimal? ExtensionTotal=null);
 
 public record DepartureSource(int StayId,string Key,string Label,Guid? AgreementId)
 {
@@ -32,6 +33,27 @@ public record DepartureSource(int StayId,string Key,string Label,Guid? Agreement
 
 public static class DepartureTerms
 {
+    public static void PriceExtension(List<Night> nights,DateTime previous,string payer,string? mode,
+        decimal? total,Func<string,bool> allowed)
+    {
+        if(mode=="Published" && payer=="Guest" && total==null) return;
+        if(mode!="Agreed" || payer is not ("Guest" or "Partner") || total is null or <=0 or >9999999999m ||
+            decimal.Round(total.Value,2)!=total.Value)
+            throw new PricingUnavailable("Enter a positive total for the added nights with up to two decimal places.");
+        if(!allowed("price.negotiate")) throw new PricingUnavailable("Negotiated price permission required.");
+        var indices=Enumerable.Range(0,nights.Count).Where(i=>nights[i].Date>=previous)
+            .OrderBy(i=>nights[i].Date).ThenBy(i=>nights[i].RoomId).ToArray();
+        var basis=indices.Select(i=>nights[i].Gross).ToArray();
+        if(total>basis.Sum() && !allowed("price.increase") || total<basis.Sum() && !allowed("discount"))
+            throw new PricingUnavailable("Check discount or price increase permissions.");
+        var amounts=SourcePricing.Allocate(basis,total.Value);
+        if(amounts.Any(x=>x<=0)) throw new PricingUnavailable("Every added room night needs a positive price.");
+        for(int j=0;j<indices.Length;j++){
+            var i=indices[j];
+            nights[i]=SourcePricing.Reprice(nights[i],amounts[j]);
+        }
+    }
+
     public static bool Guest(Night night,bool agency) =>
         night.Payer switch { null=>!agency,"Guest"=>true,"Partner" or "Free"=>false,
             _=>throw new PricingUnavailable("Review the payer for the added nights.") };

@@ -1,4 +1,9 @@
 {
+  "Enter one total for all added nights and rooms. Exclude the original booking.": "අමතර රාත්‍රී සහ කාමර සියල්ල සඳහා එක් මුළු මුදලක් ඇතුළත් කරන්න. මුල් වෙන්කිරීමේ මුදල ඇතුළත් නොකරන්න.",
+  "Edit extension price": "අමතර රාත්‍රී සඳහා මිල වෙනස් කරන්න",
+  "Agreed total": "එකඟ වූ මුළු මුදල",
+  "Published price": "ප්‍රකාශිත මිල",
+  "Extension price": "අමතර රාත්‍රී සඳහා මිල",
   "Workspace language": "වැඩබිමේ භාෂාව",
   "Language": "භාෂාව",
   "Save language": "භාෂාව සුරකින්න",

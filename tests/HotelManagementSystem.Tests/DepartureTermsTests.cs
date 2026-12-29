@@ -42,4 +42,32 @@ public class DepartureTermsTests
         Assert.Throws<PricingUnavailable>(()=>DepartureTerms.Assign(Rate,"Other",0));
         Assert.Throws<PricingUnavailable>(()=>DepartureTerms.Guest(Rate with {Payer="Other"},false));
     }
+
+    [Theory]
+    [InlineData("Partner",0)]
+    [InlineData("Guest",100)]
+    public void OneTotalOnlyAcrossAddedNights(string payer,int guest)
+    {
+        List<Night> nights=[Rate];
+        for(int i=1;i<=3;i++) nights.Add(Rate with {Date=Rate.Date.AddDays(i),Payer=payer});
+        DepartureTerms.PriceExtension(nights,Rate.Date.AddDays(1),payer,"Agreed",100m,_=>true);
+        Assert.Equal(Rate,nights[0]);
+        Assert.Equal(new decimal[]{33.33m,33.34m,33.33m},nights.Skip(1).Select(n=>n.Gross));
+        Assert.Equal(210m,nights.Sum(n=>n.Gross));
+        Assert.Equal((decimal)guest,nights.Where(n=>DepartureTerms.Guest(n,true)).Sum(n=>n.Gross));
+    }
+
+    [Fact]
+    public void PublishedOnlyForGuestAndOverridesRequirePermission()
+    {
+        List<Night> added=[Rate with {Payer="Guest"}];
+        DepartureTerms.PriceExtension(added,Rate.Date,"Guest","Published",null,_=>false);
+        Assert.Equal(110m,added.Single().Gross);
+        Assert.Throws<PricingUnavailable>(()=>DepartureTerms.PriceExtension(added,Rate.Date,"Partner","Published",null,_=>true));
+        Assert.Throws<PricingUnavailable>(()=>DepartureTerms.PriceExtension(added,Rate.Date,"Guest","Published",50,_=>true));
+        foreach(var amount in new decimal?[]{null,0,-1,10.123m})
+            Assert.Throws<PricingUnavailable>(()=>DepartureTerms.PriceExtension(added,Rate.Date,"Guest","Agreed",amount,_=>true));
+        foreach(var amount in new[]{90m,120m})
+            Assert.Throws<PricingUnavailable>(()=>DepartureTerms.PriceExtension(added,Rate.Date,"Guest","Agreed",amount,p=>p=="price.negotiate"));
+    }
 }
