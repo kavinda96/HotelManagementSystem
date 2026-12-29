@@ -901,5 +901,9 @@
   "Review inventory claims.": "වෙන් කර ඇති කාමර රාත්‍රී පරීක්ෂා කරන්න.",
   "Capacity or policy changed. Review the accepted allocation.": "ධාරිතාව හෝ ප්‍රතිපත්තිය වෙනස් වී ඇත. මුල් වෙන්කිරීම පරීක්ෂා කරන්න.",
   "Booking changed or unavailable. Reload before moving.": "වෙන්කිරීම වෙනස් වී ඇත හෝ නොපවතී. කාමරය මාරු කිරීමට පෙර යළි පූරණය කරන්න.",
-  "Availability changed. Reload before retrying.": "කාමර ලබාගත හැකි තත්ත්වය වෙනස් වී ඇත. යළි පූරණය කරන්න."
+  "Availability changed. Reload before retrying.": "කාමර ලබාගත හැකි තත්ත්වය වෙනස් වී ඇත. යළි පූරණය කරන්න.",
+  "Change room": "කාමරය මාරු කරන්න",
+  "Current room": "වත්මන් කාමරය",
+  "New room": "නව කාමරය",
+  "Choose another room": "වෙනත් කාමරයක් තෝරන්න"
 }

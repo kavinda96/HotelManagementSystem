@@ -43,7 +43,7 @@ namespace RazorPagesMovie.Pages.Reserve
             if (revision == null) return BadRequest("Review the historical booking contract first.");
             if (!ModelState.IsValid || (expected.HasValue && expected != revision))
                 return MoveConflict(id,"Booking changed. Refresh the calendar before moving.");
-            Dictionary<Guid,string>? codes=null;
+
             var assigned = await _context.RoomReservationcs.Where(a => a.ResevationId == id && a.Status == 1).Select(a => a.RoomId).ToListAsync();
             var units = await _context.AccommodationUnits.Where(u => !u.Retired).ToListAsync();
             var transfer=stay.status==ReservationLifecycle.CheckedIn;
@@ -51,7 +51,7 @@ namespace RazorPagesMovie.Pages.Reserve
             {
                 if(stay.ExpectedCheckOutDate<=ReservationBookingGuard.HotelToday(_context))
                     return BadRequest("Review the overdue departure before transferring this guest.");
-                codes=await _context.AccommodationTypes.Where(t=>!t.Retired).ToDictionaryAsync(t=>t.Id,t=>t.Code);
+
             }
             var available = await _reservationService.GetAvailableRooms(transfer?ReservationBookingGuard.HotelToday(_context):stay.CheckInDate,stay.ExpectedCheckOutDate);
             if(transfer)
@@ -65,13 +65,17 @@ namespace RazorPagesMovie.Pages.Reserve
             var accepted=System.Text.Json.JsonSerializer.Deserialize<StaySnapshot>(json)!;
             var locks=accepted.Nights
                 .Where(n=>n.Allocation!=null).DistinctBy(n=>n.RoomId).ToDictionary(n=>n.RoomId,n=>n.Allocation!.Exact);
+            var types=await _context.AccommodationTypes.Where(t=>!t.Retired)
+                .ToDictionaryAsync(t=>t.Id,t=>new MoveType(t.Code,t.Adults,t.Children));
             return Partial("_Move", new MoveOptions(id,revision.Value,units.Where(u => assigned.Contains(u.RoomId)).ToList(),
                 units.Where(u => available.Any(r => r.Id == u.RoomId)).ToList(),locks,
                 _context.CanManageProperty && !stay.IsThirdPartyBooking && stay.DiscountRate==0 && assigned.Count>1 &&
-                accepted.Nights.All(n=>n.Plan==null && n.Allocation!=null) ? accepted : null,transfer,fromRoom,destination,codes));
+                accepted.Nights.All(n=>n.Plan==null && n.Allocation!=null) ? accepted : null,transfer,fromRoom,destination,types,stay.CheckInDate,stay.ExpectedCheckOutDate,accepted.Currency));
         }
+        public record MoveType(string Code,int Adults,int Children);
         public record MoveOptions(int Booking, long Revision, List<AccommodationUnit> Sources, List<AccommodationUnit> Targets,Dictionary<int,bool> Locks, StaySnapshot? Removable,bool Transfer=false,
-            int? FromRoom=null, int? Destination=null, Dictionary<Guid,string>? TransferTypes=null);
+            int? FromRoom=null, int? Destination=null, Dictionary<Guid,MoveType>? TransferTypes=null,
+            DateTime Arrival=default, DateTime Departure=default, string? Currency=null);
 
         public async Task<IActionResult> OnPostReleaseLineAsync(int id,int source,long revision,decimal gross,bool confirmed,bool separate=false)
         {

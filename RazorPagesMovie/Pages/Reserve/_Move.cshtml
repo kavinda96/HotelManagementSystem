@@ -1,19 +1,49 @@
 @model RazorPagesMovie.Pages.Reserve.EditModel.MoveOptions
 @inject RazorPagesMovie.Data.RazorPagesMovieContext Scope
-@{ Layout = "/Pages/Shared/_Layout.cshtml"; ViewData["Title"] = "Move a reservation"; }
-<h1 class="h3">Change room · reservation @Model.Booking</h1>
+@{ Layout = "/Pages/Shared/_Layout.cshtml"; ViewData["Title"] = DeskText["Change room"]; }
+<div class="move-desk">
+    <div class="move-heading">
+        <div><span>@DeskText["Reservation"] #@Model.Booking</span>
+            <h1>@DeskText["Change room"]</h1>
+        </div>
+        <div class="move-dates">
+            <svg aria-hidden="true" viewBox="0 0 24 24"><rect x="3" y="5" width="18" height="16" rx="3"/><path d="M7 3v4m10-4v4M3 10h18"/></svg>
+            @Model.Arrival.ToString("d MMM yyyy") – @Model.Departure.ToString("d MMM yyyy")
+        </div>
+    </div>
 @if(Model.Destination is int destination && Model.FromRoom is int roomId){
     var origin=Model.Sources.FirstOrDefault(x=>x.RoomId==roomId);
     var next=Model.Targets.FirstOrDefault(x=>x.RoomId==destination);
-    <section class="op-panel cal-review">
+    <section class="move-body">
     @if(origin==null || next==null || Model.Sources.Any(x=>x.RoomId==destination) ||
         (!Model.Transfer && (Model.Locks.GetValueOrDefault(roomId) || origin.TypeId!=next.TypeId))){
         <p role="alert">@DeskText["This move is unavailable. Check the room type, assignment lock and availability."]</p>
         <a asp-page="/Reserve/Edit" asp-page-handler="Move" asp-route-id="@Model.Booking">@DeskText["Review room change"]</a>
     }else{
         var upgrade=origin.TypeId!=next.TypeId;
-        <h2>@DeskText["Rooms"] · @origin.Number → @next.Number</h2>
-        <p>@DeskText["Price difference"] <strong>0.00</strong> · @DeskText["Existing rates and dates stay unchanged."]</p>
+        <div class="move-pair">
+            @foreach(var room in new[]{origin,next}){
+                var incoming=room.RoomId==destination;
+                var type=Model.TransferTypes?.GetValueOrDefault(room.TypeId);
+                @if(incoming){
+                    <span class="move-arrow" aria-hidden="true"><svg viewBox="0 0 24 24"><path d="M4 12h16m-7-7 7 7-7 7"/></svg></span>
+                }
+                <div class="move-room @(incoming?"move-new":"")">
+                    <span>@(incoming?DeskText["New room"]:DeskText["Current room"])</span>
+                    <strong>@room.Number</strong>
+                    @if(type!=null){
+                        <b>@type.Code</b>
+                        <small>@DeskText["Adults"] @(room.Adults??type.Adults) · @DeskText["Children"] @(room.Children??type.Children)</small>
+                    }
+                </div>
+            }
+        </div>
+        <div class="move-price">
+            <div><b>@DeskText["Price difference"]</b>
+                <small>@DeskText["Existing rates and dates stay unchanged."]</small>
+            </div>
+            <strong>@Model.Currency 0.00</strong>
+        </div>
         @if(Model.Sources.Count>1){
             <p>@DeskText["Other rooms"] · @string.Join(", ", Model.Sources.Where(x=>x.RoomId!=roomId).Select(x=>x.Number))</p>
         }
@@ -29,13 +59,16 @@
                 <label class="d-block mb-3"><input type="checkbox" name="consent" value="true" required/>
                 @DeskText["I verified the destination and guest consent for a transfer from today."]</label>
             }
-            <button class="btn btn-primary">@DeskText["Confirm move"]</button>
+            <div class="move-actions">
+                <a asp-page="/Calender/CalenderView">@DeskText["Cancel"]</a>
+                <a class="btn btn-outline-primary" asp-page="/Reserve/Edit" asp-page-handler="Move" asp-route-id="@Model.Booking">@DeskText["Choose another room"]</a>
+                <button class="btn btn-primary">@DeskText["Confirm move"]</button>
+            </div>
         </form>
     }
-    <a class="d-inline-block mt-3" asp-page="/Calender/CalenderView">← @DeskText["Reservation calendar"]</a>
     </section>
-    return;
-}
+}else{
+<section class="move-body">
 @if(!Model.Transfer && Scope.CanManageProperty && Model.Locks.Count>0){
 <a asp-page="/Reserve/Amend" asp-route-id="@Model.Booking" asp-route-revision="@Model.Revision">Review departure change</a>
 }
@@ -54,7 +87,7 @@
             <input type="hidden" name="upgrade" value="@(upgrade?"true":"false")"/>
             <label>@(upgrade?"Complimentary upgrade":"Same-type transfer") · Room @source.Number
             <select class="form-select" name="target" required><option value="">Choose destination</option>
-            @foreach(var target in choices){<option value="@target.RoomId">@target.Number · @codes?.GetValueOrDefault(target.TypeId)</option>}
+            @foreach(var target in choices){<option value="@target.RoomId">@target.Number · @(codes?.GetValueOrDefault(target.TypeId)?.Code)</option>}
             </select></label>
             <label class="my-3"><input type="checkbox" name="consent" value="true" required/> I verified the destination, guest agreement and unchanged price.</label>
             <button class="btn btn-primary">Transfer guest</button>
@@ -63,8 +96,7 @@
 }
 @if(Model.Targets.Count==0){<p>No inspected rooms available.</p>}
 <a asp-page="/Reserve/Index">@DeskText["Return to reservations"]</a>
-return;
-}
+}else{
 <p>Keep the same accommodation type, booked dates and accepted nightly prices.</p>
 @foreach (var unit in Model.Sources)
 {
@@ -132,3 +164,8 @@ return;
     </form>
 }
 </details>}
+
+}
+</section>
+}
+</div>

@@ -138,3 +138,48 @@
 #planner #amendStay[hidden] { display:none }
 #planner #amendStay { display:flex; flex-wrap:wrap; align-items:end; gap:.6rem; margin-bottom:1rem }
 #planner #amendStay small { flex-basis:100% }
+
+/* Room change review */
+#keeper-main .move-desk, #keeper-main .cal-review {
+  --move-line:var(--line,var(--edge,#dedce3));
+  --move-pad:clamp(1rem,3vw,1.7rem);
+  max-width:43rem; margin:clamp(.5rem,4vh,3rem) auto;
+  border:1px solid var(--move-line); border-radius:1.1rem;
+  background:var(--surface,white); color:var(--ink,inherit);
+  box-shadow:0 10px 36px rgb(22 18 36 / 6%); overflow-wrap:anywhere;
+}
+#keeper-main .cal-review,.move-body { padding:var(--move-pad) }
+.move-heading,.move-actions,.move-price,.move-dates { display:flex; align-items:center; gap:.7rem; flex-wrap:wrap }
+.move-heading,.move-price { justify-content:space-between }
+.move-heading { padding:1.15rem var(--move-pad); border-bottom:1px solid var(--move-line) }
+.move-heading span { color:var(--action); font-size:.8rem; font-weight:650; letter-spacing:.02em }
+#keeper-main .move-heading h1 { font-size:1.5rem; margin:.16rem 0 0; font-weight:700; letter-spacing:-.025em }
+.move-desk svg { width:1.15rem; height:1.15rem; fill:none; stroke:currentColor; stroke-width:1.8; stroke-linecap:round; stroke-linejoin:round }
+.move-dates { font-size:.86rem; gap:.45rem }
+.move-dates svg { color:var(--action) }
+.move-pair { display:grid; grid-template-columns:minmax(0,1fr) auto minmax(0,1fr); align-items:center }
+.move-room { display:grid; align-content:center; gap:.25rem; height:100%; text-align:center; padding:1rem .4rem; border:1px solid var(--move-line); border-radius:.85rem }
+.move-room span,.move-room b { font-size:.85rem; font-weight:600 }
+.move-room strong { font-size:clamp(1.75rem,4vw,2.25rem); line-height:1.2; font-variant-numeric:tabular-nums; letter-spacing:-.03em }
+.move-desk small { display:block; font-size:.82rem; color:inherit; opacity:.84 }
+.move-new { background:var(--selected); border-color:color-mix(in srgb,var(--action) 38%,transparent) }
+.move-new strong,.move-new span,.move-arrow { color:var(--action) }
+.move-arrow { padding:0 clamp(.4rem,1.6vw,1.1rem) }
+.move-arrow svg { width:1.55rem; height:1.55rem }
+.move-price { padding:1.1rem 0; font-size:.93rem }
+.move-price strong { font-size:1.1rem; font-variant-numeric:tabular-nums }
+.move-actions { border-top:1px solid var(--move-line); padding-top:1.1rem; justify-content:flex-end }
+.move-actions a:first-child { margin-right:auto; padding:.5rem 0 }
+#keeper-main .move-actions .btn { padding:.6rem 1rem; border-radius:.6rem; min-height:44px }
+#keeper-main .move-body .card { background:var(--wash); color:inherit; border-color:var(--move-line); border-radius:.8rem }
+@media (max-width:620px) {
+  .move-actions { flex-direction:column-reverse; align-items:stretch; text-align:center }
+  .move-actions a:first-child { margin:0 }
+  .move-room small { font-size:.76rem }
+  .move-arrow svg { width:1.1rem }
+}
+#keeper-main .move-actions a { color:var(--action); border-color:var(--action); text-decoration:none }
+#keeper-main .move-actions a:first-child:hover { text-decoration:underline }
+#keeper-main .move-actions .btn-outline-primary:hover { background:var(--selected); color:var(--action) }
+#keeper-main .move-actions .btn-primary { background:var(--action); border-color:var(--action); color:var(--on-action,white); font-weight:600 }
+#keeper-main .move-actions .btn-primary:hover { filter:brightness(.92) }

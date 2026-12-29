@@ -168,3 +168,7 @@ Verified the build, 252 .NET passes with 10 skips, language catalogue, browser p
 ### Room move conflict feedback
 
 The move review carries source, destination and transfer labels in its view model. Browser conflict responses retain HTTP 409 and show the booking-specific rejection with a link to reload eligible rooms. Non-document responses retain their prior format. The move transaction still validates the original revision, occupancy, availability and inventory claims. Test with one valid move and a second browser attempting a stale confirmation. Verify a failed move leaves the original assignment intact. The reported local rejection cannot be identified from the previous generic error screen alone.
+
+### Room change review layout
+
+Calendar moves compare room numbers, type codes and adult and child limits alongside reservation dates and the unchanged price in the accepted currency. Confirm through the existing move handler. Check both languages, consent for transfers and navigation back to the room picker. Browser fixtures fit 320, 390, 820 and 1440 pixel widths. Live SQL confirmation remains unverified.
