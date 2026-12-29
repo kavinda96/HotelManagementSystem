@@ -183,17 +183,33 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
         }
         if(database.Rights is {} rights && !rights.Has("settings"))return Forbid();
         if(id==-12)return await SaveSite(property,revision,value);
-        if(id==-15)
+        if(id is -15 or -17)
         {
             if(database.Staff is not {} desk || database.Rights?.Owner!=true ||
                 property==null || property!=database.ActiveHotelId) return Forbid();
-            if(value is not { Length: 7 } || value[0]!='#' || !value.Skip(1).All(Uri.IsHexDigit))
+            string? logo=null, welcome=null;
+            if(id==-17)
+            {
+                welcome=Request.Form["welcome"].ToString().Trim();
+                if(welcome.Length>100 || welcome.Any(char.IsControl))return BadRequest();
+                if(value is not ("keep" or "remove") && (logo=DeskLogo.Encode(value))==null)return BadRequest();
+            }
+            else if(value is not { Length: 7 } || value[0]!='#' || !value.Skip(1).All(Uri.IsHexDigit))
                 return BadRequest("Choose a valid desk colour.");
             await using var transaction=await database.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
             await desk.Load(true);
             if(!await desk.Owner(database.Actor) || !await desk.Member(database.Actor))return Forbid();
             if(revision!=desk.Version)return StatusCode(409,"Settings changed. Refresh and review.");
-            desk.DeskColour=value.ToLowerInvariant();
+            if(id==-17)
+            {
+                if(value!="keep")desk.State.WorkspaceLogo=logo;
+                desk.State.WorkspaceWelcome=welcome;
+                await desk.Save("Workspace branding changed",property.ToString()!,"Owner updated branding",false);
+                await transaction.CommitAsync();
+                PolicyNotice=desk.State.DeskLanguage=="si"?"වෙනස්කම් සුරකින ලදී.":"Branding saved.";
+                return RedirectToPage();
+            }
+            desk.DeskColour=value!.ToLowerInvariant();
             await desk.Save("Desk colour changed",property.ToString()!,desk.DeskColour,false);
             await transaction.CommitAsync();
             PolicyNotice="Desk colour saved for this hotel.";

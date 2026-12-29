@@ -9,7 +9,7 @@
     ViewData["ReceiptTime"]=when.ToString("dd MMM yyyy HH:mm")+" · "+Db.HotelTimeZoneId;
 }
 <!doctype html>
-<html lang="en" data-desk-colour="@(Db.Staff?.DeskColour)"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
+<html lang="@DeskText.Language" data-desk-colour="@(Db.Staff?.DeskColour)"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1">
 <title>Receipt @Model.ReceiptNumber</title>
 <link rel="stylesheet" href="~/css/folio.css" asp-append-version="true"/>
 <script src="~/js/desk-colour.js" asp-append-version="true"></script>
@@ -26,5 +26,5 @@ button {background:#6736b0;color:white;border:none;border-radius:.6rem;padding:.
 </style></head>
 <body>
 <div class="content"><main><div class="folio"><div class="fo-layout"><div class="fo-main"><section id="invoice"><partial name="_Invoice" model="Model"/></section></div></div></div></main></div>
-<nav><a asp-page="/Billing/Index" asp-route-id="@Model.Reservation.Id" asp-fragment="folio">Back to folio</a>
+<nav><a asp-page="/Billing/Index" asp-route-id="@Model.Reservation.Id" asp-fragment="folio">@DeskText["Back to folio"]</a>
 <button type="button" onclick="window.print()">@DeskText["Print / Save PDF"]</button></nav></body></html>

@@ -7,7 +7,7 @@ document.querySelectorAll('[data-grid]').forEach(grid => {
     dialog.addEventListener('close', () => {
         if (!dialog.open) detail.replaceChildren();
     });
-    const key = 'keeper.grid.' + grid.dataset.grid + '.' + grid.dataset.owner;
+    const key = 'keeper.grid.' + grid.dataset.grid + '.' + (document.getElementById('keeper-main')?.dataset.preferences || grid.dataset.owner);
     const controls = [...form.querySelectorAll('[data-column],[data-density]')];
     function display() {
         const choices = {};

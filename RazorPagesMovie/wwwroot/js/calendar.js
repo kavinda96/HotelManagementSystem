@@ -103,6 +103,19 @@
             }
             group.hidden=!visible;
         }
+        const dates = root.querySelectorAll('[data-free-count]');
+        const free = Array(dates.length).fill(0);
+        for (const row of root.querySelectorAll('tr[data-unit]:not([hidden])')) {
+            row.querySelectorAll('[data-open-night]').forEach((cell,i) => {
+                cell.classList.toggle("desk-weekend",dates[i]?.parentElement.dataset.weekend === "yes");
+                if (cell.dataset.openNight === 'yes') free[i]++;
+            });
+        }
+        dates.forEach((el,i) => {
+            if (el.dataset.past === "yes") return;
+            el.textContent = ui('Free') + ' ' + free[i];
+            el.title = ui('Check availability before booking');
+        });
         root.querySelector('#noRooms').hidden=count>0;
         if(summary) {
             const open=root.querySelectorAll('tr[data-unit]:not([hidden]) [data-open-night=yes]').length;
@@ -117,6 +130,13 @@
     expand.onclick=()=>document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen();
     document.addEventListener('fullscreenchange',()=>expand.textContent=document.fullscreenElement?ui('Exit full screen'):ui('Full screen'));
     const dialog=root.querySelector('dialog');
+    root.addEventListener('contextmenu',event => {
+        const stay = event.target.closest('a[data-ref]');
+        if (!stay || event.shiftKey) return;
+        event.preventDefault();
+        hidePreview();
+        stay.click();
+    });
     dialog.querySelector('button').onclick=()=>dialog.close();
     root.addEventListener('click',e=>{
         const link=e.target.closest('a[data-ref]');

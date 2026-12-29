@@ -115,6 +115,8 @@
         <link rel="stylesheet" href="~/css/desk-ui.css" asp-append-version="true" />
     }
     <link rel="stylesheet" href="~/css/grid-pages.css" asp-append-version="true" />
+    <link rel="stylesheet" href="~/css/front-desk.css" asp-append-version="true"/>
+    <script defer src="~/js/front-desk.js" asp-append-version="true"></script>
     <script defer src="~/js/grid-pages.js" asp-append-version="true"></script>
     <script defer src="~/js/keeper-dialog.js" asp-append-version="true"></script>
 </head>
@@ -135,12 +137,12 @@
                     </button>
                 }
 
-                <a class="navbar-brand" asp-area="@(signedIn ? "" : "Identity")" asp-page="@(signedIn ? "/Homepage/Index" : "/Account/Login")">@hotelName</a>
+                <a class="navbar-brand" asp-area="@(signedIn ? "" : "Identity")" asp-page="@(signedIn ? "/Homepage/Index" : "/Account/Login")">@if(HoldContext.Staff?.State.WorkspaceLogo is {} logo){<img class="hotel-mark" src="@logo" width="34" height="34" alt=""/>}@hotelName</a>
 
                 @if (orchid)
                 {
                     var alerts=await RazorPagesMovie.Services.DeskNotifications.Load(HoldContext,Url,ViewContext.HttpContext.RequestServices);
-                    <div data-orchid-shell="1" data-route="@orchidPage" data-notifications="@alerts"></div>
+                    <div data-orchid-shell="1" data-can-bill="@(HoldContext.CanVisit("/Billing/Index")?"yes":"no")" data-route="@orchidPage" data-notifications="@alerts"></div>
                 }
                 <!-- Authentication Links -->
                 <ul class="navbar-nav flex-row ms-auto">
@@ -195,7 +197,7 @@
 
 
     <div class="content @(signedIn?"keeper-workspace":"")">
-        <main id="keeper-main" tabindex="-1" role="main" class="pb-3">
+        <main data-preferences="@(signedIn ? Convert.ToHexString(System.Security.Cryptography.SHA256.HashData(System.Text.Encoding.UTF8.GetBytes($"{HoldContext.ActiveHotelId}/{User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value}"))) : null)" id="keeper-main" tabindex="-1" role="main" class="pb-3">
             @if (accountTheme)
             {
                 <button hidden type="button" data-account-theme-toggle aria-pressed="false">Dark theme</button>
@@ -217,12 +219,15 @@
             {
                 <partial name="_ReleaseTabs" />
             }
+            @if(orchid && orchidPage=="/Homepage/Index" && !string.IsNullOrWhiteSpace(HoldContext.Staff?.State.WorkspaceWelcome)){
+                <p class="desk-welcome">@HoldContext.Staff.State.WorkspaceWelcome</p>
+            }
             @RenderBody()
         </main>
     </div>
 
     <div id="loadingOverlay" role="status" hidden>
-        <span class="visually-hidden">Loading…</span>
+        <span class="visually-hidden">@DeskText["Loading…"]</span>
         @if (orchid || accountTheme)
         {
             <span class="desk-wait" hidden aria-hidden="true">@DeskText["Working…"]</span>

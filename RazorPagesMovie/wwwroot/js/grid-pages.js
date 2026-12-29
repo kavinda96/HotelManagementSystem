@@ -21,6 +21,14 @@
     }
     function create(host, selector) {
         const table = !selector;
+        const scope = root.dataset.preferences;
+        const key = ['keeper.page',scope,location.pathname,selector || 'table',
+            Array.from(root.querySelectorAll(table ? 'table' : selector)).indexOf(table ? host : host.querySelector(selector))].join(':');
+        const remember = () => {
+            if (!scope) return;
+            try { localStorage.setItem(key, JSON.stringify([size.value,host.classList.contains('kp-compact')])); }
+            catch { /* private browsing */ }
+        };
         const nav = document.createElement('nav');
         nav.className = 'kp-pages';
         nav.setAttribute('aria-label', ui('Pagination') + ' · ' +
@@ -29,6 +37,11 @@
         size.setAttribute('aria-label', ui('Rows per page'));
         for (const n of [5,10,25,50,100]) size.add(new Option(n,n));
         size.value = '10';
+        try {
+            const [saved,compact] = JSON.parse(scope && localStorage.getItem(key) || '[]');
+            if (['5','10','25','50','100'].includes(saved)) size.value = saved;
+            if (table && compact === true) host.classList.add('kp-compact');
+        } catch { /* invalid or unavailable preferences */ }
         const label = document.createElement('label');
         label.append(ui('Rows'),size);
         const status = document.createElement('span');
@@ -56,15 +69,16 @@
         }
         const first = button('First','«',()=>go(0)), prev = button('Previous','‹',()=>go(index-1));
         const next = button('Next','›',()=>go(index+1)), last = button('Last','»',()=>go(count-1));
-        size.onchange = () => update(true);
+        size.onchange = () => { remember(); update(true); };
         nav.append(label,status);
         if (table && !host.closest('.cal-scroll')) {
             const density = button('Compact rows','≡',() => {
                 const compact = host.classList.toggle('kp-compact');
                 density.setAttribute('aria-pressed',String(compact));
+                remember();
                 density.title = compact ? ui('Comfortable rows') : ui('Compact rows');
             });
-            density.setAttribute('aria-pressed','false');
+            density.setAttribute('aria-pressed',String(host.classList.contains('kp-compact')));
             label.after(density);
         }
         nav.append(first,prev,page,next,last);

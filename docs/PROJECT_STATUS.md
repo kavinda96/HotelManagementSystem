@@ -146,3 +146,9 @@ A source scan of 151 Razor views found 28 table definitions. Seven retain their 
 Local paging defaults to ten records. Sets of five or fewer hide the controls. The size menu offers 5, 10, 25, 50 and 100. Page changes preserve submitted values, filters, totals and edits. Print shows all loaded, unfiltered-out records. Local paging does not fetch records beyond an existing server limit. Use existing server pagination for large datasets.
 
 Run `CHROMIUM_PATH=/usr/bin/chromium node tests/browser/grid-pages.cjs` after the frontend build. The fixture tests phone, tablet and desktop widths in both languages, editing, validation, grouped rows, dynamic replacement, independent lists and print. Check real sessions for permission-specific data, calendar navigation, financial documents and customized themes before rollout. English instructions and dynamic strings remain under review. The language audit covers literal keys and cannot certify complete translation or native wording.
+
+## UI Phase 4.3 · front desk
+
+Owners can set a hotel logo and dashboard greeting in Property settings. Check that the header, invoice and receipt show the correct property logo and that switching properties isolates branding and grid preferences. Alt+Q opens quick actions. Confirm available destinations for each staff role. Check calendar availability with filters, room board paging, the reservation timeline, and access to the bill summary on mobile. The dashboard retains its room plan and omits revenue. Room reassignment by dragging remains separate.
+
+The frontend and .NET builds passed. The language check covered 874 catalogue entries. Targeted Chromium fixtures covered English and Sinhala controls and dashboard interactions at narrow and wide widths. Of 262 .NET tests, 252 passed and 10 were skipped. Live SQL Server, authenticated property switching and printed output still need verification before release.

@@ -94,9 +94,9 @@ else
         <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
         <header class="fo-head">
             <div>
-                <a asp-page="/Reserve/Index">← Reservations</a> / #@stay.Id
-                <h1>@stay.CustomerName</h1>
-                <span class="fo-status">@status</span>
+                <a asp-page="/Reserve/Index">← @DeskText["Reservations"]</a> / #@stay.Id
+                <h1><span class="guest-initial" aria-hidden="true">@System.Globalization.StringInfo.GetNextTextElement((stay.CustomerName??"").Trim()).ToUpperInvariant()</span>@stay.CustomerName</h1>
+                <span class="fo-status">@DeskText[status]</span>
                 <span>@stay.CheckInDate.ToString("d MMM yyyy") – @stay.ExpectedCheckOutDate.ToString("d MMM yyyy")</span>
                 <span> · @nights @(nights==1?"night":"nights") · @stay.GuestCount @(stay.GuestCount==1?"guest":"guests")</span>
                 <p>Rooms · @stay.SelectedRoomsNos</p>
@@ -168,6 +168,14 @@ else
                 </form></details>
             }
         }
+        @if(active && stay.status is >=0 and <=3){
+            <ol class="stay-progress" aria-label="@DeskText["Reservation progress"]">
+                @foreach(var step in new[]{"Booked","Checked in","Checked out","Finalized"}.Select((title,i)=>(title,i))){
+                    <li class="@(step.i<stay.status?"done":"")" aria-current="@(step.i==stay.status?"step":null)">@DeskText[step.title]</li>
+                }
+            </ol>
+        }
+        <button type="button" class="summary-jump">@DeskText["Jump to summary"] · @currency @grand.ToString("N2") ↓</button>
         <nav class="fo-nav" aria-label="Reservation sections">
             <a href="#overview">@DeskText["Overview"]</a><a href="#folio">@DeskText["Folio"]</a><a href="#guest">@DeskText["Guest details"]</a>
             <a href="#notes">@DeskText["Notes"]</a><a href="#history">@DeskText["History"]</a><a href="#invoice">@DeskText[receipt?"Receipt":"Invoice"]</a>
@@ -183,7 +191,7 @@ else
                     <dl>
                         @if (stay.status >= 2 && stay.RealCheckOutDate != default) { <dt>@DeskText["Checked out"]</dt><dd>@stay.RealCheckOutDate.ToString("d MMM yyyy")</dd> }
                         <dt>@DeskText["Rooms"]</dt><dd>@stay.SelectedRoomsNos</dd>
-                        <dt>@DeskText["Source"]</dt><dd>@((await SourcePricing.Labels(Db,[stay.Id])).GetValueOrDefault(stay.Id)??(stay.IsThirdPartyBooking ? ViewData["ThirdPartyHandlerName"]?.ToString() : "Direct")) @stay.BookingReference</dd>
+                        <dt>@DeskText["Source"]</dt><dd>@((await SourcePricing.Labels(Db,[stay.Id])).GetValueOrDefault(stay.Id)??(stay.IsThirdPartyBooking ? ViewData["ThirdPartyHandlerName"]?.ToString() : "Direct")) @if(!string.IsNullOrWhiteSpace(stay.BookingReference)){<span>@stay.BookingReference</span><button type="button" class="copy-field">@DeskText["Copy"]</button>}</dd>
                         <dt>@DeskText["Discount"]</dt><dd>@stay.DiscountRate.ToString("0.##")%</dd>
                         @if (Model.HistoryRows.FirstOrDefault()?.Stay.Nights is { Count: > 0 } accepted) {
                             <dt>@DeskText["Accommodation"]</dt><dd>@string.Join(", ",accepted.Select(n => n.SoldType).Where(t => !string.IsNullOrWhiteSpace(t)).Distinct())</dd>
@@ -296,7 +304,7 @@ else
                     <h2>@DeskText["Lead guest"]</h2>
                     <dl>
                         <dt>@DeskText["Name"]</dt><dd>@stay.CustomerName</dd>
-                        <dt>@DeskText["Phone"]</dt><dd>@stay.Mobile</dd>
+                        <dt>@DeskText["Phone"]</dt><dd><span>@stay.Mobile</span>@if(!string.IsNullOrWhiteSpace(stay.Mobile)){<button type="button" class="copy-field">@DeskText["Copy"]</button>}</dd>
                         <dt>@DeskText["Email"]</dt><dd>@stay.Email</dd>
                         <dt>@DeskText["Country"]</dt><dd>@stay.Country</dd>
                         <dt>Party size</dt><dd>@stay.GuestCount</dd>
@@ -349,7 +357,7 @@ else
                     }
                 </section>
             </div>
-            <aside>
+            <aside tabindex="-1">
                 <h2>@DeskText["Bill summary"]</h2>
                 @if(Model.Payments?.Desk.Standalone==false && Db.CanVisit("/Finance"))
                 {
@@ -378,7 +386,7 @@ else
                     {
                         <p>@method.Name · @currency @method.Net.ToString("N2")</p>
                     }
-                    <strong>@(bill.Due<0?"Credit":"Balance due") · @currency @Math.Abs(bill.Due).ToString("N2")</strong>
+                    <strong class="bill-balance" data-due="@(bill.Due>0?"yes":"no")">@DeskText[bill.Due<0?"Credit":"Balance due"] · @currency @Math.Abs(bill.Due).ToString("N2")</strong>
                 }
                 @if (final && total != grand) {
                     <p role="alert" class="alert alert-warning">The posted lines differ from the saved final bill. Review before issuing an invoice.</p>

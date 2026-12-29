@@ -1,4 +1,5 @@
 @model RazorPagesMovie.Pages.Billing.IndexModel
+@inject RazorPagesMovie.Data.RazorPagesMovieContext BrandContext
 @inject IHotelInfoService HotelInfoService
 @{
     ViewData["InvoicePaper"]=true;
@@ -15,6 +16,7 @@
 <article class="fo-paper">
     <header data-invoice-head>
         <div>
+            @if(BrandContext.Staff?.State.WorkspaceLogo is {} logo){<img src="@logo" width="56" height="56" alt=""/>}
             <h2>@hotel</h2>
             <p>@address1 @address2</p>
             <p>@phone</p>

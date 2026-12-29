@@ -15,6 +15,7 @@ public class IndexModel(RazorPagesMovieContext context, IConfiguration settings)
     public record Stay(int Id, string? Guest, string? Rooms);
     public record Queue(string Label, string Filter, int Count, List<Stay> Stays);
     public record Condition(string? Number, string State);
+    public int? LateArrivals {get; private set;}
     public List<Queue> Queues { get; } = [];
     public List<Condition> Conditions { get; } = [];
 
@@ -34,6 +35,8 @@ public class IndexModel(RazorPagesMovieContext context, IConfiguration settings)
         {
             var today = Plan.Today;
             var valid = context.Reservations.AsNoTracking().Where(r => r.validity == 1);
+            if (context.RequiresPropertyScope && context.CanVisit("/Reserve/Delete"))
+                LateArrivals = await valid.CountAsync(r => r.status == ReservationLifecycle.Booked && r.CheckInDate < today);
             var inside = valid.Where(r => r.status == ReservationLifecycle.CheckedIn);
             await AddQueue("Arrivals", "arrivals", valid.Where(r =>
                 r.status == ReservationLifecycle.Booked && r.CheckInDate.Date == today));

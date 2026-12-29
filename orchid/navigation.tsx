@@ -20,14 +20,41 @@ const shortcuts: [string, IconName, string][] = [
   ["/Reserve/Guests", "guests", "Guests"]
 ];
 
+// Only opaque booking numbers are retained for this tab and login scope.
+// Billing authorizes the destination again on every visit.
+function recentStays(): string[] {
+  const scope = document.getElementById("keeper-main")?.dataset.preferences;
+  if (!scope || document.querySelector<HTMLElement>("[data-orchid-shell]")?.dataset.canBill !== "yes") return [];
+  const key = "keeper.stays." + scope;
+  try {
+    const visits: unknown = JSON.parse(sessionStorage.getItem(key) ?? "[]");
+    const history = Array.isArray(visits) ? visits.filter(v => typeof v === "string" && /^\d+$/.test(v)) : [];
+    const current = document.querySelector<HTMLElement>("[data-folio]")?.dataset.id;
+    if (current && /^\d+$/.test(current)) history.unshift(current);
+    const ids = [...new Set<string>(history)].slice(0,5);
+    sessionStorage.setItem(key,JSON.stringify(ids));
+    return ids;
+  } catch { return []; }
+}
+
 function Shell({ model, rail }: {
   model: Workspace; rail: HTMLElement
 }) {
-  const [panel, setPanel] = useState<"pages" | "search" | "booking" | null>(null);
+  const [panel, setPanel] = useState<"pages" | "search" | "booking" | "actions" | null>(null);
   const links = model.sections.flatMap(group => group.links);
+  const [recent] = useState(recentStays);
+  const actions = [...(model.booking?.links ?? []), ...links.filter(link =>
+    ["arrivals","departures","balances","maintenance"].includes(link.filter) ||
+    ["/Availability/Index","/Reserve/Care","/Reserve/Guests"].includes(link.page))];
   useLayoutEffect(() => {
     recordVisit(model);
     function shortcut(e: KeyboardEvent) {
+      if (e.altKey && !e.ctrlKey && !e.metaKey && !e.isComposing && e.code === "KeyQ" &&
+          !document.querySelector("dialog[open],input:focus,textarea:focus,select:focus,[contenteditable]:focus") && actions.length) {
+        e.preventDefault();
+        setPanel("actions");
+        return;
+      }
       if (!(e.ctrlKey || e.metaKey) || e.key.toLowerCase() !== "k" || e.altKey || e.isComposing) return;
       if (document.querySelector("dialog[open]:not(.page-menu)")) return;
       e.preventDefault();
@@ -67,6 +94,16 @@ function Shell({ model, rail }: {
       aria-label={ui("New reservation")} onClick={() => { setPanel("booking"); }}>
       ＋ {sinhala ? ui("New reservation") : <>New<span> reservation</span></>}
     </button>}
+    {actions.length > 0 && <button type="button" className="desk-actions" title={ui("Quick actions")+" · Alt+Q"}
+      aria-label={ui("Quick actions")} aria-keyshortcuts="Alt+Q" aria-haspopup="dialog" onClick={() => setPanel("actions")}>
+      <svg viewBox="0 0 24 24" width="20" height="20" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinejoin="round" aria-hidden="true"><path d="M14 2 4 14h7l-1 8 10-12h-7z"/></svg>
+    </button>}
+    {panel==="actions" && createPortal(<Drawer title={ui("Quick actions")} close={()=>setPanel(null)}>
+      <section className="quick-desk">{actions.map(link => <PageLink link={link} key={link.href}/>)}</section>
+      {recent.length>0 && <section className="quick-desk"><h3>{ui("Recent reservations")}</h3>
+        {recent.map(id => <a key={id} href={"/Billing?id="+id}>{ui("Reservation")} #{id}</a>)}
+      </section>}
+    </Drawer>,document.body)}
     <button className="orchid-search" type="button" aria-haspopup="dialog"
       aria-label={ui("Universal search")} aria-keyshortcuts="Control+k Meta+k" onClick={() => setPanel("search")}><Icon name="search"/></button>
     <Notifications/>

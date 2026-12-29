@@ -13,6 +13,8 @@ public sealed class StaffDirectory
     public Keeper.Direct.HotelSite? WebsitePrevious {get;set;}
     public string? DailyReportTo {get;set;}
     public int DailyReportHour {get;set;}=7;
+    public string? WorkspaceLogo {get;set;}
+    public string? WorkspaceWelcome {get;set;}
     public string DeskLanguage {get;set;}="en";
     public bool? AutomaticShifts {get;set;}
     public Dictionary<string,string[]> Roles {get;set;}=new();

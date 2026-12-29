@@ -10,6 +10,9 @@ type DeskData = {
   queues: Queue[];
   conditions: { number: string | null; state: string }[];
   total: number;
+  late?: number;
+  lateUrl?: string;
+  maintenance?: number;
   care: string | null;
 };
 
@@ -17,7 +20,17 @@ function Desk({ data }: { data: DeskData }) {
   const [selected, select] = useState(0);
   const [condition, filter] = useState("");
   const [page, setPage] = useState(0);
-  const [size, setSize] = useState(10);
+  const scope = document.getElementById("keeper-main")?.dataset.preferences;
+  const key = "keeper.board." + scope;
+  const [size, setSize] = useState(() => {
+    try {
+      const saved = scope ? Number(localStorage.getItem(key)) : 10;
+      return [5,10,25,50,100].includes(saved) ? saved : 10;
+    } catch { return 10; }
+  });
+  const tonight = document.querySelectorAll("#planner tr[data-unit] .night.now");
+  const free = Array.from(tonight).filter(cell => cell.getAttribute("data-open-night") === "yes").length;
+  const dirty = data.conditions.filter(room => room.state === "Dirty").length;
   const occupied = data.conditions.filter(room => room.state === "Occupied").length;
   const states = Array.from(new Set(data.conditions.map(room => room.state)));
   const rooms = data.conditions.filter(room => !condition || room.state === condition);
@@ -39,6 +52,8 @@ function Desk({ data }: { data: DeskData }) {
     {queue && <section className="op-card">
       <header><h2>{ui("Today’s desk")}</h2><a href={queue.url}>{ui("All →")}</a></header>
       <small>{data.date}</small>
+      {data.lateUrl && <a className="desk-alert" href={data.lateUrl}>{ui("Overdue arrivals")} · {data.late} →</a>}
+      {!!data.maintenance && <p className="desk-alert">{ui("Maintenance today")} · {data.maintenance}</p>}
       <div className="op-switch" role="group" aria-label={ui("Today's reservations")}>
         {data.queues.map((item, index) => <button type="button" key={ui(item.label)}
           aria-pressed={selected === index} onClick={() => select(index)}>
@@ -64,6 +79,10 @@ function Desk({ data }: { data: DeskData }) {
         <small>{sinhala ? "සක්‍රිය කාමර "+data.total+" න් "+occupied+" ක් භාවිතයේ" : occupied+" of "+data.total+" active rooms occupied"}</small>
         {data.total > 0 && <progress aria-label={ui("Today’s occupancy")} value={occupied} max={data.total}/>}
       </div>
+      {tonight.length > 0 && <div className="desk-tonight">
+        <span title={ui("Check availability before booking")}>{ui("Available tonight")} <b>{free}</b></span>
+        <a href={data.care}>{ui("Needs cleaning")} <b>{dirty}</b></a>
+      </div>}
       <div className="op-filters" role="group" aria-label={ui("Filter room board")}>
         {["", ...states].map(state => <button type="button" key={state} aria-pressed={condition === state}
           onClick={() => { filter(state); setPage(0); }}>{ui(state || "All")} <b>{state ? data.conditions.filter(r => r.state === state).length : data.total}</b></button>)}
@@ -76,7 +95,8 @@ function Desk({ data }: { data: DeskData }) {
       </div>
       {rooms.length > 5 && <nav className="kp-pages" aria-label={ui("Room board")}>
         <label>{ui("Rows")}<select aria-label={ui("Rows per page")} value={size}
-          onChange={e => { setSize(Number(e.target.value)); setPage(0); }}>
+          onChange={e => { setSize(Number(e.target.value)); setPage(0);
+            try { if(scope) localStorage.setItem(key,e.target.value); } catch { /* optional */ } }}>
           {[5,10,25,50,100].map(n => <option key={n}>{n}</option>)}
         </select></label>
         <button type="button" disabled={!page} aria-label={ui("Previous")} onClick={() => setPage(page-1)}>‹</button>

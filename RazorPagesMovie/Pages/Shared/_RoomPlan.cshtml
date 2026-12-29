@@ -35,9 +35,9 @@
 </header>
 <form method="get" id="dates">
     <div class="cal-row">
-        <button type="button" data-step="-1" aria-label="Previous period">←</button>
+        <button type="button" data-step="-1" aria-label="@DeskText["Previous period"]">←</button>
         <button type="button" data-step="0">@DeskText["Today"]</button>
-        <button type="button" data-step="1" aria-label="Next period">→</button>
+        <button type="button" data-step="1" aria-label="@DeskText["Next period"]">→</button>
         <strong>@Model.StartDate.ToString("d MMM yyyy") – @Model.EndDate.ToString("d MMM yyyy")</strong>
     </div>
     <div class="cal-row">
@@ -66,11 +66,11 @@
     <p>@DeskText["Bars run from arrival afternoon to checkout morning. Choose an empty night to check availability for one adult in USD. Adjust details before booking."]</p>
 }
 <div class="night-summary" aria-live="polite"></div>
-<div class="cal-scroll" tabindex="0" role="region" aria-label="Room reservations by date">
+<div class="cal-scroll" tabindex="0" role="region" aria-label="@DeskText["Room reservations by date"]">
 <table>
 <thead><tr><th scope="col">@DeskText["Room"]</th>
 @foreach(var day in Model.DateRange){
-    <th scope="col" class="@(day==Model.Today?"now":"")"><small>@(day==Model.Today?DeskText["Today"]:day.ToString("ddd",System.Globalization.CultureInfo.GetCultureInfo(DeskText.Language)))</small>@day.ToString("dd MMM")</th>
+    <th scope="col" data-weekend="@(day.DayOfWeek is DayOfWeek.Saturday or DayOfWeek.Sunday?"yes":"no")" class="@(day==Model.Today?"now":"")"><small>@(day==Model.Today?DeskText["Today"]:day.ToString("ddd",System.Globalization.CultureInfo.GetCultureInfo(DeskText.Language)))</small>@day.ToString("dd MMM")<small data-free-count data-past="@(day<Model.Today?"yes":"no")"></small></th>
 }
 </tr></thead>
 @foreach(var group in groups){

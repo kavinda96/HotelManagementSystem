@@ -27,6 +27,9 @@
                     Url.Page("/Reserve/Details", new { id = s.Id })
             })
         }),
+        late = Model.LateArrivals,
+        lateUrl = Model.LateArrivals > 0 ? Url.Page("/Reserve/Delete",new {view="late"}) : null,
+        maintenance = plan.Blocks.Where(b=>b.Start<=plan.Today && plan.Today<b.End).Select(b=>b.RoomId).Distinct().Count(),
         conditions = Model.Conditions,
         total = Model.Conditions.Count,
         care = Can("/Reserve/Care") ? Url.Page("/Reserve/Care") : null,
