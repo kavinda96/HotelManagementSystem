@@ -34,13 +34,17 @@ namespace RazorPagesMovie.Pages.Reserve
 
         public IList<ThirdPartyHandlers> ThirdPartyHandlers { get; set; } = new List<ThirdPartyHandlers>();
 
-        public async Task<IActionResult> OnGetMoveAsync(int id)
+        public async Task<IActionResult> OnGetMoveAsync(int id, int? fromRoom=null, int? destination=null, long? expected=null)
         {
             var stay = await _context.Reservations.SingleOrDefaultAsync(s => s.Id == id && s.validity == 1 && (s.status == ReservationLifecycle.Booked || s.status==ReservationLifecycle.CheckedIn && _context.CanManageProperty));
             if (stay == null || !_context.RequiresPropertyScope || await new LinkedInventory(_context).ProductFor(id) != null)
                 return NotFound();
             var revision = await _context.Revisions.Where(v => v.ReservationId == id).MaxAsync(v => (long?)v.Id);
             if (revision == null) return BadRequest("Review the historical booking contract first.");
+            if (!ModelState.IsValid || (expected.HasValue && expected != revision))
+                return StatusCode(409,"Booking changed. Refresh the calendar before moving.");
+            ViewData["FromRoom"]=fromRoom;
+            ViewData["Destination"]=destination;
             var assigned = await _context.RoomReservationcs.Where(a => a.ResevationId == id && a.Status == 1).Select(a => a.RoomId).ToListAsync();
             var units = await _context.AccommodationUnits.Where(u => !u.Retired).ToListAsync();
             var transfer=stay.status==ReservationLifecycle.CheckedIn;

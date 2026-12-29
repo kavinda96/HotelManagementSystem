@@ -127,3 +127,14 @@
   }
 }
 @media print { .fo-track { display:none } }
+
+#planner .cal-tip { display:block; font-size:.82rem; margin:.25rem 0 }
+#planner a[data-move] { cursor:grab }
+#planner .cal-target td { box-shadow:inset 0 0 0 2px var(--action); background:var(--selected) }
+#planner .cal-actions { display:flex; flex-wrap:wrap; gap:.6rem; margin-block:.8rem }
+#planner .cal-actions a { padding:.55rem .75rem; background:var(--selected); color:var(--action); border-radius:.6rem; font-weight:600 }
+#planner .cal-actions [hidden],#planner #planRefresh[hidden] { display:none }
+.cal-review { max-width:38rem; margin:1rem auto }
+#planner #amendStay[hidden] { display:none }
+#planner #amendStay { display:flex; flex-wrap:wrap; align-items:end; gap:.6rem; margin-bottom:1rem }
+#planner #amendStay small { flex-basis:100% }

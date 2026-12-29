@@ -872,5 +872,20 @@
   "Teal": "නිල් කොළ",
   "Burgundy": "තද රතු",
   "Choose a colour to preview it. Save to apply it to this hotel.": "පෙරදසුන සඳහා වර්ණයක් තෝරන්න. මෙම හෝටලයට යෙදීමට සුරකින්න.",
-  "Light colours are adjusted for readability. Choose Purple to restore the original theme.": "කියවීම පහසු කිරීමට ලා වර්ණ වෙනස් කෙරේ. මුල් තේමාවට ආපසු යාමට දම් තෝරන්න."
+  "Light colours are adjusted for readability. Choose Purple to restore the original theme.": "කියවීම පහසු කිරීමට ලා වර්ණ වෙනස් කෙරේ. මුල් තේමාවට ආපසු යාමට දම් තෝරන්න.",
+  "Calendar changed · Refresh": "දින දර්ශනය වෙනස් වී ඇත · යළි පූරණය කරන්න",
+  "Change departure": "පිටත්වන දිනය වෙනස් කරන්න",
+  "Complimentary upgrade": "නොමිලේ උසස් කාමරයක්",
+  "Confirm move": "කාමර මාරුව තහවුරු කරන්න",
+  "Drag a stay to another room to review a move. Select a stay for more actions.": "කාමර මාරුව සමාලෝචනය කිරීමට වෙන්කිරීම වෙනත් කාමරයකට අදින්න. වැඩි විකල්ප සඳහා වෙන්කිරීම තෝරන්න.",
+  "Existing rates and dates stay unchanged.": "පවතින ගාස්තු සහ දින වෙනස් නොවේ.",
+  "I verified the destination and guest consent for a transfer from today.": "අද සිට කාමරය මාරු කිරීමට අමුත්තාගේ කැමැත්ත සහ නව කාමරය මම තහවුරු කළෙමි.",
+  "Other rooms": "වෙනත් කාමර",
+  "Price difference": "මිල වෙනස",
+  "Review room change": "කාමර මාරුව සමාලෝචනය කරන්න",
+  "This move is unavailable. Check the room type, assignment lock and availability.": "මෙම මාරුව කළ නොහැක. කාමර වර්ගය, වෙන්කිරීම අගුළු දමා තිබේද සහ කාමරය හිස්දැයි බලන්න.",
+  "Updates paused · Refresh": "යාවත්කාලීන කිරීම නතර වී ඇත · යළි පූරණය කරන්න",
+  "Review nights": "රාත්‍රී ගණන සමාලෝචනය කරන්න",
+  "Direct Standard stays only. Applies to all rooms.": "සෘජු සම්මත වෙන්කිරීම් සඳහා පමණි. සියලුම කාමරවලට අදාළ වේ.",
+  "Accept departure and total": "පිටත්වන දිනය සහ මුළු මුදල පිළිගන්න"
 }

@@ -156,3 +156,11 @@ The frontend and .NET builds passed. The language check covered 874 catalogue en
 ### Compact billing header
 
 Keep the stay identity and payment balance above the tabs. Check that guest documents expand inline, all tabs remain reachable on narrow screens, and the timeline still reflects the reservation state. Chromium fixture checks at 320, 390, 768 and 1440 pixels passed with English and Sinhala labels. Authenticated checkout and document generation remain live acceptance checks.
+
+## Smart calendar · Phase 5 UI
+
+The shared calendar and dashboard use the existing property-scoped move and departure handlers. Dragging identifies a destination room only. A drop opens a GET review with the displayed revision and never changes dates or writes inventory. A confirmed move affects one selected assignment. Same-type moves and eligible complimentary transfers preserve charges. The existing move transaction rechecks inventory and revision and records the change. Click or right-click a stay to reach the accessible room editor, departure review or billing history. Departure review applies to all rooms on an eligible direct Standard reservation and requires a manager with amendment permission. Review the signed difference before accepting.
+
+While visible, property calendars poll the current authenticated page every 30 seconds. Idle calendars reload on change. Dashboards and busy calendars offer refresh instead. A failed check prompts a manual refresh. This uses full-page reads, so measure load before enabling many concurrent desks.
+
+Verified the build, 252 .NET passes with 10 skips, language catalogue, browser phase3-controls and smart-calendar fixtures. Before release, use a disposable SQL Server hotel and two authenticated sessions. Race two moves into one room and verify only one commits. Retry an old revision, a locked assignment, an unauthorized move, a foreign property id and a blocked night. Check the remaining rooms and original amounts after a transfer, verify actor and revision in history, then shorten and extend a direct Standard booking and compare both quotes. Verify the second calendar updates without losing an open review. These live checks remain pending.

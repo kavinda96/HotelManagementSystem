@@ -2,6 +2,40 @@
 @inject RazorPagesMovie.Data.RazorPagesMovieContext Scope
 @{ Layout = "/Pages/Shared/_Layout.cshtml"; ViewData["Title"] = "Move a reservation"; }
 <h1 class="h3">Change room · reservation @Model.Booking</h1>
+@if(ViewData["Destination"] is int destination && ViewData["FromRoom"] is int roomId){
+    var origin=Model.Sources.FirstOrDefault(x=>x.RoomId==roomId);
+    var next=Model.Targets.FirstOrDefault(x=>x.RoomId==destination);
+    <section class="op-panel cal-review">
+    @if(origin==null || next==null || Model.Sources.Any(x=>x.RoomId==destination) ||
+        (!Model.Transfer && (Model.Locks.GetValueOrDefault(roomId) || origin.TypeId!=next.TypeId))){
+        <p role="alert">@DeskText["This move is unavailable. Check the room type, assignment lock and availability."]</p>
+        <a asp-page="/Reserve/Edit" asp-page-handler="Move" asp-route-id="@Model.Booking">@DeskText["Review room change"]</a>
+    }else{
+        var upgrade=origin.TypeId!=next.TypeId;
+        <h2>@DeskText["Rooms"] · @origin.Number → @next.Number</h2>
+        <p>@DeskText["Price difference"] <strong>0.00</strong> · @DeskText["Existing rates and dates stay unchanged."]</p>
+        @if(Model.Sources.Count>1){
+            <p>@DeskText["Other rooms"] · @string.Join(", ", Model.Sources.Where(x=>x.RoomId!=roomId).Select(x=>x.Number))</p>
+        }
+        <form method="post" asp-page="/Reserve/Edit" asp-page-handler="Move">
+            <input type="hidden" name="id" value="@Model.Booking"/>
+            <input type="hidden" name="revision" value="@Model.Revision"/>
+            <input type="hidden" name="source" value="@roomId"/>
+            <input type="hidden" name="target" value="@destination"/>
+            @if(Model.Transfer){
+                <input type="hidden" name="transfer" value="true"/>
+                <input type="hidden" name="upgrade" value="@(upgrade?"true":"false")"/>
+                @if(upgrade){<strong>@DeskText["Complimentary upgrade"]</strong>}
+                <label class="d-block mb-3"><input type="checkbox" name="consent" value="true" required/>
+                @DeskText["I verified the destination and guest consent for a transfer from today."]</label>
+            }
+            <button class="btn btn-primary">@DeskText["Confirm move"]</button>
+        </form>
+    }
+    <a class="d-inline-block mt-3" asp-page="/Calender/CalenderView">← @DeskText["Reservation calendar"]</a>
+    </section>
+    return;
+}
 @if(!Model.Transfer && Scope.CanManageProperty && Model.Locks.Count>0){
 <a asp-page="/Reserve/Amend" asp-route-id="@Model.Booking" asp-route-revision="@Model.Revision">Review departure change</a>
 }

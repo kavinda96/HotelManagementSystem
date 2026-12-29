@@ -130,6 +130,76 @@
     expand.onclick=()=>document.fullscreenElement ? document.exitFullscreen() : root.requestFullscreen();
     document.addEventListener('fullscreenchange',()=>expand.textContent=document.fullscreenElement?ui('Exit full screen'):ui('Full screen'));
     const dialog=root.querySelector('dialog');
+    let dragging, highlighted;
+    function clearDrop() {
+        highlighted?.classList.remove('cal-target');
+        highlighted=null;
+    }
+    root.addEventListener('dragstart',event=>{
+        const link=event.target.closest('a[data-move]');
+        if(!link) return;
+        hidePreview();
+        dragging=link;
+        event.dataTransfer.clearData();
+        event.dataTransfer.setData('text/plain',link.closest('tr').dataset.unit);
+        event.dataTransfer.effectAllowed='move';
+    });
+    root.addEventListener('dragover',event=>{
+        if(!dragging) return;
+        const row=event.target.closest('tr[data-room-id]');
+        if(row!==highlighted) clearDrop();
+        if(!row || row.contains(dragging)) return;
+        event.preventDefault();
+        event.dataTransfer.dropEffect='move';
+        highlighted=row;
+        row.classList.add('cal-target');
+    });
+    root.addEventListener('dragend',()=>{ clearDrop(); dragging=null; });
+    root.addEventListener('drop',event=>{
+        if(!dragging) return;
+        event.preventDefault();
+        const row=event.target.closest('tr[data-room-id]');
+        const link=dragging;
+        dragging=null;
+        clearDrop();
+        if(!row || row.contains(link)) return;
+        const url=new URL(link.dataset.move,location.href);
+        url.searchParams.set('destination',row.dataset.roomId);
+        location.assign(url);
+    });
+
+    const refresh=root.querySelector('#planRefresh');
+    if(refresh && root.dataset.watch==='yes'){
+        const signature=plan=>JSON.stringify([plan.dataset.today,
+            ...Array.from(plan.querySelectorAll('tr[data-unit],.stay,[data-open-night]'),
+                el=>[el.dataset.unit,el.dataset.ref,el.dataset.version,el.dataset.state,el.dataset.openNight,
+                     el.matches('.stay') ? el.textContent : '',el.dataset.guest,el.dataset.room,el.dataset.arrive,el.dataset.leave,el.getAttribute('style')])]);
+        const baseline=signature(root);
+        let lastInput=Date.now(), checking=false;
+        for(const name of ['pointerdown','keydown','wheel','input'])
+            document.addEventListener(name,()=>lastInput=Date.now(),{passive:true});
+        refresh.onclick=()=>location.reload();
+        setInterval(async()=>{
+            if(document.hidden || checking || !refresh.hidden || dragging || dialog.open) return;
+            checking=true;
+            try{
+                const response=await fetch(location.href,{cache:'no-store',redirect:'error',signal:AbortSignal.timeout(15000)});
+                if(!response.ok) throw new Error();
+                const plan=new DOMParser().parseFromString(await response.text(),'text/html').querySelector('#planner');
+                if(!plan) throw new Error();
+                if(signature(plan)===baseline) return;
+                if(!document.hidden && !dragging && !query.value && !type.value && !document.fullscreenElement &&
+                    document.activeElement===document.body && !document.querySelector('dialog[open],details[open],.modal.show') &&
+                    Date.now()-lastInput>20000 && start.value===iso(first) && end.value===iso(last) &&
+                    root.dataset.planView==='calendar' && !root.querySelector('tr[data-unit]')?.classList.contains('kp-offpage'))
+                    location.reload();
+                else refresh.hidden=false;
+            }catch{
+                refresh.textContent=ui('Updates paused · Refresh');
+                refresh.hidden=false;
+            }finally{ checking=false; }
+        },30000);
+    }
     root.addEventListener('contextmenu',event => {
         const stay = event.target.closest('a[data-ref]');
         if (!stay || event.shiftKey) return;
@@ -160,6 +230,20 @@
             url.searchParams.set('id',data.ref);
             inspect.href=url;
         }
+        const move=dialog.querySelector('#moveStay'), amend=dialog.querySelector('#amendStay');
+        if(move){
+            move.hidden=!data.move;
+            if(data.move) move.href=data.move;
+            else move.removeAttribute('href');
+        }
+        if(amend){
+            amend.hidden=data.amend!=='yes';
+            amend.elements.Id.value=data.ref;
+            amend.elements.Revision.value=data.version || '';
+            amend.elements.Departure.value=data.departure || '';
+        }
+        const history=dialog.querySelector('#stayHistory');
+        if(history) history.href=link.href+'#history';
         dialog.showModal();
         dialog.scrollTop=0;
     });
