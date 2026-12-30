@@ -29,7 +29,7 @@ const fs = require('node:fs');
             <div id="priceException"><label><input id="priceMode" name="priceMode" value="Total"></label>
             <label><input id="priceValues" name="priceValues"></label><span id="amountHint"></span>
             <input id="priceReason"><label><input id="verified" type="checkbox"></label></div>
-            <input type="hidden" id="saleStamp"><button type="button" id="previewSale">Preview accommodation price</button>
+            <input type="hidden" id="saleStamp" name="saleStamp"><button type="button" id="previewSale">Preview accommodation price</button>
             <output id="saleResult"></output></div>
           </section>
           <section class="op-panel"></section>
@@ -60,17 +60,38 @@ const fs = require('node:fs');
         assert.ok(await external.isEnabled());
         assert.match(await page.textContent('#stayQuote'),/13000/);
         await page.selectOption('#priceMethod','External');
+        await page.click('#create');
+        await page.waitForSelector('dialog[open] #keeper-message');
+        assert.match(await page.textContent('#keeper-message'),/booking reference/);
+        await page.keyboard.press('Escape');
         await page.fill('#external','TEST');
         await page.fill('#priceValues','10000');
         await page.fill('#priceReason','External confirmation');
         await page.check('#verified');
+        // Submit before the automatic preview timer runs.
+        await page.evaluate(() => {
+            document.querySelector('#priceReason').dispatchEvent(new Event('input',{bubbles:true}));
+            document.querySelector('#create').click();
+        });
+        await page.waitForSelector('dialog[open] #keeper-message');
+        assert.match(await page.textContent('#keeper-message'),/LKR 10000\.00/);
+        await page.keyboard.press('Escape');
         await page.waitForFunction(() => document.querySelector('#saleStamp').value === 'reviewed',null,{timeout:3000});
         for (const selector of ['#stayQuote','.booking-summary b','#advanceTotal','#advanceBalance'])
             assert.match(await page.textContent(selector),/LKR 10000\.00$/);
         assert.equal(await page.getAttribute('#advanceAmount','max'),'10000.00');
         await page.click('#create');
         assert.match(await page.textContent('#keeper-message'),/LKR 10000\.00/);
-        await page.keyboard.press('Escape');
+        await page.evaluate(() => {
+            window.submitted=[];
+            document.querySelector('form').addEventListener('submit', e => {
+                e.preventDefault();
+                window.submitted.push(e.target.elements.saleStamp.value);
+            });
+        });
+        await page.click('.keeper-dialog[open] footer button:last-child');
+        await page.waitForFunction(()=>window.submitted.length===1,null,{timeout:3000});
+        assert.deepEqual(await page.evaluate(()=>window.submitted),['reviewed']);
         await page.fill('#priceValues','9000');
         assert.equal(await page.inputValue('#saleStamp'),'');
         assert.equal(await page.isChecked('#verified'),false);

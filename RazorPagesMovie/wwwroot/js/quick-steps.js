@@ -64,6 +64,12 @@
         panel.append(next);
     });
     nav.hidden = false;
+    const errors = form.querySelector('.validation-summary-errors');
+    if (errors) {
+        errors.focus();
+        const messages = [...errors.querySelectorAll('li')].map(item => item.textContent.trim());
+        if (messages.length) window.keeperNotice?.(messages.join(' · '));
+    }
     mark(0);
     form.addEventListener('sale-price-updated', refresh);
     form.addEventListener('change', refresh);

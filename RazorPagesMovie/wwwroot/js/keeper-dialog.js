@@ -71,6 +71,7 @@
 
     // Repeat validation and preserve the clicked button's handler, name and value.
     const approved = new WeakSet();
+    const checking = new WeakSet();
     document.addEventListener('submit', async event => {
         const { target: form, submitter } = event;
         if (form.hasAttribute('data-create-reservation') && !event.defaultPrevented) {
@@ -89,12 +90,20 @@
             event.preventDefault();
             event.stopImmediatePropagation();
             const read = selector => form.querySelector(selector)?.value;
-            const stamp = read('#saleStamp');
+            if (checking.has(form)) return;
+            let stamp = read('#saleStamp');
             if (stamp === '' && read('#priceMethod') !== 'Standard') {
-                const preview = form.querySelector('#previewSale');
-                preview.focus();
-                preview.click();
-                return;
+                checking.add(form);
+                try {
+                    stamp = await form.previewAccommodationPrice?.();
+                    if (!form.isConnected) return;
+                    if (!stamp || stamp !== read('#saleStamp')) {
+                        const result = form.querySelector('#saleResult');
+                        await window.keeperNotice(result?.textContent.trim() || ui('Check stay pricing before confirming'));
+                        form.querySelector('#previewSale')?.focus();
+                        return;
+                    }
+                } finally { checking.delete(form); }
             }
             const total = stamp && form.querySelector('#saleResult')?.dataset.total;
             if (!await window.reviewBooking(read('[name="Reservations.CustomerName"]'),

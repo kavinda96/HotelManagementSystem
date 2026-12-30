@@ -100,10 +100,20 @@ form.addEventListener('input',e=>{
  }
 });
 new MutationObserver(invalidate).observe(el('availableRooms'),{childList:true});
-el('previewSale').onclick=async()=>{
+form.previewAccommodationPrice=async()=>{
  clearTimeout(scheduled);
  invalidate();
  const current=revision,out=el('saleResult'),currency=el('Reservations_SelectedCurrency').value;
+ if(el('priceMethod').value==='External'){
+   const reference=hasPartner()?el('Reservations_BookingReference'):el('external');
+   const missing=[
+     [reference,'Enter the booking reference from the booking confirmation.'],
+     [el('priceValues'),'Enter the confirmed accommodation price.'],
+     [el('priceReason'),'Give a short reason for the agreed price.'],
+     [el('verified'),'Verify the amount against the external confirmation.']
+   ].find(([field])=>field.type==='checkbox'?!field.checked:!field.value.trim());
+   if(missing){out.textContent=missing[1];return;}
+ }
  out.textContent='Checking price…';
  try{
    const data=new FormData(form);
@@ -127,6 +137,8 @@ el('previewSale').onclick=async()=>{
    el('saleStamp').value=r.stamp;
    priceChanged();
    window.bookingAdvance?.prepare({request:{currency,source:hasPartner()&&el('guestPays').value!=='true'},total:r.total});
+   return r.stamp;
  }catch{if(current===revision)out.textContent='Price unavailable. Check availability and try again.';}
 };
+el('previewSale').onclick=form.previewAccommodationPrice;
 })();
