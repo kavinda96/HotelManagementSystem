@@ -4,12 +4,18 @@ const el=id=>document.getElementById(id);
 const quick=!!el('previewSale'),partner=quick?el('Reservations_ThirdPartyHandlerId'):el('source');
 const form=quick?el('previewSale').form:el('editor');
 const hasPartner=()=>quick?el('thirdPartyBooking').checked:!!partner.value;
-let revision=0;
+let revision=0, scheduled;
+function priceChanged(){
+ form.dispatchEvent(new Event('sale-price-updated'));
+}
 function invalidate(){
  if(!quick)return;
+ clearTimeout(scheduled);
  revision++;
  el('saleStamp').value='';
+ delete el('saleResult').dataset.total;
  el('saleResult').textContent='';
+ priceChanged();
 }
 function update(){
  const method=el('priceMethod').value,mode=el('priceMode').value;
@@ -55,19 +61,28 @@ form.addEventListener('change',e=>{
 update();
 if(!quick)return;
 contracts();
-let scheduled;
+
 function queuePreview(){
  clearTimeout(scheduled);
- if(el('priceMethod').value!=='Standard'||!form.querySelector('[name=SelectedRoomIds]:checked,[name=linkedOffer]:checked,[name=SelectedRoomIds][type=hidden]'))return;
+ const sale=window.saleInput();
+ if(sale.method==='External'){
+   const reference=hasPartner()?el('Reservations_BookingReference').value.trim():sale.external;
+   if(!sale.verified||!sale.values||!sale.reason||!reference)return;
+ }else if(sale.method!=='Standard')return;
+ if(!form.querySelector('[name=SelectedRoomIds]:checked,[name=linkedOffer]:checked,[name=SelectedRoomIds][type=hidden]'))return;
  if(hasPartner()&&!partner.value)return;
- if(!hasPartner()&&el('channel').value==='DIRECT'&&!Number(el('channel').selectedOptions[0]?.dataset.percent))return;
+ if(sale.method==='Standard'&&!hasPartner()&&el('channel').value==='DIRECT'&&!Number(el('channel').selectedOptions[0]?.dataset.percent))return;
  scheduled=setTimeout(()=>el('previewSale').click(),250);
 }
 form.addEventListener('change',e=>{
  if(e.target.closest('#commercialPrice,#availableRooms,#thirdPartyFields')||['thirdPartyBooking','Reservations_SelectedCurrency'].includes(e.target.id))queuePreview();
 });
 form.addEventListener('input',e=>{
- if(e.target.closest('#commercialPrice,#availableRooms,#thirdPartyFields')||['thirdPartyBooking','checkInDate','checkOutDate','Reservations_SelectedCurrency','Reservations_GuestCount','planId','ages'].includes(e.target.id))invalidate();
+ if(e.target.closest('#commercialPrice,#availableRooms,#thirdPartyFields')||['thirdPartyBooking','checkInDate','checkOutDate','Reservations_SelectedCurrency','Reservations_GuestCount','planId','ages'].includes(e.target.id)){
+   if(['priceValues','priceMode','external','Reservations_BookingReference','Reservations_SelectedCurrency'].includes(e.target.id))el('verified').checked=false;
+   invalidate();
+   if(e.target.id==='priceReason'&&el('priceMethod').value==='External')queuePreview();
+ }
 });
 new MutationObserver(invalidate).observe(el('availableRooms'),{childList:true});
 el('previewSale').onclick=async()=>{
@@ -84,7 +99,7 @@ el('previewSale').onclick=async()=>{
    if(current!==revision)return;
    if(r.error){out.textContent=r.error;return;}
    const money=n=>currency+' '+n.toFixed(2);
-   el('saleStamp').value=r.stamp;
+
    out.textContent='Calculated '+money(r.original)+' · Source rate '+money(r.basis)+' · Agreed '+money(r.total);
    const details=document.createElement('details'),title=document.createElement('summary');
    title.textContent='Room nights';details.append(title);
@@ -92,6 +107,10 @@ el('previewSale').onclick=async()=>{
      const line=document.createElement('div');line.textContent=n.room+' · '+n.date+' · '+money(n.gross);details.append(line);
    }
    out.append(details);
+   if(!r.stamp)throw new Error('Missing price stamp');
+   out.dataset.total=money(r.total);
+   el('saleStamp').value=r.stamp;
+   priceChanged();
    window.bookingAdvance?.prepare({request:{currency,source:hasPartner()&&el('guestPays').value!=='true'},total:r.total});
  }catch{if(current===revision)out.textContent='Price unavailable. Check availability and try again.';}
 };

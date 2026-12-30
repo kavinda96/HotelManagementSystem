@@ -1,5 +1,9 @@
 # KEEPER implementation status · 16 December 2026
 
+## Quick Booking · external stay total
+
+External prices automatically preview once the reference, reason, amount and verification are supplied. Review and advance controls use the stamped server total. Editing the amount requires verification again. Run `node tests/browser/quick-external-total.cjs` with Playwright Chromium for the simulated two-night LKR regression.
+
 ## Phase 07 operations · under review
 
 PR #12 builds on #10 and #11. See the [upgrade and acceptance guide](PHASE_07_OPERATIONS.md) for bed inspections, mixed stays, complimentary in-house transfers, separate Standard lines and reconciliation. The current migration target is ShortHolds, following BedCare and TentativeStays. The Linux verification copy built with 59 warnings and no errors. Of 110 .NET tests, 102 passed and eight SQL Server cases were skipped. A simulated Chromium multi-room journey passed. These checks exclude live database and authenticated Windows evidence. Keep the pilot gate open pending browser regression results, operator acceptance, a restore rehearsal with a property copy and representative workload measurements. No Phase 08 posting changes are included.

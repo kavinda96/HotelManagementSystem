@@ -15,17 +15,25 @@
             const price = r.dataset[currency.toLowerCase()] ?? form.elements.namedItem(key)?.value;
             return Math.round(Number(price) * 100);
         });
-        if(document.getElementById('saleStamp')?.value)return;
+        const stamp = form.querySelector('#saleStamp');
+        if (stamp?.value) {
+            output.textContent = form.querySelector('#saleResult').dataset.total;
+            return;
+        }
+        const pending = stamp && form.querySelector('#priceMethod').value !== 'Standard';
+        const prompt = form.querySelector('#previewSale')?.textContent;
         window.bookingAdvance?.prepare({
             request:{currency,source:!!document.getElementById('thirdPartyBooking')?.checked && document.getElementById('guestPays')?.value!=='true'},
-            total:nights>0 && cents.every(rate=>rate>0) ? cents.reduce((sum,rate)=>sum+rate,0)/100 : 0
+            pending:pending ? prompt : null,
+            total:!pending && nights>0 && cents.every(rate=>rate>0) ? cents.reduce((sum,rate)=>sum+rate,0)/100 : 0
         });
-        output.textContent = !rooms.length || !(nights > 0) ? '' :
+        output.textContent = pending ? prompt : !rooms.length || !(nights > 0) ? '' :
             cents.some(rate => !(rate > 0)) ? 'A room has no rate for this currency.' :
             (offer ? '1 offer' : rooms.length + ' room(s)') + ' × ' + nights + ' night(s) · ' + currency + ' ' +
             (cents.reduce((sum, rate) => sum + rate, 0) / 100).toFixed(2) +
             ' estimated before discounts and agency adjustments';
     }
+    form.addEventListener('sale-price-updated', update);
     form.addEventListener('change', event => {
         const group = event.target.closest('[data-room-group]');
         if (event.target.name === 'linkedOffer') {

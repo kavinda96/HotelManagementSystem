@@ -22,8 +22,11 @@
         const linked = form.querySelector('[name=linkedOffer]:is(:checked,[type=hidden])');
         review.querySelector('span').textContent = (dates.every(Boolean) ? dates.join(' → ') + ' · ' : '') +
             (linked ? ui('Linked inventory') : resource ? ui('Rooms') + ' ' + count : count + (count === 1 ? ' room' : ' rooms'));
-        const price = agreed?.firstChild?.nodeType === Node.TEXT_NODE ? agreed.firstChild.textContent.trim() : '';
-        review.querySelector('b').textContent = price || quote?.textContent.trim() || ui('Check stay pricing before confirming');
+        const stamp = form.querySelector('#saleStamp');
+        const price = stamp ? (stamp.value && agreed?.dataset.total ? ui('Total') + ' · ' + agreed.dataset.total : '')
+            : agreed?.firstChild?.nodeType === Node.TEXT_NODE ? agreed.firstChild.textContent.trim() : '';
+        const pending = stamp && !stamp.value && form.querySelector('#priceMethod').value !== 'Standard';
+        review.querySelector('b').textContent = price || (pending && agreed?.textContent.trim()) || quote?.textContent.trim() || ui('Check stay pricing before confirming');
     }
     const labels = ['Stay', 'Rooms', 'Source', 'Guest', 'Review'].map(ui);
     const stops = [...panels, form.querySelector('#advanceBox') || review];
@@ -62,6 +65,7 @@
     });
     nav.hidden = false;
     mark(0);
+    form.addEventListener('sale-price-updated', refresh);
     form.addEventListener('change', refresh);
     for (const output of [quote, agreed]) if (output) new MutationObserver(refresh).observe(output, {childList:true,subtree:true,characterData:true});
     refresh();

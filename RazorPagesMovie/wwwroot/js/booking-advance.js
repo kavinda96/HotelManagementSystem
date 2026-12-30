@@ -7,7 +7,7 @@ function prepare(q,reset=false){
  const toggle=$('takeAdvance'), fields=$('advanceFields'), amount=$('advanceAmount');
  const currency=q.request.currency, cents=Math.round(q.total*100);
  const money=n=>currency+' '+(n/100).toFixed(2);
- $('advanceTotal').textContent=cents>0?'Booking total · '+money(cents):'Select rooms to see the total';
+ $('advanceTotal').textContent=q.pending || (cents>0?'Booking total · '+money(cents):'Select rooms to see the total');
  if(reset || box.dataset.currency!==currency){
  box.dataset.currency=currency;
  toggle.checked=false; amount.value='';
@@ -24,9 +24,9 @@ function prepare(q,reset=false){
  const update=()=>{
   fields.hidden=fields.disabled=!toggle.checked;
   const left=cents-Math.round(Number(amount.value)*100);
-  $('advanceBalance').textContent=q.request.source && !q.request.sale?.guestPays
+  $('advanceBalance').textContent=q.pending || (q.request.source && !q.request.sale?.guestPays
    ? 'Guest credit for extras only. Room charges stay with the partner.'
-   : left<0?'Advance exceeds the booking total.':'Remaining balance · '+money(left);
+   : left<0?'Advance exceeds the booking total.':'Remaining balance · '+money(left));
  };
  toggle.onchange=amount.oninput=update; update();
 }

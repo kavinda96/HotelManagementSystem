@@ -1,0 +1,77 @@
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+
+(async () => {
+    const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
+    try {
+        const page = await browser.newPage();
+        const errors = [];
+        page.on('pageerror', e => errors.push(e.message));
+        await page.setContent(`<form data-create-reservation>
+          <nav class="booking-steps"></nav>
+          <section class="op-panel">
+            <input id="checkInDate" value="2026-12-01"><input id="checkOutDate" value="2026-12-03">
+            <input name="Reservations.SelectedCurrency" id="Reservations_SelectedCurrency" value="LKR">
+          </section>
+          <section class="op-panel">
+            <div id="availableRooms"><input type="checkbox" name="SelectedRoomIds" checked data-lkr="13000"></div>
+            <output id="stayQuote"></output>
+          </section>
+          <section class="op-panel">
+            <input type="checkbox" id="thirdPartyBooking"><input id="Reservations_ThirdPartyHandlerId">
+            <input id="Reservations_BookingReference"><div id="commercialPrice">
+            <div id="contractBox"></div><select id="contractId"></select>
+            <div id="payerBox"></div><input id="guestPays">
+            <select id="channel"><option>DIRECT</option><option>OTA</option></select>
+            <div id="externalBox"><input id="external"></div>
+            <select id="priceMethod"><option>Standard</option><option>External</option></select>
+            <div id="priceException"><label><input id="priceMode" name="priceMode" value="Total"></label>
+            <label><input id="priceValues" name="priceValues"></label><span id="amountHint"></span>
+            <input id="priceReason"><label><input id="verified" type="checkbox"></label></div>
+            <input type="hidden" id="saleStamp"><button type="button" id="previewSale">Preview accommodation price</button>
+            <output id="saleResult"></output></div>
+          </section>
+          <section class="op-panel"></section>
+          <div id="advanceBox"><input type="checkbox" id="takeAdvance"><span id="advanceTotal"></span>
+            <fieldset id="advanceFields"><input id="advanceAmount"><input id="advanceMethod"><input id="advanceReference">
+            <span id="advanceBalance"></span></fieldset></div>
+          <div class="op-buttons"><button id="create">Create</button></div></form>`);
+        await page.evaluate(() => {
+            window.fetch = async (_, {body}) => {
+                const value = body.get('priceValues');
+                if (value === '9000') return {json:async()=>({error:'Approval required'})};
+                if (value !== '10000' || body.get('priceMode') !== 'Total') throw Error('Unexpected input');
+                return {json:async()=>({original:13000,basis:13000,total:10000,stamp:'reviewed',
+                    lines:[{gross:5000},{gross:5000}]})};
+            };
+        });
+        const partial = fs.readFileSync('RazorPagesMovie/Pages/Reserve/_StayQuote.cshtml','utf8');
+        await page.addScriptTag({content:partial.split('<script>')[1].split('</script>')[0]});
+        for (const file of ['booking-advance','sale-price','quick-steps','keeper-dialog'])
+            await page.addScriptTag({path:'RazorPagesMovie/wwwroot/js/'+file+'.js'});
+        await page.selectOption('#channel','OTA');
+        assert.match(await page.textContent('#stayQuote'),/13000/);
+        await page.selectOption('#priceMethod','External');
+        await page.fill('#external','TEST');
+        await page.fill('#priceValues','10000');
+        await page.fill('#priceReason','External confirmation');
+        await page.check('#verified');
+        await page.waitForFunction(() => document.querySelector('#saleStamp').value === 'reviewed',null,{timeout:3000});
+        for (const selector of ['#stayQuote','.booking-summary b','#advanceTotal','#advanceBalance'])
+            assert.match(await page.textContent(selector),/LKR 10000\.00$/);
+        assert.equal(await page.getAttribute('#advanceAmount','max'),'10000.00');
+        await page.click('#create');
+        assert.match(await page.textContent('#keeper-message'),/LKR 10000\.00/);
+        await page.keyboard.press('Escape');
+        await page.fill('#priceValues','9000');
+        assert.equal(await page.inputValue('#saleStamp'),'');
+        assert.equal(await page.isChecked('#verified'),false);
+        await page.check('#verified');
+        await page.waitForSelector('.booking-summary b:text("Approval required")',{timeout:3000});
+        for (const selector of ['#stayQuote','.booking-summary b','#advanceTotal','#advanceBalance'])
+            assert.doesNotMatch(await page.textContent(selector),/13000|10000|9000/);
+        assert.deepEqual(errors,[]);
+        console.log('Quick booking external whole-stay total passed');
+    } finally { await browser.close(); }
+})();

@@ -65,8 +65,8 @@
         else saving.close();
     };
     window.addEventListener('pageshow', () => window.bookingProgress(false));
-    window.reviewBooking = (name, arrival, departure) => show(
-        [name?.trim(), [arrival, departure].filter(Boolean).join(' → ')].filter(Boolean).join(' · ') ||
+    window.reviewBooking = (name, arrival, departure, total) => show(
+        [name?.trim(), [arrival, departure].filter(Boolean).join(' → '), total].filter(Boolean).join(' · ') ||
         'Save this reservation now?', 'Confirm reservation?', 'Create reservation');
 
     // Repeat validation and preserve the clicked button's handler, name and value.
@@ -89,8 +89,16 @@
             event.preventDefault();
             event.stopImmediatePropagation();
             const read = selector => form.querySelector(selector)?.value;
+            const stamp = read('#saleStamp');
+            if (stamp === '' && read('#priceMethod') !== 'Standard') {
+                const preview = form.querySelector('#previewSale');
+                preview.focus();
+                preview.click();
+                return;
+            }
+            const total = stamp && form.querySelector('#saleResult')?.dataset.total;
             if (!await window.reviewBooking(read('[name="Reservations.CustomerName"]'),
-                read('#checkInDate'), read('#checkOutDate')) || !form.isConnected) return;
+                read('#checkInDate'), read('#checkOutDate'), total) || !form.isConnected || stamp !== read('#saleStamp')) return;
             approved.add(form);
             try { form.requestSubmit(submitter || undefined); }
             finally { approved.delete(form); }
