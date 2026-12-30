@@ -23,8 +23,9 @@ function visit(id){
  target.focus({preventScroll:true});
  target.scrollIntoView({block:'start'});
 }
-let holdClock;
+let holdClock, heldTotal;
 function showHold(expires,q){
+ heldTotal=q.request.currency+" "+q.total.toFixed(2);
  window.bookingAdvance?.prepare(q,true);
  $('heldStatus').classList.remove('elapsed');
  $('heldStatus').querySelector('button')?.remove();
@@ -320,7 +321,7 @@ $('confirm').onclick=async ()=>{
  const advance=window.bookingAdvance?.read()??null;
  if(advance===false)return;
  const held=ticket;
- if(!await window.reviewBooking(contact.Name,value(0),value(1)))return;
+ if(!await window.reviewBooking(contact.Name,value(0),value(1),heldTotal))return;
  if(busy || ticket!==held || $('heldStatus').classList.contains('elapsed')){
   msg('Check the room hold before confirming.');visit('message');return;
  }

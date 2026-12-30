@@ -71,6 +71,9 @@ form.addEventListener('change',e=>{
  if(quick && [partner,el('thirdPartyBooking'),el('checkInDate'),el('checkOutDate')].includes(e.target))contracts();
 });
 update();
+if(!quick)form.addEventListener("input",e=>{
+ if(["reference","external","priceValues","priceMode","d5"].includes(e.target.id))el("verified").checked=false;
+});
 if(!quick)return;
 contracts();
 

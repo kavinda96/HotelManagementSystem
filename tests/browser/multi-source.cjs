@@ -1,0 +1,66 @@
+const { chromium } = require('playwright');
+const assert = require('node:assert/strict');
+const fs = require('node:fs');
+
+(async () => {
+    const browser = await chromium.launch({executablePath:process.env.CHROMIUM_PATH});
+    try {
+        const page = await browser.newPage();
+        page.setDefaultTimeout(3000);
+        const errors = [];
+        page.on('pageerror', e => errors.push(e.message));
+        const markup = fs.readFileSync('RazorPagesMovie/Pages/Reserve/Builder.cshtml','utf8');
+        const controls = Array.from(markup.matchAll(/<(\w+)[^>]*?\bid="(\w+)"/g), ([,tag,id]) =>
+            ['deskData','resumeDesk','editor','desk','confirm'].includes(id) ? '' : '<'+tag+' id="'+id+'"></'+tag+'>').join('');
+        const config = {units:[],sources:[{id:1,name:'Agency'}],agreements:[],plans:[],types:[]};
+        const line = {input:{slots:[],beds:0,cots:0},total:5000,warnings:[],
+            nights:[{date:'2026-12-01',gross:5000,includedTax:0,supplement:0}]};
+        const saved = {id:'test',expiresUtc:new Date(Date.now()+600000).toISOString(),
+            quote:{request:{arrival:'2026-12-01',departure:'2026-12-02',currency:'LKR',ages:[],adults:2,infants:0},
+                total:10000,lines:[line,line]}};
+        const html = `<main id="desk" data-zone="UTC"><fieldset id="editor">${controls}
+          <select id="channel"><option>DIRECT</option><option>OTA</option></select>
+          <select id="priceMethod"><option>Standard</option><option value="External" hidden disabled>External</option><option>Negotiated</option></select>
+          <div id="externalBox"><input id="external"></div><div id="payerBox"><input id="guestPays"></div>
+          <div id="priceException"><label><input id="priceMode"></label><label><input id="priceValues"></label>
+          <input id="priceReason"><label><input type="checkbox" id="verified"></label><span id="amountHint"></span></div>
+          </fieldset><button id="confirm">Confirm booking</button><script type="application/json" id="deskData">${JSON.stringify(config)}</script></main>`;
+        for (const resume of [false,true]) {
+            await page.setContent(html+(resume ? `<script type="application/json" id="resumeDesk">${JSON.stringify(saved)}</script>` : ''));
+            for (const name of ['sale-price','desk'])
+                await page.addScriptTag({path:'RazorPagesMovie/wwwroot/js/'+name+'.js'});
+            assert.deepEqual(errors,[]);
+            if (resume) {
+                await page.evaluate(()=>{window.reviewBooking=async (...args)=>{window.review=args;return false;};});
+                await page.click('#confirm');
+                assert.equal(await page.evaluate(()=>window.review[3]),'LKR 10000.00');
+                break;
+            }
+            const external = page.locator('#priceMethod option[value="External"]');
+            assert.ok(await external.isDisabled());
+            await page.selectOption('#priceMethod','Negotiated');
+            await page.selectOption('#source','1');
+            assert.ok(await external.isEnabled());
+            await page.selectOption('#priceMethod','External');
+            await page.check('#verified');
+            await page.fill('#reference','AGENCY-1');
+            assert.equal(await page.isChecked('#verified'),false);
+            await page.fill('#priceValues','10000');
+            await page.check('#verified');
+            await page.evaluate(()=>document.querySelector('#review').textContent='Old quote');
+            await page.selectOption('#source','');
+            assert.equal(await page.textContent('#review'),'');
+            assert.equal(await page.inputValue('#priceMethod'),'Standard');
+            assert.equal(await page.inputValue('#priceValues'),'');
+            assert.ok(await external.isDisabled());
+            await page.selectOption('#channel','OTA');
+            assert.ok(await external.isEnabled());
+            await page.selectOption('#priceMethod','External');
+            await page.selectOption('#channel','DIRECT');
+            assert.ok(await external.isDisabled());
+            assert.equal(await page.inputValue('#priceMethod'),'Standard');
+        }
+        assert.deepEqual(errors,[]);
+        console.log('Multi Booking source controls and held total passed');
+    } finally {await browser.close();}
+})();
