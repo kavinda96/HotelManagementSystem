@@ -1,5 +1,9 @@
 # KEEPER implementation status · 16 December 2026
 
+## Quick Booking · validation recovery
+
+The enhanced form requests inline validation on the original Create POST. A 422 keeps the live form and focuses the first invalid field. Check All Reservations before retrying an uncertain save. No guest or payment draft is written to browser storage. Manual refresh and navigation discard unsaved entries.
+
 ## Multi Booking · source pricing
 
 Direct excludes external pricing. Changing the partner reference clears verification. Confirmation shows the server-held total for all rooms, including resumed holds. Browser fixture in `tests/browser/multi-source.cjs`.

@@ -19,7 +19,7 @@
 }
 <form method="post" data-create-reservation>
     <nav class="booking-steps" aria-label="Quick booking steps" hidden></nav>
-    <div asp-validation-summary="All" tabindex="-1" class="text-danger mb-3" role="alert"></div>
+    <div id="bookingErrors" asp-validation-summary="All" tabindex="-1" class="text-danger mb-3" role="alert"></div>
     <section class="op-panel">
         <h2>@DeskText["Stay details"]</h2>
         <div class="op-fields">

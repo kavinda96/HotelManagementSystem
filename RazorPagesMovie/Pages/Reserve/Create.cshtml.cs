@@ -118,7 +118,28 @@ namespace RazorPagesMovie.Pages.Reserve
         [BindProperty] public Guid? ReceiptHotel { get; set; }
         [BindProperty] public Guid? ReceiptTenant { get; set; }
 
-        public Task<IActionResult> OnPostAsync()=>Submit(false);
+        public async Task<IActionResult> OnPostAsync()
+        {
+            var result = await Submit(false);
+            if (Request.Headers["X-Keeper-Booking"] != "inline") return result;
+
+            // Respond only after the normal save path has committed or rolled back.
+            if (result is RedirectToPageResult)
+                return new JsonResult(new { redirect = Url.Page("./Index") });
+
+            if (result is PageResult)
+            {
+                var errors = ModelState.SelectMany(entry => entry.Value!.Errors.Select(error => new
+                {
+                    field = entry.Key,
+                    message = string.IsNullOrWhiteSpace(error.ErrorMessage)
+                        ? "Check the value entered for " + entry.Key + "."
+                        : error.ErrorMessage
+                })).ToArray();
+                return new JsonResult(new { errors }) { StatusCode = 422 };
+            }
+            return result;
+        }
         public async Task<IActionResult> OnPostPriceAsync()
         {
             if(!_context.RequiresPropertyScope)return Forbid();

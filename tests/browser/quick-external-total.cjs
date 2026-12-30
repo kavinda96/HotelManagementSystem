@@ -9,6 +9,9 @@ const fs = require('node:fs');
         const errors = [];
         page.on('pageerror', e => errors.push(e.message));
         await page.setContent(`<form data-create-reservation>
+          <div id="bookingErrors" tabindex="-1"></div>
+          <input name="Reservations.Mobile" value="-"><span data-valmsg-for="Reservations.Mobile"></span>
+          <input name="Reservations.CustomerName" value="Test guest">
           <nav class="booking-steps"></nav>
           <section class="op-panel">
             <input id="checkInDate" value="2026-12-01"><input id="checkOutDate" value="2026-12-03">
@@ -38,7 +41,12 @@ const fs = require('node:fs');
             <span id="advanceBalance"></span></fieldset></div>
           <div class="op-buttons"><button id="create">Create</button></div></form>`);
         await page.evaluate(() => {
-            window.fetch = async (_, {body}) => {
+            window.submitted=[];
+            window.fetch = async (_, {body,headers}) => {
+                if(headers?.['X-Keeper-Booking']==='inline'){
+                    window.submitted.push(body.get('saleStamp'));
+                    return {status:422,json:async()=>({errors:[{field:'Reservations.Mobile',message:'Invalid phone'}]})};
+                }
                 const value = body.get('priceValues');
                 if (value === '9000') return {json:async()=>({error:'Approval required'})};
                 if (value !== '10000' || body.get('priceMode') !== 'Total') throw Error('Unexpected input');
@@ -80,18 +88,21 @@ const fs = require('node:fs');
         for (const selector of ['#stayQuote','.booking-summary b','#advanceTotal','#advanceBalance'])
             assert.match(await page.textContent(selector),/LKR 10000\.00$/);
         assert.equal(await page.getAttribute('#advanceAmount','max'),'10000.00');
+        await page.check('#takeAdvance');
+        await page.fill('#advanceAmount','2000');
         await page.click('#create');
         assert.match(await page.textContent('#keeper-message'),/LKR 10000\.00/);
-        await page.evaluate(() => {
-            window.submitted=[];
-            document.querySelector('form').addEventListener('submit', e => {
-                e.preventDefault();
-                window.submitted.push(e.target.elements.saleStamp.value);
-            });
-        });
         await page.click('.keeper-dialog[open] footer button:last-child');
-        await page.waitForFunction(()=>window.submitted.length===1,null,{timeout:3000});
+        await page.waitForSelector('#bookingErrors li',{timeout:3000});
         assert.deepEqual(await page.evaluate(()=>window.submitted),['reviewed']);
+        assert.equal(await page.evaluate(()=>document.activeElement.name),'Reservations.Mobile');
+        assert.equal(await page.textContent('[data-valmsg-for]'),'Invalid phone');
+        assert.ok(await page.isChecked('[name=SelectedRoomIds]'));
+        assert.equal(await page.inputValue('#priceValues'),'10000');
+        assert.equal(await page.inputValue('#external'),'TEST');
+        assert.equal(await page.inputValue('#advanceAmount'),'2000');
+        assert.equal(await page.inputValue('[name="Reservations.CustomerName"]'),'Test guest');
+        assert.equal(await page.inputValue('#saleStamp'),'reviewed');
         await page.fill('#priceValues','9000');
         assert.equal(await page.inputValue('#saleStamp'),'');
         assert.equal(await page.isChecked('#verified'),false);

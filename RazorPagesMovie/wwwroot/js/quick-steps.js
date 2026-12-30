@@ -28,6 +28,76 @@
         const pending = stamp && !stamp.value && form.querySelector('#priceMethod').value !== 'Standard';
         review.querySelector('b').textContent = price || (pending && agreed?.textContent.trim()) || quote?.textContent.trim() || ui('Check stay pricing before confirming');
     }
+    // Keep the live form (including dynamic inventory and payment fields) on
+    // validation failure. Never replay a write after an ambiguous response.
+    const summary = form.querySelector('#bookingErrors');
+    if (summary) {
+        let sending = false;
+        const invalid = new Set();
+        function showErrors(errors) {
+            const list = document.createElement('ul');
+            let first;
+            for (const {field, message} of errors) {
+                const item = document.createElement('li');
+                item.textContent = message;
+                list.append(item);
+                const input = field && form.elements.namedItem(field);
+                if (!input?.getClientRects?.().length || input.disabled) continue;
+                invalid.add(input);
+                input.setAttribute('aria-invalid', 'true');
+                first ??= input;
+                const label = [...form.querySelectorAll('[data-valmsg-for]')]
+                    .find(el => el.dataset.valmsgFor === field);
+                if (label) {
+                    label.textContent = message;
+                    label.classList.replace('field-validation-valid','field-validation-error');
+                    label.dataset.bookingError = 'true';
+                }
+            }
+            summary.replaceChildren(list);
+            summary.classList.remove('validation-summary-valid');
+            summary.classList.add('validation-summary-errors');
+            const target = first || summary;
+            target.focus({preventScroll:true});
+            target.scrollIntoView({block:'center'});
+        }
+        form.addEventListener('submit', async event => {
+            if (event.defaultPrevented) return;
+            event.preventDefault();
+            if (sending) return;
+            sending = true;
+            for (const input of invalid) input.removeAttribute('aria-invalid');
+            invalid.clear();
+            for (const label of form.querySelectorAll('[data-booking-error]')) {
+                label.replaceChildren();
+                label.classList.replace('field-validation-error','field-validation-valid');
+                delete label.dataset.bookingError;
+            }
+            summary.replaceChildren();
+            summary.classList.remove('validation-summary-errors');
+            summary.classList.add('validation-summary-valid');
+            let errors;
+            try {
+                const body = new FormData(form);
+                window.bookingProgress(true);
+                const response = await fetch(form.action, {
+                    method:'POST', body, headers:{'X-Keeper-Booking':'inline'}, redirect:'error'
+                });
+                const result = await response.json();
+                if (response.ok && result.redirect && new URL(result.redirect, location.href).origin === location.origin) {
+                    location.assign(result.redirect);
+                    return;
+                }
+                if (response.status === 422 && result.errors?.length) errors = result.errors;
+            } catch {
+                // A lost response can occur after a successful commit.
+            }
+            window.bookingProgress(false);
+            sending = false;
+            showErrors(errors || [{message:ui('Could not verify the save. Check All Reservations before trying again.')}]);
+        });
+        form.dataset.inlineBooking = 'true';
+    }
     const labels = ['Stay', 'Rooms', 'Source', 'Guest', 'Review'].map(ui);
     const stops = [...panels, form.querySelector('#advanceBox') || review];
     function mark(index) {

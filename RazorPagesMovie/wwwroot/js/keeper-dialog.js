@@ -81,6 +81,7 @@
                 return;
             }
             if (approved.has(form)) {
+                if (form.dataset.inlineBooking) return;
                 // A native submission builds its entry list only after validation succeeds.
                 const start = () => window.bookingProgress(true);
                 form.addEventListener('formdata', start, { once: true });
