@@ -380,8 +380,9 @@ if($('resumeDesk')){
  node(summary,'p',r.arrival.slice(0,10)+' – '+r.departure.slice(0,10));
  showHold(saved.expiresUtc,q);
 
-}else if(prefill.get('tentative')==='1'){
- $('pendingStay').open=true;
+}else if(prefill.get('tentative')==='1' || prefill.get('allocate')==='1'){
+ const tentative=prefill.get('tentative')==='1';
+ $('pendingStay').open=tentative;
  input(2).value=prefill.get('adults')||1;
  input(3).value=new URLSearchParams(location.hash.slice(1)).get('ages')||'';
  reset();
@@ -389,7 +390,8 @@ if($('resumeDesk')){
  const plan=prefill.get('plan')||null;
  if(units.length && units.every(Boolean) && (!plan || availablePlans().some(p=>p.id===plan))){
   units.forEach(u=>add({type:u.type,room:u.id,plan,slots:units.length===1?party().map((_,i)=>i+1):[]}));
-  msg('Check guest assignments and review the quote to save a tentative stay.');
+  msg(tentative?'Check guest assignments and review the quote to save a tentative stay.':
+   'Check booking source and price, distribute guests across the selected rooms, then review the quote.');
  }else msg('Check room and plan eligibility, then choose a combination and review the quote.');
 }
 })();

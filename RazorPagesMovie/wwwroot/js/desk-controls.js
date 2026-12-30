@@ -30,6 +30,7 @@
     function saved(form) {
         for (const field of edited) if (field.form === form) edited.delete(field);
     }
+    main.addEventListener('keeper:booking-saved', event => saved(event.target));
     main.addEventListener('reset', event => {
         queueMicrotask(() => { if (!event.defaultPrevented) saved(event.target); });
     });

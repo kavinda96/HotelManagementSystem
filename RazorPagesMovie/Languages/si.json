@@ -1,4 +1,6 @@
 {
+  "Open Multi Booking": "කාමර කිහිපයක් වෙන් කිරීම විවෘත කරන්න",
+  "Assign guests to each room in Multi Booking. Dates, guests, currency and rooms carry over. Review the source and price there.": "කාමර කිහිපයක් වෙන් කිරීමේදී එක් එක් කාමරයට අමුත්තන් යොදන්න. දින, අමුත්තන් ගණන, මුදල් ඒකකය සහ කාමර මාරු වේ. එහිදී මූලාශ්‍රය සහ මිල පරීක්ෂා කරන්න.",
   "Enter one total for all added nights and rooms. Exclude the original booking.": "අමතර රාත්‍රී සහ කාමර සියල්ල සඳහා එක් මුළු මුදලක් ඇතුළත් කරන්න. මුල් වෙන්කිරීමේ මුදල ඇතුළත් නොකරන්න.",
   "Edit extension price": "අමතර රාත්‍රී සඳහා මිල වෙනස් කරන්න",
   "Agreed total": "එකඟ වූ මුළු මුදල",

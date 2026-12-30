@@ -89,8 +89,10 @@ public sealed class DeskPolicy(RazorPagesMovieContext db)
         var units=await (from u in db.AccommodationUnits join t in db.AccommodationTypes on u.TypeId equals t.Id
             where ids.Contains(u.RoomId) select new {u,t}).ToArrayAsync();
         // Any catalogued sale requires complete mapping.
-        if(units.Length!=ids.Count || units.Any(x=>x.u.Retired || x.t.Retired) || ids.Count>1 && product==null)
-            throw new PricingUnavailable("Use the reservation builder to allocate every guest to a mapped room.");
+        if(units.Length!=ids.Count || units.Any(x=>x.u.Retired || x.t.Retired))
+            throw new PricingUnavailable("A selected room or accommodation type is inactive or missing its mapping. Check Rooms and units.");
+        if(ids.Count>1 && product==null)
+            throw new PricingUnavailable("Multiple rooms selected. Open Multi Booking to assign guests to each room, or select one room for Quick Booking.");
         var policies=await Read();
         int maximum=0;
         foreach(var x in units)

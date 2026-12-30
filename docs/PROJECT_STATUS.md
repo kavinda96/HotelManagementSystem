@@ -1,5 +1,9 @@
 # KEEPER implementation status · 16 December 2026
 
+## Quick Booking · room allocation
+
+Open Multi Booking from multiple selected rooms to review allocation in a new tab. Dates, party counts, child ages, currency, room IDs and plan selection are passed for review. Enter source, pricing, guest identity and payment separately. A successful inline save clears the form edit warning before redirecting.
+
 ## Multi Booking · validation recovery
 
 Contact validation focuses the first rejected field. Correct it and confirm again while the hold remains active. Rejected contact or advance details leave the current quote, guest and payment entries in place. The original hold expiry still applies. The two-room browser fixture in `tests/browser/multi-source.cjs` checks both failures and compares retry payloads.

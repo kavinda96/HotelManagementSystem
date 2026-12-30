@@ -12,7 +12,7 @@ const fs = require('node:fs');
         const markup = fs.readFileSync('RazorPagesMovie/Pages/Reserve/Builder.cshtml','utf8');
         const controls = fragment => Array.from(fragment.matchAll(/<(\w+)[^>]*?\bid="(\w+)"/g), ([,tag,id]) =>
             ['deskData','resumeDesk','editor','desk','confirm'].includes(id) ? '' : '<'+tag+' id="'+id+'"></'+tag+'>').join('');
-        const config = {units:[],sources:[{id:1,name:'Agency'}],agreements:[],plans:[],types:[]};
+        const config = {units:[{id:12,type:'D',name:'012'},{id:14,type:'D',name:'014'}],sources:[{id:1,name:'Agency'}],agreements:[],plans:[],types:[{id:'D',name:'Double',adults:2,children:1}]};
         const line = {input:{slots:[],beds:0,cots:0},total:5000,warnings:[],
             nights:[{date:'2026-12-01',gross:5000,includedTax:0,supplement:0}]};
         const saved = {id:'test',expiresUtc:new Date(Date.now()+600000).toISOString(),
@@ -29,6 +29,8 @@ const fs = require('node:fs');
           <div id="advanceBox"><input type="checkbox" id="takeAdvance"><span id="advanceTotal"></span>
           <fieldset id="advanceFields"><input id="advanceAmount"><input id="advanceMethod"><input id="advanceReference">
           <span id="advanceBalance"></span></fieldset></div><button id="confirm">Confirm booking</button><script type="application/json" id="deskData">${JSON.stringify(config)}</script></main>`;
+        await page.route('https://keeper.test/**',route=>route.fulfill({contentType:'text/html',body:'<main></main>'}));
+        await page.goto('https://keeper.test/Reserve/Builder?fromAvailability=1&allocate=1&arrival=2026-12-01&departure=2026-12-02&currency=LKR&adults=4&unit=12&unit=14');
         for (const resume of [false,true]) {
             await page.setContent(html+(resume ? `<script type="application/json" id="resumeDesk">${JSON.stringify(saved)}</script>` : ''));
             for (const name of ['sale-price','booking-advance','desk'])
@@ -73,6 +75,9 @@ const fs = require('node:fs');
                 assert.ok(await page.isChecked('#takeAdvance'));
                 break;
             }
+            assert.deepEqual(await page.evaluate(()=>[...document.querySelector('#lines').children].map(box=>box.read().room)),[12,14]);
+            assert.equal(await page.inputValue('#d2'),'4');
+            assert.equal(await page.inputValue('#d5'),'LKR');
             const external = page.locator('#priceMethod option[value="External"]');
             assert.ok(await external.isDisabled());
             await page.selectOption('#priceMethod','Negotiated');

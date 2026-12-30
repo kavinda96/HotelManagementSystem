@@ -16,10 +16,30 @@
     const ui = key => text[key] || key;
     review.querySelector('strong').textContent = ui('Review stay');
     end.before(review);
+    const transfer = document.createElement('div');
+    transfer.className = 'alert alert-info';
+    transfer.hidden = true;
+    const transferLink = document.createElement('a');
+    transferLink.className = 'btn btn-outline-primary ms-2';
+    transferLink.target = '_blank';
+    transferLink.rel = 'noopener';
+    transferLink.textContent = ui('Open Multi Booking');
+    transfer.append(ui('Assign guests to each room in Multi Booking. Dates, guests, currency and rooms carry over. Review the source and price there.'),transferLink);
+    form.querySelector('#availableRooms')?.after(transfer);
     function refresh() {
         const dates = ['checkInDate', 'checkOutDate'].map(id => document.getElementById(id)?.value);
         const count = form.querySelectorAll('[name=SelectedRoomIds]:is(:checked,[type=hidden])').length;
         const linked = form.querySelector('[name=linkedOffer]:is(:checked,[type=hidden])');
+        const ages = form.querySelector('#ages')?.value.trim() || '';
+        const adults = Number(form.querySelector('#Reservations_GuestCount')?.value) - (ages ? ages.split(',').length : 0);
+        transfer.hidden = !agreed || count < 2 || !!linked || !(adults > 0) || !!document.getElementById('resumeQuick');
+        if (!transfer.hidden) {
+            const args = new URLSearchParams({fromAvailability:1,allocate:1,arrival:dates[0].slice(0,10),
+                departure:dates[1].slice(0,10),currency:form.querySelector('#Reservations_SelectedCurrency').value,
+                adults,plan:form.querySelector('#planId')?.value || ''});
+            for (const room of form.querySelectorAll('[name=SelectedRoomIds]:checked')) args.append('unit',room.value);
+            transferLink.href = '/Reserve/Builder?' + args + '#' + new URLSearchParams({ages});
+        }
         review.querySelector('span').textContent = (dates.every(Boolean) ? dates.join(' → ') + ' · ' : '') +
             (linked ? ui('Linked inventory') : resource ? ui('Rooms') + ' ' + count : count + (count === 1 ? ' room' : ' rooms'));
         const stamp = form.querySelector('#saleStamp');
@@ -85,6 +105,7 @@
                 });
                 const result = await response.json();
                 if (response.ok && result.redirect && new URL(result.redirect, location.href).origin === location.origin) {
+                    form.dispatchEvent(new Event('keeper:booking-saved', {bubbles:true}));
                     location.assign(result.redirect);
                     return;
                 }

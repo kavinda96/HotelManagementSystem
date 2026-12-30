@@ -8,17 +8,19 @@ const fs = require('node:fs');
         const page = await browser.newPage();
         const errors = [];
         page.on('pageerror', e => errors.push(e.message));
-        await page.setContent(`<form data-create-reservation>
+        await page.route('https://keeper.test/**', route => route.fulfill({contentType:'text/html',body:'<main>Reservations</main>'}));
+        await page.goto('https://keeper.test/Reserve/Create');
+        await page.setContent(`<main id="keeper-main"><form method="post" data-create-reservation>
           <div id="bookingErrors" tabindex="-1"></div>
           <input name="Reservations.Mobile" value="-"><span data-valmsg-for="Reservations.Mobile"></span>
           <input name="Reservations.CustomerName" value="Test guest">
           <nav class="booking-steps"></nav>
           <section class="op-panel">
-            <input id="checkInDate" value="2026-12-01"><input id="checkOutDate" value="2026-12-03">
+            <input id="Reservations_GuestCount" value="4"><input id="checkInDate" value="2026-12-01"><input id="checkOutDate" value="2026-12-03">
             <input name="Reservations.SelectedCurrency" id="Reservations_SelectedCurrency" value="LKR">
           </section>
           <section class="op-panel">
-            <div id="availableRooms"><input type="checkbox" name="SelectedRoomIds" checked data-lkr="13000"></div>
+            <div id="availableRooms"><input type="checkbox" name="SelectedRoomIds" value="12" checked data-lkr="13000"></div>
             <output id="stayQuote"></output>
           </section>
           <section class="op-panel">
@@ -39,7 +41,7 @@ const fs = require('node:fs');
           <div id="advanceBox"><input type="checkbox" id="takeAdvance"><span id="advanceTotal"></span>
             <fieldset id="advanceFields"><input id="advanceAmount"><input id="advanceMethod"><input id="advanceReference">
             <span id="advanceBalance"></span></fieldset></div>
-          <div class="op-buttons"><button id="create">Create</button></div></form>`);
+          <div class="op-buttons"><button id="create">Create</button></div></form></main>`);
         await page.evaluate(() => {
             window.submitted=[];
             window.fetch = async (_, {body,headers}) => {
@@ -56,8 +58,21 @@ const fs = require('node:fs');
         });
         const partial = fs.readFileSync('RazorPagesMovie/Pages/Reserve/_StayQuote.cshtml','utf8');
         await page.addScriptTag({content:partial.split('<script>')[1].split('</script>')[0]});
-        for (const file of ['booking-advance','sale-price','quick-steps','keeper-dialog'])
+        for (const file of ['desk-controls','booking-advance','sale-price','quick-steps','keeper-dialog'])
             await page.addScriptTag({path:'RazorPagesMovie/wwwroot/js/'+file+'.js'});
+        await page.evaluate(()=>{
+            const extra=document.querySelector('[name=SelectedRoomIds]').cloneNode();
+            extra.value='14';
+            document.querySelector('#availableRooms').append(extra);
+            extra.dispatchEvent(new Event('change',{bubbles:true}));
+        });
+        const transfer=page.getByText('Open Multi Booking');
+        const url=new URL(await transfer.getAttribute('href'),page.url());
+        assert.deepEqual(url.searchParams.getAll('unit'),['12','14']);
+        assert.equal(url.searchParams.get('adults'),'4');
+        assert.equal(url.searchParams.get('allocate'),'1');
+        await page.uncheck('[value="14"]');
+        assert.ok(await transfer.isHidden());
         const external = page.locator('#priceMethod option[value="External"]');
         assert.ok(await external.isDisabled());
         assert.ok(await external.evaluate(option => option.hidden));
@@ -122,6 +137,16 @@ const fs = require('node:fs');
         await page.uncheck('#thirdPartyBooking');
         assert.equal(await page.inputValue('#priceMethod'),'Standard');
         assert.ok(await external.isDisabled());
+        await page.fill('[name="Reservations.Mobile"]','0771234567');
+        const dialogs = [];
+        page.on('dialog', async dialog => {dialogs.push(dialog.type());await dialog.accept();});
+        await page.evaluate(()=>{
+            window.fetch=async()=>Response.json({redirect:'/Reserve'});
+        });
+        await page.click('#create');
+        await page.click('.keeper-dialog[open] footer button:last-child');
+        await page.waitForURL('https://keeper.test/Reserve',{timeout:5000});
+        assert.deepEqual(dialogs,[]);
         assert.deepEqual(errors,[]);
         console.log('Quick booking external whole-stay total passed');
     } finally { await browser.close(); }
