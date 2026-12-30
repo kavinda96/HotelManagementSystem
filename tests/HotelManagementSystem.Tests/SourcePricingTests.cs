@@ -7,6 +7,24 @@ public sealed class SourcePricingTests
 {
     static decimal[] Price(string mode,string values)=>SourcePricing.Calculate([[50,50,60],[50,50,60],[70,70,80]],
         new SaleInput(Method:"Negotiated",Mode:mode,Values:values),0);
+    [Theory]
+    [InlineData("Standard", 32000)]
+    [InlineData("Negotiated", 26000)]
+    public void TwoRoomsThreeAdults(string method,int expected)
+    {
+        var split=DeskPolicy.SplitGuests([42,9],3,[2,1]);
+        OccupancyRules.ValidateParty(split.Values.SelectMany(p=>p).ToArray(),3);
+        var rules=new OccupancyRules{Normal=2,Physical=2};
+        Assert.Equal(2,split[42].Length);
+        Assert.Single(split[9]);
+        foreach(var guests in split.Values) Assert.Null(rules.Check(guests,0,0,2,0));
+        var prices=SourcePricing.Calculate([[16000m],[16000m]],new SaleInput(Method:method,Mode:"Total",Values:"26000"),0);
+        Assert.Equal((decimal)expected,prices.Sum());
+        Assert.Throws<PricingUnavailable>(()=>DeskPolicy.SplitGuests([42,9],3,[1,1]));
+        Assert.Throws<PricingUnavailable>(()=>DeskPolicy.SplitGuests([42,9],3,[3,0]));
+        Assert.Throws<PricingUnavailable>(()=>rules.Check(DeskPolicy.SplitGuests([42,9],4,[3,1])[42],0,0,2,0));
+    }
+
     [Fact]
     public void MultiRoomNightlyAndRoundedTotals()
     {

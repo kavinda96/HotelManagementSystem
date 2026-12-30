@@ -246,7 +246,16 @@ namespace RazorPagesMovie.Pages.Reserve
                     ModelState.AddModelError("", "Select a plan and check availability again.");
                     return Page();
                 }
-                await new DeskPolicy(_context).Quick(roomIds.ToList(),Reservations.GuestCount,quote.First().Plan,product);
+                int[]? counts=null;
+                if (_context.RequiresPropertyScope && product==null && roomIds.Count>1)
+                {
+                    if (!string.IsNullOrWhiteSpace(Request.Form["ages"]))
+                        throw new PricingUnavailable("Use Multi Booking to assign children to individual rooms.");
+                    counts=roomIds.Select(id=>int.TryParse(Request.Form[$"roomGuests-{id}"].ToString(),out var n)?n:0).ToArray();
+                }
+                var allocations=await new DeskPolicy(_context).Quick(roomIds.ToList(),Reservations.GuestCount,quote.First().Plan,product,counts);
+                if(allocations!=null)
+                    quote=quote.Select(n=>n with {Allocation=allocations[n.RoomId]}).ToList();
                 var versionsMatch = product == null
                     ? quote.GroupBy(n => n.RoomId).All(group => Request.Form[$"version-{group.Key}"].ToString() == TypePricing.VersionStamp(group))
                     : Request.Form[$"version-{product.Id}"].ToString() == TypePricing.VersionStamp(quote);
@@ -294,7 +303,7 @@ namespace RazorPagesMovie.Pages.Reserve
                     sale=await pricing.Review(input,Reservations.ThirdPartyHandlerId,Reservations.BookingReference,agreement,
                         Reservations.SelectedCurrency!,quote.GroupBy(n=>n.RoomId).Select(x=>x.ToArray()).ToArray());
                     quote=quote.Select((n,i)=>SourcePricing.Reprice(n,sale.Final[i])).ToList();
-                    var stamp=StaffStore.Digest(System.Text.Json.JsonSerializer.Serialize(new {sale,price=PlanQuote.Stamp(quote)}));
+                    var stamp=StaffStore.Digest(System.Text.Json.JsonSerializer.Serialize(new {sale,price=PlanQuote.Stamp(quote),allocation=allocations?.OrderBy(x=>x.Key).Select(x=>new {x.Key,x.Value.Guests,x.Value.PolicyVersion})}));
                     if(preview)return new JsonResult(new {stamp,original=sale.Original.Sum(),basis=sale.Basis.Sum(),total=sale.Final.Sum(),
                         lines=quote.Select(n=>new {room=rooms.First(r=>r.Id==n.RoomId).RoomNo,date=n.Date.ToString("yyyy-MM-dd"),n.Gross})});
                     if((agreement!=null || input.Method!="Standard" || sale.Adjustment!=0 || input.Channel!="DIRECT") && f["saleStamp"]!=stamp)

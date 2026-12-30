@@ -80,19 +80,38 @@ public sealed class DeskPolicy(RazorPagesMovieContext db)
         return rows.ToDictionary(r=>r.TypeId,r=>JsonSerializer.Deserialize<OccupancyRules>(r.Rules)!);
     }
 
-    // Existing quick sales have no per-line guest editor. Never infer how guests
-    // were divided among several mapped private rooms.
-    public async Task Quick(List<int> ids,int count,SoldPlan? plan,InventoryProduct? product)
+    // Counts follow the selected room IDs. Never trust browser totals or policy versions.
+    public static Dictionary<int,PartySlot[]> SplitGuests(List<int> ids, int count, int[] counts)
     {
-        if (!db.RequiresPropertyScope || product?.BedId!=null) return;
-        if(!await db.Room.AnyAsync(r=>ids.Contains(r.Id) && db.AccommodationTypes.Any(t=>t.LegacyKey==r.RoomType))) return;
+        if (count is <1 or >100 || ids.Count != counts.Length || ids.Distinct().Count()!=ids.Count ||
+            counts.Any(n=>n is <1 or >100) || counts.Sum(n=>(long)n)!=count)
+            throw new PricingUnavailable("Assign at least one adult to each room and match the total guest count.");
+        var next=1;
+        var result=new Dictionary<int,PartySlot[]>();
+        for(var i=0;i<ids.Count;i++)
+        {
+            result[ids[i]]=Enumerable.Range(next,counts[i]).Select(n=>new PartySlot(n,"Adult",null)).ToArray();
+            next+=counts[i];
+        }
+        return result;
+    }
+
+    public async Task<Dictionary<int,Allocation>?> Quick(List<int> ids,int count,SoldPlan? plan,InventoryProduct? product,
+        int[]? counts=null)
+    {
+        if (!db.RequiresPropertyScope || product?.BedId!=null) return null;
+        var multi=ids.Count>1 && product==null;
+        if(!await db.Room.AnyAsync(r=>ids.Contains(r.Id) && db.AccommodationTypes.Any(t=>t.LegacyKey==r.RoomType))) return null;
         var units=await (from u in db.AccommodationUnits join t in db.AccommodationTypes on u.TypeId equals t.Id
             where ids.Contains(u.RoomId) select new {u,t}).ToArrayAsync();
         // Any catalogued sale requires complete mapping.
-        if(units.Length!=ids.Count || units.Any(x=>x.u.Retired || x.t.Retired))
+        if(units.Length!=ids.Count || units.Select(x=>x.u.RoomId).Distinct().Count()!=ids.Count || units.Any(x=>x.u.Retired || x.t.Retired))
             throw new PricingUnavailable("A selected room or accommodation type is inactive or missing its mapping. Check Rooms and units.");
-        if(ids.Count>1 && product==null)
-            throw new PricingUnavailable("Multiple rooms selected. Open Multi Booking to assign guests to each room, or select one room for Quick Booking.");
+        if(multi && (counts==null || plan!=null))
+            throw new PricingUnavailable("Review guests per room or use Multi Booking for individual rate plans.");
+        var split=multi ? SplitGuests(ids,count,counts!) : null;
+        var allocations=multi ? new Dictionary<int,Allocation>() : null;
+        var quoteId=multi ? Guid.NewGuid() : Guid.Empty;
         var policies=await Read();
         int maximum=0;
         foreach(var x in units)
@@ -107,12 +126,15 @@ public sealed class DeskPolicy(RazorPagesMovieContext db)
             }
             var ages=plan?.Ages??[];
             var day=ReservationBookingGuard.HotelToday(db);
-            var party=new DeskRequest(day,day.AddDays(1),count-ages.Length,ages,0,"USD",[]).Party();
+            var party=split?[x.u.RoomId] ?? new DeskRequest(day,day.AddDays(1),count-ages.Length,ages,0,"USD",[]).Party();
             if(rules.Version==0 && plan!=null) rules=rules with {Normal=adults+children,Physical=adults+children};
             if(rules.Check(party,0,0,adults,children)!=null)
                 throw new PricingUnavailable("Use the reservation builder to request approval.");
+            if(allocations!=null)
+                allocations[x.u.RoomId]=new Allocation(quoteId,Guid.NewGuid(),party,rules.Version,true,0,0,"");
         }
         if(product!=null && count>maximum) throw new PricingUnavailable("Group capacity exceeded.");
+        return allocations;
     }
 
     public async Task CheckArrival(Reservations stay,List<int> ids)

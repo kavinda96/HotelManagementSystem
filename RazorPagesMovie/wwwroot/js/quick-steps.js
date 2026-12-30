@@ -24,14 +24,63 @@
     transferLink.target = '_blank';
     transferLink.rel = 'noopener';
     transferLink.textContent = ui('Open Multi Booking');
-    transfer.append(ui('Assign guests to each room in Multi Booking. Dates, guests, currency and rooms carry over. Review the source and price there.'),transferLink);
+    transfer.append(ui('For children, extra beds or separate rate plans, use Multi Booking.'),transferLink);
     form.querySelector('#availableRooms')?.after(transfer);
+    const split = document.createElement('fieldset');
+    split.className = 'border rounded p-3 my-2';
+    split.id = 'roomAllocation';
+    transfer.before(split);
+    let lastSelection;
+    function allocate(rooms,total) {
+        const key = JSON.stringify([rooms.map(room=>room.value),total]);
+        if (key !== lastSelection) {
+            lastSelection = key;
+            split.replaceChildren();
+            split.hidden = rooms.length < 2;
+            if (split.hidden) return;
+            const title = document.createElement('legend');
+            title.className = 'h5';
+            title.textContent = ui('Adults per room');
+            const row = document.createElement('div');
+            row.className = 'd-flex flex-wrap gap-3';
+            rooms.forEach((room,index)=>{
+                const label = document.createElement('label');
+                label.className = 'd-flex align-items-center gap-2';
+                label.textContent = room.closest('label')?.querySelector('span')?.textContent.trim() || ui('Room')+' '+room.value;
+                const field = document.createElement('input');
+                field.type = 'number';
+                field.className = 'form-control';
+                field.style.width = '5rem';
+                field.required = true;
+                field.min = '1';
+                field.max = String(Math.max(1,total-rooms.length+1));
+                field.name = 'roomGuests-'+room.value;
+                field.value = String(Math.floor(total/rooms.length)+(index<total%rooms.length?1:0));
+                label.append(field);
+                row.append(label);
+            });
+            const status = document.createElement('small');
+            status.setAttribute('role','status');
+            split.append(title,row,status);
+        }
+        if(split.hidden)return;
+        const fields = [...split.querySelectorAll('input')];
+        const sum = fields.reduce((n,field)=>n+Number(field.value),0);
+        const ok = sum===total && fields.every(field=>Number.isInteger(+field.value) && +field.value>=1);
+        const status = split.querySelector('small');
+        status.classList.toggle('text-danger',!ok);
+        status.textContent = sum+' / '+total+' · '+ui(ok?'Review the guest split before confirming.':'Assign every guest and at least one adult per room.');
+        fields[0].setCustomValidity(ok?'':status.textContent);
+    }
+    split.addEventListener('input',refresh);
     function refresh() {
         const dates = ['checkInDate', 'checkOutDate'].map(id => document.getElementById(id)?.value);
         const count = form.querySelectorAll('[name=SelectedRoomIds]:is(:checked,[type=hidden])').length;
         const linked = form.querySelector('[name=linkedOffer]:is(:checked,[type=hidden])');
         const ages = form.querySelector('#ages')?.value.trim() || '';
         const adults = Number(form.querySelector('#Reservations_GuestCount')?.value) - (ages ? ages.split(',').length : 0);
+        const rooms = [...form.querySelectorAll('[name=SelectedRoomIds]:is(:checked,[type=hidden])')];
+        allocate(agreed && !linked && Number.isInteger(adults) && adults>0 && adults<=100 ? rooms : [], adults);
         transfer.hidden = !agreed || count < 2 || !!linked || !(adults > 0) || !!document.getElementById('resumeQuick');
         if (!transfer.hidden) {
             const args = new URLSearchParams({fromAvailability:1,allocate:1,arrival:dates[0].slice(0,10),
@@ -40,8 +89,9 @@
             for (const room of form.querySelectorAll('[name=SelectedRoomIds]:checked')) args.append('unit',room.value);
             transferLink.href = '/Reserve/Builder?' + args + '#' + new URLSearchParams({ages});
         }
+        const distribution = [...split.querySelectorAll('input')].map(field=>field.value).join(' + ');
         review.querySelector('span').textContent = (dates.every(Boolean) ? dates.join(' → ') + ' · ' : '') +
-            (linked ? ui('Linked inventory') : resource ? ui('Rooms') + ' ' + count : count + (count === 1 ? ' room' : ' rooms'));
+            (linked ? ui('Linked inventory') : resource ? ui('Rooms') + ' ' + count : count + (count === 1 ? ' room' : ' rooms')) + (distribution ? ' · '+ui('Adults per room')+' '+distribution : '');
         const stamp = form.querySelector('#saleStamp');
         const price = stamp ? (stamp.value && agreed?.dataset.total ? ui('Total') + ' · ' + agreed.dataset.total : '')
             : agreed?.firstChild?.nodeType === Node.TEXT_NODE ? agreed.firstChild.textContent.trim() : '';

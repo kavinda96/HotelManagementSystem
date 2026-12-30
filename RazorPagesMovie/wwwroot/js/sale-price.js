@@ -90,10 +90,10 @@ function queuePreview(){
  scheduled=setTimeout(()=>el('previewSale').click(),250);
 }
 form.addEventListener('change',e=>{
- if(e.target.closest('#commercialPrice,#availableRooms,#thirdPartyFields')||['thirdPartyBooking','Reservations_SelectedCurrency'].includes(e.target.id))queuePreview();
+ if(e.target.closest('#commercialPrice,#availableRooms,#thirdPartyFields,#roomAllocation')||['thirdPartyBooking','Reservations_SelectedCurrency'].includes(e.target.id))queuePreview();
 });
 form.addEventListener('input',e=>{
- if(e.target.closest('#commercialPrice,#availableRooms,#thirdPartyFields')||['thirdPartyBooking','checkInDate','checkOutDate','Reservations_SelectedCurrency','Reservations_GuestCount','planId','ages'].includes(e.target.id)){
+ if(e.target.closest('#commercialPrice,#availableRooms,#thirdPartyFields,#roomAllocation')||['thirdPartyBooking','checkInDate','checkOutDate','Reservations_SelectedCurrency','Reservations_GuestCount','planId','ages'].includes(e.target.id)){
    if(['priceValues','priceMode','external','Reservations_BookingReference','Reservations_SelectedCurrency'].includes(e.target.id))el('verified').checked=false;
    invalidate();
    if(e.target.id==='priceReason'&&el('priceMethod').value==='External')queuePreview();

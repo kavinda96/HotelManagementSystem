@@ -16,7 +16,7 @@ const fs = require('node:fs');
           <input name="Reservations.CustomerName" value="Test guest">
           <nav class="booking-steps"></nav>
           <section class="op-panel">
-            <input id="Reservations_GuestCount" value="4"><input id="checkInDate" value="2026-12-01"><input id="checkOutDate" value="2026-12-03">
+            <input id="Reservations_GuestCount" value="3"><input id="checkInDate" value="2026-12-01"><input id="checkOutDate" value="2026-12-03">
             <input name="Reservations.SelectedCurrency" id="Reservations_SelectedCurrency" value="LKR">
           </section>
           <section class="op-panel">
@@ -49,6 +49,11 @@ const fs = require('node:fs');
                     window.submitted.push(body.get('saleStamp'));
                     return {status:422,json:async()=>({errors:[{field:'Reservations.Mobile',message:'Invalid phone'}]})};
                 }
+                if(body.getAll('SelectedRoomIds').length===2){
+                    const standard=!body.get('priceValues');
+                    return {json:async()=>({original:32000,basis:32000,total:standard?32000:26000,
+                        stamp:'split-'+body.get('roomGuests-12')+'-'+body.get('roomGuests-14'),lines:[]})};
+                }
                 const value = body.get('priceValues');
                 if (value === '9000') return {json:async()=>({error:'Approval required'})};
                 if (value !== '10000' || body.get('priceMode') !== 'Total') throw Error('Unexpected input');
@@ -69,9 +74,26 @@ const fs = require('node:fs');
         const transfer=page.getByText('Open Multi Booking');
         const url=new URL(await transfer.getAttribute('href'),page.url());
         assert.deepEqual(url.searchParams.getAll('unit'),['12','14']);
-        assert.equal(url.searchParams.get('adults'),'4');
+        assert.equal(url.searchParams.get('adults'),'3');
         assert.equal(url.searchParams.get('allocate'),'1');
+        assert.equal(await page.inputValue('[name="roomGuests-12"]'),'2');
+        assert.equal(await page.inputValue('[name="roomGuests-14"]'),'1');
+        await page.click('#previewSale');
+        assert.equal(await page.inputValue('#saleStamp'),'split-2-1');
+        assert.match(await page.textContent('.booking-summary b'),/32000.00/);
+        await page.fill('[name="roomGuests-12"]','1');
+        assert.equal(await page.inputValue('#saleStamp'),'');
+        assert.equal(await page.evaluate(()=>document.querySelector('form').checkValidity()),false);
+        await page.fill('[name="roomGuests-14"]','2');
+        await page.selectOption('#priceMethod','Negotiated');
+        await page.fill('#priceValues','26000');
+        await page.fill('#priceReason','Agreed total');
+        await page.click('#previewSale');
+        assert.equal(await page.inputValue('#saleStamp'),'split-1-2');
+        assert.match(await page.textContent('.booking-summary b'),/26000.00/);
+        await page.selectOption('#priceMethod','Standard');
         await page.uncheck('[value="14"]');
+        assert.equal(await page.locator('#roomAllocation input').count(),0);
         assert.ok(await transfer.isHidden());
         const external = page.locator('#priceMethod option[value="External"]');
         assert.ok(await external.isDisabled());

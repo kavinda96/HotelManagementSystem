@@ -2,6 +2,8 @@
 
 ## Quick Booking · room allocation
 
+Quick Booking supports multiple numbered rooms at standard or negotiated whole-stay prices. Review the editable adult counts for each room before confirming. Three adults across two rooms default to 2 + 1. The server checks the exact total and each room policy, then stores guest slots with the nightly charges. Use Multi Booking for children, extra beds or individual plans.
+
 Open Multi Booking from multiple selected rooms to review allocation in a new tab. Dates, party counts, child ages, currency, room IDs and plan selection are passed for review. Enter source, pricing, guest identity and payment separately. A successful inline save clears the form edit warning before redirecting.
 
 ## Multi Booking · validation recovery
