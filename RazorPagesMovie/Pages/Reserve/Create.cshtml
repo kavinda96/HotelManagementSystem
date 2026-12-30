@@ -17,6 +17,9 @@
     <script type="application/json" id="resumeQuick">@Html.Raw(Model.ResumeJson)</script>
     <p class="alert alert-info">@DeskText["Resumed hold. Review room selections and prices. Re-enter guest and booking source details before confirming."]</p>
 }
+@if (DeskDb.RequiresPropertyScope && Model.ResumeJson == null && ViewContext.HttpContext.Request.Method == "GET" && new RazorPagesMovie.Services.SourcePricing(DeskDb).Allowed("price.external")) {
+    <partial name="_VoucherImport" />
+}
 <form method="post" data-create-reservation>
     <nav class="booking-steps" aria-label="Quick booking steps" hidden></nav>
     <div id="bookingErrors" asp-validation-summary="All" tabindex="-1" class="text-danger mb-3" role="alert"></div>

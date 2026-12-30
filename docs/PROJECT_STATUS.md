@@ -1,5 +1,13 @@
 # KEEPER implementation status · 16 December 2026
 
+## Quick Booking · partner voucher import
+
+On a fresh Quick Booking, staff with external pricing permission can open **Import partner voucher**. Build the browser assets with `npm ci` and `npm run build` in orchid before publishing. PDF.js reads the file locally. The application never uploads or stores the original. Only the editable booking fields enter the usual booking workflow.
+
+Supported examples are Ceylon Experiences and Exotic Holidays International reservation reports and Aitken Spence Travels reservation orders. Use a text PDF (5 MB and four pages maximum), one room, adults only, USD, and a single active BB plan. Verify the printed hotel against the current workspace, partner, payer, lead guest, dates, room and total. Never import a voucher addressed to a different property into a real booking. Only exact partner names are preselected. The printed room label, other guests and notes remain review information. Select the actual available room manually, enter missing details and verify the external amount. The existing server checks the reference, permission, quote, occupancy and availability. Staff must confirm before saving. An import does not reserve inventory.
+
+Use manual entry for scans, unsupported formats or conflicting amounts. No OCR service, saved partner room mappings, voucher archive or automatic guest creation. Test with `node --test tests/browser/voucher-parser.mjs` and `node tests/browser/voucher-import.cjs` from the repository root after building orchid. The browser harness uses a synthetic PDF and a simulated form. Before production rollout test with a signed-in non-production property including a duplicate reference and an unavailable room.
+
 ## Quick Booking · room allocation
 
 Quick Booking supports multiple numbered rooms at standard or negotiated whole-stay prices. Review the editable adult counts for each room before confirming. Three adults across two rooms default to 2 + 1. The server checks the exact total and each room policy, then stores guest slots with the nightly charges. Use Multi Booking for children, extra beds or individual plans.

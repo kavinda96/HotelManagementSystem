@@ -1,0 +1,24 @@
+<details id="voucherImport" class="op-panel mb-3">
+    <summary>@DeskText["Import partner voucher"]</summary>
+    <p class="mt-2">@DeskText["Select a text PDF for one room. The file stays on this device."]</p>
+    <input class="form-control" type="file" accept=".pdf,application/pdf" aria-label="@DeskText["Import partner voucher"]" />
+    <p role="status" class="mt-2"></p>
+    <div hidden data-review>
+        <p data-summary></p>
+        <p data-guests></p>
+        <p data-prices></p>
+        <p data-note></p>
+        <div class="row g-2">
+            <label class="col-md-4">@DeskText["Booking source"]<select class="form-select" data-partner></select></label>
+            <label class="col-md-4">@DeskText["Room payment"]<select class="form-select" data-payer>
+                <option value="">@DeskText["Select payer"]</option>
+                <option value="false">@DeskText["Partner pays"]</option>
+                <option value="true">@DeskText["Guest pays hotel"]</option>
+            </select></label>
+            <label class="col-md-4">@DeskText["Guest name"]<select class="form-select" data-lead></select></label>
+        </div>
+        <label class="my-3"><input type="checkbox" data-confirm /> @DeskText["I checked the hotel and partner against the voucher. Fill this new booking for the current hotel."]</label>
+        <button class="btn btn-primary" type="button" disabled>@DeskText["Fill booking and check availability"]</button>
+    </div>
+</details>
+<script type="module" src="~/js/voucher-import.js" asp-append-version="true"></script>
