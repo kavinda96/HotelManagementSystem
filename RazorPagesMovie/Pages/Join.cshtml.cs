@@ -17,7 +17,7 @@ public sealed class JoinModel(RazorPagesMovieContext db,UserManager<ApplicationU
         var user=await users.FindByEmailAsync(email);
         if(user==null || !user.EmailConfirmed || await db.Set<HotelMembership>().CountAsync(m=>m.UserId==user.Id)!=1)return Page();
         var member=await db.Set<HotelMembership>().SingleOrDefaultAsync(m=>m.UserId==user.Id && m.IsActive);
-        if(member==null)return Page();
+        if(member==null || !await db.AllowsAddress(member.TenantId,member.HotelId,HttpContext.RequestAborted))return Page();
         db.ActiveTenantId=member.TenantId;
         db.ActiveHotelId=member.HotelId;
         db.Actor=user.Id;
@@ -42,6 +42,7 @@ public sealed class JoinModel(RazorPagesMovieContext db,UserManager<ApplicationU
         if(!db.RequiresPropertyScope || User.Identity?.IsAuthenticated==true || password?.Length is not (>=12 and <=128) ||
             code?.Split('.') is not [var tenant,var hotel,var ticket,_] || !Guid.TryParse(tenant,out var t) ||
             !Guid.TryParse(hotel,out var h) || !Guid.TryParse(ticket,out var id))return Page();
+        if(!await db.AllowsAddress(t,h,HttpContext.RequestAborted))return Page();
         db.ActiveTenantId=t;
         db.ActiveHotelId=h;
         var store=new StaffStore(db);

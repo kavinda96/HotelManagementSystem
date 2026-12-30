@@ -52,6 +52,27 @@ namespace RazorPagesMovie.Data
         public DbSet<InventoryHold> Holds => Set<InventoryHold>();
         public DbSet<Season> Seasons => Set<Season>();
         public DbSet<StayRevision> Revisions => Set<StayRevision>();
+        internal bool DomainRouting {get;set;}
+        internal StaffAddress? Address {get;set;}
+        internal async Task<bool> AllowsAddress(Guid tenant,Guid hotel,CancellationToken cancellation)
+        {
+            if(!DomainRouting) return true;
+            if(Address is {} bound) return bound.TenantId==tenant && bound.HotelId==hotel;
+            // Existing Azure address remains usable, but cannot bypass a suspension.
+            return !await Database.SqlQuery<int>($"""
+                SELECT 1 AS [Value] FROM dbo.KeeperStaffDomains
+                WHERE TenantId={tenant} AND HotelId={hotel} AND Active=0 AND Retired=0
+                """).AnyAsync(cancellation);
+        }
+
+        internal async Task<bool> AllowsStaffUser(string? id,CancellationToken cancellation)
+        {
+            if(string.IsNullOrEmpty(id)) return false;
+            var rows=await Set<HotelMembership>().AsNoTracking().Where(m=>m.UserId==id && m.IsActive)
+                .Take(2).ToListAsync(cancellation);
+            return rows.Count==1 && await AllowsAddress(rows[0].TenantId,rows[0].HotelId,cancellation);
+        }
+
         internal bool DirectConversion {get;set;}
         public string Actor { get; internal set; } = "";
         private bool ScopeRequired { get; set; }
@@ -103,7 +124,7 @@ namespace RazorPagesMovie.Data
                     hotel => new { hotel.TenantId, hotel.Id },
                     (row, hotel) => new { row.TenantId, row.HotelId, hotel.TimeZoneId })
                 .Take(2).ToListAsync(cancellationToken);
-            if (memberships.Count != 1)
+            if (memberships.Count != 1 || !await AllowsAddress(memberships[0].TenantId,memberships[0].HotelId,cancellationToken))
                 return false;
 
             HotelTimeZoneId = memberships[0].TimeZoneId;

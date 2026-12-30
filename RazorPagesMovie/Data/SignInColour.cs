@@ -4,7 +4,7 @@ using RazorPagesMovie.Services;
 
 namespace RazorPagesMovie.Data;
 
-// Anonymous branding is deployment-wide. Never select a hotel from login input.
+// Prefer the verified staff address, then deployment branding. Never select a hotel from login input.
 public static class SignInColour
 {
     public sealed record Branding(string Colour,string? LanguageCode);
@@ -15,7 +15,9 @@ public static class SignInColour
         try
         {
             var hotels = db.Set<Hotel>().AsNoTracking();
-            if (!string.IsNullOrWhiteSpace(code))
+            if (db.Address is {} address)
+                hotels = hotels.Where(h => h.TenantId == address.TenantId && h.Id == address.HotelId);
+            else if (!string.IsNullOrWhiteSpace(code))
                 hotels = hotels.Where(h => h.Code == code);
 
             var matches = await hotels.Select(h => new { h.TenantId, h.Id })

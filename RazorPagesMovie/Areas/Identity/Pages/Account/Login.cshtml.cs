@@ -112,6 +112,14 @@ namespace RazorPagesMovie.Areas.Identity.Pages.Account
 
             if (ModelState.IsValid)
             {
+                var scope=HttpContext.RequestServices.GetRequiredService<RazorPagesMovie.Data.RazorPagesMovieContext>();
+                if(scope.DomainRouting){
+                    var candidate=await _signInManager.UserManager.FindByNameAsync(Input.Email);
+                    if(!await scope.AllowsStaffUser(candidate?.Id,HttpContext.RequestAborted)){
+                        ModelState.AddModelError("", "Invalid login attempt.");
+                        return Page();
+                    }
+                }
                 // Attempt login
                 var result = await _signInManager.PasswordSignInAsync(Input.Email, Input.Password, Input.RememberMe, lockoutOnFailure: true);
 
