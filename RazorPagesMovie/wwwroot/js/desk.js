@@ -113,6 +113,10 @@ async function post(op,data,done){
   if(response.redirected)throw Error('Sign in again before continuing.');
   if(!response.headers.get('content-type')?.includes('json'))throw Error('Check your session and retry the same action.');
   const result=await response.json();
+  if(!response.ok && op==='confirm' && result.field && $('lead'+result.field)){
+   msg(result.error);
+   return {input:$('lead'+result.field),message:result.error};
+  }
   if(!response.ok)throw Error(result.error||'Review your entries.');
   if(start!==version && ['quote','recommend','distribute','linked'].includes(op))return;
   msg(''); if(['hold','release','confirm'].includes(op))window.dispatchEvent(new CustomEvent('holds-changed',{detail:{expires:result.expiresUtc,remove:op!=='hold'}})); done(result);
@@ -325,9 +329,10 @@ $('confirm').onclick=async ()=>{
  if(busy || ticket!==held || $('heldStatus').classList.contains('elapsed')){
   msg('Check the room hold before confirming.');visit('message');return;
  }
+ let invalid;
  window.bookingProgress(true);
  try {
- await post('confirm',{id:ticket,contact,advance},r=>{
+ invalid=await post('confirm',{id:ticket,contact,advance},r=>{
   clearInterval(holdClock);
   stage(4);
   ticket=null;
@@ -338,7 +343,20 @@ $('confirm').onclick=async ()=>{
  });
  } finally {
   window.bookingProgress(false);
-  visit('message');
+  if(invalid){
+   const {input,message}=invalid;
+   input.setAttribute('aria-invalid','true');
+   const hint=$(input.id+'Error') || node(input.parentElement,'span','','text-danger');
+   hint.textContent=message;
+   hint.id=input.id+'Error';
+   input.setAttribute('aria-describedby',hint.id);
+   input.addEventListener('input',()=>{
+    hint.remove();
+    input.removeAttribute('aria-invalid');
+    input.removeAttribute('aria-describedby');
+   },{once:true});
+   visit(input.id);
+  }else visit('message');
  }
 };
 $('savePending').onclick=()=>{

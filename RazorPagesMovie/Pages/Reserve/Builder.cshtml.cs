@@ -1,3 +1,4 @@
+using System.ComponentModel.DataAnnotations;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
@@ -110,6 +111,12 @@ public class BuilderModel(RazorPagesMovieContext db):PageModel
                 }
                 return new JsonResult(options);
             }
+            if (operation == "confirm" && c.Contact is { } contact)
+            {
+                var errors = new List<ValidationResult>();
+                if (!Validator.TryValidateObject(contact, new ValidationContext(contact), errors, true))
+                    return BadRequest(new { error = errors[0].ErrorMessage, field = errors[0].MemberNames.FirstOrDefault() });
+            }
             object result=operation switch {
                 "history" => await desk.Audit(c.Id==Guid.Empty?null:c.Id),
                 "tentative" => await desk.Execute(c.Id,operation,tentative:c.Tentative),
@@ -117,6 +124,7 @@ public class BuilderModel(RazorPagesMovieContext db):PageModel
             };
             return new JsonResult(result);
         }
+        catch(FinanceError e){return BadRequest(new {error=e.Message});}
         catch(UnauthorizedAccessException){return Forbid();}
         catch(PricingUnavailable e){return BadRequest(new {error=e.Message});}
         catch(JsonException){return BadRequest(new {error="Check dates, ages and room selections."});}

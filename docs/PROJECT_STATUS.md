@@ -1,5 +1,9 @@
 # KEEPER implementation status · 16 December 2026
 
+## Multi Booking · validation recovery
+
+Contact validation focuses the first rejected field. Correct it and confirm again while the hold remains active. Rejected contact or advance details leave the current quote, guest and payment entries in place. The original hold expiry still applies. The two-room browser fixture in `tests/browser/multi-source.cjs` checks both failures and compares retry payloads.
+
 ## Quick Booking · validation recovery
 
 The enhanced form requests inline validation on the original Create POST. A 422 keeps the live form and focuses the first invalid field. Check All Reservations before retrying an uncertain save. No guest or payment draft is written to browser storage. Manual refresh and navigation discard unsaved entries.

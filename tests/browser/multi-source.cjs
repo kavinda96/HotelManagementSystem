@@ -10,7 +10,7 @@ const fs = require('node:fs');
         const errors = [];
         page.on('pageerror', e => errors.push(e.message));
         const markup = fs.readFileSync('RazorPagesMovie/Pages/Reserve/Builder.cshtml','utf8');
-        const controls = Array.from(markup.matchAll(/<(\w+)[^>]*?\bid="(\w+)"/g), ([,tag,id]) =>
+        const controls = fragment => Array.from(fragment.matchAll(/<(\w+)[^>]*?\bid="(\w+)"/g), ([,tag,id]) =>
             ['deskData','resumeDesk','editor','desk','confirm'].includes(id) ? '' : '<'+tag+' id="'+id+'"></'+tag+'>').join('');
         const config = {units:[],sources:[{id:1,name:'Agency'}],agreements:[],plans:[],types:[]};
         const line = {input:{slots:[],beds:0,cots:0},total:5000,warnings:[],
@@ -18,22 +18,59 @@ const fs = require('node:fs');
         const saved = {id:'test',expiresUtc:new Date(Date.now()+600000).toISOString(),
             quote:{request:{arrival:'2026-12-01',departure:'2026-12-02',currency:'LKR',ages:[],adults:2,infants:0},
                 total:10000,lines:[line,line]}};
-        const html = `<main id="desk" data-zone="UTC"><fieldset id="editor">${controls}
+        const html = `<main id="desk" data-zone="UTC"><fieldset id="editor">${controls(markup.split('</fieldset>')[0])}
           <select id="channel"><option>DIRECT</option><option>OTA</option></select>
           <select id="priceMethod"><option>Standard</option><option value="External" hidden disabled>External</option><option>Negotiated</option></select>
           <div id="externalBox"><input id="external"></div><div id="payerBox"><input id="guestPays"></div>
           <div id="priceException"><label><input id="priceMode"></label><label><input id="priceValues"></label>
           <input id="priceReason"><label><input type="checkbox" id="verified"></label><span id="amountHint"></span></div>
-          </fieldset><button id="confirm">Confirm booking</button><script type="application/json" id="deskData">${JSON.stringify(config)}</script></main>`;
+          </fieldset>${controls(markup.split('</fieldset>')[1])}
+          <input name="__RequestVerificationToken" value="test">
+          <div id="advanceBox"><input type="checkbox" id="takeAdvance"><span id="advanceTotal"></span>
+          <fieldset id="advanceFields"><input id="advanceAmount"><input id="advanceMethod"><input id="advanceReference">
+          <span id="advanceBalance"></span></fieldset></div><button id="confirm">Confirm booking</button><script type="application/json" id="deskData">${JSON.stringify(config)}</script></main>`;
         for (const resume of [false,true]) {
             await page.setContent(html+(resume ? `<script type="application/json" id="resumeDesk">${JSON.stringify(saved)}</script>` : ''));
-            for (const name of ['sale-price','desk'])
+            for (const name of ['sale-price','booking-advance','desk'])
                 await page.addScriptTag({path:'RazorPagesMovie/wwwroot/js/'+name+'.js'});
             assert.deepEqual(errors,[]);
             if (resume) {
                 await page.evaluate(()=>{window.reviewBooking=async (...args)=>{window.review=args;return false;};});
                 await page.click('#confirm');
                 assert.equal(await page.evaluate(()=>window.review[3]),'LKR 10000.00');
+                await page.evaluate(()=>{
+                    window.reviewBooking=async()=>true;
+                    window.bookingProgress=()=>{};
+                    window.attempts=[];
+                    window.fetch=async (_,options)=>{
+                        const request=JSON.parse(options.body.get('payload'));
+                        window.attempts.push(request);
+                        return Response.json(request.contact.Mobile==='-' ?
+                            {field:'Mobile',error:'Invalid phone'} : {error:'Check the advance amount.'},{status:400});
+                    };
+                });
+                await page.fill('#leadName','Test guest');
+                await page.fill('#leadDocument','TEST');
+                await page.fill('#leadMobile','-');
+                await page.check('#takeAdvance');
+                await page.fill('#advanceAmount','2000');
+                await page.fill('#advanceReference','TEST-PAY');
+                await page.click('#confirm');
+                await page.waitForSelector('#leadMobileError');
+                assert.equal(await page.evaluate(()=>document.activeElement.id),'leadMobile');
+                assert.equal(await page.inputValue('#leadName'),'Test guest');
+                assert.equal(await page.inputValue('#leadDocument'),'TEST');
+                assert.equal(await page.inputValue('#advanceAmount'),'2000');
+                assert.equal(await page.inputValue('#advanceReference'),'TEST-PAY');
+                await page.fill('#leadMobile','0771234567');
+                await page.click('#confirm');
+                await page.waitForSelector('#message:text("Check the advance amount.")');
+                const attempts=await page.evaluate(()=>window.attempts);
+                assert.equal(attempts.length,2);
+                assert.equal(attempts[0].id,saved.id);
+                assert.deepEqual(attempts[1],{...attempts[0],contact:{...attempts[0].contact,Mobile:'0771234567'}});
+                assert.ok((await page.textContent('#review')).includes('2 room(s) · LKR 10000.00'));
+                assert.ok(await page.isChecked('#takeAdvance'));
                 break;
             }
             const external = page.locator('#priceMethod option[value="External"]');
