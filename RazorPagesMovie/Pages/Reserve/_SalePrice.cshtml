@@ -32,7 +32,7 @@ foreach(var a in await new TradeTerms(Db).Current().Where(a=>plans.Any(p=>p.Id==
 <label class="col-md-4">Accommodation price
 <select class="form-select" id="priceMethod" name="priceMethod">
 <option value="Standard">Published or agreed partner rate</option>
-@if(service.Allowed("price.external")){<option value="External">External confirmed price</option>}
+@if(service.Allowed("price.external")){<option value="External" hidden disabled>External confirmed price</option>}
 @if(service.Allowed("price.negotiate")){<option value="Negotiated">Negotiated price</option>}
 @if(service.Allowed("price.free")){<option value="Complimentary">Complimentary</option>}
 </select></label>

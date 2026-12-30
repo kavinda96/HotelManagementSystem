@@ -25,7 +25,7 @@ const fs = require('node:fs');
             <div id="payerBox"></div><input id="guestPays">
             <select id="channel"><option>DIRECT</option><option>OTA</option></select>
             <div id="externalBox"><input id="external"></div>
-            <select id="priceMethod"><option>Standard</option><option>External</option></select>
+            <select id="priceMethod"><option>Standard</option><option value="External">External</option><option>Negotiated</option></select>
             <div id="priceException"><label><input id="priceMode" name="priceMode" value="Total"></label>
             <label><input id="priceValues" name="priceValues"></label><span id="amountHint"></span>
             <input id="priceReason"><label><input id="verified" type="checkbox"></label></div>
@@ -50,7 +50,14 @@ const fs = require('node:fs');
         await page.addScriptTag({content:partial.split('<script>')[1].split('</script>')[0]});
         for (const file of ['booking-advance','sale-price','quick-steps','keeper-dialog'])
             await page.addScriptTag({path:'RazorPagesMovie/wwwroot/js/'+file+'.js'});
+        const external = page.locator('#priceMethod option[value="External"]');
+        assert.ok(await external.isDisabled());
+        assert.ok(await external.evaluate(option => option.hidden));
+        await page.selectOption('#priceMethod','Negotiated');
+        assert.equal(await page.inputValue('#priceMethod'),'Negotiated');
+        await page.selectOption('#priceMethod','Standard');
         await page.selectOption('#channel','OTA');
+        assert.ok(await external.isEnabled());
         assert.match(await page.textContent('#stayQuote'),/13000/);
         await page.selectOption('#priceMethod','External');
         await page.fill('#external','TEST');
@@ -71,6 +78,18 @@ const fs = require('node:fs');
         await page.waitForSelector('.booking-summary b:text("Approval required")',{timeout:3000});
         for (const selector of ['#stayQuote','.booking-summary b','#advanceTotal','#advanceBalance'])
             assert.doesNotMatch(await page.textContent(selector),/13000|10000|9000/);
+        await page.selectOption('#channel','DIRECT');
+        assert.equal(await page.inputValue('#priceMethod'),'Standard');
+        assert.equal(await page.inputValue('#priceValues'),'');
+        assert.ok(await external.isDisabled());
+        await page.check('#thirdPartyBooking');
+        await page.fill('#Reservations_ThirdPartyHandlerId','42');
+        await page.dispatchEvent('#Reservations_ThirdPartyHandlerId','change');
+        assert.ok(await external.isEnabled());
+        await page.selectOption('#priceMethod','External');
+        await page.uncheck('#thirdPartyBooking');
+        assert.equal(await page.inputValue('#priceMethod'),'Standard');
+        assert.ok(await external.isDisabled());
         assert.deepEqual(errors,[]);
         console.log('Quick booking external whole-stay total passed');
     } finally { await browser.close(); }

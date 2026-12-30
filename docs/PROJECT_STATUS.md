@@ -2,7 +2,7 @@
 
 ## Quick Booking · external stay total
 
-External prices automatically preview once the reference, reason, amount and verification are supplied. Review and advance controls use the stamped server total. Editing the amount requires verification again. Run `node tests/browser/quick-external-total.cjs` with Playwright Chromium for the simulated two-night LKR regression.
+Direct bookings exclude external pricing. Returning to Direct clears an external quote and restores Standard pricing. External prices automatically preview once the reference, reason, amount and verification are supplied. Review and advance controls use the stamped server total. Editing the amount requires verification again. Run `node tests/browser/quick-external-total.cjs` with Playwright Chromium for the simulated two-night LKR regression.
 
 ## Phase 07 operations · under review
 

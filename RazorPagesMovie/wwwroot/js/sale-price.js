@@ -18,6 +18,18 @@ function invalidate(){
  priceChanged();
 }
 function update(){
+ const methods=el('priceMethod');
+ const externalOption=methods.querySelector('option[value="External"]');
+ const allowExternal=hasPartner()?!!partner.value:el('channel').value!=='DIRECT';
+ if(externalOption)externalOption.hidden=externalOption.disabled=!allowExternal;
+ if(!allowExternal && methods.value==='External'){
+   methods.value='Standard';
+   el('verified').checked=false;
+   el('priceValues').value='';
+   el('priceReason').value='';
+   el('priceMode').value='Total';
+   invalidate();
+ }
  const method=el('priceMethod').value,mode=el('priceMode').value;
  el('priceException').hidden=method==='Standard';
  for(const id of ['priceValues','priceMode'])el(id).closest('label').hidden=method==='Complimentary';
