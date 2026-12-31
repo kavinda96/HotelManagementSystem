@@ -48,7 +48,7 @@ panel.addEventListener('change', ready);
 file.addEventListener('change', async () => {
     draft = null;
     confirm.checked = false;
-    payer.value = '';
+    payer.value = 'false';
     get('[data-review]').hidden = true;
     ready();
     status.textContent = '';
@@ -63,7 +63,8 @@ file.addEventListener('change', async () => {
         const d = await readPdf(file.files[0]);
         get('[data-summary]').textContent = [d.hotel,d.partner,'#'+d.reference,d.arrival+' → '+d.departure,'1 × '+d.room,d.meal].join(' · ');
         get('[data-guests]').textContent = d.guests.join(' · ');
-        get('[data-prices]').textContent = 'USD '+d.total+' = '+d.rates.join(' + ');
+        get('[data-prices]').textContent = t('Whole stay total')+' · USD '+d.total+
+            (d.rates.length ? ' = '+d.rates.join(' + ') : '');
         get('[data-note]').textContent = d.note;
         lead.replaceChildren(...d.guests.map(name => new Option(name,name)));
         partner.replaceChildren(...Array.from(field('Reservations_ThirdPartyHandlerId').options,
@@ -123,8 +124,8 @@ button.addEventListener('click', () => {
     fill('Reservations_CustomerName',lead.value);
     fill('guestPays',payer.value);
     fill('priceMethod','External');
-    fill('priceMode','Nights');
-    fill('priceValues',d.rates.join(','));
+    fill('priceMode',d.rates.length ? 'Nights' : 'Total');
+    fill('priceValues',d.rates.length ? d.rates.join(',') : d.total);
     fill('priceReason',t('Partner voucher'));
     fill('verified',false);
     for (const control of panel.querySelectorAll('input,select,button')) control.disabled = true;

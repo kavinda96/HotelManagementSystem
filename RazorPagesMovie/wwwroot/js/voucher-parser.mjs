@@ -1,4 +1,4 @@
-// Only accept layouts where the printed dates, party, nightly breakdown and totals reconcile.
+// Only accept layouts where the printed dates, party, any nightly breakdown and totals reconcile.
 function check(ok) {
     if (!ok) throw new Error('Unsupported or inconsistent voucher');
 }
@@ -22,6 +22,7 @@ export function parseVoucher(text) {
     check((s.match(/RESERVATION VOUCHER|NEW RESERVATION/gi) || []).length === 1);
     let meal = 'BB', partner, reference, hotel, room, arrival, departure, adults, guests, total, note = '';
     const rates = [];
+    let totalOnlyNights;
     if (aitken) {
         partner = 'Aitken Spence Travels';
         reference = read(/RESERVATION VOUCHER (\d+)/i);
@@ -53,7 +54,7 @@ export function parseVoucher(text) {
         // This export prints the labels and guest reference rows before the booking values.
         partner = 'Ceylon Experiences';
         const rows = read(/Net price: Res\.No (.*?) Firm: Ceylon Experiences/i);
-        const booking = s.match(/NEW RESERVATION (.+?) TEL: .*?FAX: .*?1 room\(s\) (.+?) (\d+)Adl (\d+) \d{2}\/\d{2}\/\d{4} (?:\d{1,2}:\d\d:\d\d [AP]M )?(\d\d\.\d\d\.\d{4}) (RO|BB) (\d\d\.\d\d\.\d{4}) (\d+) [^*]{1,100}?\b(\d+)\*(\d+\.\d\d) (?:\[Special\] )?= (\d+(?:\.\d\d)?) USD Clients names Age Manager: (.*?) Pax: (\d+)$/);
+        const booking = s.match(/NEW RESERVATION (.+?) TEL: .*?FAX: .*?1 room\(s\) (.+?) (\d+)Adl (\d+) \d{2}\/\d{2}\/\d{4} (?:\d{1,2}:\d\d:\d\d [AP]M )?(\d\d\.\d\d\.\d{4}) (RO|BB) (\d\d\.\d\d\.\d{4}) (\d+) [\p{L} .'-]{1,100} (?:\d\d:\d\d )?(?:(\d+)\*(\d+\.\d\d) (?:\[Special\] )?= )?(\d+(?:\.\d\d)?) USD Clients names Age Manager: (.*?) Pax: (\d+)$/u);
         check(booking && (s.match(/\d+ room\(s\)/g)||[]).length === 1);
         const [, property, type, party, id, start, board, end, nights, count, rate, sum, names, pax] = booking;
         hotel = property;
@@ -63,13 +64,14 @@ export function parseVoucher(text) {
         arrival = date(start);
         departure = date(end);
         adults = +party;
-        check(adults === +pax && count === nights && +count <= 366);
+        check(adults === +pax && (count === undefined || count === nights) && +nights <= 366);
+        if (!count) totalOnlyNights = +nights;
         const people = [...rows.matchAll(/(\d+) (\d+) (\d\d\.\d\d\.\d{4})/g)];
         check(people.map(m=>m[0]).join(' ') === rows && people.length === adults &&
             people.every(m=>m[1] === reference && +m[2] >= 18));
         guests = names.split(/\b(?:MRS|MR|MS|MISS)\s+/).slice(1).map(name=>name.trim());
         check(guests.every(name=>name.length > 0 && name.length <= 100));
-        rates.push(...Array(+count).fill(cents(rate)));
+        if (count) rates.push(...Array(+count).fill(cents(rate)));
         total = cents(sum);
     } else {
         partner = read(/Address: (Ceylon Experiences|Exotic Holidays International)\b/i);
@@ -84,15 +86,19 @@ export function parseVoucher(text) {
         check(adults === +read(/Pax: (\d+)/i));
         guests = [...read(/Clients names (.*?) Pax:/i).matchAll(/(\d+) ([^\d]{1,100}) \d+ \d\d\.\d\d\.\d{4}/g)]
             .map(m => { check(m[1] === reference); return m[2]; });
-        const [, count, rate, sum] = s.match(/Net price: (\d+)\*(\d+\.\d\d) (?:\[Cont: [^\]]+\] )?= (\d+(?:\.\d\d)?) USD/i);
-        check(+count === +read(/Nights: (\d+)/i) && +count <= 366);
-        rates.push(...Array(+count).fill(cents(rate)));
+        const [, count, rate, sum] = s.match(/Net price: (?:(\d+)\*(\d+\.\d\d) (?:\[Cont: [^\]]+\] )?= )?(\d+(?:\.\d\d)?) USD/i);
+        const nights = +read(/Nights: (\d+)/i);
+        check((s.match(/Net price:/gi)||[]).length === 1 && nights <= 366);
+        if (!count) totalOnlyNights = nights;
+        else check(+count === nights);
+        if (count) rates.push(...Array(+count).fill(cents(rate)));
         total = cents(sum);
         note = s.match(/Note: (.*?) Res\.No/i)?.[1] || '';
     }
-    check(adults > 0 && adults === guests.length && rates.length > 0 && rates.length <= 366);
-    check(Date.parse(departure) - Date.parse(arrival) === rates.length * 86400000);
-    check(Number.isSafeInteger(total) && total > 0 && rates.reduce((a,b) => a+b, 0) === total);
+    const duration = totalOnlyNights ?? rates.length;
+    check(adults > 0 && adults === guests.length && duration > 0 && duration <= 366);
+    check(Date.parse(departure) - Date.parse(arrival) === duration * 86400000);
+    check(Number.isSafeInteger(total) && total > 0 && (totalOnlyNights || rates.reduce((a,b) => a+b, 0) === total));
     return {meal, partner, reference, hotel, room, arrival, departure, adults, guests, note,
         rates:rates.map(n => (n / 100).toFixed(2)), total:(total / 100).toFixed(2)};
 }

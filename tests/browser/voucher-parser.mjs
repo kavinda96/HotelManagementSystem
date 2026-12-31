@@ -44,3 +44,11 @@ test('column-ordered Ceylon room-only special reconciles references, guests and 
     for (const bad of ['123 30','200 USD','09.02.2027','2Adl',' RO '])
         assert.throws(()=>parseVoucher(text.replace(bad,'invalid')));
 });
+
+test('a single net total can stand alone without inventing nightly prices',()=>{
+    const text=report.replace('2*30.00 = 60 USD','60.01 USD');
+    assert.equal(parseVoucher(text).total,'60.01');
+    assert.deepEqual(parseVoucher(text).rates,[]);
+    assert.throws(()=>parseVoucher(text.replace('Nights: 2','Nights: 3')));
+    assert.throws(()=>parseVoucher(text+' Net price: 50 USD'));
+});
