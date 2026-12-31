@@ -42,7 +42,7 @@ function sample(price="2*30.00 = 60 USD") {
             inputs.map(id=>'<input id="'+id+'">').join('')+
             '<input type=checkbox id=thirdPartyBooking><input type=checkbox id=verified></form>'+
             '<script>window.checkAvailability=()=>window.called=true</script>';
-        await page.route('**/*', route=>{
+        await page.context().route('**/*', route=>{
             const url = new URL(route.request().url());
             assert.equal(url.origin,'https://keeper.test');
             if(url.search==='?handler=Voucher'){
@@ -57,7 +57,13 @@ function sample(price="2*30.00 = 60 USD") {
                     manager:true,revision:1,mapping:{category:'123',meal:'BB'},routes:[{first:'004',category:'Twin',second:'101',next:'Double',units:'4,7',move:'2027-01-02'}]}});
             }
             assert.equal(route.request().method(),'GET');
-            return route.fulfill(url.pathname==='/' ? {contentType:'text/html',body} :
+            const split = url.searchParams.has('splitMove') ? body.replace('</form>',
+                '<input name="splitMove" value="2027-01-02"><input name="SelectedRoomIds" value="4">'+
+                '<input name="SelectedRoomIds" value="7"><input type="checkbox" name="guestAccepted"></form>')
+                .replace('id="checkInDate"','id="checkInDate" value="2027-01-01"')
+                .replace('id="checkOutDate"','id="checkOutDate" value="2027-01-03"')
+                .replace('id="Reservations_GuestCount"','id="Reservations_GuestCount" value="'+url.searchParams.get('adults')+'"') : body;
+            return route.fulfill(url.pathname==='/' ? {contentType:'text/html',body:split} :
                 {contentType:'text/javascript',path:'RazorPagesMovie/wwwroot'+url.pathname});
         });
         await page.goto('https://keeper.test/');
@@ -118,6 +124,27 @@ function sample(price="2*30.00 = 60 USD") {
         await page.fill('[data-key=guest]','Edited guest');
         assert.ok(await page.isDisabled('[data-confirm]'));
         await page.click('[data-check]');
+        async function openSplit() {
+            const opened=page.context().waitForEvent('page');
+            await page.click('[data-routes] a');
+            const split=await opened;
+            await split.waitForSelector('[data-review]:visible');
+            assert.equal(await split.inputValue('[data-key=guest]'),'Edited guest');
+            assert.ok(!split.url().includes('Edited') && !split.url().includes('EX-100'));
+            return split;
+        }
+        const pending=await openSplit();
+        assert.equal(await pending.inputValue('#Reservations_CustomerName'),'');
+        await pending.close();
+        await page.check('[data-confirm]');
+        const split=await openSplit();
+        await split.waitForFunction(()=>document.getElementById('Reservations_CustomerName').value==='Edited guest');
+        assert.equal(await split.inputValue('#Reservations_BookingReference'),'EX-100');
+        assert.equal(await split.inputValue('#priceValues'),'12500.00');
+        assert.equal(await split.inputValue('#guestPays'),'false');
+        assert.equal(await split.isChecked('[name=guestAccepted]'),false);
+        assert.equal(await split.isChecked('#verified'),false);
+        await split.close();
         await page.check('[data-confirm]');
         await page.click('[data-fill]');
         assert.equal(await page.inputValue('#Reservations_CustomerName'),'Edited guest');

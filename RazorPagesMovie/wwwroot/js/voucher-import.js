@@ -119,7 +119,7 @@ function showRoutes(items,v) {
     if (!items) return;
     if (items.some(x=>x.units)) {
         const hint=document.createElement('p');
-        hint.textContent=t('For a split stay, open a suggestion and import the voucher again in the new tab.');
+        hint.textContent=t('Keep this tab open until the split stay receives the voucher.');
         routes.append(hint);
     }
     if (!items.length) routes.textContent=t('No matching combination');
@@ -135,6 +135,8 @@ function showRoutes(items,v) {
                 adults:v.adults,splitMove:item.move,units:item.units});
             link.target='_blank';
             link.rel='noopener';
+            link.addEventListener('click',()=>beginTransfer(link));
+            link.addEventListener('auxclick',e=>{ if (e.button===1) beginTransfer(link); });
             row.append(link);
         }
         routes.append(row);
@@ -203,39 +205,7 @@ file.addEventListener('change', async () => {
     file.disabled = true;
     status.textContent = t('Reading voucher…');
     try {
-        const d = await readPdf(file.files[0]);
-        get('[data-summary]').textContent = [d.hotel,d.partner,'#'+d.reference,d.arrival+' → '+d.departure,'1 × '+d.room,d.meal].join(' · ');
-        get('[data-guests]').textContent = d.guests.join(' · ');
-        get('[data-prices]').textContent = d.total ? t('Whole stay total')+' · '+d.currency+' '+d.total : '';
-        if (d.rates.length) {
-            const breakdown=document.createElement('details');
-            const summary=document.createElement('summary');
-            summary.textContent=t('Room nights');
-            breakdown.append(summary, d.rates.join(' + '));
-            get('[data-prices]').append(breakdown);
-        }
-        get('[data-note]').textContent = d.note;
-        lead.replaceChildren(...d.guests.map(name => new Option(name,name)));
-        partner.replaceChildren(...Array.from(field('Reservations_ThirdPartyHandlerId').options,
-            o => new Option(o.text, o.value)));
-        const matches = Array.from(partner.options).filter(o => o.value &&
-            o.text.trim().toLowerCase() === d.partner.toLowerCase());
-        partner.value = matches.length === 1 ? matches[0].value : '';
-        draft = d;
-        payer.value = String(Boolean(d.guestPays));
-        input('category').replaceChildren(new Option('—',''));
-        for (const key of keys) {
-            input(key).value = key==='guest' ? lead.value : d[key] ?? '';
-            input(key).readOnly = d.rates.length>0 && ['arrival','departure','total'].includes(key);
-            input(key).disabled = key==='currency' && d.rates.length>0;
-        }
-        lead.hidden = d.guests.length<2;
-        lead.parentElement.hidden = lead.hidden;
-        ready();
-        status.textContent = t('Verify the printed hotel, guests and nightly prices before continuing.');
-        get('[data-review]').hidden = false;
-        get('[data-check]').after(status);
-        if (!showMissing()) await review();
+        await displayVoucher(await readPdf(file.files[0]));
     } catch (error) {
         if (error.message === 'no-text') status.textContent = t('No readable text found. Select a text PDF or enter the booking manually.');
         else status.textContent = t('Could not verify this voucher. Use a supported text PDF up to 5 MB or enter the booking manually.');
@@ -295,3 +265,104 @@ button.addEventListener('click', () => {
     if (splitStay) status.textContent = t('Check both rooms against the voucher and verify the price.');
     else window.checkAvailability();
 });
+
+async function displayVoucher(d, transfer) {
+    get('[data-summary]').textContent = [d.hotel,d.partner,'#'+d.reference,d.arrival+' → '+d.departure,'1 × '+d.room,d.meal].join(' · ');
+    get('[data-guests]').textContent = d.guests.join(' · ');
+    get('[data-prices]').textContent = d.total ? t('Whole stay total')+' · '+d.currency+' '+d.total : '';
+    if (d.rates.length) {
+        const breakdown=document.createElement('details');
+        const summary=document.createElement('summary');
+        summary.textContent=t('Room nights');
+        breakdown.append(summary, d.rates.join(' + '));
+        get('[data-prices]').append(breakdown);
+    }
+    get('[data-note]').textContent = d.note;
+    lead.replaceChildren(...d.guests.map(name => new Option(name,name)));
+    partner.replaceChildren(...Array.from(field('Reservations_ThirdPartyHandlerId').options,
+        o => new Option(o.text, o.value)));
+    const matches = Array.from(partner.options).filter(o => o.value &&
+        o.text.trim().toLowerCase() === d.partner.toLowerCase());
+    partner.value = matches.length === 1 ? matches[0].value : '';
+    draft = d;
+    payer.value = String(Boolean(d.guestPays));
+    input('category').replaceChildren(new Option('—',''));
+    for (const key of keys) {
+        input(key).value = key==='guest' ? lead.value : d[key] ?? '';
+        input(key).readOnly = d.rates.length>0 && ['arrival','departure','total'].includes(key);
+        input(key).disabled = key==='currency' && d.rates.length>0;
+    }
+    if (transfer) {
+        partner.value=transfer.partner;
+        payer.value=transfer.payer;
+        lead.value=transfer.lead;
+        for (const key of keys) {
+            if (key==='category' && transfer.fields[key])
+                input(key).add(new Option('—',transfer.fields[key]));
+            input(key).value=transfer.fields[key];
+        }
+    }
+    lead.hidden = d.guests.length<2;
+    lead.parentElement.hidden = lead.hidden;
+    ready();
+    status.textContent = t('Verify the printed hotel, guests and nightly prices before continuing.');
+    get('[data-review]').hidden = false;
+    get('[data-check]').after(status);
+    if (!showMissing()) await review();
+}
+
+// A random one-use rendezvous transfers the reviewed fields, never the PDF.
+// Keep the split tab independent (noopener) and leave no guest data in storage.
+function beginTransfer(link) {
+    if (!checked || !window.BroadcastChannel || !crypto.randomUUID) return;
+    const token = crypto.randomUUID();
+    const channel = new BroadcastChannel('voucher-'+token);
+    link.hash='voucher='+token;
+    const path=link.pathname+link.search;
+    const version=request;
+    const payload={draft, fields:values(), partner:partner.value, payer:payer.value,
+        lead:lead.value, confirmed:confirm.checked && valid()};
+    const timer=setTimeout(()=>channel.close(),30000);
+    channel.onmessage=({data})=>{
+        if (version===request && data?.path===path && data.property===panel.dataset.property &&
+            data.actor===panel.dataset.actor && data.actor && data.property) channel.postMessage(payload);
+        clearTimeout(timer);
+        channel.close();
+    };
+}
+
+function receiveTransfer() {
+    const token=location.hash.match(/^#voucher=([a-f0-9-]{36})$/)?.[1];
+    const move=form.querySelector('[name="splitMove"]');
+    if (!token || !move || !window.BroadcastChannel) return;
+    history.replaceState(history.state,'',location.pathname+location.search);
+    panel.open=true;
+    status.textContent=t('Checking voucher…');
+    const channel=new BroadcastChannel('voucher-'+token);
+    const version=request;
+    function failed() {
+        if (version===request && !draft) status.textContent=t('Voucher unavailable. Import the PDF in this tab.');
+    }
+    const timer=setTimeout(()=>{channel.close();failed();},10000);
+    channel.onmessage=async ({data})=>{
+        clearTimeout(timer);
+        channel.close();
+        if (version!==request || draft || edited) return;
+        const v=data.fields;
+        const query=new URLSearchParams(location.search);
+        const rooms=Array.from(form.querySelectorAll('[name="SelectedRoomIds"]'),el=>el.value).join(',');
+        if (v.arrival!==field('checkInDate').value || v.departure!==field('checkOutDate').value ||
+            +v.adults!==+field('Reservations_GuestCount').value || move.value!==query.get('splitMove') ||
+            rooms!==query.get('units')) return failed();
+        await displayVoucher(data.draft,data);
+        if (checked && data.confirmed && partner.value===data.partner && payer.value===data.payer &&
+            keys.every(key=>input(key).value.trim()===v[key])) {
+            confirm.checked=true;
+            ready();
+            button.click();
+        }
+    };
+    channel.postMessage({path:location.pathname+location.search,property:panel.dataset.property,actor:panel.dataset.actor});
+}
+
+receiveTransfer();

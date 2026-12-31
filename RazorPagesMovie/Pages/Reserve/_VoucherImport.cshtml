@@ -1,6 +1,6 @@
 @inject RazorPagesMovie.Data.RazorPagesMovieContext VoucherDb
 @inject IHotelInfoService VoucherHotel
-<details data-property="@VoucherDb.ActiveHotelId" data-hotel="@(await VoucherHotel.GetHotelNameAsync())" id="voucherImport" class="op-panel mb-3">
+<details data-actor="@VoucherDb.Actor" data-property="@VoucherDb.ActiveHotelId" data-hotel="@(await VoucherHotel.GetHotelNameAsync())" id="voucherImport" class="op-panel mb-3">
     <summary>@DeskText["Import partner voucher"]</summary>
     <p class="mt-2">@DeskText["Select a text PDF for one room. The file stays on this device."]</p>
     <input class="form-control" type="file" accept=".pdf,application/pdf" aria-label="@DeskText["Import partner voucher"]" />
