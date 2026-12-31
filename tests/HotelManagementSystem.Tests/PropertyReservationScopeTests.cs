@@ -133,7 +133,11 @@ public sealed class PropertyReservationScopeTests
     public Task SplitStayCommitsOnceAndProtectsTheOtherHotel() =>
         VerifyScopeAsync(legacySchema:false,splitOnly:true);
 
-    private static async Task VerifyScopeAsync(bool legacySchema,bool splitOnly=false)
+    [Phase05LocalDbFact]
+    public Task SplitStaySingleSaveRecordsEveryGuestNight() =>
+        VerifyScopeAsync(legacySchema:false,splitOnly:true,compete:false);
+
+    private static async Task VerifyScopeAsync(bool legacySchema,bool splitOnly=false,bool compete=true)
     {
         var connection = new SqlConnectionStringBuilder(
             Environment.GetEnvironmentVariable(LocalSqlServerFactAttribute.ConnectionVariable))
@@ -802,10 +806,19 @@ public sealed class PropertyReservationScopeTests
                         return saved;
                     }
                     await SubmitSplit(true);
-                    Assert.Single(await Task.WhenAll(SubmitSplit(false),SubmitSplit(false)),success=>success);
+                    if(compete)
+                        Assert.Single(await Task.WhenAll(SubmitSplit(false),SubmitSplit(false)),success=>success);
+                    else
+                        Assert.True(await SubmitSplit(false));
                     await RequestAsync(member.Id,"/Reserve/Create",async(db,_,_)=>{
                         var stay=await db.Reservations.SingleAsync(x=>x.CustomerName=="Synthetic split");
                         var parts=await db.RoomReservationcs.Where(x=>x.ResevationId==stay.Id).ToListAsync();
+                        var guestDates=await db.Database.SqlQuery<DateTime>($"""
+                            SELECT ServiceDate AS [Value] FROM dbo.ReservationGuestNights
+                            WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId}
+                                AND ReservationId={stay.Id} AND Slot=1 ORDER BY ServiceDate
+                            """).ToListAsync();
+                        Assert.Equal(Enumerable.Range(0,8).Select(day=>from.Date.AddDays(day)),guestDates);
                         Assert.Equal(400m,(await SplitStay.Locked(db,stay,parts)).Sum(n=>n.Gross));
                         Assert.False(await ReservationBookingGuard.HasConflictAsync(db,[dorm.Id],move,until));
                         Assert.False(await ReservationBookingGuard.HasConflictAsync(db,[single.Id],from,move));

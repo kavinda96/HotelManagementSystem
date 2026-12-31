@@ -122,6 +122,8 @@ internal sealed class CommercialHistory(RazorPagesMovieContext db)
                         AND QuoteId={allocation.QuoteId} AND LineId={allocation.LineId}
                     """);
         }
+        // Validated split stays have exactly one line per date. Every slot follows the move.
+        var wholeParty = record.Lines.Length == 1 || snapshot.Nights.Any(n => n.Split);
         var evidence = record.Lines[0].Slots!=null ? "Allocated" : record.Lines.Length == 1 ? "SingleLine" : "Unknown";
         await db.Database.ExecuteSqlInterpolatedAsync($"""
             DECLARE @tenant uniqueidentifier={tenant}, @hotel uniqueidentifier={hotel},
@@ -156,7 +158,7 @@ internal sealed class CommercialHistory(RazorPagesMovieContext db)
             SELECT @tenant,@hotel,@booking,@revision,Slot,Kind,AgeYears
             FROM OPENJSON(@data,'$.Party') WITH(Slot int,Kind varchar(10),AgeYears int);
 
-            IF {record.Lines.Length}=1
+            IF {wholeParty}=1
                 INSERT dbo.ReservationGuestNights(TenantId,HotelId,ReservationId,RevisionId,LineId,ServiceDate,Slot)
                 SELECT n.TenantId,n.HotelId,n.ReservationId,n.RevisionId,n.LineId,n.ServiceDate,p.Slot
                 FROM dbo.ReservationLineNights n JOIN dbo.ReservationPartySlots p ON p.TenantId=n.TenantId

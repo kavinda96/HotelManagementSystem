@@ -13,7 +13,7 @@ Supported scope is one adult party changing rooms once. No simultaneous split gr
 
 ### Release checks
 
-Run the test project with HOTEL_TEST_SQLSERVER pointing only at disposable Windows LocalDB. SplitStayCommitsOnceAndProtectsTheOtherHotel exercises a concurrent save, property isolation, dates and charges. Run node tests/browser/quick-external-total.cjs --scheduled-move for client validation recovery. Browser harnesses mock server responses.
+Run the test project with HOTEL_TEST_SQLSERVER pointing only at disposable Windows LocalDB. Run SplitStaySingleSaveRecordsEveryGuestNight first to check the eight dated guest assignments without contention. SplitStayCommitsOnceAndProtectsTheOtherHotel exercises a concurrent save, property isolation, dates and charges. Run node tests/browser/quick-external-total.cjs --scheduled-move for client validation recovery. Browser harnesses mock server responses.
 
 On a signed-in test property check a 4–12 February stay moving on the 9th. Expect five nights plus three, with the first room free from the 9th and second room free before the 9th. Verify stale review rejection, a blocked second segment, cancellation, signed-in cross-property denial, discounts, partner settlement and payment reversal. Also rehearse a move due today, inspection failure, repeated transfer, dirty-room state, departure changes, checkout and invoice totals. Test feature-off Quick Booking and Multi Booking separately.
 
