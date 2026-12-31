@@ -1,5 +1,20 @@
 # KEEPER implementation status · 16 December 2026
 
+## Smart room allocation · opt-in preview
+
+Property settings → Smart room suggestions defaults to Off. The manager/owner can choose same category only or allow category changes. This is stored in the existing hotel staff directory with its revision check and audit record. To roll back, turn it off. No schema migration or conversion of existing reservations is required.
+
+Open Availability → Find smart combinations, or use the new-tab shortcut from Quick Booking or the reservation builder. Enter adult count, dates and optionally the transfer date, a layout substring and an exact amenity. This is a separate inventory search. It does not copy guest details, calculate a sellable rate, hold inventory, confirm bed suitability or save a reservation. Verify the printed layouts, especially twin versus double. The first ten continuous and first ten single-transfer options are shown. Within split options, matching categories precede category changes. The latest feasible move is selected per pair unless the operator chooses a date.
+
+Acceptance example on disposable data: map 004 and 101 to different categories, block 004 from 9 February and search 4–12 February. Mixed mode should include 004 for five nights and 101 for three when 101 is available. Same-category mode must exclude that pair. A hold on 101 covering the 9th must exclude that transfer. Verify a second hotel cannot see the flag or inventory and desk staff cannot change settings. Switch off and check that the direct query is denied and standard booking still works.
+
+### Before enabling split reservation writes
+
+- StayBook.ForStay rebuilds room quotes across the whole reservation. Price only assigned nights and reconcile negotiated and external totals once, including tax, agency payer and rounding.
+- StayAmendment requires each assignment to have the full stay dates. ReservationLifecycle also modifies every checkout together. Make changes, cancellation, early checkout and extensions segment-aware.
+- OccupiedRooms considers all active assignments for checked-in guests. Separate planned and actual occupancy, confirm transfers once, audit acceptance and notify housekeeping.
+- Test concurrent holds, atomic confirmation, rollback and idempotent retries on disposable SQL Server. Verify calendar, billing, payments, room moves and unchanged ordinary bookings before enabling writes.
+
 ## Quick Booking · partner voucher import
 
 On a fresh Quick Booking, staff with external pricing permission can open **Import partner voucher**. Build the browser assets with `npm ci` and `npm run build` in orchid before publishing. PDF.js reads the file locally. The application never uploads or stores the original. Only the editable booking fields enter the usual booking workflow.

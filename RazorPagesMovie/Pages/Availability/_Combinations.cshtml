@@ -1,0 +1,47 @@
+@model RazorPagesMovie.Pages.Availability.IndexModel
+@using RazorPagesMovie.Services
+@inject RazorPagesMovie.Data.RazorPagesMovieContext Db
+@{
+    var today=ReservationBookingGuard.HotelToday(Db);
+    string Input(string key,string fallback="")=>Context.Request.Query[key].FirstOrDefault()??fallback;
+    var start=Input("from",today.ToString("yyyy-MM-dd"));
+    var end=Input("until",today.AddDays(2).ToString("yyyy-MM-dd"));
+}
+<details class="av-panel" id="combinations" open="@(Context.Request.Query["handler"]=="Combinations" || Context.Request.Query.ContainsKey("smart"))">
+    <summary>@DeskText["Find smart combinations"]</summary>
+    <p>@DeskText["Inventory preview only. Check bed layout and guest acceptance. No price, hold or reservation is created."]</p>
+    <form method="get" action="#combinations">
+        <input type="hidden" name="handler" value="Combinations"/>
+        <div class="row g-2">
+            <label class="col-sm-3">@DeskText["Arrival"]<input class="form-control" type="date" name="from" value="@start" required/></label>
+            <label class="col-sm-3">@DeskText["Departure"]<input class="form-control" type="date" name="until" value="@end" required/></label>
+            <label class="col-sm-3">@DeskText["Adults"]<input class="form-control" type="number" min="1" max="20" name="adults" value="@Input("adults","2")" required/></label>
+            <label class="col-sm-3">@DeskText["Move date (optional)"]<input class="form-control" type="date" name="transfer" value="@Input("transfer")"/></label>
+            <label class="col-sm-3">@DeskText["Minimum nights per segment"]<input class="form-control" type="number" min="1" max="30" name="minimum" value="@Input("minimum","1")" required/></label>
+            <label class="col-sm-3">@DeskText["Bed layout contains"]<input class="form-control" name="layout" maxlength="120" value="@Input("layout")"/></label>
+            <label class="col-sm-3">@DeskText["Required amenity"]<input class="form-control" name="amenity" maxlength="100" value="@Input("amenity")"/></label>
+            <div class="col-sm-3 align-self-end"><button class="av-action">@DeskText["Find smart combinations"]</button></div>
+        </div>
+    </form>
+    @if (!ViewData.ModelState.IsValid){<p role="alert">@DeskText["Check dates and guest count."]</p>}
+    @if(Model.Suggestions is {} options){
+        @if(options.Count==0){<p>@DeskText["No matching combination"]</p>}
+        @foreach(var group in options.GroupBy(x=>x.Second==null)){
+            <h3 class="h6 mt-3">@DeskText[group.Key?"Continuous stay":"One room change"]</h3>
+            @foreach(var item in group){
+                <div class="border-top py-2">
+                    <strong>@item.First.Number · @item.First.Category</strong> · @item.First.Layout
+                    <small>@start → @item.Move.ToString("yyyy-MM-dd")</small>
+                    @if(item.Second != null){
+                        var next = item.Second;
+                        <div>
+                        <span> → </span><strong>@next.Number · @next.Category</strong> · @next.Layout
+                        <small>@item.Move.ToString("yyyy-MM-dd") → @end</small>
+                        @if(item.First.Type!=next.Type){<strong class="text-danger">@DeskText["Category change"]</strong>}
+                        </div>
+                    }
+                </div>
+            }
+        }
+    }
+</details>

@@ -116,7 +116,7 @@ public sealed class StaffAuthorization : IPageFilter
             "/Reserve/Delete" or "/PropertySettings" => method is "OnGetAsync" or "OnPostAsync",
             "/Reserve/Index" or "/Finalized/Index" => method is "OnGetAsync" or "OnGetThirdPartyHandlerNameAsync",
             "/Reserve/Details" or "/Homepage/Index" or "/Calender/CalenderView" => method == "OnGetAsync",
-            "/Availability/Index" => method == "OnGetAvailableRoomsAsync" ||
+            "/Availability/Index" => method is "OnGetAvailableRoomsAsync" or "OnGetCombinationsAsync" ||
                 method == null && HttpMethods.IsGet(context.HttpContext.Request.Method),
             _ => true // Identity, legacy provisioning and manager-only CRUD have separate page gates.
         };

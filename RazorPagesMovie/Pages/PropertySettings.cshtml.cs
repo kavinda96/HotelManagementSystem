@@ -165,16 +165,23 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
     public async Task<IActionResult> OnPostAsync(int id, string? value, GuestTerms? terms=null, Guid? property=null, long? revision=null,string? mailAction=null,HotelMail? delivery=null,Guid? retry=null)
     {
         if (!database.CanManageProperty) return Forbid();
-        if(id==-16)
+        if(id is -16 or -18)
         {
             if(database.Staff is not {} languageStore || database.Rights?.CanSetLanguage!=true ||
                property==null || property!=database.ActiveHotelId)return Forbid();
-            if(value is not ("en" or "si"))return BadRequest();
+            if(id==-16 ? value is not ("en" or "si") : value is not ("off" or "same" or "mixed"))return BadRequest();
             await using var tx=await database.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
             await languageStore.Load(true);
             if(!await languageStore.Member(database.Actor) ||
                (await languageStore.Resolve(database.Actor))?.CanSetLanguage!=true)return Forbid();
             if(revision!=languageStore.Version)return StatusCode(409,"Settings changed. Refresh and review.");
+            if(id==-18)
+            {
+                languageStore.State.SmartRooms=value;
+                await languageStore.Save("Room suggestions changed",property.ToString()!,value,false);
+                await tx.CommitAsync();
+                return RedirectToPage();
+            }
             languageStore.State.DeskLanguage=value;
             await languageStore.Save("Workspace language changed",property.ToString()!,value,false);
             await tx.CommitAsync();

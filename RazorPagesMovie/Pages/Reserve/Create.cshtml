@@ -8,6 +8,7 @@
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
 <div class="ops quick">
 <header class="op-head">
+    @if(RazorPagesMovie.Services.SmartAllocation.Enabled(DeskDb)){<a asp-page="/Availability/Index" asp-route-smart="1" asp-fragment="combinations" target="_blank" rel="noopener">@DeskText["Find smart combinations"] ↗</a>}
     <div><span>@DeskText["Reservations"]</span><h1>@DeskText["Quick booking"]</h1></div>
     @if (DeskDb.RequiresPropertyScope) {
         <a asp-page="/Reserve/Builder">@DeskText["Build a multi-room stay or compare options"]</a>

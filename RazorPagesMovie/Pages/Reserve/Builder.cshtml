@@ -11,6 +11,7 @@
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
 <section class="ops" id="desk" data-zone="@PropertyClock.HotelTimeZoneId">
 <header class="op-head"><div><span>Multi-room &amp; partner booking</span><h1>@DeskText["Reservation builder"]</h1></div>
+@if(SmartAllocation.Enabled(PropertyClock)){<a asp-page="/Availability/Index" asp-route-smart="1" asp-fragment="combinations" target="_blank" rel="noopener">@DeskText["Find smart combinations"] ↗</a>}
 <a asp-page="/Reserve/Create">Quick booking · individual beds and exclusive groups</a>
 </header>
 <ol class="desk-path" id="bookingPath" aria-label="Booking progress">

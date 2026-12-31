@@ -17,6 +17,9 @@
             <a asp-page="/Reserve/Builder" id="avBuilder" class="av-action">Compare multi-room stays →</a>
         }
     </header>
+    @if(RazorPagesMovie.Services.SmartAllocation.Enabled(Db)){
+        <partial name="_Combinations" />
+    }
     <form id="avSearch" method="get" class="av-panel">
         <div class="av-fields">
             <label>@DeskText["Arrival"]<input type="date" id="checkInDate" value="@today" min="@today" required /></label>

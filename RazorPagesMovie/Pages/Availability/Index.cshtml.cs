@@ -17,6 +17,31 @@ namespace RazorPagesMovie.Pages.Availability
           
             _reservationService = reservationService;
         }
+        public List<RoomRoute>? Suggestions {get;private set;}
+        public async Task<IActionResult> OnGetCombinationsAsync([FromServices] RazorPagesMovieContext db,
+            string? from, string? until, string? transfer, int adults, int minimum, string? layout, string? amenity)
+        {
+            if (!SmartAllocation.Enabled(db)) return Forbid();
+            Response.Headers.CacheControl="private, no-store";
+            DateTime? move=null;
+            if (!string.IsNullOrEmpty(transfer))
+            {
+                if (!DateTime.TryParseExact(transfer,"yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture,
+                    System.Globalization.DateTimeStyles.None,out var day)) return BadRequest();
+                move=day;
+            }
+            if (!ModelState.IsValid || !ReservationBookingGuard.TryReadDates(from??"",until??"",out var start,out var end)
+                || start<ReservationBookingGuard.HotelToday(db) || (end-start).Days>366 || adults is <1 or >20
+                || minimum is <1 or >30 || layout?.Length>120 || amenity?.Length>100
+                || move<=start || move>=end)
+            {
+                ModelState.AddModelError("", "Check dates and guest count.");
+                return Page();
+            }
+            Suggestions=await SmartAllocation.Find(db,start,end,adults,minimum,move,layout?.Trim()??"",amenity?.Trim()??"");
+            return Page();
+        }
+
         public async Task<IActionResult> OnGetAvailableRoomsAsync(string checkInDate, string checkOutDate, string? planId = null, int party = 1, string? ages = null)
         {
             if (ReservationBookingGuard.TryReadDates(checkInDate, checkOutDate, out var parsedCheckInDate, out var parsedCheckOutDate))

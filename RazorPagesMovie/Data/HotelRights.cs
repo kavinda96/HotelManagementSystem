@@ -15,6 +15,7 @@ public sealed class StaffDirectory
     public int DailyReportHour {get;set;}=7;
     public string? WorkspaceLogo {get;set;}
     public string? WorkspaceWelcome {get;set;}
+    public string SmartRooms {get;set;}="off";
     public string DeskLanguage {get;set;}="en";
     public bool? AutomaticShifts {get;set;}
     public Dictionary<string,string[]> Roles {get;set;}=new();
@@ -132,6 +133,7 @@ public sealed class HotelRights
         if(read)return name switch {
             null or "OnGet" or "OnGetAsync"=>true,
             "OnGetMoveAsync"=>page=="/Reserve/Edit" && Has("move"),
+            "OnGetCombinationsAsync"=>page=="/Availability/Index" && Page("/Reserve/Create"),
             "OnGetAvailableRoomsAsync"=>page is "/Reserve/Edit" or "/Reserve/Create" or "/Availability/Index",
             "OnGetNotesAsync" or "OnGetFoodItems" or "OnGetBeverageItems"=>page=="/Billing/Index",
             "OnGetThirdPartyHandlerNameAsync"=>page is "/Reserve/Index" or "/Finalized/Index",

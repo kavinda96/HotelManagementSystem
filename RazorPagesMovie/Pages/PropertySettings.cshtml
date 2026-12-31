@@ -14,6 +14,21 @@
     @if(PropertyClock.Rights is { CanSetLanguage:true } access && PropertyClock.Staff is {} languageStore){
         @if(!access.Has("settings") || string.IsNullOrEmpty(Request.Query["tab"])){
             <section class="op-panel">
+                <h2>@DeskText["Smart room suggestions"]</h2>
+                <form method="post" class="op-setting">
+                    <input type="hidden" name="id" value="-18"/>
+                    <input type="hidden" name="property" value="@PropertyClock.ActiveHotelId"/>
+                    <input type="hidden" name="revision" value="@languageStore.Version"/>
+                    <label for="smart-mode">@DeskText["One room change · preview only"]</label>
+                    <select id="smart-mode" class="form-select" name="value">
+                        <option value="off" selected="@(languageStore.State.SmartRooms=="off")">@DeskText["Off"]</option>
+                        <option value="same" selected="@(languageStore.State.SmartRooms=="same")">@DeskText["Same category only"]</option>
+                        <option value="mixed" selected="@(languageStore.State.SmartRooms=="mixed")">@DeskText["Allow category changes"]</option>
+                    </select>
+                    <button type="submit" class="btn btn-primary">@DeskText["Save"]</button>
+                </form>
+            </section>
+            <section class="op-panel">
                 <h2>Workspace language / භාෂාව</h2>
                 <p>@DeskText["Applies to all staff at this hotel on their next page load."]</p>
                 <form method="post" class="op-setting">
