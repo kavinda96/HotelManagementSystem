@@ -73,6 +73,25 @@ function ready() {
     warning.textContent=input('hotel').value.trim().toLowerCase()!==panel.dataset.hotel.trim().toLowerCase()
         ? t('Check the hotel before continuing.')+' '+panel.dataset.hotel : '';
 }
+status.id='voucher-status';
+function showMissing(focus=false) {
+    const missing = !partner.value ? partner : !input('reference').value.trim() ? input('reference') : null;
+    for (const el of [partner,input('reference')]) {
+        el.classList.toggle('is-invalid',el===missing);
+        el.setAttribute('aria-invalid',String(el===missing));
+        el.setAttribute('aria-describedby',status.id);
+    }
+    status.classList.toggle('text-danger',Boolean(missing));
+    if (!missing) return false;
+    status.textContent = missing===partner
+        ? t('Select the booking source to unlock confirmation.')+' '+(draft.partner||'')
+        : t('Enter the booking reference to unlock confirmation.');
+    if (focus) {
+        missing.focus({preventScroll:true});
+        missing.scrollIntoView({block:'center'});
+    }
+    return true;
+}
 function invalidate() {
     request++;
     checked=false;
@@ -90,7 +109,7 @@ panel.addEventListener('change',e=>{
     }
     if (e.target===partner || e.target===lead || e.target===payer || e.target.dataset.key) {
         invalidate();
-        status.textContent=t('Check voucher and rooms');
+        if (!showMissing()) status.textContent=t('Check voucher and rooms');
     }
     ready();
 });
@@ -126,10 +145,7 @@ async function review(remember=false) {
     const version=revision;
     invalidate();
     const id=request;
-    if (!partner.value || !v.reference) {
-        status.textContent=t('Check partner and booking reference.');
-        return;
-    }
+    if (showMissing(true)) return;
     status.textContent=t('Checking voucher…');
     try {
         // No PDF, guest names, contact details or prices leave the browser during review.
@@ -171,6 +187,8 @@ get('[data-check]').addEventListener('click',()=>review());
 save.addEventListener('click',()=>review(true));
 file.addEventListener('change', async () => {
     invalidate();
+    file.after(status);
+    status.classList.remove('text-danger');
     draft = null;
     confirm.checked = false;
     payer.value = 'false';
@@ -216,7 +234,8 @@ file.addEventListener('change', async () => {
         ready();
         status.textContent = t('Verify the printed hotel, guests and nightly prices before continuing.');
         get('[data-review]').hidden = false;
-        if (partner.value && d.reference) await review();
+        get('[data-check]').after(status);
+        if (!showMissing()) await review();
     } catch (error) {
         if (error.message === 'no-text') status.textContent = t('No readable text found. Select a text PDF or enter the booking manually.');
         else status.textContent = t('Could not verify this voucher. Use a supported text PDF up to 5 MB or enter the booking manually.');

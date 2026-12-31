@@ -67,6 +67,16 @@ function sample(price="2*30.00 = 60 USD") {
         assert.equal(await page.inputValue('[data-payer]'),'false');
         await page.waitForSelector('[data-routes] a');
         assert.equal(await page.inputValue('[data-key=category]'),'123');
+        await page.selectOption('[data-partner]','');
+        await page.click('[data-check]');
+        assert.equal(await page.evaluate(()=>document.activeElement.matches('[data-partner]')),true);
+        assert.match(await page.textContent('[role=status]'),/Select the booking source.*Ceylon Experiences/);
+        assert.ok(await page.isDisabled('[data-confirm]'));
+        await page.selectOption('[data-partner]','1');
+        await page.fill('[data-key=reference]','');
+        await page.click('[data-check]');
+        assert.equal(await page.evaluate(()=>document.activeElement.dataset.key),'reference');
+        assert.ok(await page.isDisabled('[data-confirm]'));
         await page.fill('[data-key=reference]','USED');
         await page.click('[data-check]');
         await page.getByText('This source already has a reservation with that reference.').waitFor();
