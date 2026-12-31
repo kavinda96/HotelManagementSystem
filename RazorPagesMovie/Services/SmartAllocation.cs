@@ -52,7 +52,7 @@ public static class SmartAllocation
     }
 
     public static async Task<List<RoomRoute>> Find(RazorPagesMovieContext db, DateTime start,
-        DateTime end, int adults, int minimum, DateTime? move, string layout, string amenity)
+        DateTime end, int adults, int minimum, DateTime? move, string layout, string amenity, Guid? category = null)
     {
         if (!Enabled(db)) throw new UnauthorizedAccessException();
         var rules = await new DeskPolicy(db).Read();
@@ -75,6 +75,7 @@ public static class SmartAllocation
         {
             var u=x.u;
             var t=x.t;
+            if (category.HasValue && t.Id!=category) continue;
             if (db.Rights?.Profile.Rooms is {} allowed && !allowed.Contains(u.RoomId)) continue;
             var policy=rules.GetValueOrDefault(t.Id) ?? OccupancyRules.Default(t);
             try {

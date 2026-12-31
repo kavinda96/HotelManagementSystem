@@ -663,6 +663,18 @@ public sealed class PropertyReservationScopeTests
                         ContactNo="1234567890",Email="test@example.invalid" };
                     db.ThirdPartyHandlers.Add(company);
                     await db.SaveChangesAsync();
+                    await RequestAsync(member.Id,"/Reserve/Create",async (voucherDb,http,users)=>{
+                        var voucher = new CreateModel(voucherDb,new ReservationService(voucherDb),users) {
+                            PageContext=new PageContext {HttpContext=http}};
+                        Task<IActionResult> Review(Guid hotel,int partner,Guid? category=null,bool save=false) =>
+                            voucher.OnPostVoucherAsync(hotel,partner,"SAMPLE","Twin","BB",null,null,1,
+                                category,"BB",0,save);
+                        Assert.IsType<ForbidResult>(await Review(other.Id,company.Id));
+                        Assert.IsType<BadRequestResult>(await Review(first.Id,handler.Id));
+                        Assert.IsType<BadRequestResult>(await Review(first.Id,company.Id,Guid.NewGuid()));
+                        Assert.IsType<ForbidResult>(await Review(first.Id,company.Id,save:true));
+                        Assert.IsType<JsonResult>(await Review(first.Id,company.Id));
+                    });
                     var trade=new TradeTerms(db);
                     Assert.False(await trade.Publish(handler.Id,local.Id,"TEST",start,start.AddDays(3),10));
                     Assert.False(await trade.Publish(company.Id,foreignPlan.Id,"TEST",start,start.AddDays(3),10));

@@ -102,3 +102,63 @@ export function parseVoucher(text) {
     return {meal, partner, reference, hotel, room, arrival, departure, adults, guests, note,
         rates:rates.map(n => (n / 100).toFixed(2)), total:(total / 100).toFixed(2)};
 }
+
+// Unfamiliar layouts produce suggestions only. Never recover a failed reconciliation
+// by taking just the last amount from a known template.
+export function reviewVoucher(text) {
+    const clean = text.replace(/[ \t]+/g,' ').trim();
+    check(clean.length < 100000 && !/\b(cancelled|canceled|cancellation request|amended|amendment|void)\b/i.test(clean));
+    try {
+        const d = parseVoucher(clean);
+        return {...d, board:d.meal, currency:'USD', exact:true,
+            guestPays:/\b(?:guest pays|pay at (?:hotel|property))\b/i.test(clean)};
+    } catch {
+        check(!/NEW\s+RESERVATION[\s\S]*?Res\.No:|RESERVATION\s+VOUCHER\s+\d+[\s\S]*Tour No:|Net price:\s*Res\.No\s+\d+/i.test(clean));
+    }
+    check((clean.match(/NEW RESERVATION|RESERVATION VOUCHER/gi)||[]).length<=1);
+    const labels = {
+        partner:'partner|agency|tour operator|travel agent|booked by',
+        hotel:'hotel(?: name)?|property(?: name)?|accommodation',
+        reference:'(?:booking|reservation|confirmation|voucher|tour|res\\.?) ?(?:no\\.?|number|id|ref(?:erence)?|#)|reference',
+        arrival:'check[ -]?in(?: date)?|arrival(?: date)?|from',
+        departure:'check[ -]?out(?: date)?|departure(?: date)?|until',
+        adults:'adults?|pax|occupancy', guest:'(?:lead |primary )?guest(?: name)?|name of guest|client name',
+        room:'room(?: type| category)?|accommodation type', board:'meal(?: plan)?|board(?: basis)?|rate plan',
+        total:'(?:whole stay |grand |booking |net |stay )?total(?: amount| price)?|net (?:price|amount)|agreed amount',
+        rooms:'(?:number of )?rooms', children:'children|infants', nights:'nights|number of nights',
+        payer:'payment responsibility|payer|payment by'
+    };
+    const keys = Object.entries(labels);
+    const marker = new RegExp('(?:^|\\s)('+keys.map(([,v])=>v).join('|')+')[ \\t]*[:=][ \\t]*','gi');
+    const hits = [...clean.matchAll(marker)];
+    const data = {};
+    for (const [i,hit] of hits.entries()) {
+        const key = keys.find(([,v])=>new RegExp('^(?:'+v+')$','i').test(hit[1]))[0];
+        const value = clean.slice(hit.index+hit[0].length,hits[i+1]?.index).trim().split(/\r?\n/)[0].trim();
+        check(!(key in data) || (key!=='reference' && data[key]===value));
+        data[key]=value;
+    }
+    check(Object.keys(data).length>=3 && (data.reference || data.hotel || data.guest));
+    check((!data.rooms || /^1$/.test(data.rooms)) && (!data.children || /^0$/.test(data.children)));
+    const day = raw => {
+        if (/^\d{4}-\d\d-\d\d$/.test(raw)) return date(raw.split('-').reverse().join('.'));
+        if (/^\d\d[./-]\d\d[./-]\d{4}$/.test(raw)) return date(raw.replaceAll('-','.'));
+        return '';
+    };
+    function suggestedDate(value) {
+        try { return day(value); } catch { return ''; }
+    }
+    const arrival=suggestedDate(data.arrival), departure=suggestedDate(data.departure);
+    if (arrival && departure && data.nights)
+        check(Date.parse(departure)-Date.parse(arrival)===Number(data.nights)*86400000);
+    const amount = data.total?.match(/^(?:(USD|LKR) )?(\d{1,3}(?:,\d{3})+|\d+)(?:\.(\d{2}))?(?: (USD|LKR))?$/i);
+    const money = amount && Boolean(amount[1])!==Boolean(amount[4]) && !/\d\s*[*×]|nightly rate|per night/i.test(clean);
+    const board=data.board||'';
+    return {exact:false,partner:data.partner||'',hotel:data.hotel||'',reference:data.reference||'',
+        room:data.room||'',board,arrival,departure,adults:/^\d{1,2}$/.test(data.adults)?+data.adults:'',
+        guests:[data.guest||''],rates:[],note:'',guestPays:/guest pays|pay at (?:hotel|property)|^guest$/i.test(data.payer||'') ||
+            /\b(?:guest pays|pay at (?:hotel|property))\b/i.test(clean),
+        meal:/^(RO|EP|room only)$/i.test(board)?'RO':/^(BB|B&B|bed (?:and|&) breakfast)$/i.test(board)?'BB':'',
+        currency:money?(amount[1]||amount[4]).toUpperCase():'',
+        total:money?amount[2].replaceAll(',','')+'.'+(amount[3]||'00'):''};
+}

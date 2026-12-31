@@ -4,7 +4,9 @@ const fs = require('node:fs');
 const { chromium } = require('playwright');
 
 function sample(price="2*30.00 = 60 USD") {
-    const lines = [
+    const lines = price==='flexible' ? ['Partner: Ceylon Experiences','Property: Sample Hotel',
+        'Confirmation number: EX-100','Check-in: 2027-01-01','Departure: 2027-01-03',
+        'Lead guest: Example Guest','Pax: 2','Board: Breakfast','Room: Twin','Total: LKR 12,500.00'] : [
         'NEW RESERVATION Hotel: Sample Hotel Firm: Address: Ceylon Experiences',
         '1 room(s) Room: Res.No: 999 Reservation date: 12/12/2026',
         'Check-in date: Check-out date: Market: 01.01.2027 03.01.2027',
@@ -35,7 +37,7 @@ function sample(price="2*30.00 = 60 USD") {
             'contractId','Reservations_BookingReference','Reservations_CustomerName','guestPays','priceMethod',
             'priceMode','priceValues','priceReason'];
         const body = fs.readFileSync('RazorPagesMovie/Pages/Reserve/_VoucherImport.cshtml','utf8').replace('~/','/')+
-            '<form data-create-reservation><select id="planId"><option value="123">Breakfast · BB v1</option></select>'+
+            '<form data-create-reservation><input name=__RequestVerificationToken value=test><select id="planId"><option value="123">Breakfast · BB v1</option></select>'+
             '<select id="Reservations_ThirdPartyHandlerId"><option value=""></option><option value="1">Ceylon Experiences</option></select>'+
             inputs.map(id=>'<input id="'+id+'">').join('')+
             '<input type=checkbox id=thirdPartyBooking><input type=checkbox id=verified></form>'+
@@ -43,6 +45,17 @@ function sample(price="2*30.00 = 60 USD") {
         await page.route('**/*', route=>{
             const url = new URL(route.request().url());
             assert.equal(url.origin,'https://keeper.test');
+            if(url.search==='?handler=Voucher'){
+                const params=new URLSearchParams(route.request().postData());
+                assert.equal(params.get('__RequestVerificationToken'),'test');
+                assert.equal(params.has('guest'),false);
+                if(params.get('remember')==='true'){
+                    assert.equal(params.get('category'),'123');
+                    return route.fulfill({json:{saved:true}});
+                }
+                return route.fulfill({json:{duplicate:params.get('reference')==='USED',types:[{id:'123',code:'AC'}],
+                    manager:true,revision:1,mapping:{category:'123',meal:'BB'},routes:[{first:'004',category:'Twin',second:'101',next:'Double',units:'4,7',move:'2027-01-02'}]}});
+            }
             assert.equal(route.request().method(),'GET');
             return route.fulfill(url.pathname==='/' ? {contentType:'text/html',body} :
                 {contentType:'text/javascript',path:'RazorPagesMovie/wwwroot'+url.pathname});
@@ -52,10 +65,18 @@ function sample(price="2*30.00 = 60 USD") {
         await page.setInputFiles('input[type=file]',{name:'test.pdf',mimeType:'application/pdf',buffer:sample()});
         await page.waitForSelector('[data-review]:visible');
         assert.equal(await page.inputValue('[data-payer]'),'false');
-        assert.ok(await page.isDisabled('button'));
+        await page.waitForSelector('[data-routes] a');
+        assert.equal(await page.inputValue('[data-key=category]'),'123');
+        await page.fill('[data-key=reference]','USED');
+        await page.click('[data-check]');
+        await page.getByText('This source already has a reservation with that reference.').waitFor();
+        assert.ok(await page.isDisabled('[data-confirm]'));
+        await page.fill('[data-key=reference]','999');
+        await page.click('[data-check]');
+        assert.ok(await page.isDisabled('[data-fill]'));
         assert.equal(await page.inputValue('#Reservations_CustomerName'),'');
         await page.check('[data-confirm]');
-        await page.click('button');
+        await page.click('[data-fill]');
         assert.equal(await page.inputValue('#guestPays'),'false');
         assert.equal(await page.inputValue('#priceValues'),'30.00,30.00');
         assert.equal(await page.inputValue('#Reservations_CustomerName'),'SAMPLE GUEST');
@@ -68,12 +89,29 @@ function sample(price="2*30.00 = 60 USD") {
             await page.setInputFiles('input[type=file]',{name,mimeType:'application/pdf',buffer:sample('60.01 USD')});
             await page.waitForSelector('[data-review]:visible');
             assert.equal(await page.inputValue('[data-payer]'),'false');
+            await page.waitForSelector('[data-routes] a');
             await page.selectOption('[data-payer]','true');
+            await page.click('[data-check]');
+            await page.waitForSelector('[data-routes] a');
         }
         await page.check('[data-confirm]');
-        await page.click('button');
+        await page.click('[data-fill]');
         assert.equal(await page.inputValue('#guestPays'),'true');
         assert.equal(await page.inputValue('#priceMode'),'Total');
         assert.equal(await page.inputValue('#priceValues'),'60.01');
+        await page.goto('https://keeper.test/');
+        await page.click('summary');
+        await page.setInputFiles('input[type=file]',{name:'flexible.pdf',mimeType:'application/pdf',buffer:sample('flexible')});
+        await page.waitForSelector('[data-routes] a');
+        await page.click('[data-save]');
+        await page.getByText('Partner mapping saved.').waitFor();
+        await page.fill('[data-key=guest]','Edited guest');
+        assert.ok(await page.isDisabled('[data-confirm]'));
+        await page.click('[data-check]');
+        await page.check('[data-confirm]');
+        await page.click('[data-fill]');
+        assert.equal(await page.inputValue('#Reservations_CustomerName'),'Edited guest');
+        assert.equal(await page.inputValue('#Reservations_SelectedCurrency'),'LKR');
+        assert.equal(await page.inputValue('#priceValues'),'12500.00');
     } finally { await browser.close(); }
 })();

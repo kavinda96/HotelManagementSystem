@@ -1,12 +1,15 @@
-<details id="voucherImport" class="op-panel mb-3">
+@inject RazorPagesMovie.Data.RazorPagesMovieContext VoucherDb
+@inject IHotelInfoService VoucherHotel
+<details data-property="@VoucherDb.ActiveHotelId" data-hotel="@(await VoucherHotel.GetHotelNameAsync())" id="voucherImport" class="op-panel mb-3">
     <summary>@DeskText["Import partner voucher"]</summary>
     <p class="mt-2">@DeskText["Select a text PDF for one room. The file stays on this device."]</p>
     <input class="form-control" type="file" accept=".pdf,application/pdf" aria-label="@DeskText["Import partner voucher"]" />
     <p role="status" class="mt-2"></p>
     <div hidden data-review>
+        <p class="op-hint">@DeskText["One room, adults only. Check the original voucher before applying suggestions."]</p>
         <p data-summary></p>
         <p data-guests></p>
-        <p data-prices></p>
+        <div data-prices></div>
         <p data-note></p>
         <div class="row g-2">
             <label class="col-md-4">@DeskText["Booking source"]<select class="form-select" data-partner></select></label>
@@ -16,9 +19,28 @@
                 <option value="true">@DeskText["Guest pays hotel"]</option>
             </select></label>
             <label class="col-md-4">@DeskText["Guest name"]<select class="form-select" data-lead></select></label>
+            <label class="col-md-4">@DeskText["Hotel"]<input class="form-control" data-key="hotel" type="text" maxlength="120"/><small data-confidence="hotel"></small></label>
+            <label class="col-md-4">@DeskText["Booking reference"]<input class="form-control" data-key="reference" type="text" maxlength="120"/><small data-confidence="reference"></small></label>
+            <label class="col-md-4">@DeskText["Lead guest"]<input class="form-control" data-key="guest" type="text" maxlength="120"/><small data-confidence="guest"></small></label>
+            <label class="col-md-4">@DeskText["Arrival"]<input class="form-control" data-key="arrival" type="date" maxlength="120"/><small data-confidence="arrival"></small></label>
+            <label class="col-md-4">@DeskText["Departure"]<input class="form-control" data-key="departure" type="date" maxlength="120"/><small data-confidence="departure"></small></label>
+            <label class="col-md-4">@DeskText["Adults"]<input class="form-control" data-key="adults" type="number" maxlength="120"/><small data-confidence="adults"></small></label>
+            <label class="col-md-4">@DeskText["Voucher room"]<input class="form-control" data-key="room" type="text" maxlength="120"/><small data-confidence="room"></small></label>
+            <label class="col-md-4">@DeskText["Voucher meal"]<input class="form-control" data-key="board" type="text" maxlength="120"/><small data-confidence="board"></small></label>
+            <label class="col-md-4">@DeskText["Meal plan"]<select class="form-control" data-key="meal"><option value="">—</option><option>RO</option><option>BB</option></select><small data-confidence="meal"></small></label>
+            <label class="col-md-4">@DeskText["Currency"]<select class="form-control" data-key="currency"><option value="">—</option><option>USD</option><option>LKR</option></select><small data-confidence="currency"></small></label>
+            <label class="col-md-4">@DeskText["Whole stay total"]<input class="form-control" data-key="total" type="text" maxlength="120"/><small data-confidence="total"></small></label>
+            <label class="col-md-4">@DeskText["Room category"]<select class="form-control" data-key="category"><option value="">—</option></select><small data-confidence="category"></small></label>
+            <label class="col-md-4">@DeskText["Bed layout contains"]<input class="form-control" maxlength="120" data-key="layout"/></label>
+            <label class="col-md-4">@DeskText["Required amenity"]<input class="form-control" maxlength="100" data-key="amenity"/></label>
         </div>
+        <p data-warning class="text-danger mt-2" role="alert"></p>
+        <button type="button" data-check class="btn btn-outline-primary">@DeskText["Check voucher and rooms"]</button>
+        <button type="button" data-save hidden class="btn btn-outline-primary">@DeskText["Save partner mapping"]</button>
+        <p class="op-hint" data-map-hint hidden>@DeskText["Save only room and meal labels. Never include guest details."]</p>
+        <div data-routes class="my-2" aria-live="polite"></div>
         <label class="my-3"><input type="checkbox" data-confirm /> @DeskText["I checked the hotel and partner against the voucher. Fill this new booking for the current hotel."]</label>
-        <button class="btn btn-primary" type="button" disabled>@DeskText["Fill booking and check availability"]</button>
+        <button class="btn btn-primary" data-fill type="button" disabled>@DeskText["Fill booking and check availability"]</button>
     </div>
 </details>
 <script type="module" src="~/js/voucher-import.js" asp-append-version="true"></script>

@@ -11,7 +11,7 @@ using Microsoft.EntityFrameworkCore;
 namespace RazorPagesMovie.Pages.Reserve
 {
     [Authorize]
-    public class CreateModel : PageModel
+    public partial class CreateModel : PageModel
     {
         private readonly RazorPagesMovieContext _context;
         private readonly ReservationService _reservationService;

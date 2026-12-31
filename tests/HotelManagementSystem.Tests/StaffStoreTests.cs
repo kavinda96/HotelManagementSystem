@@ -14,6 +14,17 @@ namespace HotelManagementSystem.Tests;
 
 public sealed class StaffStoreTests
 {
+    [Fact]
+    public void VoucherReviewRequiresBothCreateAndExternalPriceRights()
+    {
+        bool Allowed(params string[] denied) => new HotelRights(new StaffDirectory(),
+            new StaffProfile("Manager",[],denied),false,DateTime.UtcNow,12)
+            .Handler("/Reserve/Create","OnPostVoucherAsync",false);
+        Assert.True(Allowed());
+        Assert.False(Allowed("price.external"));
+        Assert.False(Allowed("create"));
+    }
+
     [Phase05LocalDbFact]
     public async Task StaffPilotRequiresAnMfaOwnerBoundToEachHotel()
     {
@@ -104,6 +115,23 @@ public sealed class StaffStoreTests
             await using(var left=await Expenses(hotel))
             await using(var right=await Expenses(hotel))
             await using(var second=await Expenses(other)){
+                left.Access=StaffAccess.Manager;
+                await left.Staff!.Load();
+                left.Rights=await left.Staff.Resolve(owner.Id);
+                var partner=new ThirdPartyHandlers {CompanyName="Test Travel",Address="Example",
+                    ContactNo="1234567890",Email="test@example.invalid"};
+                var category=new AccommodationType {Code="EX",LegacyKey="Example",Adults=2};
+                left.AddRange(partner,category);
+                await left.SaveChangesAsync();
+                var voucher=new RazorPagesMovie.Pages.Reserve.CreateModel(left,new ReservationService(left),null!) {
+                    PageContext=new Microsoft.AspNetCore.Mvc.RazorPages.PageContext {HttpContext=new DefaultHttpContext()}};
+                var result=await voucher.OnPostVoucherAsync(hotel.Id,partner.Id,"TEST","Twin","Breakfast",
+                    null,null,2,category.Id,"BB",left.Staff.Version,true);
+                Assert.IsType<Microsoft.AspNetCore.Mvc.JsonResult>(result);
+                await right.Staff!.Load();
+                await second.Staff!.Load();
+                Assert.Equal(category.Id,Assert.Single(right.Staff.State.VoucherRules).Category);
+                Assert.Empty(second.Staff.State.VoucherRules);
                 var a=new ExpenseStore(left);
                 var b=new ExpenseStore(right);
                 var c=new ExpenseStore(second);

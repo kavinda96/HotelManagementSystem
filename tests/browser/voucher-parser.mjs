@@ -52,3 +52,21 @@ test('a single net total can stand alone without inventing nightly prices',()=>{
     assert.throws(()=>parseVoucher(text.replace('Nights: 2','Nights: 3')));
     assert.throws(()=>parseVoucher(text+' Net price: 50 USD'));
 });
+
+import {reviewVoucher} from '../../RazorPagesMovie/wwwroot/js/voucher-parser.mjs';
+const flexible = 'Agency: Example Travel\nHotel: Test Inn\nTour No: EX-789\nGuest: Test Guest\nFrom: 05/02/2027\nUntil: 07/02/2027\nAdults: 2\nRoom type: Sea view\nBoard: EP\nAgreed amount: LKR 12,500.00';
+test('label aliases produce editable suggestions with explicit currency',()=>{
+    const d=reviewVoucher(flexible);
+    assert.equal(d.reference,'EX-789');
+    assert.equal(d.arrival,'2027-02-05');
+    assert.equal(d.meal,'RO');
+    assert.equal(d.total,'12500.00');
+    assert.equal(d.currency,'LKR');
+    assert.equal(d.exact,false);
+    assert.equal(reviewVoucher(flexible.replace('LKR ','')).total,'');
+    assert.equal(reviewVoucher(flexible+'\nPayment by: Guest').guestPays,true);
+});
+test('fallback never rescues failed reconciliation, duplicate vouchers or cancellations',()=>{
+    for(const v of [report.replace('60 USD','55 USD'),flexible+'\nRooms: 2',flexible+'\nCancelled', flexible+'\n'+flexible,flexible+'\nNet price: USD 30'])
+        assert.throws(()=>reviewVoucher(v));
+});

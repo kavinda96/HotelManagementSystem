@@ -6,6 +6,7 @@ public record StaffProfile(string Role,string[] Allow,string[] Deny,DateTime? Un
 public record Invitation(string Email,string Role,string Digest,DateTime Until);
 public record Decision(string Actor,string Action,string Summary,DateTime Until,string? Reviewer=null);
 public record ReleaseRequest(Guid Key,string Actor,string Reason,bool Missed,long Revision,DateTime Arrival,DateTime Departure,DateTime RequestedUtc,long Epoch);
+public record VoucherRule(int Partner,string Room,string Board,Guid Category,string Meal);
 public sealed class StaffDirectory
 {
     public Keeper.Direct.HotelSite? WebsiteDraft {get;set;}
@@ -15,6 +16,7 @@ public sealed class StaffDirectory
     public int DailyReportHour {get;set;}=7;
     public string? WorkspaceLogo {get;set;}
     public string? WorkspaceWelcome {get;set;}
+    public List<VoucherRule> VoucherRules {get;set;}=new();
     public string SmartRooms {get;set;}="off";
     public string DeskLanguage {get;set;}="en";
     public bool? AutomaticShifts {get;set;}
@@ -170,6 +172,7 @@ public sealed class HotelRights
                 "decide"=>Has("occupancy"),"hold" or "tentative" or "extend" or "release"=>Has("holds"),
                 "linked" or "quote" or "confirm" or "distribute" or "recommend" or "history"=>true,_=>false}),
             "/Reserve/Day"=>name=="OnPostNoShowAsync" && Has("cancel"),
+            "/Reserve/Create" when name=="OnPostVoucherAsync"=>Has("price.external"),
             "/Reserve/Create" when name=="OnPostPriceAsync"=>Has("create"),
             "/Reserve/Create" when name!="OnPostAsync"=>(name is "OnPostHoldAsync" or "OnPostReleaseAsync") && Has("holds"),
             "/Reserve/Care"=>name=="OnPostAsync",
