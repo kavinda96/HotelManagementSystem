@@ -45,6 +45,9 @@ namespace RazorPagesMovie.Services
             public DateTime CheckInDate { get; set; }
             public DateTime CheckOutDate { get; set; }
             public int ReservationId { get; set; }
+            public DateTime Arrival { get; set; }
+            public DateTime Departure { get; set; }
+            public bool Split { get; set; }
             public string? Guest { get; set; }
             public int? State { get; set; }
             public string? Numbers { get; set; }
@@ -105,6 +108,9 @@ namespace RazorPagesMovie.Services
                 State = joined.r.status,
                 Numbers = joined.r.SelectedRoomsNos,
                 Assignments = joined.r.SelectedRooms,
+                Arrival = joined.r.CheckInDate,
+                Departure = joined.r.ExpectedCheckOutDate,
+                Split = _context.Revisions.Any(v=>v.ReservationId==joined.r.Id && v.Action=="SplitCreate"),
                 CheckInDate = joined.rr.CheckInDate,
                 CheckOutDate = joined.r.status >= ReservationLifecycle.CheckedOut &&
                     joined.r.RealCheckOutDate.Date >= joined.rr.CheckInDate.Date &&

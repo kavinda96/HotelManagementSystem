@@ -340,6 +340,9 @@ namespace RazorPagesMovie.Pages.Billing
             return RedirectToPage("./Index", null, new { id=sid }, "invoice");
         }
 
+        public async Task<IActionResult> OnPostSplitTransferAsync(int sid,long revision) =>
+            BackToBill(sid,await SplitStay.Transfer(_context,sid,revision));
+
         public async Task<IActionResult> OnPostCheckInAsync(int sid) =>
             BackToBill(sid, await new ReservationLifecycle(_context).ApplyAsync(sid, ReservationAction.CheckIn));
 

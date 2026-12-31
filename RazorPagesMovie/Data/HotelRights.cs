@@ -147,6 +147,7 @@ public sealed class HotelRights
             "/Billing/Index"=>name switch {
                 "OnPostGuestMailAsync"=>Has("guest.view") && Has("bill.view"),
                 "OnPostReassignAsync"=>Has("finance.adjust") && Has("approve"),
+                "OnPostSplitTransferAsync"=>Has("move"),
                 "OnPostCheckInAsync"=>Has("checkin"),
                 "OnPostCheckOutAsync"=>Has("checkout"),
                 "OnPostBillFinalizedAsync"=>Has("finalize"),

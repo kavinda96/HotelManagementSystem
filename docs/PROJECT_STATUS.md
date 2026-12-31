@@ -1,19 +1,21 @@
 # KEEPER implementation status · 16 December 2026
 
-## Smart room allocation · opt-in preview
+## Smart room allocation · single scheduled move
 
-Property settings → Smart room suggestions defaults to Off. The manager/owner can choose same category only or allow category changes. This is stored in the existing hotel staff directory with its revision check and audit record. To roll back, turn it off. No schema migration or conversion of existing reservations is required.
+**Rollout status:** feature branch only. Off by default. Rehearse the SQL and browser flows on an isolated property before enabling on production. No migration or backfill. Owners and managers select Property settings → Smart room suggestions → Same category only or Allow category changes. Turning this off stops new split bookings. Keep the segment-aware version running to service existing ones. Rolling back to a binary without segment support can double count charges and occupancy.
 
-Open Availability → Find smart combinations, or use the new-tab shortcut from Quick Booking or the reservation builder. Enter adult count, dates and optionally the transfer date, a layout substring and an exact amenity. This is a separate inventory search. It does not copy guest details, calculate a sellable rate, hold inventory, confirm bed suitability or save a reservation. Verify the printed layouts, especially twin versus double. The first ten continuous and first ten single-transfer options are shown. Within split options, matching categories precede category changes. The latest feasible move is selected per pair unless the operator chooses a date.
+1. Open Availability → Find smart combinations. Quick Booking and the reservation builder have a new-tab shortcut. Enter dates and adults. Set a move date or let the finder choose the latest feasible move per pair. Use the layout substring, exact amenity and minimum segment length to narrow suggestions. Continuous stays rank first, then same-category and cross-category moves. The first ten of each group (continuous or split) are shown. Check physical bed compatibility manually.
+2. Review split stay opens a fresh Quick Booking. Verify both rooms and the move date with the guest. Choose a plan that covers both categories or standard rates. Direct and partner bookings use existing source, payer, approval and verification rules. For a supported BB voucher, dates and guest count must match. A whole-stay price covers both segments together. Individual night prices are entered chronologically. Review the total and one guest party before saving.
+3. Both segments are rechecked and saved within the same serializable transaction. One reservation, two dated room assignments and two commercial lines share the guest slots on different nights. Calendar ⇄ bars open the same bill. The booking history records SplitCreate and SplitTransfer. The original room remains occupied until the transfer is confirmed.
+4. Check the party into the first inspected room before its segment ends. On transfer day check Dashboard or Housekeeping, inspect the destination and use Billing → Confirm room change with move permission. Confirm only after the move. The old room becomes dirty. Change departure updates the final room only and must leave at least one night there. Checkout marks the currently occupied room dirty. Keep one payment history and the standard invoice workflow.
 
-Acceptance example on disposable data: map 004 and 101 to different categories, block 004 from 9 February and search 4–12 February. Mixed mode should include 004 for five nights and 101 for three when 101 is available. Same-category mode must exclude that pair. A hold on 101 covering the 9th must exclude that transfer. Verify a second hotel cannot see the flag or inventory and desk staff cannot change settings. Switch off and check that the direct query is denied and standard booking still works.
+Supported scope is one adult party changing rooms once. No simultaneous split groups, child allocations, individual beds, linked offers, trade contracts, temporary holds, early check-in, arrival rescheduling or drag reassignment for split stays. The original form in another tab is not copied into a split booking. A late arrival after the first segment expires needs staff review.
 
-### Before enabling split reservation writes
+### Release checks
 
-- StayBook.ForStay rebuilds room quotes across the whole reservation. Price only assigned nights and reconcile negotiated and external totals once, including tax, agency payer and rounding.
-- StayAmendment requires each assignment to have the full stay dates. ReservationLifecycle also modifies every checkout together. Make changes, cancellation, early checkout and extensions segment-aware.
-- OccupiedRooms considers all active assignments for checked-in guests. Separate planned and actual occupancy, confirm transfers once, audit acceptance and notify housekeeping.
-- Test concurrent holds, atomic confirmation, rollback and idempotent retries on disposable SQL Server. Verify calendar, billing, payments, room moves and unchanged ordinary bookings before enabling writes.
+Run the test project with HOTEL_TEST_SQLSERVER pointing only at disposable Windows LocalDB. SplitStayCommitsOnceAndProtectsTheOtherHotel exercises a concurrent save, property isolation, dates and charges. Run node tests/browser/quick-external-total.cjs --scheduled-move for client validation recovery. Browser harnesses mock server responses.
+
+On a signed-in test property check a 4–12 February stay moving on the 9th. Expect five nights plus three, with the first room free from the 9th and second room free before the 9th. Verify stale review rejection, a blocked second segment, cancellation, signed-in cross-property denial, discounts, partner settlement and payment reversal. Also rehearse a move due today, inspection failure, repeated transfer, dirty-room state, departure changes, checkout and invoice totals. Test feature-off Quick Booking and Multi Booking separately.
 
 ## Quick Booking · partner voucher import
 

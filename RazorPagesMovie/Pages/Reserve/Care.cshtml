@@ -3,6 +3,7 @@
 @{ViewData["Title"]="Housekeeping";}
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
 <section class="ops care">
+    <partial name="_ScheduledMoves" />
     <header class="op-head">
         <div><span>@DeskText["Room status and inspections"]</span><h1>@DeskText["Housekeeping"]</h1></div>
         @if(Model.Reservations){<a asp-page="Index">@DeskText["All reservations"]</a>}

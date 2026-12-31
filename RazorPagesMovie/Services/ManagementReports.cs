@@ -302,7 +302,7 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
                 var stats=Table("metrics","Booking cohort","Currency","Created","Cancelled","Cancellation %","Average booking","Average lead days","Lost planned nights");
                 foreach(var g in bookings.GroupBy(x=>x.Currency))
                     stats.Add(g.Key,g.Count(),g.Count(x=>!x.Live),Percent(g.Count(x=>!x.Live),g.Count()),g.All(x=>x.Value.HasValue)?Divide(g.Sum(x=>x.Value!.Value),g.Count()):null,
-                        Divide(g.Sum(x=>(x.Arrival-x.R.CreatedDate.Date).Days),g.Count()),g.Where(x=>!x.Live).Sum(x=>x.Nights*x.Units.Length));
+                        Divide(g.Sum(x=>(x.Arrival-x.R.CreatedDate.Date).Days),g.Count()),g.Where(x=>!x.Live).Sum(x=>x.Snapshot?.Nights.Any(n=>n.Split)==true ? x.Nights : x.Nights*x.Units.Length));
             }
         }
 

@@ -245,7 +245,7 @@
         const controls=dialog.querySelectorAll('[data-direction]');
         const reason=dialog.querySelector('#amendReason');
         const eligible=!!amend && data.amend==='yes';
-        const earliest=data.arrival?[root.dataset.today,iso(add(new Date(data.arrival),1))].sort().pop():'';
+        const earliest=data.arrival?[root.dataset.today,iso(add(new Date(data.transfer || data.arrival),1))].sort().pop():'';
         if(reason) reason.textContent=!eligible?data.reason:earliest>=data.departure?ui('No earlier checkout is available.'):'';
         if(amend){
             amend.reset();

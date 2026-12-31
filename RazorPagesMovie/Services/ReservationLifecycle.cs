@@ -86,7 +86,17 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
                         var today = ReservationBookingGuard.HotelToday(context);
                         var arrival = reservation.CheckInDate.Date;
                         var departure = reservation.ExpectedCheckOutDate.Date;
-                        if (assignments.Any(a => a.CheckInDate.Date != arrival || a.CheckOutDate.Date != departure))
+                        var split=context.RequiresPropertyScope && await SplitStay.Exists(context,id);
+                        if(split)
+                        {
+                            await SplitStay.Locked(context,reservation,assignments);
+                            if(early) return "Early check-in is unavailable for a split stay.";
+                            var first=assignments.MinBy(a=>a.CheckInDate)!;
+                            if(today>=first.CheckOutDate) return "The first room segment has ended. Review the stay before check-in.";
+                            roomIds=[first.RoomId];
+                            departure=first.CheckOutDate;
+                        }
+                        if (!split && assignments.Any(a => a.CheckInDate.Date != arrival || a.CheckOutDate.Date != departure))
                             return "Room dates differ from the reservation. Review the assignments.";
                         if (today >= departure)
                             return $"The booked stay ended on {departure:dd MMM yyyy}.";
@@ -214,6 +224,14 @@ public sealed class ReservationLifecycle(RazorPagesMovieContext context)
         var accepted = await new StayBook(context).ForStay(reservation, assignments);
         var charge = accepted.Where(n=>DepartureTerms.Guest(n,reservation.IsThirdPartyBooking)).Sum(n=>n.Gross);
         var nights = (reservation.ExpectedCheckOutDate.Date - reservation.CheckInDate.Date).Days;
+        if(accepted.Any(n=>n.Split))
+        {
+            var moved=await context.Revisions.AnyAsync(x=>x.ReservationId==reservation.Id && x.Action=="SplitTransfer");
+            if(!moved && ReservationBookingGuard.HotelToday(context)>=assignments.Max(a=>a.CheckInDate)
+                && ReservationBookingGuard.HotelToday(context)<reservation.ExpectedCheckOutDate)
+                return "Review the scheduled room change before checkout.";
+            roomIds=[(moved?assignments.MaxBy(a=>a.CheckInDate):assignments.MinBy(a=>a.CheckInDate))!.RoomId];
+        }
         foreach(var roomId in roomIds)
             await new Housekeeping(context).Departure(roomId,reservation.Id);
         reservation.status = CheckedOut;

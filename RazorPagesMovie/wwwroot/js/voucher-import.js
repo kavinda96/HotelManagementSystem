@@ -91,6 +91,12 @@ button.addEventListener('click', () => {
         status.textContent = t('Open a fresh Quick booking to avoid replacing existing details.');
         return;
     }
+    const splitStay = form.querySelector('[name="splitMove"]');
+    if (splitStay && (field('checkInDate').value !== draft.arrival ||
+        field('checkOutDate').value !== draft.departure || +field('Reservations_GuestCount').value !== draft.adults)) {
+        status.textContent = t('Voucher dates and guest count must match both segments.');
+        return;
+    }
     const plans = Array.from(field('planId')?.options || []).filter(o => !o.disabled && /· BB v/i.test(o.text));
     if (plans.length !== 1) {
         status.textContent = t('A single active BB rate plan is required. Enter the booking manually.');
@@ -116,5 +122,6 @@ button.addEventListener('click', () => {
     fill('verified',false);
     for (const control of panel.querySelectorAll('input,select,button')) control.disabled = true;
     status.textContent = t('Draft filled. Select one matching room, verify the price and complete guest details before confirming.');
-    window.checkAvailability();
+    if (splitStay) status.textContent = t('Check both rooms against the voucher and verify the price.');
+    else window.checkAvailability();
 });

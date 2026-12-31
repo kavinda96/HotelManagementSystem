@@ -34,6 +34,7 @@ public sealed class UnitTransfer(RazorPagesMovieContext db)
                 await new LinkedInventory(db).ProductFor(id)!=null)
                 return "Check booking state, billing and terms. Only open direct stays are eligible.";
             var snapshot=System.Text.Json.JsonSerializer.Deserialize<StaySnapshot>(last.Snapshot);
+            if(await SplitStay.Exists(db,id)) throw new PricingUnavailable("Both segments belong to one stay.");
             var rooms=await db.RoomReservationcs.Where(a=>a.ResevationId==id && a.Status==1).ToListAsync();
             var selected=rooms.SingleOrDefault(x=>x.RoomId==source);
             if(snapshot?.Nights==null || rooms.Count<2 || selected==null || snapshot.Currency!=stay.SelectedCurrency ||
@@ -130,6 +131,7 @@ public sealed class UnitTransfer(RazorPagesMovieContext db)
             if (stay == null || confirm != (source == target) || await new LinkedInventory(db).ProductFor(id) != null ||
                 await db.Revisions.Where(v => v.ReservationId == id).MaxAsync(v => (long?)v.Id) != revision)
                 return "Booking changed or unavailable. Reload before moving.";
+            if(await SplitStay.Exists(db,id)) return "Use the scheduled room change in billing.";
             var assignments = await db.RoomReservationcs.Where(r => r.ResevationId == id && r.Status == 1).ToListAsync();
             var old = assignments.SingleOrDefault(r => r.RoomId == source);
             if(optimize)

@@ -1,0 +1,9 @@
+@inject RazorPagesMovie.Data.RazorPagesMovieContext Desk
+@foreach(var change in await RazorPagesMovie.Services.SplitStay.Pending(Desk)){
+    <div class="alert alert-info">
+        <strong>@DeskText["Scheduled room change"]</strong> · @change.Move.ToString("dd MMM") · @change.Source → @change.Destination
+        @if(Desk.CanVisit("/Billing/Index")){
+            <a asp-page="/Billing/Index" asp-route-id="@change.Stay">@DeskText["Open billing"]</a>
+        }
+    </div>
+}

@@ -1,4 +1,5 @@
 ﻿@page
+@using Microsoft.EntityFrameworkCore
 @model RazorPagesMovie.Pages.Reserve.CreateModel
 
 @{
@@ -29,13 +30,13 @@
         <div class="op-fields">
         <div class="form-group">
             <label asp-for="Reservations.CheckInDate" for="checkInDate" class="control-label">@DeskText["Check-in"]</label>
-            <input asp-for="Reservations.CheckInDate" class="form-control" id="checkInDate" name="checkInDate" />
+            <input asp-for="Reservations.CheckInDate" class="form-control" readonly="@(Model.Split!=null)" id="checkInDate" name="checkInDate" />
             <span asp-validation-for="Reservations.CheckInDate" class="text-danger"></span>
         </div>
 
         <div class="form-group">
             <label asp-for="Reservations.ExpectedCheckOutDate" for="checkOutDate" class="control-label">@DeskText["Check-out"]</label>
-            <input asp-for="Reservations.ExpectedCheckOutDate" class="form-control" id="checkOutDate" name="checkOutDate" />
+            <input asp-for="Reservations.ExpectedCheckOutDate" class="form-control" readonly="@(Model.Split!=null)" id="checkOutDate" name="checkOutDate" />
             <span asp-validation-for="Reservations.ExpectedCheckOutDate" class="text-danger"></span>
         </div>
         <div class="form-group">
@@ -50,14 +51,39 @@
 
         <div class="form-group">
             <label asp-for="Reservations.GuestCount" class="control-label">@DeskText["Guests including children"]</label>
-            <input asp-for="Reservations.GuestCount" class="form-control" />
+            <input asp-for="Reservations.GuestCount" readonly="@(Model.Split!=null)" class="form-control" />
             <span asp-validation-for="Reservations.GuestCount" class="text-danger"></span>
         </div>
         </div>
+        @if(Model.Split==null){
         <partial name="_PlanPicker" />
         <button type="button" onclick="checkAvailability()" class="btn btn-primary">@DeskText["Check Availability"]</button>
+        }
     </section>
     <section class="op-panel">
+        @if(Model.Split is {} split){
+            <div id="availableRooms">
+                <h2>@DeskText["One room change"]</h2>
+                <p>@split.Description</p>
+                <p>@DeskText["Adults only. Choose a rate plan valid for both rooms or use standard rates."]</p>
+                @{
+                    var choices=await new RazorPagesMovie.Services.PlanPricing(DeskDb).Latest().Where(p=>!p.Closed).OrderBy(p=>p.Code).ToListAsync();
+                }
+                <label>@DeskText["Rate plan"]
+                    <select id="planId" name="planId" class="form-select">
+                        <option value="">@DeskText["Standard rates"]</option>
+                        @foreach(var plan in choices.Where(p=>!p.Terms.PartnerOnly)){
+                            <option value="@plan.Id">@plan.Terms.Name · @plan.Code v@(plan.Version) · @plan.Terms.Meals</option>
+                        }
+                    </select>
+                </label>
+                <input type="hidden" name="SelectedRoomIds" value="@split.First"/>
+                <input type="hidden" name="SelectedRoomIds" value="@split.Second"/>
+                <input type="hidden" name="splitMove" value="@split.Move.ToString("yyyy-MM-dd")"/>
+                <input type="hidden" name="splitDescription" value="@split.Description"/>
+                <label><input type="checkbox" required name="guestAccepted" value="yes"/> @DeskText["The guest accepts both rooms and the move date."]</label>
+            </div>
+        }else{
         <h2>@DeskText["Available Rooms"]</h2>
         <partial name="_StayQuote" />
         <partial name="_Hold" />
@@ -68,6 +94,7 @@
             <button type="button" class="btn btn-outline-primary" id="tentativeQuick">@DeskText["Hold reservation · review as tentative"]</button>
             <small>@DeskText["Direct room bookings only. Select rooms before placing a temporary hold. Review guest allocation and pricing in the builder."]</small>
         }
+    }
     </section>
     <section class="op-panel">
         <h2>@DeskText["Booking source"]</h2>

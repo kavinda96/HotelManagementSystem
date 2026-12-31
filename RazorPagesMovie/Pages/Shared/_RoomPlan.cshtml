@@ -114,21 +114,24 @@
         var channel=channels.GetValueOrDefault(stay.ReservationId);
         var partner=stay.IsThirdPartyBooking || channel?.Partner==true;
         var editable=version>0 && product==null && stay.State is 0 or 1;
-        var movable=editable && move && (stay.State==0 || Db.CanManageProperty);
+        var arrival=stay.Split?stay.Arrival:stay.CheckInDate;
+        var departure=stay.Split?stay.Departure:stay.CheckOutDate;
+        var transferDay=stay.Split ? Iso(stay.CheckInDate==arrival?stay.CheckOutDate:stay.CheckInDate) : null;
+        var movable=!stay.Split && editable && move && (stay.State==0 || Db.CanManageProperty);
         var nights=(stay.CheckOutDate.Date-stay.CheckInDate.Date).Days;
         var duration=nights==1 ? "1 night" : $"{nights} nights";
         var label=$"{stay.Guest} · {duration} · {status} · {stay.CheckInDate:d MMM} – {stay.CheckOutDate:d MMM} · #{stay.ReservationId}";
-        <a class="stay @tone @(stay.State==0 && stay.CheckInDate.Date==Model.Today ? "arriving" : "")" style="grid-column:@Span(stay.CheckInDate,stay.CheckOutDate)" href="/Billing?id=@stay.ReservationId"
+        <a class="stay @tone @(stay.State==0 && stay.CheckInDate==arrival && arrival.Date==Model.Today ? "arriving" : "")" style="grid-column:@Span(stay.CheckInDate,stay.CheckOutDate)" href="/Billing?id=@stay.ReservationId"
            draggable="@(movable?"true":"false")" data-version="@version"
            data-move="@(movable?Url.Page("/Reserve/Edit","Move",new {id=stay.ReservationId,fromRoom=room.Id,expected=version}):null)"
            data-amend="@(editable && amend && (!partner || Db.Rights?.Has("price.contract")!=false)?"yes":null)"
-           data-partner="@(partner?"yes":"no")" data-arrival="@Iso(stay.CheckInDate)"
+           data-partner="@(partner?"yes":"no")" data-arrival="@Iso(arrival)" data-transfer="@transferDay"
            data-reason="@(!editable?DeskText["Only active, unlinked stays with a booking revision can be changed."]:DeskText["Ask a manager with booking amendment permission."])"
-           data-departure="@Iso(stay.CheckOutDate)"
-           data-duration="@duration" data-state="@stay.State" data-guest="@stay.Guest" data-ref="@stay.ReservationId" data-status="@DeskText[status]" data-product="@product"
-           data-source="@(channel?.Label??(stay.IsThirdPartyBooking?"Partner":"Direct"))" data-arrive="@stay.CheckInDate.ToString("d MMM yyyy")" data-leave="@stay.CheckOutDate.ToString("d MMM yyyy")"
-           data-room="@room.RoomNo@(stay.Provisional?" (provisional)":"")" title="@label" aria-label="@label">
-            <b>@stay.Guest</b><small>@duration · @(stay.Provisional?"Provisional · ":"")@(product ?? DeskText[status])</small>
+           data-departure="@Iso(departure)"
+           data-duration="@(stay.Split ? $"{(departure-arrival).Days} · {DeskText["One room change"]}" : duration)" data-state="@stay.State" data-guest="@stay.Guest" data-ref="@stay.ReservationId" data-status="@DeskText[status]" data-product="@product"
+           data-source="@(channel?.Label??(stay.IsThirdPartyBooking?"Partner":"Direct"))" data-arrive="@arrival.ToString("d MMM yyyy")" data-leave="@departure.ToString("d MMM yyyy")"
+           data-room="@room.RoomNo@(stay.Split ? $" · {stay.CheckInDate:dd MMM} – {stay.CheckOutDate:dd MMM}" : "")@(stay.Provisional?" (provisional)":"")" title="@label" aria-label="@label">
+            <b>@(stay.Split?"⇄ ":"")@stay.Guest</b><small>@duration · @(stay.Provisional?"Provisional · ":"")@(product ?? DeskText[status])</small>
         </a>
     }
     @foreach(var h in held){

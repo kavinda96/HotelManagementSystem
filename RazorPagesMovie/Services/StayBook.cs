@@ -12,6 +12,8 @@ public record Night(int RoomId, DateTime Date, decimal Gross, decimal TaxPercent
 {
     [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingNull)]
     public string? Payer { get; init; }
+    [System.Text.Json.Serialization.JsonIgnore(Condition=System.Text.Json.Serialization.JsonIgnoreCondition.WhenWritingDefault)]
+    public bool Split {get;init;}
 }
 public record StaySnapshot(DateTime Arrival, DateTime Departure, string? Currency, int Guests,
     bool Agency, int? Handler, decimal Discount, int Status, int Validity, decimal Final,
@@ -107,6 +109,11 @@ public sealed class StayBook(RazorPagesMovieContext db)
     public async Task<List<Night>> ForStay(Reservations stay, List<RoomReservationcs> rooms,
         DateTime? arrival = null, DateTime? departure = null)
     {
+        if (db.RequiresPropertyScope && await SplitStay.Exists(db,stay.Id))
+        {
+            if(arrival.HasValue || departure.HasValue) throw new PricingUnavailable("Use Change departure for split stays.");
+            return await SplitStay.Locked(db,stay,rooms);
+        }
         if (rooms.Any(r => r.roomPrice <= 0) && !await db.Revisions.AnyAsync(r => r.ReservationId == stay.Id))
             throw new PricingUnavailable("Reconcile missing historical room charges before changing this stay.");
         return await Quote(stay.Id, rooms.Select(r => r.RoomId).ToList(), arrival ?? stay.CheckInDate.Date,
@@ -130,7 +137,7 @@ public sealed class StayBook(RazorPagesMovieContext db)
         db.Revisions.Add(revision);
         await db.SaveChangesAsync();
         await new CommercialHistory(db).Append(revision, replacements);
-        if(action is "Create" or "NoShow" or "ChangeDeparture" or "CancelLine" or "Cancel" or "Reassign" or "InHouseUpgrade" or "InHouseTransfer" or "Edit" or "Move" or "CheckOut" or "Change departure" or "SeparateLine")
+        if(action is "SplitCreate" or "Create" or "NoShow" or "ChangeDeparture" or "CancelLine" or "Cancel" or "Reassign" or "InHouseUpgrade" or "InHouseTransfer" or "Edit" or "Move" or "CheckOut" or "Change departure" or "SeparateLine")
             await SourcePricing.Notify(db,$"{action} · reservation #{stay.Id}");
     }
 

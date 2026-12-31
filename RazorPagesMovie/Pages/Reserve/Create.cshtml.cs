@@ -34,6 +34,7 @@ namespace RazorPagesMovie.Pages.Reserve
 
         public IList<Room> Rooms { get; set; } = new List<Room>();
 
+        public SplitSelection? Split {get;private set;}
         public string? ResumeJson {get;private set;}
         public async Task<IActionResult> OnGetAsync(Guid? resume=null)
         {
@@ -41,6 +42,22 @@ namespace RazorPagesMovie.Pages.Reserve
             if(_context.RequiresPropertyScope){
                 var sources=await new SourcePricing(_context).Rules();
                 ThirdPartyHandlers=ThirdPartyHandlers.Where(p=>!sources.Any(s=>s.PartnerId==p.Id && !s.Active)).ToList();
+            }
+            if(Request.Query.ContainsKey("splitMove"))
+            {
+                var q=Request.Query;
+                if(resume.HasValue || !SmartAllocation.Enabled(_context) ||
+                    !ReservationBookingGuard.TryReadDates(q["from"].ToString(),q["until"].ToString(),out var from,out var until) ||
+                    !ReservationBookingGuard.TryReadDates(q["from"].ToString(),q["splitMove"].ToString(),out _,out var move) ||
+                    !ReservationBookingGuard.TryReadRoomIds(q["units"].ToString(),out var ids) ||
+                    !int.TryParse(q["adults"],out var adults)) return BadRequest();
+                try { Split=await SplitStay.Review(_context,ids,from,move,until,adults); }
+                catch(PricingUnavailable e){return BadRequest(e.Message);}
+                Reservations.CheckInDate=from;
+                Reservations.ExpectedCheckOutDate=until;
+                Reservations.GuestCount=adults;
+                Response.Headers.CacheControl="no-store";
+                return Page();
             }
             if(resume.HasValue)
             {
@@ -79,7 +96,7 @@ namespace RazorPagesMovie.Pages.Reserve
 
         public async Task<IActionResult> OnPostHoldAsync(string checkInDate, string checkOutDate)
         {
-            if (!ReservationBookingGuard.TryReadDates(checkInDate, checkOutDate, out var start, out var end) ||
+            if (Request.Form.ContainsKey("splitMove") || !ReservationBookingGuard.TryReadDates(checkInDate, checkOutDate, out var start, out var end) ||
                 !Selection(out var ids, out var offer))
                 return BadRequest();
             var keys=new HashSet<string>{"Reservations.GuestCount","Reservations.SelectedCurrency","planId","ages"};
@@ -173,6 +190,16 @@ namespace RazorPagesMovie.Pages.Reserve
                 Reservations.CheckInDate = checkIn;
                 Reservations.ExpectedCheckOutDate = checkOut;
             }
+            var isSplit=Request.Form.ContainsKey("splitMove");
+            if(isSplit)
+            {
+                if(!validDates || !validRooms || roomIds.Count!=2 || offer.HasValue ||
+                    !ReservationBookingGuard.TryReadDates(Request.Form["checkInDate"].ToString(),Request.Form["splitMove"].ToString(),out _,out var move)
+                    || new[]{"ages","contractId","holdToken"}.Any(k=>!string.IsNullOrEmpty(Request.Form[k])))
+                    return BadRequest("Check the split dates. Do not combine a split with child ages, an agreement or a hold.");
+                Split=new(roomIds[0],roomIds[1],move,Request.Form["splitDescription"].ToString());
+                if(!preview && Request.Form["guestAccepted"]!="yes") ModelState.AddModelError("","Confirm guest acceptance of the room change.");
+            }
             if (!ModelState.IsValid)
                 return Page();
 
@@ -210,7 +237,11 @@ namespace RazorPagesMovie.Pages.Reserve
                     claimed = token;
                     holds = owned;
                 }
-                if (rooms.Count != roomIds.Count ||
+                if(Split is {} requested){
+                    Split=await SplitStay.Review(_context,roomIds,checkIn,requested.Move,checkOut,Reservations.GuestCount);
+                    if(Split.Description!=requested.Description) throw new PricingUnavailable("Room details changed. Search again.");
+                }
+                if (rooms.Count != roomIds.Count || !isSplit &&
                     await ReservationBookingGuard.HasConflictAsync(_context, roomIds, checkIn, checkOut, claimed: claimed, bed: product?.BedId))
                 {
                     ModelState.AddModelError(string.Empty, "One or more selected rooms are no longer available. Refresh availability and select again.");
@@ -223,8 +254,25 @@ namespace RazorPagesMovie.Pages.Reserve
                 var book = new StayBook(_context);
                 var manualTax=Request.Form["priceMethod"]=="Negotiated" && string.IsNullOrEmpty(Request.Form["planId"]) && string.IsNullOrEmpty(Request.Form["contractId"])
                     ? await new SourcePricing(_context).ManualTax():null;
-                var quote = await book.Quote(0, roomIds, checkIn, checkOut, Reservations.SelectedCurrency!, product,unlistedTax:manualTax);
                 var planId = Request.Form["planId"].ToString();
+                List<Night> quote;
+                Dictionary<int,Allocation>? allocations=null;
+                if(Split is {} route)
+                {
+                    quote=await book.Quote(0,[route.First],checkIn,route.Move,Reservations.SelectedCurrency!);
+                    quote.AddRange(await book.Quote(0,[route.Second],route.Move,checkOut,Reservations.SelectedCurrency!));
+                    if(planId.Length>0)
+                    {
+                        var splitPlan=await _reservationService.Plans.Resolve(planId, Reservations.GuestCount,null,checkIn,checkOut,explain:true);
+                        if(splitPlan==null || !roomIds.All(splitPlan.Eligible.Contains))
+                            throw new PricingUnavailable("Choose a rate plan that applies to both rooms.");
+                        quote=splitPlan.Apply(quote,Reservations.SelectedCurrency!);
+                    }
+                    quote=quote.Select(n=>n with {Split=true}).ToList();
+                }
+                else
+                {
+                quote = await book.Quote(0, roomIds, checkIn, checkOut, Reservations.SelectedCurrency!, product,unlistedTax:manualTax);
                 if (planId.Length > 0)
                 {
                     var plan = await _reservationService.Plans.Resolve(planId, Reservations.GuestCount,
@@ -253,7 +301,7 @@ namespace RazorPagesMovie.Pages.Reserve
                         throw new PricingUnavailable("Use Multi Booking to assign children to individual rooms.");
                     counts=roomIds.Select(id=>int.TryParse(Request.Form[$"roomGuests-{id}"].ToString(),out var n)?n:0).ToArray();
                 }
-                var allocations=await new DeskPolicy(_context).Quick(roomIds.ToList(),Reservations.GuestCount,quote.First().Plan,product,counts);
+                allocations=await new DeskPolicy(_context).Quick(roomIds.ToList(),Reservations.GuestCount,quote.First().Plan,product,counts);
                 if(allocations!=null)
                     quote=quote.Select(n=>n with {Allocation=allocations[n.RoomId]}).ToList();
                 var versionsMatch = product == null
@@ -274,6 +322,7 @@ namespace RazorPagesMovie.Pages.Reserve
                 }
 
 
+                }
                 SaleReview? sale=null;
                 var pricing=new SourcePricing(_context);
                 if(_context.RequiresPropertyScope)
@@ -299,14 +348,15 @@ namespace RazorPagesMovie.Pages.Reserve
                     var input=new SaleInput(f["channel"].FirstOrDefault()??"DIRECT",f["priceMethod"].FirstOrDefault()??"Standard",
                         f["priceMode"].FirstOrDefault()??"Total",f["priceValues"].ToString(),f["priceReason"].ToString(),
                         f["external"].ToString(),f["verified"]=="true",f["guestPays"]=="true");
-                    quote=quote.OrderBy(n=>n.RoomId).ThenBy(n=>n.Date).ToList();
+                    if(!isSplit) quote=quote.OrderBy(n=>n.RoomId).ThenBy(n=>n.Date).ToList();
                     sale=await pricing.Review(input,Reservations.ThirdPartyHandlerId,Reservations.BookingReference,agreement,
                         Reservations.SelectedCurrency!,quote.GroupBy(n=>n.RoomId).Select(x=>x.ToArray()).ToArray());
                     quote=quote.Select((n,i)=>SourcePricing.Reprice(n,sale.Final[i])).ToList();
                     var stamp=StaffStore.Digest(System.Text.Json.JsonSerializer.Serialize(new {sale,price=PlanQuote.Stamp(quote),allocation=allocations?.OrderBy(x=>x.Key).Select(x=>new {x.Key,x.Value.Guests,x.Value.PolicyVersion})}));
+                    if(isSplit) stamp=StaffStore.Digest($"{stamp}|{Split!.Description}|{Reservations.GuestCount}|{_context.ActiveHotelId}");
                     if(preview)return new JsonResult(new {stamp,original=sale.Original.Sum(),basis=sale.Basis.Sum(),total=sale.Final.Sum(),
                         lines=quote.Select(n=>new {room=rooms.First(r=>r.Id==n.RoomId).RoomNo,date=n.Date.ToString("yyyy-MM-dd"),n.Gross})});
-                    if((agreement!=null || input.Method!="Standard" || sale.Adjustment!=0 || input.Channel!="DIRECT") && f["saleStamp"]!=stamp)
+                    if((isSplit || agreement!=null || input.Method!="Standard" || sale.Adjustment!=0 || input.Channel!="DIRECT") && f["saleStamp"]!=stamp)
                         throw new PricingUnavailable("Preview the current accommodation price before confirming.");
                     if(!await pricing.Permit(sale,new {stamp,Reservations.NIN}))
                     {
@@ -331,7 +381,7 @@ namespace RazorPagesMovie.Pages.Reserve
                     BookingReference = Reservations.IsThirdPartyBooking?Reservations.BookingReference:sale?.Reference,
                     SelectedCurrency = Reservations.SelectedCurrency,
                     SelectedRooms = string.Join(",", roomIds),
-                    SelectedRoomsNos = (product == null ? "" : product.Name + " · ") + string.Join(",", rooms.Select(r => r.RoomNo)),
+                    SelectedRoomsNos = Split!=null ? string.Join(" → ",roomIds.Select(id=>rooms.Single(r=>r.Id==id).RoomNo)) : (product == null ? "" : product.Name + " · ") + string.Join(",", rooms.Select(r => r.RoomNo)),
                     MasterbillId = 0,
                     status = 0,
                     UserId = user.SecondaryUserId.ToString()

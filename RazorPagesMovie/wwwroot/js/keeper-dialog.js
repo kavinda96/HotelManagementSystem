@@ -93,7 +93,7 @@
             const read = selector => form.querySelector(selector)?.value;
             if (checking.has(form)) return;
             let stamp = read('#saleStamp');
-            if (stamp === '' && read('#priceMethod') !== 'Standard') {
+            if (stamp === '' && (read('#priceMethod') !== 'Standard' || form.querySelector('[name=splitMove]'))) {
                 checking.add(form);
                 try {
                     stamp = await form.previewAccommodationPrice?.();

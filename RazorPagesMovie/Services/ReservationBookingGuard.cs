@@ -68,7 +68,10 @@ public static class ReservationBookingGuard
     public static IQueryable<RazorPagesMovie.Models.RoomReservationcs> OccupiedRooms(RazorPagesMovieContext context) =>
         from room in context.RoomReservationcs
         join reservation in context.Reservations on room.ResevationId equals reservation.Id
-        where room.Status == 1 && reservation.validity == 1 && reservation.status == ReservationLifecycle.CheckedIn
+        where room.Status == 1 && reservation.validity == 1 && reservation.status == ReservationLifecycle.CheckedIn &&
+            (!context.Revisions.Any(v=>v.ReservationId==reservation.Id && v.Action=="SplitCreate") ||
+             (context.Revisions.Any(v=>v.ReservationId==reservation.Id && v.Action=="SplitTransfer")
+                ? room.CheckOutDate==reservation.ExpectedCheckOutDate : room.CheckInDate==reservation.CheckInDate))
         select room;
 
     public static bool IsConcurrencyConflict(Exception exception)

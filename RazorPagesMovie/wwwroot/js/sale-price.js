@@ -3,6 +3,7 @@
 const el=id=>document.getElementById(id);
 const quick=!!el('previewSale'),partner=quick?el('Reservations_ThirdPartyHandlerId'):el('source');
 const form=quick?el('previewSale').form:el('editor');
+const splitStay=quick && form.querySelector('[name="splitMove"]');
 const hasPartner=()=>quick?el('thirdPartyBooking').checked:!!partner.value;
 let revision=0, scheduled;
 function priceChanged(){
@@ -42,7 +43,7 @@ function update(){
  el('externalBox').hidden=hasPartner()||el('channel').value==='DIRECT';
  if(el('externalBox').hidden)el('external').value='';
  if(!quick)return;
- el('contractBox').hidden=!hasPartner();
+ el('contractBox').hidden=!!splitStay||!hasPartner();
  if(!hasPartner()){
    partner.value='';
    el('Reservations_BookingReference').value='';
@@ -55,7 +56,7 @@ function contracts(){
    opt.disabled=opt.hidden=!(hasPartner()&&d.partner===partner.value&&d.start<=el('checkInDate').value.slice(0,10)&&d.end>=el('checkOutDate').value.slice(0,10));
    if(!opt.disabled)matches.push(opt.value);
  }
- select.value=matches.length===1?matches[0]:'';
+ select.value=!splitStay && matches.length===1?matches[0]:'';
 }
 window.saleInput=()=>({
  channel:el('channel').value,external:el('external').value.trim(),method:el('priceMethod').value,

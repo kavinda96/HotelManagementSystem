@@ -15,6 +15,7 @@
     }.Where(x => (!x.Scoped || Scope.RequiresPropertyScope) && Can(x.Path)).ToArray();
 }
 <link rel="stylesheet" href="~/css/dashboard.css" asp-append-version="true" />
+<partial name="_ScheduledMoves" />
 @if (Model.Plan is { } plan)
 {
     var desk = new {

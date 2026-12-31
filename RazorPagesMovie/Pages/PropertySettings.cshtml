@@ -19,7 +19,7 @@
                     <input type="hidden" name="id" value="-18"/>
                     <input type="hidden" name="property" value="@PropertyClock.ActiveHotelId"/>
                     <input type="hidden" name="revision" value="@languageStore.Version"/>
-                    <label for="smart-mode">@DeskText["One room change · preview only"]</label>
+                    <label for="smart-mode">@DeskText["One room change · guest acceptance required"]</label>
                     <select id="smart-mode" class="form-select" name="value">
                         <option value="off" selected="@(languageStore.State.SmartRooms=="off")">@DeskText["Off"]</option>
                         <option value="same" selected="@(languageStore.State.SmartRooms=="same")">@DeskText["Same category only"]</option>

@@ -61,6 +61,35 @@ const fs = require('node:fs');
                     lines:[{gross:5000},{gross:5000}]})};
             };
         });
+        if (process.argv.includes('--scheduled-move')) {
+            await page.evaluate(() => {
+                document.getElementById('availableRooms').innerHTML =
+                    '<input type="hidden" name="SelectedRoomIds" value="12">'+
+                    '<input type="hidden" name="SelectedRoomIds" value="14">'+
+                    '<input type="hidden" name="splitMove" value="2026-12-02">'+
+                    '<input type="checkbox" required name="guestAccepted" value="yes">';
+                document.getElementById('stayQuote').remove();
+            });
+            for (const file of ['desk-controls','booking-advance','sale-price','quick-steps','keeper-dialog'])
+                await page.addScriptTag({path:'RazorPagesMovie/wwwroot/js/'+file+'.js'});
+            assert.equal(await page.locator('[name^=roomGuests]').count(),0);
+            assert.equal(await page.getByText('Open Multi Booking').isVisible(),false);
+            await page.click('#create');
+            assert.equal(await page.locator('.keeper-dialog[open]').count(),0);
+            await page.check('[name=guestAccepted]');
+            await page.click('#create');
+            await page.waitForSelector('.keeper-dialog[open]');
+            assert.match(await page.textContent('#keeper-message'),/LKR 32000\.00/);
+            await page.click('.keeper-dialog[open] footer button:last-child');
+            await page.waitForSelector('#bookingErrors li',{timeout:3000});
+            assert.deepEqual(await page.evaluate(()=>window.submitted),['split-null-null']);
+            assert.equal(await page.inputValue('[name=splitMove]'),'2026-12-02');
+            assert.equal(await page.locator('[name=SelectedRoomIds]').count(),2);
+            assert.equal(await page.inputValue('[name="Reservations.CustomerName"]'),'Test guest');
+            assert.deepEqual(errors,[]);
+            console.log('Split stay confirmation and validation recovery passed');
+            return;
+        }
         const partial = fs.readFileSync('RazorPagesMovie/Pages/Reserve/_StayQuote.cshtml','utf8');
         await page.addScriptTag({content:partial.split('<script>')[1].split('</script>')[0]});
         for (const file of ['desk-controls','booking-advance','sale-price','quick-steps','keeper-dialog'])

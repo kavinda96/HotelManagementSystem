@@ -52,10 +52,17 @@ public sealed class StayAmendment(RazorPagesMovieContext db)
         var decision=new DepartureDecision(channel.Label,payer,reason,sale.Departure,reviewed,priceMode,agreedTotal);
         var assignments=await db.RoomReservationcs.Where(x=>x.ResevationId==id && x.Status==1).ToListAsync();
         var original=sale.Nights.DistinctBy(n=>n.RoomId).OrderBy(n=>n.RoomId).ToArray();
-        if(sale.Nights.GroupBy(n=>n.RoomId).Any(g=>g.Select(n=>n.Date).Distinct().Count()!=(sale.Departure-sale.Arrival).Days ||
+        var split=sale.Nights.Any(n=>n.Split);
+        if(split){
+            if(!SplitStay.Matches(sale.Nights,assignments,sale.Arrival,sale.Departure)) throw Changed();
+            var finalRoom=assignments.MaxBy(x=>x.CheckInDate)!;
+            if(departure<=finalRoom.CheckInDate) throw new PricingUnavailable("Keep at least one night after the room change.");
+            original=original.Where(n=>n.RoomId==finalRoom.RoomId).ToArray();
+        }
+        if(!split && sale.Nights.GroupBy(n=>n.RoomId).Any(g=>g.Select(n=>n.Date).Distinct().Count()!=(sale.Departure-sale.Arrival).Days ||
             g.Count()!=(sale.Departure-sale.Arrival).Days || g.Any(n=>n.Date<sale.Arrival || n.Date>=sale.Departure))) throw Changed();
-        if(!original.Select(x=>x.RoomId).SequenceEqual(assignments.Select(x=>x.RoomId).Order()) ||
-            assignments.Any(x=>x.CheckInDate!=sale.Arrival || x.CheckOutDate!=sale.Departure)) throw Changed();
+        if(!split && (!original.Select(x=>x.RoomId).SequenceEqual(assignments.Select(x=>x.RoomId).Order()) ||
+            assignments.Any(x=>x.CheckInDate!=sale.Arrival || x.CheckOutDate!=sale.Departure))) throw Changed();
         if(sale.Nights.Any(n=>n.Allocation==null) && sale.Nights.Any(n=>n.Allocation!=null)) throw Changed();
         if(sale.Nights.Any(n=>n.Plan!=null)){
             foreach(var plan in original.Where(n=>n.Plan!=null).Select(n=>n.Plan!).DistinctBy(p=>p.Id)){
@@ -91,7 +98,7 @@ public sealed class StayAmendment(RazorPagesMovieContext db)
                     if(offer==null || offer.Plan.Version!=plan.Version || !offer.Eligible.Contains(previous.RoomId)) throw Changed();
                     added=offer.Apply(added,sale.Currency);
                 }
-                nights.AddRange(added.Select(n=>DepartureTerms.Assign(n,payer,adjustment)));
+                nights.AddRange(added.Select(n=>DepartureTerms.Assign(n,payer,adjustment) with {Split=split}));
             }else{
                 var types=await db.AccommodationUnits.Where(u=>ids.Contains(u.RoomId)).ToDictionaryAsync(x=>x.RoomId,x=>x.TypeId);
                 var party=original.SelectMany(n=>n.Allocation!.Guests).OrderBy(x=>x.Slot).ToArray();
@@ -127,6 +134,7 @@ public sealed class StayAmendment(RazorPagesMovieContext db)
             await DeskBooking.Expire(db);
             foreach(var item in assignments)
             {
+                if(split && item.RoomId!=original[0].RoomId) continue;
                 var allocation=original.Single(n=>n.RoomId==item.RoomId).Allocation;
                 if(allocation==null){item.CheckOutDate=departure;continue;}
                 var changed=departure>sale.Departure ?

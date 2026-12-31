@@ -129,6 +129,24 @@ else
             }
         </header>
 
+        @if (Model.HistoryRows.FirstOrDefault() is {} acceptedStay && acceptedStay.Stay.Nights.Any(n=>n.Split))
+        {
+            var legs=acceptedStay.Stay.Nights.OrderBy(n=>n.Date).GroupBy(n=>n.RoomId).ToList();
+            var done=Model.HistoryRows.Any(x=>x.Entry.Action=="SplitTransfer");
+            <section class="fo-facts border rounded p-2 mb-2">
+                <strong>@DeskText[done?"Room change completed":"Scheduled room change"]</strong>
+                @foreach(var leg in legs){
+                    <span>@(acceptedStay.Stay.RoomNumbers?.GetValueOrDefault(leg.Key)) · @leg.First().Date.ToString("dd MMM") – @leg.Last().Date.AddDays(1).ToString("dd MMM")</span>
+                }
+                @if(live && !done && legs.Count==2 && Model.HotelTime.Date>=legs[1].First().Date && Db.Rights?.Has("move")==true){
+                    <form method="post" asp-page-handler="SplitTransfer" data-confirm="@DeskText["Confirm room change"]">
+                        <input type="hidden" name="sid" value="@stay.Id"/>
+                        <input type="hidden" name="revision" value="@acceptedStay.Entry.Id"/>
+                        <button class="btn btn-primary" disabled data-await-confirm>@DeskText["Confirm room change"]</button>
+                    </form>
+                }
+            </section>
+        }
         @if (TempData["SettlementNotice"] is string notice)
         {
             <p role="status" class="alert alert-info">@notice</p>

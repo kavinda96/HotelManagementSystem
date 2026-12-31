@@ -178,6 +178,7 @@ namespace RazorPagesMovie.Pages.Reserve
             try{
                 var latest=await _context.Revisions.Where(x=>x.ReservationId==id).OrderByDescending(x=>x.Id).FirstOrDefaultAsync();
                 if((latest?.Id??0)!=revision) throw new PricingUnavailable("Reservation changed. Reopen it before rescheduling.");
+                if(await SplitStay.Exists(_context,id)) throw new PricingUnavailable("Rescheduling would change both split segments.");
                 var length=(stay.ExpectedCheckOutDate.Date-stay.CheckInDate.Date).Days;
                 if(!DateTime.TryParseExact(arrival,"yyyy-MM-dd",System.Globalization.CultureInfo.InvariantCulture,
                     System.Globalization.DateTimeStyles.None,out var start) || start<Today || start>DateTime.MaxValue.AddDays(-367) || length is <1 or >366)

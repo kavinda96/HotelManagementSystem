@@ -7,6 +7,7 @@
     if (!nav || panels.length !== 4) return;
     const end = form.querySelector('.op-buttons');
     const quote = form.querySelector('#stayQuote');
+    const scheduledMove = form.querySelector('[name="splitMove"]');
     const agreed = form.querySelector('#saleResult');
     const review = document.createElement('section');
     review.className = 'booking-summary';
@@ -80,8 +81,8 @@
         const ages = form.querySelector('#ages')?.value.trim() || '';
         const adults = Number(form.querySelector('#Reservations_GuestCount')?.value) - (ages ? ages.split(',').length : 0);
         const rooms = [...form.querySelectorAll('[name=SelectedRoomIds]:is(:checked,[type=hidden])')];
-        allocate(agreed && !linked && Number.isInteger(adults) && adults>0 && adults<=100 ? rooms : [], adults);
-        transfer.hidden = !agreed || count < 2 || !!linked || !(adults > 0) || !!document.getElementById('resumeQuick');
+        allocate(!scheduledMove && agreed && !linked && Number.isInteger(adults) && adults>0 && adults<=100 ? rooms : [], adults);
+        transfer.hidden = !!scheduledMove || !agreed || count < 2 || !!linked || !(adults > 0) || !!document.getElementById('resumeQuick');
         if (!transfer.hidden) {
             const args = new URLSearchParams({fromAvailability:1,allocate:1,arrival:dates[0].slice(0,10),
                 departure:dates[1].slice(0,10),currency:form.querySelector('#Reservations_SelectedCurrency').value,
@@ -91,7 +92,7 @@
         }
         const distribution = [...split.querySelectorAll('input')].map(field=>field.value).join(' + ');
         review.querySelector('span').textContent = (dates.every(Boolean) ? dates.join(' → ') + ' · ' : '') +
-            (linked ? ui('Linked inventory') : resource ? ui('Rooms') + ' ' + count : count + (count === 1 ? ' room' : ' rooms')) + (distribution ? ' · '+ui('Adults per room')+' '+distribution : '');
+            (scheduledMove ? ui("One room change")+" · "+scheduledMove.value : linked ? ui('Linked inventory') : resource ? ui('Rooms') + ' ' + count : count + (count === 1 ? ' room' : ' rooms')) + (distribution ? ' · '+ui('Adults per room')+' '+distribution : '');
         const stamp = form.querySelector('#saleStamp');
         const price = stamp ? (stamp.value && agreed?.dataset.total ? ui('Total') + ' · ' + agreed.dataset.total : '')
             : agreed?.firstChild?.nodeType === Node.TEXT_NODE ? agreed.firstChild.textContent.trim() : '';

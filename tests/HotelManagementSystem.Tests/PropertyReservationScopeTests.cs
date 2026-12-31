@@ -129,7 +129,11 @@ public sealed class PropertyReservationScopeTests
         }finally{temp.Delete(true);}
     }
 
-    private static async Task VerifyScopeAsync(bool legacySchema)
+    [Phase05LocalDbFact]
+    public Task SplitStayCommitsOnceAndProtectsTheOtherHotel() =>
+        VerifyScopeAsync(legacySchema:false,splitOnly:true);
+
+    private static async Task VerifyScopeAsync(bool legacySchema,bool splitOnly=false)
     {
         var connection = new SqlConnectionStringBuilder(
             Environment.GetEnvironmentVariable(LocalSqlServerFactAttribute.ConnectionVariable))
@@ -754,6 +758,51 @@ public sealed class PropertyReservationScopeTests
                     Assert.Null(await stock.Resolve(bedOne, [single.Id]));
                     Assert.StartsWith("Check room", await stock.Manage("block", "Outage", roomId: otherRoom.Id, start: dates, end: dates.AddDays(1)));
                 });
+                if(splitOnly)
+                {
+                    var from=dates.AddDays(150);
+                    var move=from.AddDays(5);
+                    var until=from.AddDays(8);
+                    var fields=new Dictionary<string,StringValues>{
+                        ["checkInDate"]=from.ToString("yyyy-MM-dd"),["checkOutDate"]=until.ToString("yyyy-MM-dd"),
+                        ["splitMove"]=move.ToString("yyyy-MM-dd"),["guestAccepted"]="yes",
+                        ["SelectedRoomIds"]=$"{dorm.Id},{single.Id}"};
+                    async Task<bool> SubmitSplit(bool preview)
+                    {
+                        bool saved=false;
+                        await RequestAsync(member.Id,"/Reserve/Create",async(db,http,users)=>{
+                            db.Staff=new StaffStore(db);
+                            db.Staff.State.SmartRooms="same";
+                            if(preview){
+                                await Assert.ThrowsAsync<PricingUnavailable>(()=>SplitStay.Review(db,[dorm.Id,otherRoom.Id],from,move,until,1));
+                                var route=await SplitStay.Review(db,[dorm.Id,single.Id],from,move,until,1);
+                                fields["splitDescription"]=route.Description;
+                            }
+                            http.Request.Form=new FormCollection(new Dictionary<string,StringValues>(fields));
+                            var page=new CreateModel(db,new ReservationService(db),users){
+                                PageContext=new PageContext{HttpContext=http},Reservations=Guest("Synthetic split",from)};
+                            if(preview){
+                                var json=Assert.IsType<JsonResult>(await page.OnPostPriceAsync());
+                                var data=System.Text.Json.JsonSerializer.SerializeToElement(json.Value);
+                                Assert.Equal(400m,data.GetProperty("total").GetDecimal());
+                                fields["saleStamp"]=data.GetProperty("stamp").GetString();
+                            }else saved=await page.OnPostAsync() is RedirectToPageResult;
+                        });
+                        return saved;
+                    }
+                    await SubmitSplit(true);
+                    Assert.Single(await Task.WhenAll(SubmitSplit(false),SubmitSplit(false)),success=>success);
+                    await RequestAsync(member.Id,"/Reserve/Create",async(db,_,_)=>{
+                        var stay=await db.Reservations.SingleAsync(x=>x.CustomerName=="Synthetic split");
+                        var parts=await db.RoomReservationcs.Where(x=>x.ResevationId==stay.Id).ToListAsync();
+                        Assert.Equal(400m,(await SplitStay.Locked(db,stay,parts)).Sum(n=>n.Gross));
+                        Assert.False(await ReservationBookingGuard.HasConflictAsync(db,[dorm.Id],move,until));
+                        Assert.False(await ReservationBookingGuard.HasConflictAsync(db,[single.Id],from,move));
+                        Assert.True(await ReservationBookingGuard.HasConflictAsync(db,[single.Id],move,until));
+                        Assert.False(await SplitStay.Exists(db,otherStay.Id));
+                    });
+                    return;
+                }
                 async Task<Guid?> HoldSelection(Guid? sale, int[] rooms, int offset)
                 {
                     Guid? held = null;

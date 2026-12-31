@@ -9,7 +9,7 @@
 }
 <details class="av-panel" id="combinations" open="@(Context.Request.Query["handler"]=="Combinations" || Context.Request.Query.ContainsKey("smart"))">
     <summary>@DeskText["Find smart combinations"]</summary>
-    <p>@DeskText["Inventory preview only. Check bed layout and guest acceptance. No price, hold or reservation is created."]</p>
+    <p>@DeskText["Check bed layouts. Review prices and guest acceptance before confirming a split stay."]</p>
     <form method="get" action="#combinations">
         <input type="hidden" name="handler" value="Combinations"/>
         <div class="row g-2">
@@ -38,6 +38,9 @@
                         <span> → </span><strong>@next.Number · @next.Category</strong> · @next.Layout
                         <small>@item.Move.ToString("yyyy-MM-dd") → @end</small>
                         @if(item.First.Type!=next.Type){<strong class="text-danger">@DeskText["Category change"]</strong>}
+                        <a class="av-action" asp-page="/Reserve/Create" asp-route-from="@start" asp-route-until="@end"
+                           asp-route-units="@(item.First.Id+","+next.Id)" asp-route-adults="@Input("adults")"
+                           asp-route-splitMove="@item.Move.ToString("yyyy-MM-dd")">@DeskText["Review split stay"]</a>
                         </div>
                     }
                 </div>

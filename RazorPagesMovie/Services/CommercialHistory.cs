@@ -18,6 +18,9 @@ public sealed record CommercialRecord(AcceptedLine[] Lines, PartySlot[] Party)
     {
         if (stay.Guests < 1 || stay.Nights.Count == 0 || stay.Departure.Date <= stay.Arrival.Date)
             throw new PricingUnavailable("Review the stay and guest count.");
+        var split=stay.Nights.Any(n=>n.Split);
+        if(split && (product.HasValue || !SplitStay.Valid(stay.Nights,stay.Arrival,stay.Departure)))
+            throw new PricingUnavailable("Invalid split inventory.");
         var lines = new List<AcceptedLine>();
         foreach (var group in stay.Nights.GroupBy(n => product.HasValue ? 0 : n.RoomId))
         {
@@ -36,14 +39,16 @@ public sealed record CommercialRecord(AcceptedLine[] Lines, PartySlot[] Party)
                     throw new PricingUnavailable("Check the booked dates for every unit.");
                 return new LineCharge(day.Key,day.Sum(n => n.Gross),day.Sum(n => n.IncludedTax),day.Sum(n => n.Supplement));
             }).ToArray();
-            if (amounts.Length != (stay.Departure.Date - stay.Arrival.Date).Days ||
+            if (!split && amounts.Length != (stay.Departure.Date - stay.Arrival.Date).Days ||
                 group.Any(n => n.Plan?.Id != plan?.Id || n.Plan?.Version != plan?.Version))
                 throw new PricingUnavailable("Review missing nights or inconsistent plan versions.");
             lines.Add(new(id,product.HasValue ? null : group.First().TypeKey,product,plan?.Id,plan?.Version,
-                stay.Arrival.Date,stay.Departure.Date,rooms,amounts,allocation?.Guests.Select(p=>p.Slot).ToArray()));
+                split?amounts.First().ServiceDate:stay.Arrival.Date,split?amounts.Last().ServiceDate.AddDays(1):stay.Departure.Date,
+                rooms,amounts,split?Enumerable.Range(1,stay.Guests).ToArray():allocation?.Guests.Select(p=>p.Slot).ToArray()));
         }
         if (lines.Select(l => l.LineId).Distinct().Count() != lines.Count)
             throw new PricingUnavailable("Conflicting commercial line assignments.");
+        if(split) return new(lines.ToArray(),Enumerable.Range(1,stay.Guests).Select(i=>new PartySlot(i,"Adult",null)).ToArray());
         if (lines.Any(l=>l.Slots!=null))
         {
             if (lines.Any(l=>l.Slots==null)) throw new PricingUnavailable("Incomplete guest allocation.");
@@ -78,7 +83,7 @@ internal sealed class CommercialHistory(RazorPagesMovieContext db)
             throw new UnauthorizedAccessException();
         var booking = revision.ReservationId;
         var version = revision.Id;
-        if (revision.Action == "Create")
+        if (revision.Action is "Create" or "SplitCreate")
         {
             await db.Database.ExecuteSqlInterpolatedAsync($"""
                 INSERT dbo.CommercialBookings(TenantId,HotelId,ReservationId,Origin)
