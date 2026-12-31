@@ -34,6 +34,7 @@ async function readPdf(file) {
             text += ' ' + content.items.map(item => item.str).join(' ');
             if (text.length > 150000) throw new Error();
         }
+        if (!text.trim()) throw new Error('no-text');
         return parseVoucher(text);
     } finally {
         await task.destroy();
@@ -52,11 +53,15 @@ file.addEventListener('change', async () => {
     ready();
     status.textContent = '';
     if (!file.files.length) return;
+    if (file.files[0].size > 5 * 1024 * 1024) {
+        status.textContent = t('Select a PDF up to 5 MB.');
+        return;
+    }
     file.disabled = true;
     status.textContent = t('Reading voucher…');
     try {
         const d = await readPdf(file.files[0]);
-        get('[data-summary]').textContent = [d.hotel,d.partner,'#'+d.reference,d.arrival+' → '+d.departure,'1 × '+d.room,'BB'].join(' · ');
+        get('[data-summary]').textContent = [d.hotel,d.partner,'#'+d.reference,d.arrival+' → '+d.departure,'1 × '+d.room,d.meal].join(' · ');
         get('[data-guests]').textContent = d.guests.join(' · ');
         get('[data-prices]').textContent = 'USD '+d.total+' = '+d.rates.join(' + ');
         get('[data-note]').textContent = d.note;
@@ -69,8 +74,9 @@ file.addEventListener('change', async () => {
         draft = d;
         status.textContent = t('Verify the printed hotel, guests and nightly prices before continuing.');
         get('[data-review]').hidden = false;
-    } catch {
-        status.textContent = t('Could not verify this voucher. Use a supported text PDF up to 5 MB or enter the booking manually.');
+    } catch (error) {
+        if (error.message === 'no-text') status.textContent = t('No readable text found. Select a text PDF or enter the booking manually.');
+        else status.textContent = t('Could not verify this voucher. Use a supported text PDF up to 5 MB or enter the booking manually.');
     } finally {
         file.disabled = false;
         file.value = '';
@@ -97,9 +103,10 @@ button.addEventListener('click', () => {
         status.textContent = t('Voucher dates and guest count must match both segments.');
         return;
     }
-    const plans = Array.from(field('planId')?.options || []).filter(o => !o.disabled && /· BB v/i.test(o.text));
+    const roomOnly = draft.meal === 'RO';
+    const plans = Array.from(field('planId')?.options || []).filter(o => !o.disabled && (roomOnly ? /· (ST|RO) v/i : /· BB v/i).test(o.text));
     if (plans.length !== 1) {
-        status.textContent = t('A single active BB rate plan is required. Enter the booking manually.');
+        status.textContent = roomOnly ? t('A single active ST or RO room-only plan is required. Enter the booking manually.') : t('A single active BB rate plan is required. Enter the booking manually.');
         return;
     }
     const d = draft;
@@ -110,7 +117,7 @@ button.addEventListener('click', () => {
     fill('planId',plans[0].value);
     fill('thirdPartyBooking',true);
     fill('Reservations_ThirdPartyHandlerId',partner.value);
-    // A partner agreement and a published BB plan cannot be combined.
+    // A partner agreement and a published plan cannot be combined.
     fill('contractId','');
     fill('Reservations_BookingReference',d.reference);
     fill('Reservations_CustomerName',lead.value);

@@ -20,7 +20,7 @@ export function parseVoucher(text) {
     };
     const aitken = /Aitken Spence Travels/i.test(s);
     check((s.match(/RESERVATION VOUCHER|NEW RESERVATION/gi) || []).length === 1);
-    let partner, reference, hotel, room, arrival, departure, adults, guests, total, note = '';
+    let meal = 'BB', partner, reference, hotel, room, arrival, departure, adults, guests, total, note = '';
     const rates = [];
     if (aitken) {
         partner = 'Aitken Spence Travels';
@@ -49,6 +49,28 @@ export function parseVoucher(text) {
             rates.push(...Array(+count).fill(cents(rate)));
         }
         check(cursor === departure);
+    } else if (/Firm: Ceylon Experiences .*NEW RESERVATION/i.test(s)) {
+        // This export prints the labels and guest reference rows before the booking values.
+        partner = 'Ceylon Experiences';
+        const rows = read(/Net price: Res\.No (.*?) Firm: Ceylon Experiences/i);
+        const booking = s.match(/NEW RESERVATION (.+?) TEL: .*?FAX: .*?1 room\(s\) (.+?) (\d+)Adl (\d+) \d{2}\/\d{2}\/\d{4} (?:\d{1,2}:\d\d:\d\d [AP]M )?(\d\d\.\d\d\.\d{4}) (RO|BB) (\d\d\.\d\d\.\d{4}) (\d+) [^*]{1,100}?\b(\d+)\*(\d+\.\d\d) (?:\[Special\] )?= (\d+(?:\.\d\d)?) USD Clients names Age Manager: (.*?) Pax: (\d+)$/);
+        check(booking && (s.match(/\d+ room\(s\)/g)||[]).length === 1);
+        const [, property, type, party, id, start, board, end, nights, count, rate, sum, names, pax] = booking;
+        hotel = property;
+        room = type;
+        reference = id;
+        meal = board;
+        arrival = date(start);
+        departure = date(end);
+        adults = +party;
+        check(adults === +pax && count === nights && +count <= 366);
+        const people = [...rows.matchAll(/(\d+) (\d+) (\d\d\.\d\d\.\d{4})/g)];
+        check(people.map(m=>m[0]).join(' ') === rows && people.length === adults &&
+            people.every(m=>m[1] === reference && +m[2] >= 18));
+        guests = names.split(/\b(?:MRS|MR|MS|MISS)\s+/).slice(1).map(name=>name.trim());
+        check(guests.every(name=>name.length > 0 && name.length <= 100));
+        rates.push(...Array(+count).fill(cents(rate)));
+        total = cents(sum);
     } else {
         partner = read(/Address: (Ceylon Experiences|Exotic Holidays International)\b/i);
         check(/\b1 room\(s\) Room:/i.test(s) && /Meal: BB /i.test(s));
@@ -71,6 +93,6 @@ export function parseVoucher(text) {
     check(adults > 0 && adults === guests.length && rates.length > 0 && rates.length <= 366);
     check(Date.parse(departure) - Date.parse(arrival) === rates.length * 86400000);
     check(Number.isSafeInteger(total) && total > 0 && rates.reduce((a,b) => a+b, 0) === total);
-    return {partner, reference, hotel, room, arrival, departure, adults, guests, note,
+    return {meal, partner, reference, hotel, room, arrival, departure, adults, guests, note,
         rates:rates.map(n => (n / 100).toFixed(2)), total:(total / 100).toFixed(2)};
 }

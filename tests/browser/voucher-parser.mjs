@@ -32,3 +32,15 @@ test('reject gaps, inconsistent money, unknown layouts, mixed bookings and unsup
         assert.throws(()=>parseVoucher(s));
     }
 });
+
+test('column-ordered Ceylon room-only special reconciles references, guests and charges',()=>{
+    const text = 'Net price: Res.No 123 30 01.01.1997 123 31 01.01.1996 Firm: Ceylon Experiences Address: Example NEW RESERVATION Sample Hotel TEL: FAX: 1 room(s) Standard A/C 2Adl 123 01/01/2027 1:00:00 PM 01.02.2027 RO 09.02.2027 8 Example 8*25.00 [Special] = 200 USD Clients names Age Manager: Example MRS TEST ONE MR TEST TWO Pax: 2';
+    const d=parseVoucher(text);
+    assert.equal(d.meal,'RO');
+    assert.deepEqual(d.guests,['TEST ONE','TEST TWO']);
+    assert.deepEqual(d.rates,Array(8).fill('25.00'));
+    assert.equal(d.total,'200.00');
+    assert.equal(parseVoucher(order).meal,'BB');
+    for (const bad of ['123 30','200 USD','09.02.2027','2Adl',' RO '])
+        assert.throws(()=>parseVoucher(text.replace(bad,'invalid')));
+});
