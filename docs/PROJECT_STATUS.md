@@ -222,3 +222,7 @@ Calendar moves compare room numbers, type codes and adult and child limits along
 
 - Direct guest extensions default to published pricing. Staff with negotiated pricing permission can enter an agreed total for added nights only, subject to discount and increase permissions. No partner reference is needed.
 - Verify that the original room charges plus the selected extension appear on the guest bill. Shortening and complimentary stays skip the price selector.
+
+### Staff domain routing · review only
+
+See [production domain guide](KEEPER_DOMAINS.md). Hosted routing remains off by default. Activation requires verified Azure inventory, authoritative zone access, staging SQL rehearsal, owner mapping, certificate lifecycle and two-hotel isolation review. No live database or DNS updates are part of this branch.

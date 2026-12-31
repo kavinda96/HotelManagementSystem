@@ -133,6 +133,8 @@ builder.Logging.AddConsole();
 builder.Logging.AddDebug();
 
 if(hosted)StaffProduction.Configure(builder);
+var domains=hosted && builder.Configuration.GetValue<bool>("Production:StaffDomains");
+if(domains) StaffDomains.Configure(builder);
 var app = builder.Build();
 if(hosted){
     try { await StaffProduction.Verify(app); }
@@ -164,7 +166,9 @@ if (app.Configuration.GetValue<bool>("DevelopmentSetup:Enabled"))
 // Configure the HTTP request pipeline.
 if (!app.Environment.IsDevelopment())
 {
-    app.UseHsts();  // Enforce strict transport security in non-dev environments
+    if(!domains || app.Configuration.GetValue<bool>("Production:DomainsHsts")) app.UseHsts();
+    else app.UseWhen(c=>string.Equals(c.Request.Host.Host,app.Configuration["AllowedHosts"],StringComparison.OrdinalIgnoreCase),b=>b.UseHsts());
+    if(domains) app.UseMiddleware<StaffDomains>();
 }
 
 app.UseExceptionHandler(errors => errors.Run(http => KeeperScreen.Write(http, 500)));
@@ -176,7 +180,16 @@ app.UseRouting();
 if(hosted)app.UseRateLimiter();
 
 app.UseSession(); // Enable session management
-app.UseAuthentication();  // Enable authentication
+app.UseAuthentication();
+if(domains) app.Use(async (HttpContext http,RequestDelegate next)=>{
+    if(http.User.Identity?.IsAuthenticated==true &&
+       !await http.RequestServices.GetRequiredService<RazorPagesMovieContext>()
+           .AllowsStaffUser(http.User.FindFirst(System.Security.Claims.ClaimTypes.NameIdentifier)?.Value,http.RequestAborted)){
+        http.Response.StatusCode=403;
+        return;
+    }
+    await next(http);
+});
 app.Use(async (HttpContext http, RequestDelegate next) =>
 {
     if (http.GetRouteValue("page") == null) await next(http);
