@@ -38,6 +38,19 @@ public sealed class DeskBooking(RazorPagesMovieContext db)
         return new(id,expires,quote);
     }
 
+    // Take the same property lock before inventory reads in competing confirmation paths.
+    // SQL Server releases it on commit or rollback, including validation failures.
+    internal static async Task LockInventory(RazorPagesMovieContext db)
+    {
+        var (t,h)=DeskPolicy.Scope(db);
+        var resource="desk-"+t+"-"+h;
+        await db.Database.ExecuteSqlInterpolatedAsync($"""
+            DECLARE @result int;
+            EXEC @result=sys.sp_getapplock @Resource={resource},@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=5000;
+            IF @result<0 THROW 51000,'Inventory busy',1;
+            """);
+    }
+
     internal static async Task Expire(RazorPagesMovieContext db)
     {
         var (t,h)=DeskPolicy.Scope(db);
@@ -208,12 +221,7 @@ public sealed class DeskBooking(RazorPagesMovieContext db)
             :JsonSerializer.SerializeToUtf8Bytes(new {id,contact,advance,db.Actor});
         var hash=Convert.ToHexString(SHA256.HashData(payload));
         await using var tx=await db.Database.BeginTransactionAsync(IsolationLevel.Serializable);
-        var resource="desk-"+t+"-"+h;
-        await db.Database.ExecuteSqlInterpolatedAsync($"""
-            DECLARE @result int;
-            EXEC @result=sys.sp_getapplock @Resource={resource},@LockMode='Exclusive',@LockOwner='Transaction',@LockTimeout=5000;
-            IF @result<0 THROW 51000,'Inventory busy',1;
-            """);
+        await LockInventory(db);
         await Expire(db);
         var row=await Read(id);
         var expiry=DateTime.SpecifyKind(row.ExpiresUtc,DateTimeKind.Utc);

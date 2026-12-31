@@ -210,6 +210,15 @@ namespace RazorPagesMovie.Pages.Reserve
             try
             {
                 await using var transaction = await _context.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+                if (isSplit && !preview)
+                {
+                    if (!SmartAllocation.Enabled(_context)) return Forbid();
+                    try { await DeskBooking.LockInventory(_context); }
+                    catch (Microsoft.Data.SqlClient.SqlException error) when (error.Number == 51000)
+                    {
+                        throw new PricingUnavailable("Inventory is busy. Refresh availability before confirming.");
+                    }
+                }
                 var rooms = await _context.Room.Where(r => r.IsAvailable == 1 && roomIds.Contains(r.Id)).ToListAsync();
                 if (_context.RequiresPropertyScope && Reservations.ThirdPartyHandlerId is int handlerId &&
                     !await _context.ThirdPartyHandlers.AnyAsync(handler => handler.Id == handlerId))

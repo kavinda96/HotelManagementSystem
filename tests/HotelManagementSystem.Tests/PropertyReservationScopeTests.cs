@@ -786,7 +786,18 @@ public sealed class PropertyReservationScopeTests
                                 var data=System.Text.Json.JsonSerializer.SerializeToElement(json.Value);
                                 Assert.Equal(400m,data.GetProperty("total").GetDecimal());
                                 fields["saleStamp"]=data.GetProperty("stamp").GetString();
-                            }else saved=await page.OnPostAsync() is RedirectToPageResult;
+                            }
+                            else
+                            {
+                                var result=await page.OnPostAsync();
+                                saved=result is RedirectToPageResult;
+                                if(!saved)
+                                {
+                                    Assert.IsType<PageResult>(result);
+                                    Assert.Contains(page.ModelState.Values.SelectMany(x=>x.Errors),
+                                        error=>error.ErrorMessage.Contains("no longer available"));
+                                }
+                            }
                         });
                         return saved;
                     }
