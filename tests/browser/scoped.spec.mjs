@@ -1365,9 +1365,15 @@ test('channel adjustment, confirmation, duplicate prevention and manual follow-u
   const day=n=>new Date(Date.now()+n*86400000).toISOString().slice(0,10);
   await login(page);
   await page.goto('/Reserve/Agreements');
-  await page.locator('summary').filter({hasText:'Booking sources & partner profiles'}).click();
-  await page.locator('summary').filter({hasText:'Add source or partner settings'}).click();
-  const settings=page.locator('form').filter({has:page.locator('input[name=sourceKey]:not([readonly])')});
+  const sources=page.getByText('Booking sources & partner profiles',{exact:true});
+  await sources.click();
+  // The new-source editor follows all existing channels in the paged list.
+  const addSource=page.getByText('Add source or partner settings',{exact:true});
+  if(!await addSource.isVisible())
+    await sources.locator('..').getByRole('button',{name:'Last',exact:true}).click();
+  await addSource.click();
+  const settings=addSource.locator('..').locator('form');
+  await expect(settings.locator('[name=sourceKey]')).toBeEditable();
   await settings.locator('[name=sourceKey]').fill('WEBTEST');
   await settings.locator('[name=label]').fill('Test portal');
   await settings.locator('[name=adjustment]').fill('10');
@@ -1400,7 +1406,7 @@ test('channel adjustment, confirmation, duplicate prevention and manual follow-u
   await page.goto('/Reserve/Agreements');
   await page.locator('summary').filter({hasText:'Manual channel updates'}).click();
   await expect(page.locator('main')).toContainText('Test portal · Create');
-  await page.getByRole('button',{name:'Confirm manual update'}).first().click();
+  await page.locator('[data-page-row]').filter({hasText:'Test portal · Create'}).getByRole('button',{name:'Confirm manual update'}).click();
   await expect(page.locator('main')).toContainText('Confirmed by');
   await page.locator('summary').filter({hasText:'Booking price history'}).click();
   await page.locator('summary').filter({hasText:'Test portal · USD 44.50'}).click();
