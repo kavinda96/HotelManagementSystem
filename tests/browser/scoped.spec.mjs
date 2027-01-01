@@ -1826,6 +1826,20 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await expect(page.getByRole('heading',{name:'Reschedule reservation #'+prepaidId})).toBeVisible();
     await expect(page.getByLabel('New arrival')).toBeVisible();
     await page.goto('/PropertySettings');
+    const settingsNav=page.getByRole('navigation',{name:'Settings sections'});
+    await expect(settingsNav.getByRole('link')).toHaveText([
+      'Property and address','Workspace language','Branding and colour','Smart room suggestions',
+      'Cancellation policy','Online bookings','Website','Guest messages','Email settings','Cashier shifts','Audit & Recovery'
+    ]);
+    for (const [label,selector] of [
+      ['Workspace language','#desk-language'],['Branding and colour','#hotel-brand'],
+      ['Branding and colour','#desk-colour'],['Smart room suggestions','#smart-mode'],
+      ['Audit & Recovery','.settings-recovery input[type=checkbox]'],['Cashier shifts','#cashier-shifts']
+    ]) {
+      await settingsNav.getByRole('link',{name:label,exact:true}).click();
+      await expect(settingsNav.locator('[aria-current=page]')).toHaveText(label);
+      await expect(page.locator(selector)).toBeVisible();
+    }
     const shifts=page.locator('#cashier-shifts');
     for(const mode of ['automatic','manual']){
       await shifts.getByRole('combobox').selectOption(mode);
@@ -1837,11 +1851,9 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
         await page.goto('/Reserve/Create');
         await expect(page.locator('#advanceBox')).toHaveAttribute('data-lkr','open');
         await expect(page.locator('#advanceBox')).toHaveAttribute('data-usd','open');
-        await page.goto('/PropertySettings');
+        await page.goto('/PropertySettings?tab=shifts');
       }
     }
-    const settingsNav=page.getByRole('navigation',{name:'Settings sections'});
-    await expect(settingsNav.getByRole('link')).toHaveText(['Property settings','Email settings','Cancellation policy','Online bookings','Website']);
     await expect(page.locator('.stay-index')).toHaveCount(0);
     await settingsNav.getByRole('link',{name:'Email settings',exact:true}).click();
     const emailSettings=page.locator('#email-configuration');
@@ -1878,7 +1890,7 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await page.getByRole('link',{name:'Delivery history',exact:true}).click();
     await expect(emailSettings).toHaveCount(0);
     await expect(page.getByText('No email activity yet.')).toBeVisible();
-    await settingsNav.getByRole('link',{name:'Property settings'}).click();
+    await settingsNav.getByRole('link',{name:'Guest messages'}).click();
     const messages=page.locator('#guest-messages');
     await messages.locator('[name="terms.Welcome"]').fill('Welcome {guest} to booking {number}');
     await messages.getByRole('button',{name:'Save guest settings'}).click();

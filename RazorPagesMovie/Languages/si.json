@@ -1,4 +1,12 @@
 {
+  "Branding and colour": "සන්නාමය සහ වර්ණය",
+  "Guest communication": "අමුත්තන් සමඟ සන්නිවේදනය",
+  "Settings sections": "සැකසුම් කොටස්",
+  "Only owners can remove or restore test reservations. Disabling access preserves the audit history.": "පරීක්ෂණ වෙන් කිරීම් ඉවත් කිරීමට හෝ නැවත ලබා ගැනීමට හැක්කේ හිමිකරුවන්ට පමණි. ප්‍රවේශය අක්‍රිය කළත් විගණන ඉතිහාසය සුරැකේ.",
+  "Open audit history": "විගණන ඉතිහාසය විවෘත කරන්න",
+  "Hotel time": "හෝටලයේ වේලාව",
+  "Email configuration": "විද්‍යුත් තැපැල් සැකසුම්",
+  "Save guest settings": "අමුත්තන්ගේ සැකසුම් සුරකින්න",
   "Event ID": "සිදුවීම් අංකය",
   "Local time": "දේශීය වේලාව",
   "Event": "සිදුවීම",

@@ -196,13 +196,13 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
                 languageStore.State.SmartRooms=value;
                 await languageStore.Save("Room suggestions changed",property.ToString()!,value,false);
                 await tx.CommitAsync();
-                return RedirectToPage();
+                return RedirectToPage(new { tab="rooms" });
             }
             languageStore.State.DeskLanguage=value;
             await languageStore.Save("Workspace language changed",property.ToString()!,value,false);
             await tx.CommitAsync();
             PolicyNotice=value=="si"?"භාෂාව සුරකින ලදී.":"Language saved.";
-            return RedirectToPage();
+            return RedirectToPage(new { tab="workspace" });
         }
         if(database.Rights is {} rights && !rights.Has("settings"))return Forbid();
         if(id==-12)return await SaveSite(property,revision,value);
@@ -230,13 +230,13 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
                 await desk.Save("Workspace branding changed",property.ToString()!,"Owner updated branding",false);
                 await transaction.CommitAsync();
                 PolicyNotice=desk.State.DeskLanguage=="si"?"වෙනස්කම් සුරකින ලදී.":"Branding saved.";
-                return RedirectToPage();
+                return RedirectToPage(new { tab="branding" });
             }
             desk.DeskColour=value!.ToLowerInvariant();
             await desk.Save("Desk colour changed",property.ToString()!,desk.DeskColour,false);
             await transaction.CommitAsync();
             PolicyNotice="Desk colour saved for this hotel.";
-            return RedirectToPage();
+            return RedirectToPage(new { tab="branding" });
         }
         if(id==-4){
             if(database.Staff is not {} controls || database.Rights?.Owner!=true ||
@@ -250,7 +250,7 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
             await controls.Save("Cashier shift mode changed",property.ToString()!,value,false);
             await transaction.CommitAsync();
             PolicyNotice="Shift settings saved.";
-            return RedirectToPage();
+            return RedirectToPage(new { tab="shifts" });
         }
         if(id==-2){
             if(database.Staff is not {} store || database.Rights?.Owner!=true || property!=database.ActiveHotelId)return Forbid();
@@ -327,7 +327,7 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
             await staff.Save("Guest terms updated",property.ToString()!,id == -1 ? "Cancellation policy" : "Guest messages",false);
             await tx.CommitAsync();
             PolicyNotice = id == -1 ? "Cancellation policy saved." : "Guest settings saved.";
-            return id == -1 ? RedirectToPage(new { tab="policies" }) : RedirectToPage();
+            return id == -1 ? RedirectToPage(new { tab="policies" }) : RedirectToPage(new { tab="messages" });
         }
         var setting = await database.SysPara.SingleOrDefaultAsync(row => row.Id == id && Keys.Contains(row.Key));
         if (setting == null) return NotFound();

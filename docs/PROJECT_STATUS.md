@@ -1,5 +1,9 @@
 # KEEPER implementation status · 16 December 2026
 
+## Property settings navigation
+
+The menu lists only sections the signed-in user can access. Hotel groups property details, contact information and local time with links for language and branding. Reservations groups room suggestions, cancellation policy and online booking policy. Guest communication contains the website, guest messages and email configuration with delivery history. Administration contains cashier shifts and owner-only Audit & Recovery. Save before changing sections. Existing website previews, email history and policy URLs continue to work. Verify owner navigation with the scoped browser suite and confirm limited staff see only their assigned settings.
+
 ## Owner-only Audit & Recovery
 
 Feature branch only. No database migration or automatic cleanup. Before rollout, use disposable LocalDB to run the full test project, including StaffStoreTests.PropertySessionAndIndependentApproval. Verify the flow in the browser using a synthetic hotel and accounts.
