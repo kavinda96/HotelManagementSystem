@@ -1724,7 +1724,9 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await page.locator('[data-web-target=domain]').click();
     await page.locator('[name=hostname]').fill('https://bad.invalid/path');
     await page.getByRole('button',{name:'Save domain'}).click();
-    await expect(page.getByText(/Enter a hostname such as/)).toBeVisible();
+    const domainError=page.getByRole('status').filter({hasText:'Enter a hostname such as'});
+    await expect(domainError).toHaveCount(1);
+    await expect(domainError).toBeVisible();
     await page.locator('[name=hostname]').fill('WWW.Example.invalid');
     await page.getByRole('button',{name:'Save domain'}).click();
     await expect(page.getByText('_keeper.www.example.invalid',{exact:true})).toBeVisible();

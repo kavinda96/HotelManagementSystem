@@ -13,7 +13,6 @@
         <h2>Hotel website</h2>
         <a asp-page="/PropertySettings" asp-route-tab="website" asp-route-preview="1" target="_blank" rel="noopener">Preview saved draft ↗</a>
     </div>
-    @if(Model.PolicyNotice!=null){<p role="status">@Model.PolicyNotice</p>}
     <p>@(owner.State.WebsiteLive==null?"Unpublished":"Published copy saved") · Only owners can see drafts. Publishing requires a separately configured domain.</p>
     <nav class="nav nav-tabs mb-3" aria-label="Website sections" data-website-links>
     @foreach(var link in links){
