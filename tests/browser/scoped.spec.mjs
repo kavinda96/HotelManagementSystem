@@ -1848,7 +1848,7 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await guest.locator('#Input_Password').fill(process.env.HOTEL_BROWSER_STAFF_PASSWORD);
     await guest.locator('#login-submit').click();
     await expect(guest).toHaveURL(/\/Reserve\/Care/);
-    await expect(guest.locator('#mainnavbar')).toContainText('Hello, Alex Silva!');
+    await expect(guest.locator('#mainnavbar .staff-greeting bdi')).toHaveText('Hello, Alex');
     await expect(guest.locator('#mainnavbar')).not.toContainText(email);
     expect((await guest.request.get('/Reserve/Care')).status()).toBe(200);
     await expect(guest.getByText(/No active rooms are assigned to you/)).toBeVisible();
