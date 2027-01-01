@@ -2,6 +2,7 @@
   "name": "hotel-browser-smoke",
   "version": "1.0.0",
   "scripts": {
+    "pretest": "npm --prefix ../../orchid ci",
     "test": "node run-localdb.mjs && node run-localdb.mjs --scoped",
     "list": "playwright test --list"
   },

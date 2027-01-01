@@ -22,10 +22,12 @@ export async function checkOrchid(page) {
   const booking = await hrefs(classic.locator('.keeper-new a'));
   for (const href of await hrefs(rail.locator('a'))) expect(allowed).toContain(href);
   const panel = page.getByRole('dialog', { name: 'All pages' });
-  const find = page.getByRole('button', { name: 'Find a page', exact: true });
+  const find = rail.getByRole('button', { name: 'All pages', exact: true });
   await find.click();
   await expect(panel.getByRole('searchbox')).toBeFocused();
-  expect(await hrefs(panel.locator('a'))).toEqual(allowed);
+  const menu = [...allowed, ...booking].sort();
+  expect(await hrefs(panel.locator('.pm-groups a'))).toEqual(menu);
+  for (const href of await hrefs(panel.locator('a'))) expect(menu).toContain(href);
   await page.keyboard.press('Escape');
   await expect(find).toBeFocused();
   const create = page.getByRole('button', { name: 'New reservation', exact: true });
