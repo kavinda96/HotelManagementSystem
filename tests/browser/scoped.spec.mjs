@@ -544,7 +544,7 @@ test('catalogue preview, replay, stale edits, overrides and retirement', async (
     date(n) + '&checkOutDate=' + date(n + 1))).text();
   expect(await query(29)).toContain('Room 007 -');
   expect(await query(30)).not.toContain('Room 007 -');
-  const first = page.locator('main details').filter({hasText:'Room overrides and retirement'}).first();
+  const first = page.locator('main details').filter({hasText:'Advanced room overrides and retirement'}).first();
   await first.locator('summary').click();
   await first.locator('[name=amenities]').fill('Garden terrace');
   await first.getByRole('button', { name: 'Save overrides' }).click();
@@ -644,7 +644,16 @@ test('linked offers share availability with rooms, holds and maintenance', async
 test('mixed plan nights, stale terms, capacity and original contract', async ({page}) => {
   await login(page);
   const day = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
+  await page.goto('/Catalogue');
+  const policy = page.locator('details[id^="limits-"]').filter({hasText:'COURT'});
+  await policy.locator('summary').click();
+  await policy.locator('[name="Rules.Normal"]').fill('3');
+  await policy.locator('[name="Rules.Physical"]').fill('3');
+  await policy.locator('[name="Rules.Evidence"]').fill('Training property family capacity');
+  await policy.getByRole('button',{name:'Publish policy'}).click();
+  await expect(page.locator('main')).toContainText('New policy published');
   await page.goto('/RatePlans');
+  await expect(page.locator('[name="Terms.ChildThrough"]')).toHaveCount(0);
   for (const [field, value] of Object.entries({
     Code: 'FLEX', Terms_Name: 'Garden flexible', Terms_Meals: 'Breakfast',
     Terms_Cancellation: 'Free up to two days', Terms_Deposit: 'One night',

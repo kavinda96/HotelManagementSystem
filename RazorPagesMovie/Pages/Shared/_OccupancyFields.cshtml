@@ -1,0 +1,17 @@
+@model RazorPagesMovie.Pages.Accommodation.OccupancyEditor
+@{ var prefix = Model.Prefix; }
+<label class="col-sm-4">@DeskText["Normal total"]<input id="@(prefix)Rules_Normal" asp-for="Rules.Normal" class="form-control" type="number" min="0" step="1"/></label>
+<label class="col-sm-4">@DeskText["Physical maximum"]<input id="@(prefix)Rules_Physical" asp-for="Rules.Physical" class="form-control" type="number" min="0" step="1"/></label>
+<label class="col-sm-4">@DeskText["Minimum adults"]<input id="@(prefix)Rules_Supervision" asp-for="Rules.Supervision" class="form-control" type="number" min="0" step="1"/></label>
+<label class="col-sm-4">@DeskText["Maximum child age"]<input id="@(prefix)Rules_ChildThrough" asp-for="Rules.ChildThrough" class="form-control" type="number" min="0" step="1"/></label>
+<label class="col-sm-4">@DeskText["Infant limit"]<input id="@(prefix)Rules_Infants" asp-for="Rules.Infants" class="form-control" type="number" min="0" step="1"/></label>
+<label class="col-sm-4">@DeskText["Available extra beds per room"]<input id="@(prefix)Rules_ExtraBeds" asp-for="Rules.ExtraBeds" class="form-control" type="number" min="0" step="1"/></label>
+<label class="col-sm-4">@DeskText["Cots per room"]<input id="@(prefix)Rules_Cots" asp-for="Rules.Cots" class="form-control" type="number" min="0" step="1"/></label>
+<label class="col-sm-4">@DeskText["Recommendation priority (0 first, 100 last)"]<input class="form-control" id="@(prefix)Rules_Priority" asp-for="Rules.Priority" min="0" max="100"/></label>
+<label><input id="@(prefix)Rules_ShareBed" asp-for="Rules.ShareBed"/> @DeskText["Allow infants to share without a cot"]</label>
+<fieldset><legend class="h6">@DeskText["Allow manager exceptions for"]</legend>
+<label><input id="@(prefix)Rules_OccupancyApproval" asp-for="Rules.OccupancyApproval"/> @DeskText["Normal occupancy with equipment"]</label>
+<label><input id="@(prefix)Rules_StayApproval" asp-for="Rules.StayApproval"/> @DeskText["Stay length and lead time"]</label>
+<label><input id="@(prefix)Rules_SalesApproval" asp-for="Rules.SalesApproval"/> @DeskText["Date closures"]</label></fieldset>
+<label><input id="@(prefix)Rules_SeparateApprover" asp-for="Rules.SeparateApprover"/> @DeskText["Require a different manager to decide a request"]</label>
+<label>@DeskText["Authority or safety evidence"]<input class="form-control" id="@(prefix)Rules_Evidence" asp-for="Rules.Evidence" maxlength="300" required/></label>

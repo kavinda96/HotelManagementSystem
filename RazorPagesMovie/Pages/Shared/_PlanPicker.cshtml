@@ -28,7 +28,7 @@
                 @foreach (var p in plans)
                 {
                     var t = p.Terms;
-                    <div hidden data-plan="@p.Id">@t.Minimum–@t.Maximum nights · Book @t.Lead–@t.Advance days ahead · Children through age @t.ChildThrough</div>
+                    <div hidden data-plan="@p.Id">@t.Minimum–@t.Maximum nights · Book @t.Lead–@t.Advance days ahead · @DeskText["Child age limits follow the room type."]</div>
                 }
             </div>
         </div>

@@ -35,7 +35,12 @@
     <fieldset class="mb-3"><legend class="h5">@DeskText["Eligible accommodation types"]</legend>
         @foreach (var type in Model.Types)
         {
-            <label class="me-3"><input type="checkbox" name="Terms.Types" value="@type.Id" checked="@Model.Terms.Types.Contains(type.Id)" /> @type.Code</label>
+            var limits = Model.Policies.GetValueOrDefault(type.Id) ?? OccupancyRules.Default(type);
+            <label class="d-block border-bottom py-2"><input type="checkbox" name="Terms.Types" value="@type.Id" checked="@Model.Terms.Types.Contains(type.Id)" /> <strong>@type.Code</strong>
+                <small class="d-block ms-3">@DeskText["Adults"] ≤ @type.Adults · @DeskText["Children"] ≤ @type.Children ·
+                @DeskText["Maximum child age"] @limits.ChildThrough · @DeskText["Normal total"] @limits.Normal ·
+                @DeskText["Physical maximum"] @limits.Physical</small>
+            </label>
         }
         <a asp-page="/Catalogue">@DeskText["Review mapping"]</a>
     </fieldset>
@@ -55,11 +60,14 @@
         <label class="col-md-6">@DeskText["Deposit terms"]<textarea asp-for="Terms.Deposit" class="form-control"></textarea></label>
         <label class="col-md-6">@DeskText["Cancellation terms"]<textarea asp-for="Terms.Cancellation" class="form-control"></textarea></label>
     </div>
-    <h3 class="h5 mt-4">@DeskText["Guests and restrictions"]</h3>
+    <h3 class="h5 mt-4">@DeskText["Guest pricing"]</h3>
     <div class="row g-3">
-        <label class="col-md-4">@DeskText["Adults included"]<input asp-for="Terms.IncludedAdults" class="form-control" required /></label>
-        <label class="col-md-4">@DeskText["Younger children through age"]<input asp-for="Terms.YoungThrough" class="form-control" required /></label>
-        <label class="col-md-4">@DeskText["Older children through age"]<input asp-for="Terms.ChildThrough" class="form-control" required /></label>
+        <label class="col-md-4">@DeskText["Adults included in price"]<input asp-for="Terms.IncludedAdults" class="form-control" required /></label>
+        <label class="col-md-4">@DeskText["Younger child price through age"]<input asp-for="Terms.YoungThrough" class="form-control" required /></label>
+        <p class="op-hint">@DeskText["Use zero for no extra charge. Older children pay the older child price up to the accommodation age limit."]</p>
+    </div>
+    <h3 class="h5 mt-4">@DeskText["Stay restrictions"]</h3>
+    <div class="row g-3">
         <label class="col-md-4">@DeskText["Minimum nights"]<input asp-for="Terms.Minimum" class="form-control" required /></label>
         <label class="col-md-4">@DeskText["Maximum nights"]<input asp-for="Terms.Maximum" class="form-control" required /></label>
         <label class="col-md-4">@DeskText["Minimum lead days"]<input asp-for="Terms.Lead" class="form-control" required /></label>

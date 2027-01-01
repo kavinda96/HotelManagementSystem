@@ -31,6 +31,31 @@ public sealed record OccupancyRules
         Supervision >= 1 && Supervision <= t.Adults && Extra.Valid() && Cot.Valid() &&
         !string.IsNullOrWhiteSpace(Evidence) && Evidence.Length <= 300;
 
+    public bool Fits(PartySlot[] party, int adults, int children)
+    {
+        try { return Check(party,0,0,adults,children) == null; }
+        catch (PricingUnavailable) { return false; }
+    }
+
+    // A linked group can reserve unused rooms. Each occupied room must still
+    // accommodate its own adults without equipment or approval.
+    public static bool FitsGroup(int count, IEnumerable<(OccupancyRules Rules,int Adults)> rooms)
+    {
+        if (count is <1 or >100) return false;
+        var possible = new bool[count+1];
+        possible[0]=true;
+        foreach (var (rules,adults) in rooms)
+        {
+            var max=Math.Min(adults,Math.Min(rules.Physical,rules.Normal));
+            for (int placed=count-1; placed>=0; placed--)
+                if (possible[placed])
+                    for (int n=rules.Supervision; n<=max && placed+n<=count; n++)
+                        possible[placed+n]=true;
+            if (possible[count]) return true;
+        }
+        return false;
+    }
+
     public static void ValidateParty(PartySlot[] slots, int count)
     {
         if (count < 1 || !slots.Select(s=>s.Slot).Order().SequenceEqual(Enumerable.Range(1,count)))
@@ -99,7 +124,8 @@ public sealed class DeskPolicy(RazorPagesMovieContext db)
     public async Task<Dictionary<int,Allocation>?> Quick(List<int> ids,int count,SoldPlan? plan,InventoryProduct? product,
         int[]? counts=null)
     {
-        if (!db.RequiresPropertyScope || product?.BedId!=null) return null;
+        if (!db.RequiresPropertyScope) return null;
+        if (product?.BedId!=null && count!=1) throw new PricingUnavailable("A bed requires one guest.");
         var multi=ids.Count>1 && product==null;
         if(!await db.Room.AnyAsync(r=>ids.Contains(r.Id) && db.AccommodationTypes.Any(t=>t.LegacyKey==r.RoomType))) return null;
         var units=await (from u in db.AccommodationUnits join t in db.AccommodationTypes on u.TypeId equals t.Id
@@ -113,27 +139,26 @@ public sealed class DeskPolicy(RazorPagesMovieContext db)
         var allocations=multi ? new Dictionary<int,Allocation>() : null;
         var quoteId=multi ? Guid.NewGuid() : Guid.Empty;
         var policies=await Read();
-        int maximum=0;
+        if (product!=null)
+        {
+            if (!OccupancyRules.FitsGroup(count,units.Select(x=>
+                (policies.GetValueOrDefault(x.t.Id)??OccupancyRules.Default(x.t), x.u.Adults??x.t.Adults))))
+                throw new PricingUnavailable("Check group capacity and minimum adults per occupied room.");
+            return null;
+        }
         foreach(var x in units)
         {
             var adults=x.u.Adults??x.t.Adults;
             var children=x.u.Children??x.t.Children;
             var rules=policies.GetValueOrDefault(x.t.Id)??OccupancyRules.Default(x.t);
-            if (product!=null)
-            {
-                maximum+=Math.Min(adults,Math.Min(rules.Physical,rules.Normal));
-                continue;
-            }
             var ages=plan?.Ages??[];
             var day=ReservationBookingGuard.HotelToday(db);
             var party=split?[x.u.RoomId] ?? new DeskRequest(day,day.AddDays(1),count-ages.Length,ages,0,"USD",[]).Party();
-            if(rules.Version==0 && plan!=null) rules=rules with {Normal=adults+children,Physical=adults+children};
             if(rules.Check(party,0,0,adults,children)!=null)
                 throw new PricingUnavailable("Use the reservation builder to request approval.");
             if(allocations!=null)
                 allocations[x.u.RoomId]=new Allocation(quoteId,Guid.NewGuid(),party,rules.Version,true,0,0,"");
         }
-        if(product!=null && count>maximum) throw new PricingUnavailable("Group capacity exceeded.");
         return allocations;
     }
 

@@ -78,9 +78,7 @@ public static class SmartAllocation
             if (category.HasValue && t.Id!=category) continue;
             if (db.Rights?.Profile.Rooms is {} allowed && !allowed.Contains(u.RoomId)) continue;
             var policy=rules.GetValueOrDefault(t.Id) ?? OccupancyRules.Default(t);
-            try {
-                if (policy.Check(party,0,0,u.Adults??t.Adults,u.Children??t.Children)!=null) continue;
-            } catch (PricingUnavailable) { continue; }
+            if (!policy.Fits(party,u.Adults??t.Adults,u.Children??t.Children)) continue;
             var room=new RoomWindow(u.RoomId,u.Number,t.Id,RoomTypeNames.Display(names,t.LegacyKey),
                 u.Layout??t.Layout,u.Amenities??t.Amenities,t.ActiveFrom??start,t.ActiveUntil??end);
             if (!room.Layout.Contains(layout,StringComparison.OrdinalIgnoreCase) ||

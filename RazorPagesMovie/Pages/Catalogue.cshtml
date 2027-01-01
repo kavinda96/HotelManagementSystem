@@ -5,7 +5,7 @@
 @using RazorPagesMovie.Services
 @inject RazorPagesMovie.Data.RazorPagesMovieContext Db
 @{
-    var policies = Model.Writable && Db.CanVisit("/Reserve/Create")
+    var policies = Model.Writable && Db.CanVisit("/Accommodation/Occupancy")
         ? await new DeskPolicy(Db).Read() : null;
     var rates = await new TypePricing(Db).Current();
     var plans = await new PlanPricing(Db).Latest().Where(p => !p.Closed).ToListAsync();
@@ -28,6 +28,7 @@
             <div><a class="btn btn-primary" asp-page="/Accommodation/Create">@DeskText["Add rooms"]</a></div>
         }
     </div>
+    @if (TempData["Published"] is string published) { <p class="alert alert-success" role="status">@published</p> }
     @if (Model.Message != null) { <p class="alert alert-info" role="status">@Model.Message</p> }
     <dl class="ac-summary">
         <div><dt>@DeskText["Accommodation types"]</dt><dd>@data.Rows.Count</dd></div>
@@ -68,7 +69,7 @@
                     <span>@DeskText["Normal total"] <b>@policy.Normal</b></span>
                     <span>@DeskText["Physical maximum"] <b>@policy.Physical</b></span>
                     @if (policy.Version == 0) { <span class="text-muted">@DeskText["Default limits"]</span> }
-                    <a class="btn btn-outline-primary ms-auto" asp-page="/Accommodation/Occupancy" asp-route-TypeId="@type.Id">@DeskText["Edit occupancy rules"]</a>
+                    <span>@DeskText["Maximum child age"] <b>@policy.ChildThrough</b></span>
                 </div>
             }
             <details class="mb-2"><summary>@DeskText["Rates and pricing"]</summary>
@@ -91,6 +92,7 @@
             }
             @if (Model.Writable && row.Errors.Length == 0 && type?.Retired != true)
             {
+                <p class="small text-muted">@DeskText["Save type defaults before editing occupancy. Each section saves separately."]</p>
                 <details open class="mb-3"><summary>@DeskText["Edit type defaults"]</summary>
                 <form method="post" class="row g-2 mb-3">
                     <input type="hidden" name="key" value="@row.Key" />
@@ -111,6 +113,22 @@
                     }</div>
                 </form></details>
             }
+            @if (type != null && !type.Retired && policies != null)
+            {
+                var limits = policies.GetValueOrDefault(type.Id) ?? OccupancyRules.Default(type);
+                <details class="border rounded p-3 mb-3" id="limits-@type.Id">
+                    <summary class="fw-semibold">@DeskText["Edit occupancy rules"] · @type.Code</summary>
+                    <p class="small mt-2">@DeskText["Choose a type. Record the authorised physical limit including infants. Until reviewed, the adult limit caps the entire party."]</p>
+                    <form asp-page="/Accommodation/Occupancy" method="post" class="row g-3">
+                        <input type="hidden" name="fromCatalogue" value="true"/>
+                        <input type="hidden" name="search" value="@Model.Search"/>
+                        <input type="hidden" name="TypeId" value="@type.Id"/>
+                        <input type="hidden" name="Rules.Version" value="@limits.Version"/>
+                        <partial name="_OccupancyFields" model="@(new RazorPagesMovie.Pages.Accommodation.OccupancyEditor(limits, type.Id + "-"))"/>
+                        <div><button class="btn btn-primary">@DeskText["Publish policy"]</button></div>
+                    </form>
+                </details>
+            }
             @foreach (var room in row.Rooms)
             {
                 var unit = data.Units.GetValueOrDefault(room.Id);
@@ -122,7 +140,7 @@
                         <p class="mb-1">@(unit.Adults ?? type.Adults) adults · @(unit.Children ?? type.Children) children · @(unit.Layout ?? type.Layout) · @(unit.Amenities ?? type.Amenities) · @(unit.Accessibility ?? type.Accessibility)</p>
                         @if (Model.Writable && !unit.Retired)
                         {
-                            <details><summary>@DeskText["Room overrides and retirement"]</summary>
+                            <details><summary>@DeskText["Advanced room overrides and retirement"]</summary>
                                 <p>Leave a field empty to inherit its type default. Retirement removes the room from sale permanently.</p>
                                 <form method="post" class="row g-2">
                                     <input type="hidden" name="key" value="@row.Key" />

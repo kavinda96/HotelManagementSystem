@@ -6,6 +6,8 @@ using RazorPagesMovie.Data;
 
 namespace RazorPagesMovie.Pages.Accommodation;
 
+public record OccupancyEditor(OccupancyRules Rules, string Prefix);
+
 [Microsoft.AspNetCore.Authorization.Authorize]
 public class OccupancyModel(RazorPagesMovieContext db):PageModel
 {
@@ -54,6 +56,11 @@ public class OccupancyModel(RazorPagesMovieContext db):PageModel
                     throw new PricingUnavailable("Publish occupancy rules first and enter all four prices.");
                 // Publish checks the submitted version again inside its serializable transaction.
                 await service.Publish(TypeId,MergeSection(Rules,current,Pricing));
+                if (!Pricing && Request.Form["fromCatalogue"] == "true")
+                {
+                    TempData["Published"]="New policy published. Review outstanding quotes.";
+                    return RedirectToPage("/Catalogue", null, new { Search=Request.Form["search"].ToString() }, $"limits-{TypeId}");
+                }
                 TempData["Published"]=Pricing ? "Equipment prices published. Review outstanding quotes."
                     : "New policy published. Review outstanding quotes.";
                 return RedirectToPage(new {Pricing,TypeId});

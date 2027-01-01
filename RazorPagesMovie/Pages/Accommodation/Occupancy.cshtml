@@ -31,21 +31,7 @@ else { <partial name="_AccommodationNav" /> }
 <label class="col-sm-4">@DeskText["Nightly cot USD"]<input asp-for="Rules.Cot.USD" class="form-control" type="number" min="0" step="0.01"/></label>
 <label class="col-sm-4">@DeskText["Nightly cot LKR"]<input asp-for="Rules.Cot.LKR" class="form-control" type="number" min="0" step="0.01"/></label>
 } else {
-<label class="col-sm-4">@DeskText["Normal total"]<input asp-for="Rules.Normal" class="form-control" type="number" min="0" step="1"/></label>
-<label class="col-sm-4">@DeskText["Physical maximum"]<input asp-for="Rules.Physical" class="form-control" type="number" min="0" step="1"/></label>
-<label class="col-sm-4">@DeskText["Minimum adults"]<input asp-for="Rules.Supervision" class="form-control" type="number" min="0" step="1"/></label>
-<label class="col-sm-4">@DeskText["Maximum child age"]<input asp-for="Rules.ChildThrough" class="form-control" type="number" min="0" step="1"/></label>
-<label class="col-sm-4">@DeskText["Infant limit"]<input asp-for="Rules.Infants" class="form-control" type="number" min="0" step="1"/></label>
-<label class="col-sm-4">@DeskText["Available extra beds per room"]<input asp-for="Rules.ExtraBeds" class="form-control" type="number" min="0" step="1"/></label>
-<label class="col-sm-4">@DeskText["Cots per room"]<input asp-for="Rules.Cots" class="form-control" type="number" min="0" step="1"/></label>
-<label class="col-sm-4">@DeskText["Recommendation priority (0 first, 100 last)"]<input class="form-control" asp-for="Rules.Priority" min="0" max="100"/></label>
-<label><input asp-for="Rules.ShareBed"/> Allow infants to share without a cot</label>
-<fieldset><legend class="h6">@DeskText["Allow manager exceptions for"]</legend>
-<label><input asp-for="Rules.OccupancyApproval"/> Normal occupancy with equipment</label>
-<label><input asp-for="Rules.StayApproval"/> Stay length and lead time</label>
-<label><input asp-for="Rules.SalesApproval"/> Date closures</label></fieldset>
-<label><input asp-for="Rules.SeparateApprover"/> Require a different manager to decide a request</label>
-<label>@DeskText["Authority or safety evidence"]<input class="form-control" asp-for="Rules.Evidence" maxlength="300" required/></label>
+<partial name="_OccupancyFields" model="@(new RazorPagesMovie.Pages.Accommodation.OccupancyEditor(Model.Rules, string.Empty))"/>
 }
 </div><button class="btn btn-primary mt-3">@DeskText[Model.Pricing?"Publish prices":"Publish policy"]</button>
 </form>}}

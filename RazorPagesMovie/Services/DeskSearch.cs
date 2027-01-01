@@ -149,7 +149,6 @@ public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] p
             if (!terms.TryGetValue(key,out var plan) || !plan.Types.Contains(line.Type))
                 throw new PricingUnavailable("Plan changed or ineligible for this type.");
             var ages=occupants.Where(p=>p.Kind=="Child").Select(p=>p.AgeYears!.Value).ToArray();
-            if (ages.Any(a=>a>plan.ChildThrough)) throw new PricingUnavailable("Child age exceeds plan eligibility.");
             var lead=(request.Arrival-today).Days;
             void Restrict(bool failed,bool allowed,string rule,string expected,string actual)
             {

@@ -103,6 +103,13 @@ public sealed class TypePricing(RazorPagesMovieContext db)
         if (type == null || type.ActiveFrom > start || type.ActiveUntil < end ||
             !(await Current()).TryGetValue(key,out var rate))
             throw new PricingUnavailable("Type unavailable or missing published pricing.");
+        var policy = (await new DeskPolicy(db).Read()).GetValueOrDefault(type.Id) ?? OccupancyRules.Default(type);
+        void CheckOccupancy(int adults,int[] children)
+        {
+            var party = new DeskRequest(start,end,adults,children,0,currency,[]).Party();
+            if (policy.Check(party,0,0,type.Adults,type.Children) != null)
+                throw new PricingUnavailable("Review occupancy in the reservation builder.");
+        }
         var calendar = RateCalendar.Read(rate);
         var nights = Enumerable.Range(0,(end-start).Days)
             .Select(i => Resolve(rate,calendar,start.AddDays(i),currency)).ToList();
@@ -110,6 +117,7 @@ public sealed class TypePricing(RazorPagesMovieContext db)
         {
             if (guests > type.Adults || !string.IsNullOrWhiteSpace(ages))
                 throw new PricingUnavailable("Check adult capacity or select a child rate plan.");
+            CheckOccupancy(guests,[]);
             return nights;
         }
         var plan = await new PlanPricing(db).Resolve(planId, guests, ages, start, end, includeUnits: false, explain: true);
@@ -118,6 +126,7 @@ public sealed class TypePricing(RazorPagesMovieContext db)
             throw new PricingUnavailable($"{plan.Plan.Code} v{plan.Plan.Version} excludes this type. Check eligible types in Plans and restrictions.");
         if (plan.Adults > type.Adults || plan.Ages.Length > type.Children)
             throw new PricingUnavailable($"Type capacity is {type.Adults} adults and {type.Children} children. You entered {plan.Adults} adults and {plan.Ages.Length} children.");
+        CheckOccupancy(plan.Adults,plan.Ages);
         return plan.Apply(nights,currency);
     }
 }

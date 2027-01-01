@@ -13,10 +13,12 @@ namespace RazorPagesMovie.Pages;
 [Authorize]
 public sealed class RatePlansModel(RazorPagesMovieContext db) : PageModel
 {
+    public Dictionary<Guid,OccupancyRules> Policies { get; private set; } = [];
     public List<AccommodationType> Types { get; set; } = [];
     public List<RatePlan> History { get; set; } = [];
     private async Task Load()
     {
+        Policies = await new DeskPolicy(db).Read();
         Types = await db.AccommodationTypes.Where(t => !t.Retired).OrderBy(t => t.Code).ToListAsync();
         History = await db.RatePlans.OrderByDescending(p => p.PublishedUtc).ToListAsync();
     }
@@ -49,6 +51,7 @@ public sealed class RatePlansModel(RazorPagesMovieContext db) : PageModel
         if (!ModelState.IsValid) return Page();
         Code = Code.ToUpperInvariant();
         var prior = Plans.SingleOrDefault(p => p.Code == Code);
+        Terms.ChildThrough = prior?.Terms.ChildThrough ?? new PlanTerms().ChildThrough;
         if ((prior?.Version ?? 0) != Version)
             ModelState.AddModelError("", "Plan already exists or changed. Open the latest version to revise it.");
         if ((!Closed && Terms.Types.Length == 0) || Terms.Types.Distinct().Count() != Terms.Types.Length ||

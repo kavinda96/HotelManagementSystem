@@ -67,19 +67,23 @@ public sealed class PlanPricing(RazorPagesMovieContext db)
         if (!string.IsNullOrWhiteSpace(children))
             foreach (var value in children.Split(','))
             {
-                if (!int.TryParse(value, out var age) || age < 0 || age > rules.ChildThrough)
-                    return Reject($"Enter comma-separated child ages from 0 to {rules.ChildThrough}.");
+                if (!int.TryParse(value, out var age) || age is < 0 or > 17)
+                    return Reject("Enter comma-separated child ages from 0 to 17.");
                 if (ages.Count >= guests-1) return Reject("Include children in Guests and allow at least one adult.");
                 ages.Add(age);
             }
         var adults = guests - ages.Count;
-        var count = ages.Count;
+
         if (!includeUnits) return new(plan, adults, ages.ToArray(), []);
         var eligible = rules.Types;
         var rooms = await (from u in db.AccommodationUnits join t in db.AccommodationTypes on u.TypeId equals t.Id
-            where eligible.Contains(t.Id) && !u.Retired && !t.Retired && (u.Adults ?? t.Adults) >= adults && (u.Children ?? t.Children) >= count
-            select u.RoomId).ToListAsync();
-        return new(plan, adults, ages.ToArray(), rooms.ToHashSet());
+            where eligible.Contains(t.Id) && !u.Retired && !t.Retired
+            select new { u.RoomId, Type=t, Adults=u.Adults ?? t.Adults, Children=u.Children ?? t.Children }).ToListAsync();
+        var policies = await new DeskPolicy(db).Read();
+        var party = new DeskRequest(start,end,adults,ages.ToArray(),0,"USD",[]).Party();
+        var matches = rooms.Where(r => (policies.GetValueOrDefault(r.Type.Id) ?? OccupancyRules.Default(r.Type))
+            .Fits(party,r.Adults,r.Children));
+        return new(plan, adults, ages.ToArray(), matches.Select(r=>r.RoomId).ToHashSet());
     }
 
     public async Task<bool> Locked(int id)

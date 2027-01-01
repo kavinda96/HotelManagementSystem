@@ -57,7 +57,7 @@ public class PlanPricingTests
         Assert.Equal(11.82m, usd[0].IncludedTax);
         Assert.Equal(39000m, quote.Apply([n with { Gross = 30000 }], "LKR").Single().Gross);
         Assert.NotEqual(PlanQuote.Stamp(usd), PlanQuote.Stamp(usd.AsEnumerable().Reverse()));
-        rules.YoungThrough = rules.ChildThrough;
+        rules.YoungThrough = 18;
         Assert.False(rules.Valid());
         Assert.False(new Money { USD = 0.001m }.Valid());
     }

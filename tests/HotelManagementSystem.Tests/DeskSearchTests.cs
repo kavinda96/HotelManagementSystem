@@ -28,6 +28,43 @@ public class DeskSearchTests
         return new(Guid.NewGuid(),code,new(){Normal=capacity,Physical=capacity},rate,
             Enumerable.Range(first,rooms).Select(i=>new DeskUnit(i,i.ToString(),capacity,1,"","Twin")).ToArray());
     }
+    [Fact]
+    public void AccommodationControlsFamilyEligibilityWithOrWithoutPricingPlan()
+    {
+        var suite=Type("Family",3,1,1,40);
+        var rules=suite.Rules with {Version=1,ChildThrough=15};
+        suite=suite with {Rules=rules};
+        var request=new DeskRequest(Day,Day.AddDays(1),2,[14],0,"USD",[]);
+        var terms=new PlanTerms { Types=[suite.Id],Name="Family",Mode="Fixed",ChildThrough=10,
+            YoungThrough=5,Child=new(){USD=7},IncludedAdults=1,ExtraAdult=new(){USD=4} };
+        var rate=new RatePlan {Code="FAMILY",Version=1,Rules=System.Text.Json.JsonSerializer.Serialize(terms)};
+        var line=new DeskLine(suite.Id,1,rate.Id,[1,2,3]);
+        var search=new DeskSearch(request,[suite],[rate],Day);
+        Assert.True(rules.Fits(request.Party(),3,1));
+        Assert.Equal(51m,search.Build([line]).Total);
+        Assert.Equal(40m,search.Build([line with {Plan=null}]).Total);
+        foreach(var limited in new[]{rules with {ChildThrough=13},rules with {Normal=2,Physical=2},
+            OccupancyRules.Default(new AccommodationType{Adults=2,Children=1})})
+        {
+            Assert.False(limited.Fits(request.Party(),3,1));
+            var restricted=new DeskSearch(request,[suite with {Rules=limited}],[rate],Day);
+            Assert.Throws<PricingUnavailable>(()=>restricted.Build([line]));
+            Assert.Throws<PricingUnavailable>(()=>restricted.Build([line with {Plan=null}]));
+        }
+        Assert.False(rules.Fits(request.Party(),3,0));
+        Assert.False(rules.Fits(request.Party(),1,1));
+    }
+
+    [Fact]
+    public void LinkedRoomsRespectSupervisionForEachOccupiedRoom()
+    {
+        var policy = new OccupancyRules { Normal=2,Physical=3,Supervision=2 };
+        Assert.True(OccupancyRules.FitsGroup(2,[(policy,3),(policy,3)]));
+        Assert.False(OccupancyRules.FitsGroup(3,[(policy,3),(policy,3)]));
+        Assert.True(OccupancyRules.FitsGroup(4,[(policy,3),(policy,3)]));
+        Assert.False(OccupancyRules.FitsGroup(4,[(policy,3),(policy,1)]));
+    }
+
     private static DeskRequest Four()=>new(Day,Day.AddDays(3),4,[],0,"USD",[]);
     [Fact]
     public void FourAdultsCanChooseManualOrCustomiseRankedResults()

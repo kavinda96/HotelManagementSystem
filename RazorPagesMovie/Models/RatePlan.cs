@@ -26,6 +26,7 @@ public sealed class PlanTerms
     [Required, MaxLength(400)] public string Deposit { get; set; } = "";
     [Range(1,10)] public int IncludedAdults { get; set; } = 2;
     [Range(0,17)] public int YoungThrough { get; set; } = 5;
+    // Historical plan metadata only. Accommodation sets the child age limit.
     [Range(1,17)] public int ChildThrough { get; set; } = 12;
     [Range(1,366)] public int Minimum { get; set; } = 1;
     [Range(1,366)] public int Maximum { get; set; } = 366;
@@ -52,7 +53,7 @@ public sealed class PlanTerms
         (Mode == "Percent" || Percent == 0) && (Mode == "Fixed" || !Subtract) &&
         (Mode != "Absolute" || Nightly.USD > 0 && Nightly.LKR > 0 &&
             (From == null || Seasonal.USD > 0 && Seasonal.LKR > 0)) &&
-        Meal.Valid() && Minimum <= Maximum && Lead <= Advance && YoungThrough < ChildThrough &&
+        Meal.Valid() && Minimum <= Maximum && Lead <= Advance && YoungThrough is >= 0 and <= 17 &&
         (From == null && Until == null && !StopSell && !NoArrival && !NoDeparture && Seasonal == new Money()
          || From < Until && From == From?.Date && Until == Until?.Date) &&
         new[] { Nightly, ExtraAdult, Young, Child, Seasonal }.All(m => m.Valid());
