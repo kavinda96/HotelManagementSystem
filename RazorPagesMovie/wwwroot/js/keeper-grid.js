@@ -67,8 +67,17 @@ document.querySelectorAll('[data-grid]').forEach(grid => {
     form.elements.namedItem('pageSize').addEventListener('change',()=>form.requestSubmit());
     results.addEventListener('click', event => {
         const row = event.target.closest('tbody tr');
+        if (row && window.openKeeperStay && event.target.closest('[data-field="Actions"] summary')) {
+            event.preventDefault();
+            window.openKeeperStay(row.dataset.stayId, event.target.closest('summary'), true);
+            return;
+        }
         if(!row || (event.target.closest('a,button,details') && !event.target.closest('[data-open]'))) return;
         if(window.getSelection()?.toString()) return;
+        if (window.openKeeperStay && row.dataset.stayId) {
+            window.openKeeperStay(row.dataset.stayId, event.target.closest('button') || row.querySelector('[data-open]'));
+            return;
+        }
         const template = row.querySelector('template');
         if(!template) return;
         detail.replaceChildren(template.content.cloneNode(true));

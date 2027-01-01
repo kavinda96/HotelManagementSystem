@@ -594,6 +594,27 @@ test('manager adds a batch and books the same inventory by type and number', asy
   const row = page.locator('#reservationGrid tr').filter({ hasText: 'Type Guest' });
   await expect(row).toContainText('007');
   await expect(row).toContainText('008');
+  if (process.env.Orchid__Shell === 'true') {
+    await row.getByRole('button', {name:'Type Guest'}).click();
+    const drawer = page.locator('#stay-drawer');
+    const wrongHotel = new URL(await drawer.getAttribute("data-url"),page.url());
+    wrongHotel.searchParams.set("id", await row.getAttribute("data-stay-id"));
+    wrongHotel.searchParams.set("hotel", "00000000-0000-0000-0000-000000000001");
+    const denied = await page.request.get(wrongHotel.href,{maxRedirects:0});
+    expect([302,403]).toContain(denied.status());
+    expect(await denied.text()).not.toContain("Type Guest");
+    await expect(drawer.locator('.kg-rooms')).toContainText('007');
+    await expect(drawer.locator('.kg-rooms')).toContainText('008');
+    await expect(drawer.locator('.stay-money')).toContainText('USD 400.00');
+    await drawer.getByRole('button', {name:'Actions'}).click();
+    await expect(drawer.getByRole('link', {name:'Cancel reservation'})).toBeVisible();
+    await expect(drawer.getByRole('link', {name:'Mark no-show'})).toHaveCount(0);
+    await drawer.getByRole('button', {name:'Extend stay'}).click();
+    await expect(drawer.locator('[name=Direction]')).toHaveValue('Extend');
+    await expect(drawer.locator('[name=Departure]')).toBeVisible();
+    await page.keyboard.press('Escape');
+    await expect(drawer).toBeHidden();
+  }
 });
 
 test('catalogue preview, replay, stale edits, overrides and retirement', async ({ page }) => {

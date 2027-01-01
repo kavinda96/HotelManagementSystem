@@ -1,0 +1,46 @@
+#stay-drawer {
+    --surface:#fff; --soft:#f3f6fc; --ink:#202f49; --muted:#546580;
+    --line:#dce5f5; --accent:#205bc0; --danger:#ae2944;
+    background:var(--surface); color:var(--ink); width:min(34rem,100%);
+    height:100dvh; max-height:100%; overflow:hidden;
+}
+body[data-orchid="dark"] #stay-drawer {
+    --surface:#241f33; --soft:#332e46; --ink:#faf8ff; --line:#514865;
+    --muted:#cbc4dd; --accent:#b7ceff; --danger:#ffadb9;
+}
+#stay-drawer[open],#stay-drawer [data-stay-card] {display:flex;flex-direction:column}
+#stay-drawer .kg-bar {background:var(--surface);flex:none}
+#stay-drawer [data-detail] {flex:1;min-height:0;padding:0;overflow:auto}
+#stay-drawer [data-stay-card] {height:100%;position:relative}
+#stay-drawer .stay-scroll {overflow:auto;overscroll-behavior:contain;flex:1;padding:1.25rem}
+#stay-drawer :is(.kg-lead,dt,small) {color:var(--muted)}
+#stay-drawer :is(h2,h3,strong,dd) {color:var(--ink)}
+#stay-drawer :is(.kg-stay,.kg-rooms span,.stay-money,.stay-change) {background:var(--soft);border-color:var(--line)}
+#stay-drawer :is(.kg-rooms span,summary,.kg-bar button) {color:var(--accent);background:var(--surface)}
+#stay-drawer .stay-money {grid-template-columns:1fr 1fr;padding:1rem;border-radius:.8rem}
+#stay-drawer .stay-money dd {text-align:right;font-weight:700;font-variant-numeric:tabular-nums}
+#stay-drawer .stay-bar {display:flex;gap:.5rem;padding:1rem 1rem max(1rem,env(safe-area-inset-bottom));border-top:1px solid var(--line);flex-wrap:wrap}
+#stay-drawer .stay-bar:empty {display:none}
+#stay-drawer .stay-bar :is(a,button) {background:var(--soft);color:var(--accent);padding:.65rem .8rem;border:1px solid var(--line);font-weight:600;border-radius:.65rem;text-decoration:none}
+#stay-drawer .stay-bar button {margin-right:auto}
+#stay-drawer .stay-bar a:last-child,#stay-drawer .stay-bar a[aria-label] {background:#205bc0;color:white}
+#stay-drawer .stay-bar :is(a,button):hover {filter:brightness(.9)}
+#stay-drawer .stay-actions {
+    position:absolute;bottom:5rem;left:.75rem;width:min(20rem,calc(100% - 1.5rem));max-height:calc(100% - 5.5rem);
+    overflow:auto;overscroll-behavior:contain;background:var(--surface);border:1px solid var(--line);padding:.65rem;
+    border-radius:1rem;box-shadow:0 .6rem 2rem #121e3833;z-index:2;
+}
+#stay-drawer .stay-actions :is(a,button) {display:block;text-align:left;color:var(--ink);background:transparent;border:0;width:100%;padding:.65rem .8rem;border-radius:.5rem;text-decoration:none;font-size:.96rem}
+#stay-drawer .stay-actions :is(a,button):is(:hover,:focus-visible) {background:var(--soft);color:var(--accent)}
+#stay-drawer .stay-actions button:disabled {opacity:.6}
+#stay-drawer .stay-actions h3 {font-size:.75rem;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);margin:.7rem .8rem .25rem}
+#stay-drawer .stay-danger {border-top:1px solid var(--line);margin-top:.4rem;padding-top:.4rem}
+#stay-drawer .stay-danger a {color:var(--danger)}
+#stay-drawer .stay-change {padding:1rem;border-radius:.8rem}
+#stay-drawer .stay-change:not([hidden]) {display:grid;gap:1rem}
+#stay-drawer .stay-change button {color:white;background:#205bc0}
+#stay-drawer [hidden] {display:none!important}
+@media(max-width:420px) {
+    #stay-drawer .stay-bar :is(a,button) {padding:.65rem .45rem;font-size:.85rem}
+    #stay-drawer .stay-bar {padding:.7rem;gap:.3rem}
+}

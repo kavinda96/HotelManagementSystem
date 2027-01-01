@@ -121,6 +121,9 @@ else
                     <small>Hotel time at page load · @Model.HotelTime.ToString("dd MMM yyyy, HH:mm") (@Db.HotelTimeZoneId)</small>
                 }
             </div>
+            @if (active && Db.RequiresPropertyScope && Db.CanVisit("/Reserve/Index")) {
+                <button type="button" class="btn btn-outline-primary" hidden data-actions data-open-stay="@stay.Id">@DeskText["Actions"] ▾</button>
+            }
             @if (active && stay.status == 0 && Db.Rights?.Has("checkin")!=false) {
                 <form method="post" asp-page-handler="CheckIn" id="checkInForm" data-confirm="Check in this guest?">
                     <input type="hidden" name="sid" value="@stay.Id"/>

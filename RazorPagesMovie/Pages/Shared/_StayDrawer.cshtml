@@ -1,0 +1,137 @@
+@model RazorPagesMovie.Services.StayDrawer
+@inject RazorPagesMovie.Data.RazorPagesMovieContext Db
+@{
+    var item = Model.Stay;
+    var nights = (item.ExpectedCheckOutDate.Date - item.CheckInDate.Date).Days;
+    var status = item.Status switch {0=>"Booked", 1=>"In-house", 2=>"Checked out", 3=>"Finalized", _=>"Unknown"};
+    string Show(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
+    string Money(decimal? value) => value.HasValue ? $"{item.SelectedCurrency} {value:N2}" : DeskText["Unavailable"].ToString();
+    string Iso(DateTime value) => value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+    var billing = Url.Page("/Billing/Index",new { id=item.Id });
+    var details = Db.CanVisit("/Reserve/Details");
+}
+<div data-stay-card="@item.Id">
+    <div class="stay-scroll">
+        <section class="kg-lead" data-status="@item.Status">
+            <span class="kg-badge">@DeskText[status]</span> @DeskText["Reservation"] #@item.Id
+            <h2>@item.CustomerName</h2>
+            @item.GuestCount @DeskText[item.GuestCount==1?"Guest":"Guests"] · @nights @DeskText[nights==1?"Night":"Nights"]
+        </section>
+        <section class="kg-stay">
+            <div>@DeskText["Check-in"]<strong>@item.CheckInDate.ToString("d MMM yyyy")</strong></div>
+            <div>@DeskText["Expected checkout"]<strong>@item.ExpectedCheckOutDate.ToString("d MMM yyyy")</strong></div>
+        </section>
+        <h3>@DeskText["Rooms"]</h3>
+        <div class="kg-rooms">
+            @foreach(var room in Show(item.SelectedRoomsNos).Split(',',StringSplitOptions.TrimEntries | StringSplitOptions.RemoveEmptyEntries)){
+                <span>@room</span>
+            }
+            @if(item.Linked){<span>@DeskText["Linked stay"]</span>}
+        </div>
+        @if(Model.Split is {} split){
+            @foreach(var leg in split.Nights.OrderBy(n=>n.Date).GroupBy(n=>n.RoomId)){
+                <div>@split.RoomNumbers?.GetValueOrDefault(leg.Key) · @leg.First().Date.ToString("d MMM yyyy") – @leg.Last().Date.AddDays(1).ToString("d MMM yyyy")</div>
+            }
+        }
+        <h3>@DeskText["Guest contact"]</h3>
+        <dl>
+            <dt>@DeskText["Phone"]</dt><dd>@Show(item.Mobile)</dd>
+            <dt>@DeskText["Email"]</dt><dd>@Show(item.Email)</dd>
+        </dl>
+        <details>
+            <summary>@DeskText["Document and address"]</summary>
+            <dl>
+                <dt>@DeskText["Document"]</dt><dd>@Show(item.NIN)</dd>
+                <dt>@DeskText["Address"]</dt><dd>@Show(item.Address)</dd>
+                <dt>@DeskText["Country"]</dt><dd>@Show(item.Country)</dd>
+            </dl>
+        </details>
+        <h3>@DeskText["Booking"]</h3>
+        <dl>
+            <dt>@DeskText["Source"]</dt><dd>@Model.Source</dd>
+            <dt>@DeskText["Reference"]</dt><dd>@Show(item.BookingReference)</dd>
+            <dt>@DeskText["Created"]</dt><dd>@item.CreatedDate.ToString("d MMM yyyy")</dd>
+        </dl>
+        @if(Model.Partner){
+            <p role="note">@DeskText["Confirm changes with the partner. KEEPER does not update their system."]</p>
+        }
+        <h3>@DeskText["Financial summary"]</h3>
+        <dl class="stay-money">
+            @if(item.Status == 3){<dt>@DeskText["Discount amount"]</dt><dd>@Money(item.DiscountedPrice)</dd>}
+            <dt>@DeskText[item.AmountLabel]</dt><dd>@(Model.Confidential ? DeskText["Confidential"].ToString() : Money(item.DisplayAmount))</dd>
+            @if(Model.Paid.HasValue){
+                <dt>@DeskText["Net paid"]</dt><dd>@Money(Model.Paid)</dd>
+                @if(Model.Balance is decimal balance){
+                    <dt>@DeskText[balance < 0 ? "Credit" : item.Status < 2 ? "Estimated balance" : "Balance due"]</dt><dd>@Money(Math.Abs(balance))</dd>
+                }
+            }
+        </dl>
+        @if(Model.Amend){
+            <form hidden method="post" asp-page="/Reserve/Amend" class="stay-change">
+                <input type="hidden" name="Id" value="@item.Id"/>
+                <input type="hidden" name="Revision" value="@Model.Revision"/>
+                <input type="hidden" name="Direction"/>
+                <label>@DeskText["Change departure"]<input type="date" class="form-control" required name="Departure"/></label>
+                <label>@DeskText["Additional nights"]
+                    <select name="Payer" class="form-select" required>
+                        @if(Model.Partner){
+                            <option value="">@DeskText["Select payer"]</option>
+                            <option value="Partner">@DeskText["Partner pays"]</option>
+                        }
+                        <option value="Guest">@DeskText["Guest pays"]</option>
+                        @if(Db.Rights?.Has("price.free")!=false){<option value="Free">@DeskText["Complimentary · manager approval"]</option>}
+                    </select>
+                </label>
+                <label>@DeskText["Partner reference or approval reason"]<input class="form-control" name="Reason" maxlength="200" minlength="3"/></label>
+                <small>@DeskText["Applies to all rooms. Review the price before saving."]</small>
+                <button type="submit" class="btn btn-primary">@DeskText["Review nights"]</button>
+            </form>
+        }
+    </div>
+    <div class="stay-actions" hidden id="stay-options">
+        @if(details || Model.Edit || Model.Billing){
+            <h3>@DeskText["Reservation"]</h3>
+            @if(details){<a asp-page="/Reserve/Details" asp-route-id="@item.Id">@DeskText["Stay details"]</a>}
+            @if(Model.Edit){<a asp-page="/Reserve/Edit" asp-route-id="@item.Id">@DeskText["Edit reservation"]</a>}
+            @if(Model.Billing){
+                <a href="@(billing)#guest">@DeskText["Guest details"]</a>
+                <a href="@(billing)#notes">@DeskText["Notes"]</a>
+                <a href="@(billing)#history">@DeskText["History"]</a>
+            }
+        }
+        @if(Model.Move || Model.Amend){
+            <h3>@DeskText["Manage stay"]</h3>
+            @if(Model.Amend){
+                <button type="button" data-change="Extend" data-min="@Iso(item.ExpectedCheckOutDate.AddDays(1))" data-max="@Iso(item.CheckInDate.AddDays(366))">@DeskText["Extend stay"]</button>
+                <button type="button" data-change="Shorten" data-min="@Iso(Model.Earliest)" data-max="@Iso(item.ExpectedCheckOutDate.AddDays(-1))" disabled="@(Model.Earliest>=item.ExpectedCheckOutDate)">@DeskText["Shorten stay"]</button>
+                @if(Model.Earliest>=item.ExpectedCheckOutDate){<small>@DeskText["No earlier checkout is available."]</small>}
+            }
+            @if(Model.Move){
+                <a data-stay-move asp-page="/Reserve/Edit" asp-page-handler="Move" asp-route-id="@item.Id">@DeskText[item.Status==1?"Transfer room":"Move room"]</a>
+            }
+        }
+        @if(Model.Billing){
+            <h3>@DeskText["Finance"]</h3>
+            <a href="@(billing)#folio">@DeskText["Folio"]</a>
+            <a href="@(billing)#payments">@DeskText["Payment options"]</a>
+            <a href="@(billing)#invoice">@DeskText["View invoice"]</a>
+        }
+        @if(Model.Cancel){
+            <div class="stay-danger">
+                @if(Model.Missed){<a asp-page="/Reserve/Delete" asp-route-id="@item.Id" asp-route-missed="true">@DeskText["Mark no-show"]</a>}
+                <a asp-page="/Reserve/Delete" asp-route-id="@item.Id">@DeskText["Cancel reservation"]</a>
+            </div>
+        }
+    </div>
+    <div class="stay-bar">
+        @if(details || Model.Billing || Model.Edit || Model.Move || Model.Amend || Model.Cancel){
+            <button type="button" aria-expanded="false" aria-controls="stay-options">@DeskText["Actions"] <span aria-hidden="true">⌃</span></button>
+        }
+        @if(Model.Billing){
+            <a href="@billing" aria-label="@DeskText["View billing"]">@DeskText["Billing"]</a>
+            @if(Model.Primary is {} next){
+                <a href="@(billing)#@next.Fragment">@DeskText[next.Label]</a>
+            }
+        }
+    </div>
+</div>

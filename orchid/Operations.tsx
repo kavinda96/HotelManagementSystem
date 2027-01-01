@@ -3,7 +3,7 @@ import { useLayoutEffect, useState } from "react";
 import { createPortal } from "react-dom";
 import "./operations.css";
 
-type Stay = { guest: string | null; rooms: string | null; url: string };
+type Stay = { id?: number; guest: string | null; rooms: string | null; url: string };
 type Queue = { label: string; count: number; url: string; stays: Stay[] };
 type DeskData = {
   date: string;
@@ -62,7 +62,7 @@ function Desk({ data }: { data: DeskData }) {
       </div>
       <div aria-live="polite">
         {!queue.stays.length && <p>{ui("No reservations in this list.")}</p>}
-        {queue.stays.map(stay => <a className="op-guest" href={stay.url} key={stay.url}>
+        {queue.stays.map(stay => <a className="op-guest" data-open-stay={stay.id} href={stay.url} key={stay.url}>
           <strong>{stay.guest || ui("Guest")}</strong>
           <small>{stay.rooms?.trim() || (sinhala?"පවරා නැත":"Unassigned")}</small>
         </a>)}

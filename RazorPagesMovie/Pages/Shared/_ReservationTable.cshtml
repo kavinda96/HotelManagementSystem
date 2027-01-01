@@ -36,7 +36,7 @@
     var edit=(item.Status==0 || item.Status==1 && Db.CanManageProperty) && !item.Linked && Can("/Reserve/Edit");
     var cancel=item.Status==0 && Can("/Reserve/Delete");
     var billing=Can("/Billing/Index");
-    <tr data-status="@item.Status">
+    <tr data-status="@item.Status" data-stay-id="@item.Id">
         <td data-field="Guest">
             <button type="button" data-open>@item.CustomerName</button>
             <small>#@item.Id · @source @item.BookingReference</small>

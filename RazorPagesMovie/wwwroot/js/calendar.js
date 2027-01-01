@@ -213,6 +213,10 @@
         if(!link || e.ctrlKey || e.metaKey || e.shiftKey) return;
         e.preventDefault();
         const data=link.dataset;
+        if (window.openKeeperStay && !document.fullscreenElement) {
+            window.openKeeperStay(data.ref, link);
+            return;
+        }
         dialog.querySelector('.kg-lead').dataset.status=data.state;
         dialog.querySelectorAll('[data-key]').forEach(el=>el.textContent=data[el.dataset.key]);
         const rooms=dialog.querySelector('.kg-rooms');

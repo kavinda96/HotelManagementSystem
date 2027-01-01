@@ -60,7 +60,7 @@
             <div>@line.Name · @line.Number @(line.Input.Room.HasValue?"":"(provisional)") · @line.Total.ToString("N2")</div>
         }
         </div></div>
-        @if(item.ReservationId.HasValue){<p>Reservation #@item.ReservationId</p>}
+        @if(item.ReservationId.HasValue){<p>Reservation #@item.ReservationId <button type="button" hidden data-actions data-open-stay="@item.ReservationId">@DeskText["Actions"] ▾</button></p>}
         @if(active){
         <details class="mt-3"><summary>@DeskText["Confirm reservation"]</summary>
         <form method="post" class="row g-2">

@@ -28,7 +28,10 @@
 <div>
 @foreach(var item in group){
 var q=item.Sale;
-<div data-page-row class="border rounded p-3 mb-2">Room @q.Lines.Single().Number · @q.Request.Arrival.ToString("d") – @q.Request.Departure.ToString("d") · @q.Request.Adults adults · @q.Request.Currency @q.Total.ToString("N2") · @item.Pick.State @item.Pick.ReservationId
+<div data-page-row class="border rounded p-3 mb-2">Room @q.Lines.Single().Number · @q.Request.Arrival.ToString("d") – @q.Request.Departure.ToString("d") · @q.Request.Adults adults · @q.Request.Currency @q.Total.ToString("N2") · @item.Pick.State
+@if(item.Pick.ReservationId is int stayId && PropertyClock.CanVisit("/Reserve/Index")){
+    <a data-open-stay="@stayId" asp-page="/Reserve/Index" asp-route-q="@stayId">#@stayId</a>
+}else{ @item.Pick.ReservationId }
 @if(item.Pick.State=="Held"){
 <details><summary>@DeskText["Pick up or release"]</summary>
 <form method="post" asp-page-handler="Pick" class="d-grid gap-2">

@@ -6,6 +6,9 @@
 }
 
 <h1>@DeskText["Details"]</h1>
+@if(Model.Reservations.validity==1){
+    <button class="btn btn-outline-primary" hidden type="button" data-actions data-open-stay="@Model.Reservations.Id">@DeskText["Actions"] ▾</button>
+}
 
 <div>
     <h4>@DeskText["Reservations"]</h4>

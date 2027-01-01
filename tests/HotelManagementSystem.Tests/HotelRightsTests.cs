@@ -5,6 +5,16 @@ public class HotelRightsTests
 {
     static readonly DateTime Now=new(2026,1,1,12,0,0,DateTimeKind.Utc);
     static HotelRights Role(string role)=>new(new(),new(role,[],[]),false,Now,12);
+    [Fact]
+    public void DrawerRequiresReservationReadAccess()
+    {
+        var desk=Role("Receptionist");
+        Assert.True(desk.Handler("/Reserve/Index","OnGetDrawerAsync",true));
+        Assert.False(desk.Handler("/Reserve/Index","OnGetDrawerAsync",false));
+        Assert.False(desk.Handler("/Reserve/Details","OnGetDrawerAsync",true));
+        Assert.False(Role("Housekeeper").Handler("/Reserve/Index","OnGetDrawerAsync",true));
+    }
+
     [Theory]
     [InlineData("Receptionist","/Reserve/Create",true)]
     [InlineData("Receptionist","/Finance",false)]

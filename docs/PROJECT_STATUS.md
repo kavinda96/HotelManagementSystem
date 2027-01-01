@@ -279,3 +279,9 @@ Calendar moves compare room numbers, type codes and adult and child limits along
 
 - Direct guest extensions default to published pricing. Staff with negotiated pricing permission can enter an agreed total for added nights only, subject to discount and increase permissions. No partner reference is needed.
 - Verify that the original room charges plus the selected extension appear on the guest bill. Shortening and complimentary stays skip the price selector.
+
+## Orchid reservation actions
+
+Open an active reservation from a scoped list, room plan, dashboard queue, guest visit or search result. The shared panel reads the current property and reservation again on every open. The Actions menu also opens from billing and stay details. Review forms remain the authority for changes and payments. Unconverted holds, cancellations and owner recovery keep their dedicated screens.
+
+Acceptance checks cover the two-room summary, date review, keyboard dismissal, finalized billing access, role checks and a mismatched hotel request. Classic views retain the original panels.

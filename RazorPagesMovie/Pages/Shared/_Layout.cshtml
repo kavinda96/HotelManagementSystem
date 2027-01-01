@@ -226,6 +226,23 @@
         </main>
     </div>
 
+    @if (orchid && HoldContext.RequiresPropertyScope && HoldContext.CanVisit("/Reserve/Index"))
+    {
+        <link rel="stylesheet" href="~/css/keeper-grid.css" asp-append-version="true"/>
+        <link rel="stylesheet" href="~/css/stay-drawer.css" asp-append-version="true"/>
+        <div class="kg">
+            <dialog id="stay-drawer" aria-label="@DeskText["Reservation details"]"
+                    data-url="@Url.Page("/Reserve/Index","Drawer",new { hotel=HoldContext.ActiveHotelId })"
+                    data-loading="@DeskText["Loading…"]" data-retry="@DeskText["Retry"]"
+                    data-failure="@DeskText["Could not load reservation details."]">
+                <div class="kg-bar"><strong>@DeskText["Reservation details"]</strong>
+                    <button type="button" data-dismiss autofocus>@DeskText["Close"] ×</button>
+                </div>
+                <div data-detail aria-live="polite"></div>
+            </dialog>
+        </div>
+        <script src="~/js/stay-drawer.js" asp-append-version="true" defer></script>
+    }
     <div id="loadingOverlay" role="status" hidden>
         <span class="visually-hidden">@DeskText["Loading…"]</span>
         @if (orchid || accountTheme)

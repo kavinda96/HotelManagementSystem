@@ -142,6 +142,7 @@ public sealed class HotelRights
             "OnGetCombinationsAsync"=>page=="/Availability/Index" && Page("/Reserve/Create"),
             "OnGetAvailableRoomsAsync"=>page is "/Reserve/Edit" or "/Reserve/Create" or "/Availability/Index",
             "OnGetNotesAsync" or "OnGetFoodItems" or "OnGetBeverageItems"=>page=="/Billing/Index",
+            "OnGetDrawerAsync"=>page=="/Reserve/Index",
             "OnGetThirdPartyHandlerNameAsync"=>page is "/Reserve/Index" or "/Finalized/Index",
             _=>false};
         if(name==null || !name.StartsWith("OnPost",StringComparison.Ordinal))return false;

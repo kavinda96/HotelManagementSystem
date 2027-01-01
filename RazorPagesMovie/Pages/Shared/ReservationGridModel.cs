@@ -16,6 +16,7 @@ namespace RazorPagesMovie.Pages.Shared
     public abstract class ReservationGridModel : PageModel
     {
         private readonly RazorPagesMovieContext _context;
+        protected int? DrawerId { get; set; }
         private readonly PaginationService _paginationService;
         public Dictionary<int,string> PaymentMethods { get; } = new();
         public sealed class MethodRow
@@ -59,6 +60,7 @@ namespace RazorPagesMovie.Pages.Shared
             EndDate = endDate;
 
             var query = _context.Reservations.Where(r => r.validity == 1).AsQueryable();
+            if (DrawerId is int selectedId) query = query.Where(r => r.Id == selectedId);
 
             // Apply filters for upcoming or finalized reservations
             if (showUpcoming)

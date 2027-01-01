@@ -116,6 +116,7 @@ public sealed class StaffAuthorization : IPageFilter
                 => db.RequiresPropertyScope && db.CanManageProperty && (method == null && HttpMethods.IsGet(context.HttpContext.Request.Method) || method is "OnGet" or "OnGetAsync" or "OnPostAsync" or "OnPostRoomTypeAsync" or "OnPostPreviewAsync"),
             "/Reserve/Create" or "/Reserve/Edit" => method is "OnGetAsync" or "OnPostAsync" or "OnGetAvailableRoomsAsync",
             "/Reserve/Delete" or "/PropertySettings" => method is "OnGetAsync" or "OnPostAsync",
+            "/Reserve/Index" when method == "OnGetDrawerAsync" => db.RequiresPropertyScope && db.CanVisit(page),
             "/Reserve/Index" or "/Finalized/Index" => method is "OnGetAsync" or "OnGetThirdPartyHandlerNameAsync",
             "/Reserve/Details" or "/Homepage/Index" or "/Calender/CalenderView" => method == "OnGetAsync",
             "/Availability/Index" => method is "OnGetAvailableRoomsAsync" or "OnGetCombinationsAsync" ||

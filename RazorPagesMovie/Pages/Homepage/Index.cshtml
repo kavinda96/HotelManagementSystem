@@ -23,7 +23,7 @@
             label = q.Label, count = q.Count,
             url = Url.Page("/Reserve/Index", new Dictionary<string,string> { [q.Filter] = "true" }),
             stays = q.Stays.Select(s => new {
-                guest = s.Guest, rooms = s.Rooms,
+                id = s.Id, guest = s.Guest, rooms = s.Rooms,
                 url = Can("/Billing/Index") ? Url.Page("/Billing/Index", new { id = s.Id }) :
                     Url.Page("/Reserve/Details", new { id = s.Id })
             })
