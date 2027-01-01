@@ -5,6 +5,9 @@
 @using RazorPagesMovie.Services
 @inject RazorPagesMovie.Data.RazorPagesMovieContext Db
 @{
+    var visible = data.Rows.Where(row => string.IsNullOrWhiteSpace(Model.Search) ||
+        string.Join(" ", row.Rooms.Select(r => r.RoomNo).Append(row.Name).Append(row.Type?.Code))
+            .Contains(Model.Search.Trim(), StringComparison.OrdinalIgnoreCase)).ToList();
     var policies = Model.Writable && Db.CanVisit("/Accommodation/Occupancy")
         ? await new DeskPolicy(Db).Read() : null;
     var rates = await new TypePricing(Db).Current();
@@ -20,7 +23,9 @@
 <script defer src="~/js/amenities.js" asp-append-version="true"></script>
 <datalist id="amenity-list">@foreach (var item in facilities) { <option value="@item"></option> }</datalist>
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
-<div class="ops">
+<link rel="stylesheet" href="~/css/capacity.css" asp-append-version="true" />
+<script defer src="~/js/capacity.js" asp-append-version="true"></script>
+<div class="ops capacity" id="capacity">
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
         <h1 class="h3">@DeskText["Capacity and occupancy"]</h1>
         @if (Model.Writable)
@@ -36,65 +41,66 @@
         <div><dt>@DeskText["Mapped rooms"]</dt><dd>@data.Units.Count</dd><small>@data.Unclassified.Count unclassified</small></div>
         <div><dt>@DeskText["Out of order today"]</dt><dd>@down</dd></div>
     </dl>
-    @if (Model.Writable)
-    {
-        <p>@DeskText["Set limits by room type. Individual rooms inherit these limits unless overridden. The total includes infants."]</p>
-    }
-    <form method="get" class="d-flex flex-wrap gap-2 desk-find mb-3">
-        <input type="search" asp-for="Search" class="form-control" aria-label="Find a type, code or room" placeholder="Find a type, code or room" />
-        <button class="btn btn-outline-secondary">@DeskText["Search"]</button>
-    </form>
+    <div class="cap-tools">
+        <h2 class="h5 mb-0">@DeskText["Choose a room type"]</h2>
+        <form method="get">
+            <input type="search" asp-for="Search" class="form-control" aria-label="@DeskText["Find a type, code or room"]" placeholder="@DeskText["Find a type, code or room"]" />
+            <button class="btn btn-outline-secondary">@DeskText["Search"]</button>
+            @if (!string.IsNullOrWhiteSpace(Model.Search)) { <a asp-page="/Catalogue">@DeskText["Clear"]</a> }
+        </form>
+    </div>
+    <nav class="cap-switch" aria-label="@DeskText["Choose a room type"]">
+        @foreach (var item in visible)
+        {
+            <a href="#@CatalogueModel.PanelId(item.Key)" title="@item.Name">
+                <strong>@(item.Type?.Code ?? item.Name)</strong>
+                <span>@item.Rooms.Length @DeskText["rooms"]</span>
+            </a>
+        }
+    </nav>
+    @if (visible.Count == 0) { <p role="status">@DeskText["No matching room types"]</p> }
     @if (data.Unclassified.Count > 0)
     {
         <p class="alert alert-warning">Assign a type in Physical units before mapping @string.Join(", ", data.Unclassified.Select(r => r.RoomNo ?? $"ID {r.Id}")).</p>
     }
-    @foreach (var row in data.Rows)
+    @foreach (var row in visible)
     {
         var type = row.Type;
         var pending = row.Rooms.Count(r => !data.Units.ContainsKey(r.Id));
-        if (!string.IsNullOrWhiteSpace(Model.Search) &&
-            !string.Join(" ", row.Rooms.Select(r => r.RoomNo).Append(row.Name).Append(type?.Code))
-                .Contains(Model.Search.Trim(), StringComparison.OrdinalIgnoreCase)) continue;
-        <section data-page-row class="card p-3 mb-3">
-            <h2 class="h5">@row.Name <small class="text-muted">@type?.Code</small></h2>
-            <p>@row.Rooms.Length rooms · @pending awaiting mapping @(type?.Retired == true ? "· Retired" : "")</p>
+        <section id="@CatalogueModel.PanelId(row.Key)" class="card cap-panel p-3 mb-3">
+            <div class="cap-heading">
+                <h2 class="h5 mb-0">@row.Name <small>@type?.Code</small></h2>
+                <span>@row.Rooms.Length @DeskText["rooms"]</span>
+                @if (pending > 0) { <strong>@pending @DeskText["awaiting mapping"]</strong> }
+                @if (type?.Retired == true) { <span>@DeskText["Retired"]</span> }
+            </div>
             @foreach (var issue in row.Errors) { <p class="text-danger">@issue</p> }
             <p>@descriptions.GetValueOrDefault("DESCRIPTION:" + row.Key)</p>
             @if (type != null && !type.Retired && policies != null)
             {
                 var policy = policies.GetValueOrDefault(type.Id) ?? OccupancyRules.Default(type);
-                <div class="d-flex align-items-center flex-wrap gap-3 mb-3">
-                    <strong>@DeskText["Adults"] ≤ @type.Adults</strong>
-                    <strong>@DeskText["Children"] ≤ @type.Children</strong>
+                <div class="cap-limits">
+                    <span>@DeskText["Adults"] <b>@type.Adults</b></span>
+                    <span>@DeskText["Children"] <b>@type.Children</b></span>
                     <span>@DeskText["Normal total"] <b>@policy.Normal</b></span>
                     <span>@DeskText["Physical maximum"] <b>@policy.Physical</b></span>
-                    @if (policy.Version == 0) { <span class="text-muted">@DeskText["Default limits"]</span> }
                     <span>@DeskText["Maximum child age"] <b>@policy.ChildThrough</b></span>
                 </div>
             }
-            <details class="mb-2"><summary>@DeskText["Rates and pricing"]</summary>
-            @if (rates.TryGetValue(row.Key, out var rate))
-            {
-                var value = RateCalendar.Read(rate);
-                <p>Default nightly · USD @value.Base.USD / LKR @value.Base.LKR · v@(rate.Version)</p>
-            }
-            else { <p class="alert alert-warning">Pricing missing. Publish type rates before selling.</p> }
-            @if (Model.Writable)
-            {
-                <a asp-page="/TypeRates" asp-route-key="@row.Key">Manage pricing</a>
-                <p>Plans · @string.Join(", ", plans.Where(p => type != null && p.Terms.Types.Contains(type.Id)).Select(p => p.Code))</p>
-            }
-            </details>
             @if (type != null)
             {
-                <p>Defaults · @type.Adults adults · @type.Children children · @type.Layout · @type.Amenities · @type.Accessibility</p>
+                <p class="cap-spec">@string.Join(" · ",new[]{type.Layout,type.Amenities,type.Accessibility}.Where(x=>!string.IsNullOrWhiteSpace(x)))</p>
+                @if (policies == null || type.Retired) { <p>@DeskText["Adults"] @type.Adults · @DeskText["Children"] @type.Children</p> }
+                @if (type.ActiveFrom != null || type.ActiveUntil != null)
+                {
                 <p>First night @(type.ActiveFrom?.ToString("yyyy-MM-dd") ?? "unrestricted") · Last departure @(type.ActiveUntil?.ToString("yyyy-MM-dd") ?? "unrestricted")</p>
+                }
             }
             @if (Model.Writable && row.Errors.Length == 0 && type?.Retired != true)
             {
                 <p class="small text-muted">@DeskText["Save type defaults before editing occupancy. Each section saves separately."]</p>
-                <details open class="mb-3"><summary>@DeskText["Edit type defaults"]</summary>
-                <form method="post" class="row g-2 mb-3">
+                <details open="@(type == null || pending > 0)" class="cap-edit"><summary>@DeskText["Edit type defaults"]</summary>
+                <form method="post" asp-route-Search="@Model.Search" class="row g-2 mb-3">
                     <input type="hidden" name="key" value="@row.Key" />
                     <input type="hidden" name="preview" value="@row.Preview" />
                     <input type="hidden" name="requestId" value="@Guid.NewGuid()" />
@@ -116,8 +122,8 @@
             @if (type != null && !type.Retired && policies != null)
             {
                 var limits = policies.GetValueOrDefault(type.Id) ?? OccupancyRules.Default(type);
-                <details class="border rounded p-3 mb-3" id="limits-@type.Id">
-                    <summary class="fw-semibold">@DeskText["Edit occupancy rules"] · @type.Code</summary>
+                <details class="cap-edit" id="limits-@type.Id">
+                    <summary class="fw-semibold">@DeskText["Edit occupancy rules"] @if (limits.Version == 0) { <small>@DeskText["Default limits"]</small> }</summary>
                     <p class="small mt-2">@DeskText["Choose a type. Record the authorised physical limit including infants. Until reviewed, the adult limit caps the entire party."]</p>
                     <form asp-page="/Accommodation/Occupancy" method="post" class="row g-3">
                         <input type="hidden" name="fromCatalogue" value="true"/>
@@ -129,6 +135,20 @@
                     </form>
                 </details>
             }
+            <details class="cap-edit"><summary>@DeskText["Rates and pricing"]</summary>
+            @if (rates.TryGetValue(row.Key, out var rate))
+            {
+                var value = RateCalendar.Read(rate);
+                <p>Default nightly · USD @value.Base.USD / LKR @value.Base.LKR · v@(rate.Version)</p>
+            }
+            else { <p class="alert alert-warning">Pricing missing. Publish type rates before selling.</p> }
+            @if (Model.Writable)
+            {
+                <a asp-page="/TypeRates" asp-route-key="@row.Key">Manage pricing</a>
+                <p>Plans · @string.Join(", ", plans.Where(p => type != null && p.Terms.Types.Contains(type.Id)).Select(p => p.Code))</p>
+            }
+            </details>
+            <h3 class="h6 mt-3">@DeskText["Rooms and units"]</h3>
             @foreach (var room in row.Rooms)
             {
                 var unit = data.Units.GetValueOrDefault(room.Id);
@@ -142,7 +162,7 @@
                         {
                             <details><summary>@DeskText["Advanced room overrides and retirement"]</summary>
                                 <p>Leave a field empty to inherit its type default. Retirement removes the room from sale permanently.</p>
-                                <form method="post" class="row g-2">
+                                <form method="post" asp-route-Search="@Model.Search" class="row g-2">
                                     <input type="hidden" name="key" value="@row.Key" />
                                     <input type="hidden" name="preview" value="@row.Preview" />
                                     <input type="hidden" name="requestId" value="@Guid.NewGuid()" />
@@ -160,6 +180,7 @@
                     }
                 </div>
             }
+            <a class="cap-back" href="#capacity">↑ @DeskText["Choose a room type"]</a>
         </section>
     }
 </div>

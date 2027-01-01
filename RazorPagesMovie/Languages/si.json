@@ -1,4 +1,9 @@
 {
+  "Find a type, code or room": "කාමර වර්ගය, කේතය හෝ අංකය සොයන්න",
+  "No matching room types": "ගැළපෙන කාමර වර්ග නැත",
+  "rooms": "කාමර",
+  "awaiting mapping": "සම්බන්ධ කිරීමට ඇත",
+  "Retired": "භාවිතයෙන් ඉවත් කර ඇත",
   "Child age limits follow the room type.": "ළමුන්ගේ වයස් සීමා කාමර වර්ගය අනුව තීරණය වේ.",
   "Guest pricing": "අමුත්තන් සඳහා ගාස්තු",
   "Adults included in price": "මිලට ඇතුළත් වැඩිහිටියන් ගණන",

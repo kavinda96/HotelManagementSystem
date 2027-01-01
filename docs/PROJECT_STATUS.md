@@ -2,7 +2,7 @@
 
 ## Accommodation capacity and occupancy
 
-Open Accommodation → Capacity and occupancy to see type defaults, normal totals, physical maximums and room overrides. Save type defaults first. Expand Edit occupancy rules on the same type card to publish supervision, age, equipment and approval rules. Individual adult and child limits are subject to the combined occupancy limits. Bed counts describe furniture.
+Use the room type buttons in Accommodation → Capacity and occupancy to switch between types without reloading. Search narrows the buttons by type, code or room number. Save changes before submitting another form. The selected type shows type defaults, normal totals, physical maximums and room overrides. Save type defaults first. Expand Edit occupancy rules on the same type card to publish supervision, age, equipment and approval rules. Individual adult and child limits are subject to the combined occupancy limits. Bed counts describe furniture.
 
 Use Rates & pricing → Extra bed and cot prices for nightly equipment charges after publishing the first policy. Rate plans control included guests and age-based charges. The two editors use the same versioned policy record. Each save preserves the other section and rejects stale versions. Reload after another editor publishes. No data conversion is required.
 

@@ -1,0 +1,46 @@
+#capacity {
+    --cap-accent:var(--action,var(--accent));
+    --cap-border:var(--rs-line,var(--edge));
+    --cap-tint:var(--selected,#edf5f8);
+    --cap-muted:var(--rs-muted,var(--muted));
+    scroll-margin-top:6rem;
+    font-variant-numeric:tabular-nums;
+}
+#capacity h1 { margin:0 }
+#capacity .ac-summary { display:grid; grid-template-columns:repeat(4,minmax(0,1fr)); gap:.55rem; margin-bottom:1rem }
+#capacity .ac-summary > div { padding:.6rem .85rem; border-radius:.75rem }
+#capacity .ac-summary dd { display:inline; color:var(--cap-accent); font-size:1.25rem; margin-right:.5rem }
+#capacity .ac-summary small,.cap-heading span,.cap-spec { color:var(--cap-muted); font-size:.85rem }
+.cap-tools,.cap-tools form,.cap-heading,.cap-switch { display:flex; flex-wrap:wrap; align-items:center; gap:.55rem }
+.cap-tools { justify-content:space-between; margin-bottom:.65rem }
+.cap-tools form { max-width:100%; margin:0 }
+#capacity .cap-tools input { flex:1 1 10rem; width:15rem; min-width:0 }
+.cap-switch { margin-bottom:1rem; max-height:10rem; overflow:auto; padding:3px }
+#capacity .cap-switch a {
+    display:flex; align-items:center; justify-content:space-between; gap:.6rem;
+    min-height:44px; padding:.5rem .75rem; border:1px solid var(--cap-border);
+    border-radius:.7rem; background:var(--surface,#fff); color:var(--cap-accent);
+    font-size:.93rem; text-decoration:none; overflow-wrap:anywhere;
+}
+#capacity .cap-switch span { font-size:.8rem; white-space:nowrap }
+#capacity .cap-switch a:hover { background:var(--cap-tint); border-color:currentColor }
+#capacity .cap-switch a[aria-current] { background:var(--cap-tint); color:var(--cap-accent); border-color:currentColor; box-shadow:inset 0 -3px currentColor }
+#capacity .cap-switch a:focus-visible { outline:2px solid var(--cap-accent); outline-offset:1px }
+#capacity .cap-panel[hidden] { display:none!important }
+.cap-panel,.cap-edit { scroll-margin-top:6rem; overflow-wrap:anywhere }
+.cap-heading { margin-bottom:.75rem }
+.cap-heading h2 { margin-right:auto }
+.cap-heading small,.cap-edit small { font-size:.82rem; color:var(--cap-accent); background:var(--cap-tint); padding:.22rem .5rem; border-radius:.4rem }
+.cap-panel p:empty { display:none }
+.cap-limits { display:grid; grid-template-columns:repeat(5,minmax(0,1fr)); gap:.5rem; margin-bottom:.75rem }
+.cap-limits span { background:var(--wash,#f4f7fa); padding:.65rem; color:var(--cap-muted); font-size:.87rem; border-radius:.65rem }
+.cap-limits b { display:block; color:var(--rs-text,var(--ink)); font-size:1.2rem }
+#capacity .cap-edit { margin:0; border-top:1px solid var(--cap-border); padding:.1rem 0 }
+#capacity .cap-edit > summary { padding:.65rem .25rem; font-weight:600; color:var(--cap-accent); cursor:pointer }
+#capacity .cap-edit[open] { padding-bottom:.9rem }
+.cap-back { align-self:flex-start; margin-top:.7rem }
+@container (max-width: 46rem) {
+    #capacity .ac-summary,.cap-limits { grid-template-columns:repeat(2,minmax(0,1fr)) }
+    .cap-limits span:last-child { grid-column:1/-1; display:flex; align-items:center; justify-content:space-between }
+    #capacity .cap-switch a { flex:1 1 9rem }
+}

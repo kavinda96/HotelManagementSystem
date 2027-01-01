@@ -520,6 +520,10 @@ test('manager adds a batch and books the same inventory by type and number', asy
 test('catalogue preview, replay, stale edits, overrides and retirement', async ({ page }) => {
   await login(page);
   await page.goto('/Catalogue');
+  const shortcut = page.locator('.cap-switch a[title="Courtyard Suite"]');
+  await shortcut.click();
+  await expect(shortcut).toHaveAttribute('aria-current','true');
+  await expect(page.locator('.cap-panel:visible')).toHaveCount(1);
   const form = page.locator('section').filter({ hasText: 'Courtyard Suite' }).locator('form').first();
   await form.locator('[name=code]').fill('COURT');
   await form.locator('[name=adults]').fill('2');
@@ -537,6 +541,8 @@ test('catalogue preview, replay, stale edits, overrides and retirement', async (
   });
   expect(await stale.text()).toContain('Catalogue changed');
   await page.reload();
+  await expect(page.locator('.cap-switch a[aria-current]')).toContainText('COURT');
+  await page.locator('.cap-panel:visible').getByText('Edit type defaults',{exact:true}).click();
   await form.locator('[name=activeUntil]').fill(date(10));
   await form.getByRole('button', { name: 'Save defaults and map 0 rooms' }).click();
   await expect(page.locator('main')).toContainText('Active dates would exclude');
@@ -645,7 +651,8 @@ test('mixed plan nights, stale terms, capacity and original contract', async ({p
   await login(page);
   const day = n => new Date(Date.now() + n * 86400000).toISOString().slice(0, 10);
   await page.goto('/Catalogue');
-  const policy = page.locator('details[id^="limits-"]').filter({hasText:'COURT'});
+  await page.locator('.cap-switch a').filter({hasText:'COURT'}).click();
+  const policy = page.locator('.cap-panel:visible details[id^="limits-"]');
   await policy.locator('summary').click();
   await policy.locator('[name="Rules.Normal"]').fill('3');
   await policy.locator('[name="Rules.Physical"]').fill('3');
