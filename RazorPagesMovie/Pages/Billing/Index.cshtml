@@ -70,7 +70,8 @@ else if (Model.Reservation is not { } stay)
 else if (stay.validity == TestStayVoid.Voided)
 {
     <h1>@DeskText["Test reservation voided"] · #@stay.Id</h1>
-    <p>@DeskText["Balance due"] · @stay.SelectedCurrency 0.00</p>
+    <p>@DeskText["Removed from operations. No refund was issued."]</p>
+    <p>@DeskText["Total charges"] · @stay.SelectedCurrency @Model.FolioTotal.ToString("N2")</p>
     @if (Model.Payments != null) { <partial name="_PaymentHistory" model="Model.Payments" /> }
     <a asp-page="/Reserve/Index">@DeskText["Reservations"]</a>
 }
@@ -338,8 +339,13 @@ else
                             <summary>@DeskText["Void test reservation"] · #@stay.Id</summary>
                             <form method="post" asp-page-handler="VoidTest" asp-route-id="@stay.Id" class="d-grid gap-3">
                                 <input type="hidden" name="review" value="@Model.VoidReview" />
-                                <p>@stay.CustomerName · @stay.CheckInDate.ToString("yyyy-MM-dd") – @stay.ExpectedCheckOutDate.ToString("yyyy-MM-dd") · <strong>@currency @Model.PostedTotal.ToString("N2")</strong></p>
+                                <p>@stay.CustomerName · @stay.CheckInDate.ToString("yyyy-MM-dd") – @stay.ExpectedCheckOutDate.ToString("yyyy-MM-dd") · <strong>@currency @Model.FolioTotal.ToString("N2")</strong></p>
+                                @if (Model.VoidsDraftCharge) {
                                 <p>@DeskText["This removes the stay from operations and voids the draft room charge. Receipts and audit history remain. This cannot be undone here."]</p>
+                                } else {
+                                    <p role="note"><strong>@DeskText["Remove from operations only"]</strong></p>
+                                    <p>@DeskText["This releases all rooms. Charges, payments, invoices and journal entries stay on record. No refund or accounting reversal will occur. This cannot be undone here."]</p>
+                                }
                                 <label>@DeskText["Reason without guest or payment details"]
                                     <input class="form-control" name="reason" required minlength="5" maxlength="250" />
                                 </label>

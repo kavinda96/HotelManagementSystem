@@ -14,6 +14,10 @@ public static class TestStayVoid
         db.RequiresPropertyScope && db.ActiveHotelId.HasValue && db.ActiveTenantId.HasValue &&
         db.Rights?.Owner == true && db.Staff != null && !string.IsNullOrWhiteSpace(db.Actor);
 
+    public static bool CanRemove(Reservations stay) =>
+        stay.validity is 1 or 2 && stay.status is >= 0 and <= 3 &&
+        stay.CustomerName?.Trim().StartsWith("Test ", StringComparison.OrdinalIgnoreCase) == true;
+
     public static Bill? Charge(Reservations stay, IEnumerable<Bill> lines, FinancialDesk desk)
     {
         if (stay.validity != 1 || stay.status != ReservationLifecycle.CheckedOut ||
@@ -40,9 +44,11 @@ public static class TestStayVoid
             charge.InvoiceNo == stay.Id && charge.Description == $"Checkout:Charges for {nights} days stay" ? charge : null;
     }
 
-    public static string Review(RazorPagesMovieContext db, Reservations stay, Bill charge, FinancialDesk desk) =>
+    public static string Review(RazorPagesMovieContext db, Reservations stay, IEnumerable<Bill> lines, FinancialDesk desk) =>
         Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new {
-            db.ActiveTenantId, db.ActiveHotelId, db.Actor, stay, charge, desk.Receipts
+            db.ActiveTenantId, db.ActiveHotelId, db.Actor, stay, desk.Receipts,
+            Charges = lines.Where(x => x.tranStatus != 2).OrderBy(x => x.Id),
+            Journal = desk.Rows.Where(x => x.StayId == stay.Id).OrderBy(x => x.Id)
         })));
 
     public static async Task<bool> Apply(RazorPagesMovieContext db, int id, string? review,
@@ -58,17 +64,21 @@ public static class TestStayVoid
         var staff = db.Staff!;
         if (!await staff.Member(db.Actor) || !await staff.Owner(db.Actor)) return false;
         var stay = await db.Reservations.SingleOrDefaultAsync(x => x.Id == id);
-        if (stay == null) return false;
+        if (stay == null || !CanRemove(stay)) return false;
         var lines = await db.BillingTransactions.Where(x => x.InvoiceNo == id).ToListAsync();
         var charge = Charge(stay, lines, desk);
-        if (charge == null || review != Review(db, stay, charge, desk)) return false;
+        if (review != Review(db, stay, lines, desk)) return false;
 
         foreach (var room in await db.RoomReservationcs.Where(x => x.ResevationId == id && x.Status == 1).ToListAsync())
             room.Status = 2;
-        charge.tranStatus = 2;
+        if (charge != null) charge.tranStatus = 2;
+        var previous = stay.validity == 2 ? "Released" : stay.status switch {
+            0 => "Booked", 1 => "In-house", 2 => "Checked out", _ => "Finalized"
+        };
         stay.validity = Voided;
         await db.SaveChangesAsync();
         await staff.Audit("Test reservation voided",
+            charge == null ? $"Stay #{id} · {previous} · finance retained" :
             $"Stay #{id} · charge #{charge.Id} · {stay.SelectedCurrency} {charge.ItemPrice:0.00}", reason);
         await tx.CommitAsync();
         return true;

@@ -64,7 +64,7 @@ FROM (
     )
     UNION ALL
     SELECT 'Unexpected reservation status or validity', COUNT_BIG(*)
-    FROM dbo.Reservations WHERE status NOT IN (0, 1, 2, 3) OR validity NOT IN (1, 2, 3) OR (validity = 3 AND status <> 2)
+    FROM dbo.Reservations WHERE status NOT IN (0, 1, 2, 3) OR validity NOT IN (1, 2, 3)
     UNION ALL
     SELECT 'Unexpected assignment status', COUNT_BIG(*)
     FROM dbo.RoomReservationcs WHERE Status NOT IN (1, 2)

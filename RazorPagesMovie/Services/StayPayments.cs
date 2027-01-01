@@ -245,8 +245,9 @@ public sealed partial class FinancialDesk
     {
         if(!CanTakePayments() || db.ActiveTenantId==null || db.ActiveHotelId==null)
             throw new UnauthorizedAccessException();
+        var reviewVoids=TestStayVoid.Owner(db);
         var stays=await db.Reservations.AsNoTracking().Where(s=>s.Id<before &&
-            (s.validity==2 || s.validity==1 && (s.status==2 || s.status==3)))
+            (reviewVoids && s.validity==TestStayVoid.Voided || s.validity==2 || s.validity==1 && (s.status==2 || s.status==3)))
             .OrderByDescending(s=>s.Id).Take(100).ToListAsync();
         var result=new List<Balance>();
         if(stays.Count==0) return result;
@@ -272,6 +273,13 @@ public sealed partial class FinancialDesk
             var bill=new PaymentStatement(snapshot,stay,charges);
             void Add(string reason,decimal amount,string currency) {
                 if(amount!=0) result.Add(new(stay.Id,stay.CustomerName,currency,reason,amount));
+            }
+            if(stay.validity==TestStayVoid.Voided) {
+                Add("Test void · review balance",bill.Due,stay.SelectedCurrency??"");
+                Add("Test void · on account",bill.OnAccount,stay.SelectedCurrency??"");
+                foreach(var group in bill.Lines.Where(x=>x.Row.Currency!=stay.SelectedCurrency).GroupBy(x=>x.Row.Currency))
+                    Add("Test void · review balance",-group.Sum(x=>x.Row.Amount),group.Key);
+                continue;
             }
             if(stay.validity==2) {
                 foreach(var group in bill.Lines.GroupBy(x=>x.Row.Currency))

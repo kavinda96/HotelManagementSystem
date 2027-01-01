@@ -1,4 +1,9 @@
 {
+  "Test void · review balance": "අවලංගු කළ පරීක්ෂණය · ශේෂය පරීක්ෂා කරන්න",
+  "Test void · on account": "අවලංගු කළ පරීක්ෂණය · ගිණුමට බැර කළ මුදල",
+  "Removed from operations. No refund was issued.": "මෙහෙයුම්වලින් ඉවත් කරන ලදී. මුදල් ආපසු ගෙවා නැත.",
+  "Remove from operations only": "මෙහෙයුම්වලින් පමණක් ඉවත් කරන්න",
+  "This releases all rooms. Charges, payments, invoices and journal entries stay on record. No refund or accounting reversal will occur. This cannot be undone here.": "සියලු කාමර නිදහස් වේ. ගාස්තු, ගෙවීම්, ඉන්වොයිසි සහ ගිණුම් සටහන් සුරැකේ. මුදල් ආපසු ගෙවීමක් හෝ ගිණුම් සටහන් ආපසු හැරවීමක් සිදු නොවේ. මෙහිදී මෙය ආපසු හැරවිය නොහැක.",
   "Test reservation voided": "පරීක්ෂණ වෙන් කිරීම අවලංගු කරන ලදී",
   "Void test reservation": "පරීක්ෂණ වෙන් කිරීම අවලංගු කරන්න",
   "Type to confirm": "තහවුරු කිරීමට ටයිප් කරන්න",

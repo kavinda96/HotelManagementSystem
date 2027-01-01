@@ -86,6 +86,7 @@ namespace RazorPagesMovie.Pages.Billing
         public StayReceipt? SingleReceipt {get;private set;}
         public string? ReceiptNumber {get;private set;}
 
+        public bool VoidsDraftCharge { get; private set; }
         public string? VoidReview { get; private set; }
 
         public async Task<IActionResult> OnPostVoidTestAsync(int id, string? review, string? reason, string? confirmation, bool acknowledged)
@@ -183,8 +184,11 @@ namespace RazorPagesMovie.Pages.Billing
                     var desk=new FinancialDesk(_context);
                     await desk.LoadPayments(Reservation.Id);
                     Payments=new PaymentStatement(desk, Reservation, FolioTotal);
-                    if (TestStayVoid.Owner(_context) && TestStayVoid.Charge(Reservation, BillingTransactions, desk) is {} charge)
-                        VoidReview = TestStayVoid.Review(_context, Reservation, charge, desk);
+                    if (TestStayVoid.Owner(_context) && TestStayVoid.CanRemove(Reservation))
+                    {
+                        VoidsDraftCharge = TestStayVoid.Charge(Reservation, BillingTransactions, desk) != null;
+                        VoidReview = TestStayVoid.Review(_context, Reservation, BillingTransactions, desk);
+                    }
                 }
                 if(document!=null){
                     if(!CanDocument || payment!=null || Payments==null)return StatusCode(403);

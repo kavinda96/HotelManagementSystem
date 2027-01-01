@@ -53,6 +53,28 @@ public class TestStayVoidTests
         Assert.Null(Check());
     }
 
+    [Theory]
+    [InlineData(1,0)]
+    [InlineData(1,1)]
+    [InlineData(1,2)]
+    [InlineData(1,3)]
+    [InlineData(2,0)]
+    public void RemovalAcrossStatusesProtectsNormalGuestsAndJournal(int validity,int status)
+    {
+        var stay=Sample();
+        stay.status=status;
+        stay.validity=validity;
+        var desk=new FinancialDesk(null!);
+        desk.Rows.Add(new JournalRow { StayId=stay.Id,Kind="Deposit" });
+        Assert.True(TestStayVoid.CanRemove(stay));
+        Assert.Null(TestStayVoid.Charge(stay,[Line(stay.Id)],desk));
+        stay.validity=TestStayVoid.Voided;
+        Assert.False(TestStayVoid.CanRemove(stay));
+        stay.validity=validity;
+        stay.CustomerName="Example Guest";
+        Assert.False(TestStayVoid.CanRemove(stay));
+    }
+
     internal static async Task Exercise(RazorPagesMovieContext db, RazorPagesMovieContext other)
     {
         var stay=Sample();
@@ -66,7 +88,7 @@ public class TestStayVoidTests
         charge=await db.BillingTransactions.AsNoTracking().SingleAsync(x=>x.Id==charge.Id);
         var desk=new FinancialDesk(db);
         await desk.LoadPayments(stay.Id);
-        var token=TestStayVoid.Review(db,stay,charge,desk);
+        var token=TestStayVoid.Review(db,stay,[charge],desk);
         Task<bool> Submit(RazorPagesMovieContext context,string review) =>
             TestStayVoid.Apply(context,stay.Id,review,"Synthetic training stay",$"VOID TEST #{stay.Id}",true);
         Assert.False(await other.Reservations.AnyAsync(x=>x.Id==stay.Id));
@@ -78,5 +100,22 @@ public class TestStayVoidTests
         Assert.Equal(TestStayVoid.Voided,(await db.Reservations.SingleAsync(x=>x.Id==stay.Id)).validity);
         Assert.Equal(2,(await db.BillingTransactions.SingleAsync(x=>x.Id==charge.Id)).tranStatus);
         Assert.Single(await db.Staff!.History(),e=>e.EventName=="Test reservation voided");
+
+        var final=Sample();
+        final.status=ReservationLifecycle.Finalized;
+        final.TotalFinalAmount=50;
+        db.Add(final);
+        await db.SaveChangesAsync();
+        var retained=Line(final.Id);
+        db.Add(retained);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        var saved=await db.Reservations.AsNoTracking().SingleAsync(x=>x.Id==final.Id);
+        var line=await db.BillingTransactions.AsNoTracking().SingleAsync(x=>x.Id==retained.Id);
+        await desk.LoadPayments(saved.Id);
+        var reviewed=TestStayVoid.Review(db,saved,[line],desk);
+        Assert.True(await TestStayVoid.Apply(db,saved.Id,reviewed,"Training only",$"VOID TEST #{saved.Id}",true));
+        Assert.Equal(1,(await db.BillingTransactions.AsNoTracking().SingleAsync(x=>x.Id==line.Id)).tranStatus);
+        Assert.Contains(await desk.Outstanding(int.MaxValue),x=>x.Id==saved.Id && x.Amount==50);
     }
 }
