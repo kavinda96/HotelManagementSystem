@@ -27,6 +27,7 @@ try {
     try { Invoke-KeeperCheck npx.cmd playwright install chromium }
     finally { Pop-Location }
     Invoke-KeeperCheck node --test tests/browser/voucher-parser.mjs
+    Invoke-KeeperCheck node --test tests/browser/scoped-ui.test.mjs
     foreach ($file in Get-ChildItem tests/browser/*.cjs) {
         Invoke-KeeperCheck node $file.FullName
     }

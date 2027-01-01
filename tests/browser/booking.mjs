@@ -1,9 +1,13 @@
 import { expect } from '@playwright/test';
 
-export async function fillReservation(page, name, start, end, roomNumber, guestCount = 1) {
-  await page.goto('/Reserve/Create');
+async function verifyBookingShell(page) {
   if (process.env.PropertyScope__ReservationsEnabled === 'true' && process.env.Orchid__Shell === 'true')
     await expect(page.locator('body'), 'Orchid failed to start on Quick Booking').toHaveClass(/\borchid-active\b/);
+}
+
+export async function fillReservation(page, name, start, end, roomNumber, guestCount = 1) {
+  await page.goto('/Reserve/Create');
+  await verifyBookingShell(page);
   for (const [field, value] of Object.entries({
     CustomerName: name, NIN: 'SMOKE001', Address: '100 Example Street',
     Mobile: '+1 202-555-0101', GuestCount: String(guestCount),
@@ -21,6 +25,7 @@ export async function fillReservation(page, name, start, end, roomNumber, guestC
 
 // Create opens a review dialog. Only the second click submits the booking.
 export async function confirmReservation(page) {
+  await verifyBookingShell(page);
   await page.getByRole('button', { name: 'Create', exact: true }).click();
   await acceptReservationReview(page);
 }

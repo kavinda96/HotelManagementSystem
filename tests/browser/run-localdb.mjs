@@ -1,3 +1,4 @@
+import { prepareScopedUI } from './scoped-ui.mjs';
 import { randomBytes, randomUUID } from 'node:crypto';
 import { spawnSync } from 'node:child_process';
 import { cpSync, mkdtempSync, rmSync } from 'node:fs';
@@ -15,6 +16,9 @@ const source = fileURLToPath(new URL('../../RazorPagesMovie/', import.meta.url))
 const workload = process.argv.includes('--workload');
 const scoped = workload || process.argv.includes('--scoped');
 if (workload && process.argv.length !== 3) throw new Error('Run --workload alone.');
+// Build before copying assets or provisioning LocalDB. Ignore inherited UI switches.
+const ui = prepareScopedUI(process.argv.slice(2));
+if (ui.Orchid__Shell) console.log('Scoped browser UI requested:', ui.Orchid__Shell === 'true' ? 'Orchid' : 'classic');
 const database = `${scoped ? 'HotelPhase05Tenancy' : 'HotelBrowserSmoke'}_${randomUUID().replaceAll('-', '')}`;
 const password = () => `Aa1!${randomBytes(18).toString('hex')}`;
 const listener = createServer();
@@ -75,25 +79,17 @@ try {
   // Only the scoped browser host may open books. EF, seeding and cleanup run unscoped.
   const browserEnv = {
     ...env,
+    ...ui,
     PropertyScope__ReservationsEnabled: String(scoped),
     Direct__Simulator: String(scoped && !workload),
     Finance__AllowOpening: String(scoped && !workload),
   };
-  // --no-launch-profile skips the Visual Studio defaults. Keep the browser
-  // assertions and the disposable server on the same explicitly selected UI.
-  if (scoped && !workload) {
-    const shell = (env.Orchid__Shell ?? 'true').toLowerCase();
-    if (!['true', 'false'].includes(shell)) throw new Error('Set Orchid__Shell to true or false.');
-    browserEnv.Orchid__Shell = shell;
-    browserEnv.Orchid__CalendarNavigation ??= shell;
-    console.log('Scoped browser UI requested:', shell === 'true' ? 'Orchid' : 'classic');
-  }
   browserEnv.KEEPER_WORKLOAD_DB = workload ? database : '';
   browserEnv.KEEPER_ACCESS_FIXTURE = scoped && !workload ? database : "";
   delete browserEnv.DevelopmentSetup__AdminPassword;
   browserEnv.HOTEL_BROWSER_ADMIN_PASSWORD = env.DevelopmentSetup__AdminPassword;
   const cli = fileURLToPath(new URL('./node_modules/@playwright/test/cli.js', import.meta.url));
-  const result = spawnSync(process.execPath, [cli, 'test', ...process.argv.slice(2).filter(arg => arg !== '--scoped' && arg !== '--workload')], {
+  const result = spawnSync(process.execPath, [cli, 'test', ...process.argv.slice(2).filter(arg => arg !== '--classic' && arg !== '--scoped' && arg !== '--workload')], {
     env: browserEnv, cwd: fileURLToPath(new URL('./', import.meta.url)), stdio: 'inherit',
   });
   if (result.error) throw result.error;

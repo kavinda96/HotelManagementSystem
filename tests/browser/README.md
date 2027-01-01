@@ -25,7 +25,7 @@ The HTML report shows individual steps, failures and screenshots. The JSON repor
 
 The default command also runs a second suite on a generated `HotelPhase05Tenancy_*` database. It signs in through Identity, checks room isolation, edits the active hotel display name and confirms global account management stays blocked. Run only this suite with `node run-localdb.mjs --scoped`. The fixture uses a separate generated password and no external provider.
 
-Scoped runs default to Orchid. Build it from the repository root with `npm.cmd --prefix orchid run build` before running. Set `Orchid__Shell=false` explicitly for a classic navigation run.
+Scoped runs rebuild Orchid before copying the app and starting LocalDB. Install dependencies once with `npm.cmd --prefix orchid ci` from the repository root. The runner overrides inherited UI settings. Use `node run-localdb.mjs --scoped --classic` only for a separate classic navigation check.
 
 The scoped suite checks KEEPER branding, time-zone conversion, shared desktop and mobile navigation, property settings and a reservation through its billing page. It uses a generated two-property fixture. Test accounts and records never come from the active development database.
 
