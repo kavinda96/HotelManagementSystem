@@ -614,6 +614,15 @@ test('manager adds a batch and books the same inventory by type and number', asy
     await expect(drawer.locator('[name=Departure]')).toBeVisible();
     await page.keyboard.press('Escape');
     await expect(drawer).toBeHidden();
+    const stayId = await row.getAttribute('data-stay-id');
+    await page.goto('/Calender/CalenderView?startDate='+day(20)+'&endDate='+day(23));
+    await page.locator('#planner a[data-ref="'+stayId+'"]').first().click();
+    await expect(drawer.locator('.kg-lead')).toContainText('Type Guest');
+    await expect(drawer.locator('.stay-money')).toContainText('USD 400.00');
+    await drawer.getByRole('link',{name:'View billing'}).click();
+    await page.locator('[data-folio] [data-actions][data-open-stay]').click();
+    await expect(drawer.locator('.stay-actions')).toBeVisible();
+    await expect(drawer.getByRole('link',{name:'Cancel reservation'})).toBeVisible();
   }
 });
 
@@ -2117,6 +2126,13 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     expect((await page.request.get('/Billing?id='+prepaidId+'&document=confirmation')).status()).toBe(404);
     await page.goto('/Reserve/Delete?view=cancelled');
     await expect(page.getByRole('row').filter({hasText:'Quick Shift'})).toHaveCount(1);
+    if (process.env.Orchid__Shell === 'true') {
+      await page.getByRole('row').filter({hasText:'Quick Shift'}).locator('[data-open-stay]').click();
+      const released = page.locator('#stay-drawer');
+      await expect(released.locator('.kg-badge')).toHaveText('Cancelled');
+      await expect(released.locator('[data-change],[data-stay-move],a[href*="/Reserve/Delete"],a[href*="checkinBtn"]')).toHaveCount(0);
+      await released.locator('[data-dismiss]').click();
+    }
     expect((await guest.request.get('/BookingRequests?simulator=true',{maxRedirects:0})).status()).toBe(403);
     expect((await guest.request.get('/BookingRequests',{maxRedirects:0})).status()).toBe(403);
     expect((await guest.request.get('/Staff?audit=true',{maxRedirects:0})).status()).toBe(403);

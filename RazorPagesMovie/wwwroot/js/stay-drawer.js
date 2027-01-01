@@ -48,6 +48,7 @@
         const request = pending = new AbortController();
         opener = source;
         body.textContent = dialog.dataset.loading;
+        body.setAttribute('aria-busy','true');
         if (!dialog.open) dialog.showModal();
         const url = new URL(dialog.dataset.url, location.href);
         url.searchParams.set('id', id);
@@ -67,6 +68,11 @@
                 if (source.dataset.amend !== 'yes') {
                     card.querySelectorAll('[data-change],.stay-change').forEach(el => el.remove());
                 }
+                if (source.dataset.amend !== 'yes' && source.dataset.reason) {
+                    const notice = document.createElement('small');
+                    notice.textContent = source.dataset.reason;
+                    card.querySelector('.stay-scroll').append(notice);
+                }
                 if (source.dataset.product) {
                     const product = document.createElement('span');
                     product.textContent = source.dataset.product;
@@ -82,7 +88,10 @@
             retry.textContent = dialog.dataset.retry;
             retry.onclick = () => open(id, source, actions);
             body.append(retry);
-        } finally { clearTimeout(timer); }
+        } finally {
+            clearTimeout(timer);
+            if (pending === request) body.removeAttribute('aria-busy');
+        }
     }
 
     close.onclick = () => dialog.close();

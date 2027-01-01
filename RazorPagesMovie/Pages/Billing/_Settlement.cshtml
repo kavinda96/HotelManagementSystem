@@ -73,6 +73,13 @@
     var label=stay.validity==2 ? "Cancelled" : final ? Model.Status : Model.CheckedOut ? (balance==0?"Paid":balance<0?"Credit":Model.Received>0?"Partly paid":"Unpaid") : "Draft";
     var tone=label=="Paid" ? "paid" : posted ? "due" : "draft";
 }
+@if(ViewData["DrawerBillingUrl"] is string billingUrl){
+    @* Reuse the exact receipt, shift, exchange rate and refund gates above. *@
+    @if(primary.Count>0){<a href="@(billingUrl)#record-payment">@DeskText[primary[0].Label]</a>}
+    @if(refunds.Count>0){<a href="@(billingUrl)#refund-payment">@DeskText["Refund payment"]</a>}
+    <a href="@(billingUrl)#payments">@DeskText["Payment options"]</a>
+    return;
+}
 <section id="payments" class="pay-strip" aria-label="@DeskText["Payments"]">
     <span class="pay-state @tone">@label · @currency</span>
     @if(stay.validity!=2 && !posted && estimate.HasValue){<span>Booking @estimate.Value.ToString("N2")</span>}

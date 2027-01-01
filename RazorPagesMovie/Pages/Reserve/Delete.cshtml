@@ -22,6 +22,9 @@
     @foreach(var s in Model.Rows.Take(50)){
         <tr><td data-label="Reservation">#@s.Id</td><td data-label="Guest">@s.CustomerName</td><td data-label="Stay">@s.CheckInDate.ToString("dd MMM yyyy") – @s.ExpectedCheckOutDate.ToString("dd MMM yyyy")</td><td data-label="Reference">@(string.IsNullOrWhiteSpace(s.BookingReference) ? "—" : s.BookingReference)</td>
         <td data-label="Actions">
+        @if(Db.CanVisit("/Reserve/Index")){
+            <button type="button" hidden data-actions data-open-stay="@s.Id">@DeskText["Actions"] ▾</button>
+        }
         @if(view is "pending" or "late"){
             <a asp-page="./Delete" asp-route-id="@s.Id" asp-route-missed="@(view=="late")">@DeskText["Review"]</a>
         }

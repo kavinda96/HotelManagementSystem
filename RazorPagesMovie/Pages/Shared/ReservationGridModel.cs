@@ -59,8 +59,14 @@ namespace RazorPagesMovie.Pages.Shared
             StartDate = startDate;
             EndDate = endDate;
 
-            var query = _context.Reservations.Where(r => r.validity == 1).AsQueryable();
-            if (DrawerId is int selectedId) query = query.Where(r => r.Id == selectedId);
+            var query = _context.Reservations.Where(r => r.validity == 1);
+            if (DrawerId is int selectedId)
+            {
+                // Released stays are only accessible to staff allowed to review cancellations.
+                var releases = _context.CanVisit("/Reserve/Delete");
+                query = _context.Reservations.Where(r => r.Id == selectedId &&
+                    (r.validity == 1 || (releases && r.validity == 2)));
+            }
 
             // Apply filters for upcoming or finalized reservations
             if (showUpcoming)

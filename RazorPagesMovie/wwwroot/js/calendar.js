@@ -213,7 +213,7 @@
         if(!link || e.ctrlKey || e.metaKey || e.shiftKey) return;
         e.preventDefault();
         const data=link.dataset;
-        if (window.openKeeperStay && !document.fullscreenElement) {
+        if (window.openKeeperStay) {
             window.openKeeperStay(data.ref, link);
             return;
         }

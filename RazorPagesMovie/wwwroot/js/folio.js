@@ -25,6 +25,15 @@
             if (link.hash === '#' + target.id) link.setAttribute('aria-current','page');
             else link.removeAttribute('aria-current');
         }
+        if (location.hash === '#record-payment') {
+            const action = root.querySelector('.pay-tools > details.pay-action');
+            if (action) {
+                action.open = true;
+                action.querySelector('summary')?.focus();
+            }
+        }
+        if (location.hash === '#refund-payment') byId('pay-refunds')?.showPopover?.();
+        if (location.hash === '#payments') root.querySelector('.pay-more')?.focus();
         if (target.id === 'history') target.querySelector('details')?.setAttribute('open','');
         if (target.id === 'notes') loadNotes();
     }

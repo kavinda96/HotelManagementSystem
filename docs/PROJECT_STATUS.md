@@ -282,6 +282,6 @@ Calendar moves compare room numbers, type codes and adult and child limits along
 
 ## Orchid reservation actions
 
-Open an active reservation from a scoped list, room plan, dashboard queue, guest visit or search result. The shared panel reads the current property and reservation again on every open. The Actions menu also opens from billing and stay details. Review forms remain the authority for changes and payments. Unconverted holds, cancellations and owner recovery keep their dedicated screens.
+Open an active reservation from a scoped list, room plan, dashboard queue, guest visit or search result. The shared panel reads the current property and reservation again on every open. The Actions menu also opens from billing and stay details. Review forms remain the authority for changes and payments. Released stays require cancellation access and offer history without active-stay actions. Unconverted holds, cancellation approval and owner recovery keep their dedicated screens.
 
 Acceptance checks cover the two-room summary, date review, keyboard dismissal, finalized billing access, role checks and a mismatched hotel request. Classic views retain the original panels.

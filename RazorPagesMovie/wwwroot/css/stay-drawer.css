@@ -13,7 +13,7 @@ body[data-orchid="dark"] #stay-drawer {
 #stay-drawer [data-detail] {flex:1;min-height:0;padding:0;overflow:auto}
 #stay-drawer [data-stay-card] {height:100%;position:relative}
 #stay-drawer .stay-scroll {overflow:auto;overscroll-behavior:contain;flex:1;padding:1.25rem}
-#stay-drawer :is(.kg-lead,dt,small) {color:var(--muted)}
+#stay-drawer :is(.kg-lead,.kg-stay,dt,small) {color:var(--muted)}
 #stay-drawer :is(h2,h3,strong,dd) {color:var(--ink)}
 #stay-drawer :is(.kg-stay,.kg-rooms span,.stay-money,.stay-change) {background:var(--soft);border-color:var(--line)}
 #stay-drawer :is(.kg-rooms span,summary,.kg-bar button) {color:var(--accent);background:var(--surface)}
@@ -44,3 +44,10 @@ body[data-orchid="dark"] #stay-drawer {
     #stay-drawer .stay-bar :is(a,button) {padding:.65rem .45rem;font-size:.85rem}
     #stay-drawer .stay-bar {padding:.7rem;gap:.3rem}
 }
+#stay-drawer [data-detail]:not(:has([data-stay-card])) {padding:1.25rem}
+#stay-drawer [data-detail] > button {display:block;margin-top:1rem}
+#stay-drawer [data-status="-1"] .kg-badge {color:#96213e;background:#ffe8ee}
+#stay-drawer [data-status="3"] .kg-badge {color:#126150;background:#daf6ed}
+#stay-drawer .stay-bar a[aria-label]:has(+ a) {background:#435575}
+#stay-drawer .stay-bar [aria-expanded="true"] {box-shadow:inset 0 0 0 2px var(--accent)}
+#stay-drawer .stay-scroll > [role=note] {border-left:3px solid #d49536;padding:.6rem .8rem;background:var(--soft)}

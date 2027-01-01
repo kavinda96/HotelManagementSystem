@@ -121,7 +121,7 @@ else
                     <small>Hotel time at page load · @Model.HotelTime.ToString("dd MMM yyyy, HH:mm") (@Db.HotelTimeZoneId)</small>
                 }
             </div>
-            @if (active && Db.RequiresPropertyScope && Db.CanVisit("/Reserve/Index")) {
+            @if ((active || stay.validity==2 && Db.CanVisit("/Reserve/Delete")) && Db.RequiresPropertyScope && Db.CanVisit("/Reserve/Index")) {
                 <button type="button" class="btn btn-outline-primary" hidden data-actions data-open-stay="@stay.Id">@DeskText["Actions"] ▾</button>
             }
             @if (active && stay.status == 0 && Db.Rights?.Has("checkin")!=false) {

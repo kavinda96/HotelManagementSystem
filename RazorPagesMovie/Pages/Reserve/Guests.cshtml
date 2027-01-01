@@ -65,8 +65,10 @@
 <strong>@visit.Arrival.ToString("dd MMM yyyy") – @visit.Departure.ToString("dd MMM yyyy")</strong>
 <p>Reservation #@visit.Id · Guest @visit.Slot ·
 @(!visit.Active?"Inactive":visit.Status switch {0=>"Booked",1=>"In house",2=>"Departed",_=>"Finalized"})</p>
-@if(visit.Active && GuestsDb.CanVisit("/Billing/Index")){
-    <a data-open-stay="@visit.Id" asp-page="/Billing/Index" asp-route-id="@visit.Id">@DeskText["Reservation details"] →</a>
+@if(visit.Active && GuestsDb.CanVisit("/Reserve/Index")){
+    <a data-open-stay="@visit.Id" asp-page="/Reserve/Details" asp-route-id="@visit.Id">@DeskText["Reservation details"] →</a>
+}else if(visit.Active && GuestsDb.CanVisit("/Billing/Index")){
+    <a asp-page="/Billing/Index" asp-route-id="@visit.Id">@DeskText["View billing →"]</a>
 }
 @if(Model.Manager && visit.Active && visit.Status<2){
 <form method="post" asp-page-handler="Link">

@@ -3,7 +3,7 @@
 @{
     var item = Model.Stay;
     var nights = (item.ExpectedCheckOutDate.Date - item.CheckInDate.Date).Days;
-    var status = item.Status switch {0=>"Booked", 1=>"In-house", 2=>"Checked out", 3=>"Finalized", _=>"Unknown"};
+    var status = Model.Released ? (Model.NoShow ? "No-show" : "Cancelled") : item.Status switch {0=>"Booked", 1=>"In-house", 2=>"Checked out", 3=>"Finalized", _=>"Unknown"};
     string Show(string? value) => string.IsNullOrWhiteSpace(value) ? "—" : value;
     string Money(decimal? value) => value.HasValue ? $"{item.SelectedCurrency} {value:N2}" : DeskText["Unavailable"].ToString();
     string Iso(DateTime value) => value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
@@ -12,7 +12,7 @@
 }
 <div data-stay-card="@item.Id">
     <div class="stay-scroll">
-        <section class="kg-lead" data-status="@item.Status">
+        <section class="kg-lead" data-status="@(Model.Released ? -1 : item.Status)">
             <span class="kg-badge">@DeskText[status]</span> @DeskText["Reservation"] #@item.Id
             <h2>@item.CustomerName</h2>
             @item.GuestCount @DeskText[item.GuestCount==1?"Guest":"Guests"] · @nights @DeskText[nights==1?"Night":"Nights"]
@@ -50,6 +50,7 @@
         <dl>
             <dt>@DeskText["Source"]</dt><dd>@Model.Source</dd>
             <dt>@DeskText["Reference"]</dt><dd>@Show(item.BookingReference)</dd>
+            @if(Model.Meals.Length>0){<dt>@DeskText["Meal plan"]</dt><dd>@string.Join(", ",Model.Meals)</dd>}
             <dt>@DeskText["Created"]</dt><dd>@item.CreatedDate.ToString("d MMM yyyy")</dd>
         </dl>
         @if(Model.Partner){
@@ -57,12 +58,12 @@
         }
         <h3>@DeskText["Financial summary"]</h3>
         <dl class="stay-money">
-            @if(item.Status == 3){<dt>@DeskText["Discount amount"]</dt><dd>@Money(item.DiscountedPrice)</dd>}
+            @if(item.Status == 3 && !Model.Confidential){<dt>@DeskText["Discount amount"]</dt><dd>@Money(item.DiscountedPrice)</dd>}
             <dt>@DeskText[item.AmountLabel]</dt><dd>@(Model.Confidential ? DeskText["Confidential"].ToString() : Money(item.DisplayAmount))</dd>
-            @if(Model.Paid.HasValue){
-                <dt>@DeskText["Net paid"]</dt><dd>@Money(Model.Paid)</dd>
+            @if(Model.Payments is {} payments){
+                <dt>@DeskText["Net paid"]</dt><dd>@Money(payments.Received)</dd>
                 @if(Model.Balance is decimal balance){
-                    <dt>@DeskText[balance < 0 ? "Credit" : item.Status < 2 ? "Estimated balance" : "Balance due"]</dt><dd>@Money(Math.Abs(balance))</dd>
+                    <dt>@DeskText[balance < 0 ? "Credit" : !Model.Released && item.Status < 2 ? "Estimated balance" : "Balance due"]</dt><dd>@Money(Math.Abs(balance))</dd>
                 }
             }
         </dl>
@@ -92,8 +93,12 @@
         @if(details || Model.Edit || Model.Billing){
             <h3>@DeskText["Reservation"]</h3>
             @if(details){<a asp-page="/Reserve/Details" asp-route-id="@item.Id">@DeskText["Stay details"]</a>}
+            @if(Model.Reschedule){<a asp-page="/Reserve/Edit" asp-route-id="@item.Id" asp-route-reschedule="true">@DeskText["Reschedule"]</a>}
             @if(Model.Edit){<a asp-page="/Reserve/Edit" asp-route-id="@item.Id">@DeskText["Edit reservation"]</a>}
             @if(Model.Billing){
+                @if(!Model.Released && item.Status==0 && (Db.Rights?.Has("guest.view")??Db.CanManageProperty)){
+                    <a asp-page="/Billing/Index" asp-route-id="@item.Id" asp-route-document="confirmation">@DeskText["Booking confirmation"]</a>
+                }
                 <a href="@(billing)#guest">@DeskText["Guest details"]</a>
                 <a href="@(billing)#notes">@DeskText["Notes"]</a>
                 <a href="@(billing)#history">@DeskText["History"]</a>
@@ -102,24 +107,34 @@
         @if(Model.Move || Model.Amend){
             <h3>@DeskText["Manage stay"]</h3>
             @if(Model.Amend){
-                <button type="button" data-change="Extend" data-min="@Iso(item.ExpectedCheckOutDate.AddDays(1))" data-max="@Iso(item.CheckInDate.AddDays(366))">@DeskText["Extend stay"]</button>
+                <button type="button" data-change="Extend" disabled="@(nights>=366)" data-min="@Iso(item.ExpectedCheckOutDate.AddDays(1))" data-max="@Iso(item.CheckInDate.AddDays(366))">@DeskText["Extend stay"]</button>
                 <button type="button" data-change="Shorten" data-min="@Iso(Model.Earliest)" data-max="@Iso(item.ExpectedCheckOutDate.AddDays(-1))" disabled="@(Model.Earliest>=item.ExpectedCheckOutDate)">@DeskText["Shorten stay"]</button>
                 @if(Model.Earliest>=item.ExpectedCheckOutDate){<small>@DeskText["No earlier checkout is available."]</small>}
             }
             @if(Model.Move){
-                <a data-stay-move asp-page="/Reserve/Edit" asp-page-handler="Move" asp-route-id="@item.Id">@DeskText[item.Status==1?"Transfer room":"Move room"]</a>
+                <a data-stay-move asp-route-expected="@Model.Revision" asp-page="/Reserve/Edit" asp-page-handler="Move" asp-route-id="@item.Id">@DeskText[item.Status==1?"Transfer room":"Move room"]</a>
             }
         }
         @if(Model.Billing){
             <h3>@DeskText["Finance"]</h3>
             <a href="@(billing)#folio">@DeskText["Folio"]</a>
-            <a href="@(billing)#payments">@DeskText["Payment options"]</a>
-            <a href="@(billing)#invoice">@DeskText["View invoice"]</a>
+            @if(Model.Payments is {} statement){
+                var links = new Microsoft.AspNetCore.Mvc.ViewFeatures.ViewDataDictionary(ViewData) { ["DrawerBillingUrl"] = billing };
+                <partial name="/Pages/Billing/_Settlement.cshtml" model="statement" view-data="links"/>
+            }else{
+                <a href="@(billing)#payments">@DeskText["Payment options"]</a>
+            }
+            @if(!Model.Released && item.Status!=3){
+                <a href="@(billing)#invoice">@DeskText["View invoice"]</a>
+            }
+        }
+        @if(Model.Recovery){
+            <a asp-page="/AuditRecovery" asp-route-search="@item.Id">@DeskText["Audit & Recovery"]</a>
         }
         @if(Model.Cancel){
             <div class="stay-danger">
                 @if(Model.Missed){<a asp-page="/Reserve/Delete" asp-route-id="@item.Id" asp-route-missed="true">@DeskText["Mark no-show"]</a>}
-                <a asp-page="/Reserve/Delete" asp-route-id="@item.Id">@DeskText["Cancel reservation"]</a>
+                <a asp-page="/Reserve/Delete" asp-route-id="@item.Id">@DeskText[Model.Pending?"Review pending request":"Cancel reservation"]</a>
             </div>
         }
     </div>
