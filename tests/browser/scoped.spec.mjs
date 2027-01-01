@@ -13,19 +13,50 @@ async function submitToGrid(page) {
   const errors = page.locator('#bookingErrors.validation-summary-errors:visible');
   let outcome = 'No inline booking POST observed';
   const isSave = request => request.method() === 'POST' && request.headers()['x-keeper-booking'] === 'inline';
-  const sent = request => { if (isSave(request)) outcome = 'Booking POST pending'; };
-  const received = response => { if (isSave(response.request())) outcome = 'Booking HTTP ' + response.status(); };
-  const failed = request => { if (isSave(request)) outcome = 'Booking request failed'; };
+  let submissions = 0;
+  let started;
+  let status;
+  const sent = request => {
+    if (!isSave(request)) return;
+    submissions++;
+    started = Date.now();
+    outcome = 'Booking POST pending';
+  };
+  const received = response => {
+    if (!isSave(response.request())) return;
+    status = response.status();
+    outcome = 'Booking HTTP ' + status;
+    console.log(outcome + ' after ' + (Date.now() - started) + ' ms');
+  };
+  const failed = request => {
+    if (!isSave(request)) return;
+    status = 0;
+    outcome = 'Booking request failed: ' + request.failure()?.errorText;
+  };
   page.on('request', sent);
   page.on('response', received);
   page.on('requestfailed', failed);
   try {
     await confirmReservation(page);
-    await grid.or(errors).waitFor({timeout:30_000});
+    // Observe one submission. A delayed response may already have committed.
+    await expect.poll(async () => submissions > 0 || await errors.isVisible()).toBe(true);
+    if (!submissions) throw new Error(await errors.innerText());
+    if (status === undefined) {
+      const info = test.info();
+      if (info.timeout) info.setTimeout(info.timeout + 60_000);
+      await expect.poll(() => status, {
+        message: 'Waiting for the inline booking response', timeout: 60_000,
+        intervals: [50, 100, 250, 500]
+      }).toBeDefined();
+    }
+    if (!status || status >= 500) throw new Error('Save could not be verified');
+    await grid.or(errors).waitFor({timeout:15_000});
+    expect(submissions, 'Exactly one booking submission').toBe(1);
     if (await errors.isVisible()) throw new Error(await errors.innerText());
     await expect(grid).toBeVisible();
   } catch (error) {
-    throw new Error(outcome + ' at ' + new URL(page.url()).pathname + ' — ' + error.message);
+    const elapsed = started ? ' (' + (Date.now() - started) + ' ms since POST)' : '';
+    throw new Error(outcome + elapsed + ' at ' + new URL(page.url()).pathname + ' — ' + error.message);
   } finally {
     page.off('request', sent);
     page.off('response', received);
@@ -1526,6 +1557,8 @@ if (process.env.KEEPER_VISUAL_REVIEW === '1') {
 // Last test only. Opt in after the legacy compatibility journeys on this disposable database.
 if (process.env.KEEPER_ACCESS_FIXTURE) {
   test('staff ownership, invitation rotation, direct denials and revocation', async ({page,browser,baseURL}) => {
+    // Multiple staff sessions, account setup, revocation and audit review.
+    test.slow();
     const { execFileSync } = await import('node:child_process');
     const { fileURLToPath } = await import('node:url');
     await login(page);
