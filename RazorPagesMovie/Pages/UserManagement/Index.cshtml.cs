@@ -18,7 +18,7 @@ namespace RazorPagesMovie.Pages.UserManagement
             _userManager = userManager;
         }
 
-        public IList<ApplicationUser> Users { get; set; }
+        public IList<ApplicationUser> Users { get; set; } = [];
 
         public async Task OnGetAsync()
         {

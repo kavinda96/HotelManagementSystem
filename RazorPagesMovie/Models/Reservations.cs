@@ -10,26 +10,26 @@ namespace RazorPagesMovie.Models
         [Display(Name = "Name")]
         [Required]
         [StringLength(100)]
-        public string CustomerName { get; set; }
+        public string CustomerName { get; set; } = null!;
 
         [Display(Name = "NIC/Passport")]
         [Required]
         [StringLength(20)]
-        public string NIN { get; set; }
+        public string NIN { get; set; } = null!;
 
 
         [Required]
         [StringLength(200)]
-        public string Address { get; set; }
+        public string Address { get; set; } = null!;
 
         [Required]
         [StringLength(100)]
-        public string Country { get; set; }
+        public string Country { get; set; } = null!;
 
         [Display(Name = "Contact No.")]
         [Required]
         [Phone]
-        public string Mobile { get; set; }
+        public string Mobile { get; set; } = null!;
 
         [Display(Name = "Check-in Date")]
         [Required]

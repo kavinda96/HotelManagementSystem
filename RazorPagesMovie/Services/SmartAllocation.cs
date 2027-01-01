@@ -33,22 +33,35 @@ public static class SmartAllocation
     public static List<RoomRoute> Rank(List<RoomWindow> first, List<RoomWindow> last,
         DateTime start, DateTime end, bool mixed, int minimum, DateTime? move)
     {
-        var results = new List<RoomRoute>();
+        var continuous = first.Where(a => a.From == start && a.Until == end)
+            .OrderBy(a => a.Number).Take(10).Select(a => new RoomRoute(a,null,end));
+        var destinations = last.Where(b => b.Until == end).ToArray();
+        var best = new List<RoomRoute>(10);
+        var limit = end.AddDays(-minimum);
         foreach (var a in first.Where(x => x.From == start))
         {
-            if (a.Until == end) results.Add(new(a,null,end));
-            foreach (var b in last.Where(x => x.Until == end))
+            var change = move ?? (a.Until < limit ? a.Until : limit);
+            if (change > a.Until || (change-start).Days < minimum || (end-change).Days < minimum) continue;
+            foreach (var b in destinations)
             {
-                if (a.Id == b.Id || (!mixed && a.Type != b.Type)) continue;
-                var limit = end.AddDays(-minimum);
-                var change = move ?? (a.Until < limit ? a.Until : limit);
-                if (change < b.From || change > a.Until || (change-start).Days < minimum || (end-change).Days < minimum) continue;
-                results.Add(new(a,b,change));
+                if (a.Id == b.Id || (!mixed && a.Type != b.Type) || change < b.From) continue;
+                // Insert after ties to preserve the original stable LINQ ordering.
+                var pos = best.Count;
+                while (pos > 0 && Compare(a,b,change,best[pos-1]) < 0) pos--;
+                if (pos == 10) continue;
+                if (best.Count == 10) best.RemoveAt(9);
+                best.Insert(pos,new RoomRoute(a,b,change));
             }
         }
-        return results.OrderBy(r => r.Second == null ? 0 : r.Second.Type == r.First.Type ? 1 : 2)
-            .ThenByDescending(r => r.Move).ThenBy(r => r.First.Number).ThenBy(r => r.Second?.Number)
-            .GroupBy(r => r.Second == null).SelectMany(g => g.Take(10)).ToList();
+        return continuous.Concat(best).ToList();
+
+        static int Compare(RoomWindow a, RoomWindow b, DateTime change, RoomRoute other)
+        {
+            var rank = (a.Type != b.Type).CompareTo(other.First.Type != other.Second!.Type);
+            if (rank == 0) rank = other.Move.CompareTo(change);
+            if (rank == 0) rank = Comparer<string>.Default.Compare(a.Number, other.First.Number);
+            return rank != 0 ? rank : Comparer<string>.Default.Compare(b.Number, other.Second.Number);
+        }
     }
 
     public static async Task<List<RoomRoute>> Find(RazorPagesMovieContext db, DateTime start,

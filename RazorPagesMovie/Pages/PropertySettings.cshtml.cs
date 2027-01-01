@@ -146,6 +146,7 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
         }
         if(database.Rights?.Owner==true && (MailError!=null || Request.Query["tab"]=="email" || Request.Query["tab"]=="history")){
             try{
+                if (HttpContext == null) return Page();
                 var queue=HttpContext.RequestServices.GetRequiredService<MailQueue>();
                 MailLive=queue.Live;
                 CustomerOnly=queue.CustomerOnly;

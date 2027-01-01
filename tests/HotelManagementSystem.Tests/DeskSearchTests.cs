@@ -75,7 +75,7 @@ public class DeskSearchTests
         var results=search.Recommend();
         Assert.False(results.Incomplete);
         Assert.Equal(210m,results.Choices.First().Total);
-        Assert.Single(results.Choices.Where(q=>q.Lines.All(l=>l.Input.Type==twin.Id)));
+        Assert.Single(results.Choices,q=>q.Lines.All(l=>l.Input.Type==twin.Id));
         Assert.Contains(results.Choices,q=>q.Total==330m);
         var manual=search.Build([new(twin.Id,null,null,[1,2]),new(twin.Id,1,null,[3,4])]);
         Assert.Equal(2,manual.Lines.First().Physical);

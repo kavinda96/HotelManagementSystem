@@ -52,7 +52,7 @@ public sealed class GuestsModel(RazorPagesMovieContext db):PageModel
                 int.TryParse(q.TrimStart('#'), out var number);
                 var matches = await db.Reservations.AsNoTracking()
                     .Where(r => r.validity == 1 && (r.Id == number ||
-                        r.CustomerName.Contains(q) || r.BookingReference.Contains(q) ||
+                        r.CustomerName.Contains(q) || (r.BookingReference != null && r.BookingReference.Contains(q)) ||
                         (q.Length >= 3 && r.Mobile.Contains(q)) ||
                         db.RoomReservationcs.Any(a => a.ResevationId == r.Id && a.Status == 1 &&
                             db.Room.Any(u => u.Id == a.RoomId && u.RoomNo == q))))

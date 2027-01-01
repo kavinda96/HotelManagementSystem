@@ -156,7 +156,7 @@ public sealed class StaffStoreTests
                     catch(AccessConflict){return false;}
                 }
                 var results=await Task.WhenAll(Pay(a),Pay(b));
-                Assert.Single(results.Where(ok=>ok));
+                Assert.Single(results,ok=>ok);
                 var latest=await b.Load();
                 Assert.Equal(180,latest.Bills[row.Key].Balance);
                 Assert.NotNull(await b.File(latest.History.Last().Id));
@@ -183,7 +183,7 @@ public sealed class StaffStoreTests
                     try{await store.Save(Guid.NewGuid(),3,new("Issue",Target:lot,Location:"Main store",Quantity:1,Note:"Kitchen"));return true;}
                     catch(AccessConflict){return false;}
                 }
-                Assert.Single((await Task.WhenAll(Issue(stock),Issue(parallel))).Where(ok=>ok));
+                Assert.Single((await Task.WhenAll(Issue(stock),Issue(parallel))),ok=>ok);
                 Assert.Empty((await stock.Load()).Active);
                 Assert.Empty((await isolated.Load()).History);
                 await left.Database.ExecuteSqlInterpolatedAsync($"""
@@ -238,7 +238,7 @@ public sealed class StaffStoreTests
                     SELECT Id,RequestId,Fingerprint,BusinessDate,RecordedUtc,Actor,Kind,StayId,Original,Currency,Rate,Memo,[Statistics],Entries
                     FROM dbo.FinancialJournal WHERE TenantId={tenant.Id} AND HotelId={hotel.Id} AND Kind LIKE 'Supply%'
                     """).ToListAsync();
-                Assert.Single(rows.Where(r=>r.Kind=="SupplyPay"));
+                Assert.Single(rows,r=>r.Kind=="SupplyPay");
                 Assert.Equal(-15m,JournalRules.Net(rows,"Bank"));
                 Assert.Equal(40m,JournalRules.Net(rows,"Inventory"));
                 Assert.Equal(-20m,JournalRules.Net(rows,"Stock clearing"));

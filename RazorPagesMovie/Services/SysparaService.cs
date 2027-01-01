@@ -89,6 +89,6 @@ public class HotelInfoService : IHotelInfoService
         }
 
         return emailSettingsSection.GetChildren()
-                                   .ToDictionary(x => x.Key, x => x.Value);
+                                   .ToDictionary(x => x.Key, x => x.Value ?? string.Empty);
     }
 }

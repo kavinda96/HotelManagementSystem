@@ -259,6 +259,16 @@ public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] p
         var kids=party.Where(p=>p.Kind!="Adult").OrderBy(p=>p.Kind).ThenBy(p=>p.AgeYears).ToArray();
         var incomplete=false;
         string Key(DeskLine l)=>l.Type+"-"+l.Plan+"-"+l.Room+"-"+string.Join(".",l.Slots.Select(s=>party[s-1].Kind+party[s-1].AgeYears).Order());
+        // Plan eligibility is constant across branches of this recommendation.
+        var planOptions = new Dictionary<Guid, Guid?[]>();
+        Guid?[] Choices(DeskType type)
+        {
+            if (planOptions.TryGetValue(type.Id, out var cached)) return cached;
+            return planOptions[type.Id] = request.ComparePlans || request.Meal.Length>0 ?
+                    plans.Where(p=>terms[p.Id].Types.Contains(type.Id) && terms[p.Id].Meals.Contains(request.Meal,StringComparison.OrdinalIgnoreCase))
+                        .OrderBy(p=>p.Code,StringComparer.Ordinal).Select(p=>(Guid?)p.Id)
+                        .Concat(request.Meal.Length>0?Array.Empty<Guid?>():new Guid?[]{null}).ToArray() : [request.Plan];
+        }
         void Visit(int first,int offset,int remaining,PartySlot[] children)
         {
             if (++nodes>=limit || Stop()) throw new SearchLimit();
@@ -284,10 +294,7 @@ public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] p
             {
                 var type=candidates[t];
                 if(template!=null && template.Type!=type.Id) continue;
-                Guid?[] choices=template!=null ? [template.Plan] : request.ComparePlans || request.Meal.Length>0 ?
-                    plans.Where(p=>terms[p.Id].Types.Contains(type.Id) && terms[p.Id].Meals.Contains(request.Meal,StringComparison.OrdinalIgnoreCase))
-                        .OrderBy(p=>p.Code,StringComparer.Ordinal).Select(p=>(Guid?)p.Id)
-                        .Concat(request.Meal.Length>0?Array.Empty<Guid?>():new Guid?[]{null}).ToArray() : [request.Plan];
+                Guid?[] choices = template != null ? [template.Plan] : Choices(type);
                 var count=counts.GetValueOrDefault(type.Id);
                 if (count>=type.Units.Length) continue;
                 counts[type.Id]=count+1;
@@ -304,7 +311,7 @@ public sealed class DeskSearch(DeskRequest request,DeskType[] types,RatePlan[] p
                             {
                                 stack.Add(new(type.Id,template?.Room,plan,slots,template?.Beds??0,
                                     template?.Cots??(type.Rules.ShareBed?0:selected.Count(p=>p.Kind=="Infant"))));
-                                Visit(distribute?0:t,offset+a,remaining-a,children.Except(selected).ToArray());
+                                Visit(distribute?0:t,offset+a,remaining-a,selected.Count == 0 ? children : children.Except(selected).ToArray());
                                 stack.RemoveAt(stack.Count-1);
                             }
                         }

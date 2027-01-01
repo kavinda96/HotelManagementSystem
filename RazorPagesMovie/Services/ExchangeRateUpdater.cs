@@ -11,8 +11,8 @@ using Microsoft.Extensions.DependencyInjection; // To create service scope
 
 public class ExchangeRateUpdater : IHostedService, IDisposable
 {
-    private Timer _timerUSDToLKR;
-    private Timer _timerLKRToUSD;
+    private Timer? _timerUSDToLKR;
+    private Timer? _timerLKRToUSD;
     private readonly ILogger<ExchangeRateUpdater> _logger;
     private readonly IServiceScopeFactory _serviceScopeFactory;
     private readonly IHostEnvironment _hostEnvironment;
@@ -87,7 +87,7 @@ public class ExchangeRateUpdater : IHostedService, IDisposable
         return TimeZoneInfo.ConvertTimeToUtc(nextRun, sriLankaTimeZone);
     }
 
-    private async void UpdateExchangeRate(object state)
+    private async void UpdateExchangeRate(object? state)
     {
         using var client = new HttpClient();
         string url = $"https://v6.exchangerate-api.com/v6/{_apiKey}/latest/USD";
@@ -111,7 +111,7 @@ public class ExchangeRateUpdater : IHostedService, IDisposable
         }
     }
 
-    private async void UpdateExchangeRateLKRUSD(object state)
+    private async void UpdateExchangeRateLKRUSD(object? state)
     {
         using var client = new HttpClient();
         string url = $"https://v6.exchangerate-api.com/v6/{_apiKey}/latest/LKR";

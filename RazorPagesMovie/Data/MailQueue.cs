@@ -78,9 +78,34 @@ public sealed class MailQueue(IWebHostEnvironment env,IDataProtectionProvider pr
                 if(!CustomerOnly || !job.Auto || !StayNotice(job.Kind) || job.Stay<=0)return false;
                 return Insert(db,CustomerPrefix+eventKey[CustomerPrefix.Length..],job);
             }
-            Import(db);
-            return Insert(db,eventKey,job);
+            try
+            {
+                return Insert(db,eventKey,job);
+            }
+            catch (Exception failure) when (job.Auto && job.Direct == null && job.Stay > 0)
+            {
+                // Only automatic post-commit events may be replayed without staff resubmission.
+                var payload = Box(db).Protect(JsonSerializer.Serialize(job));
+                Stage(Folder(db),eventKey,payload);
+                log.LogWarning("Automatic mail deferred for protected retry ({Type}).",failure.GetType().Name);
+                return true;
+            }
         }catch(Exception ex){log.LogError("Mail enqueue failed ({Type})",ex.GetType().Name);return false;}
+    }
+
+    internal static void Stage(string folder, string key, string protectedJob)
+    {
+        if (key.Length != 64 || !key.All(Uri.IsHexDigit)) throw new ArgumentException(nameof(key));
+        Directory.CreateDirectory(folder);
+        var target = Path.Combine(folder, key + ".job");
+        var temp = target + "." + Guid.NewGuid().ToString("N") + ".tmp";
+        try
+        {
+            File.WriteAllText(temp,protectedJob);
+            try { File.Move(temp,target); }
+            catch (IOException) when (File.Exists(target)) { /* same event already staged */ }
+        }
+        finally { File.Delete(temp); }
     }
 
     internal async Task<Guid> EnqueueDirect(RazorPagesMovieContext db,RazorPagesMovie.Services.DirectMail letter,int version,bool customer=false)
@@ -131,7 +156,7 @@ public sealed class MailQueue(IWebHostEnvironment env,IDataProtectionProvider pr
             {
                 var job=Decode(db,File.ReadAllText(file));
                 Insert(db,key,job);
-                File.Move(file,file+".imported");
+                File.Move(file, File.Exists(file+".imported") ? file+"."+job.Id.ToString("N")+".imported" : file+".imported");
             }
             catch(FileNotFoundException){ }
             catch(Exception ex) when(ex is IOException or CryptographicException or JsonException)

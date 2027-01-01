@@ -1447,7 +1447,7 @@ public sealed class PropertyReservationScopeTests
                     var result=await desk.Execute(receipt);
                     if(replay)Assert.StartsWith("Already recorded",result);
                     await desk.Read(invoiceStay:liveStay.Id);
-                    var posted=Assert.Single(desk.Rows.Where(x=>x.Kind=="Deposit"));
+                    var posted=Assert.Single(desk.Rows,x=>x.Kind=="Deposit");
                     Assert.Equal(DateTime.UtcNow.Date,posted.BusinessDate);
                     Assert.Equal(15m,JournalRules.Net([posted],"Cash"));
                 }

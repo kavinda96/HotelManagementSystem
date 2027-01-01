@@ -416,7 +416,7 @@ public sealed partial class FinancialDesk(RazorPagesMovieContext db)
                 var blocker=await db.Reservations.Where(r=>r.validity==1 &&
                     ((r.status==0 && r.CheckInDate<Day.AddDays(1)) ||
                      (r.status==1 && r.ExpectedCheckOutDate<Day.AddDays(1)) ||
-                     (r.status==2 && (r.RealCheckOutDate==null || r.RealCheckOutDate<Day.AddDays(1)))))
+                     (r.status==2 && r.RealCheckOutDate<Day.AddDays(1))))
                     .OrderBy(r=>r.Id).Select(r=>new {r.Id,r.status}).FirstOrDefaultAsync();
                 if(blocker!=null){
                     var action=blocker.status switch {0=>"review the overdue arrival",1=>"review the overdue departure",_=>"review the unfinished bill"};

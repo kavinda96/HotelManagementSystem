@@ -38,15 +38,15 @@ namespace RazorPagesMovie.Pages.Billing
 
 
         [BindProperty]
-        public Reservations Reservation { get; set; }
-        public List<Bill> BillingTransactions { get; set; }
+        public Reservations Reservation { get; set; } = null!;
+        public List<Bill> BillingTransactions { get; set; } = [];
 
         public IList<Food> FoodItems { get; set; } = new List<Food>();
 
         //public List<Bill> BillingTransactions { get; set; }
 
         [BindProperty]
-        public Bill NewTransaction { get; set; }
+        public Bill NewTransaction { get; set; } = null!;
 
         public decimal? TotalAmount { get; set; }
         public string? SelectedBillingCategory { get; set; }
@@ -113,14 +113,15 @@ namespace RazorPagesMovie.Pages.Billing
             if (id.HasValue)
             {
                 // Retrieve the reservation
-                Reservation = _reservationService.GetReservationById(id.Value);
+                var reservation = _reservationService.GetReservationById(id.Value);
 
-                if (Reservation == null)
+                if (reservation == null)
                 {
                     _logger.LogError($"Reservation with ID {id} not found.");
                     return NotFound($"Reservation with ID {id} not found.");
                 }
 
+                Reservation = reservation;
                 if (Reservation.validity == TestStayVoid.Voided &&
                     (!TestStayVoid.Owner(_context) || document != null)) return NotFound();
 
@@ -451,7 +452,7 @@ namespace RazorPagesMovie.Pages.Billing
                 var foodItems = await _context.Food
                     .Where(f => isNumeric
                         ? f.FoodCode == foodCode && f.IsAvailable == 1 && f.FoodType == 1
-                        : f.FoodName.Contains(term) && f.IsAvailable == 1 && f.FoodType == 1)
+                        : f.FoodName != null && f.FoodName.Contains(term) && f.IsAvailable == 1 && f.FoodType == 1)
                     .Select(f => new
                     {
                         id = f.Id,
@@ -482,7 +483,7 @@ namespace RazorPagesMovie.Pages.Billing
                 var beverageItems = await _context.Food
                     .Where(f => (isNumeric
                         ? f.FoodCode == beveragecode && f.IsAvailable == 1 && f.FoodType == 2
-                        : f.FoodName.Contains(term) && f.IsAvailable == 1 && f.FoodType == 2))
+                        : f.FoodName != null && f.FoodName.Contains(term) && f.IsAvailable == 1 && f.FoodType == 2))
                    .Select(f => new
                    {
                        id = f.Id,
@@ -565,7 +566,8 @@ namespace RazorPagesMovie.Pages.Billing
                 var totalAmount = reservationToUpdate.TotalFinalAmount.ToString("N2");
                 var currency = reservationToUpdate.SelectedCurrency;
 
-                // Updated email body with dynamic data
+                if (string.IsNullOrWhiteSpace(toEmail) || string.IsNullOrWhiteSpace(currency))
+                    return new JsonResult(new { success = false, message = "Check the guest email and invoice currency." });
                 var bodyEmail = GetBillFinalizationEmailBody(hotelName, hotelAddress1, hotelAddress2, hotelContact, hotelEmail, customerName, reservationId, currency, totalAmount);
 
                 // Send email with the PDF attached
@@ -749,7 +751,7 @@ namespace RazorPagesMovie.Pages.Billing
             }
             catch (Exception ex)
             {
-               // _logger.LogError(ex, $"Error fetching notes for Reservation ID: {reservationId}");
+               _logger.LogWarning("Notes lookup failed ({Type}).", ex.GetType().Name);
                 return Partial("_Error"); // Create a partial view for error handling
             }
         }

@@ -31,6 +31,15 @@ public sealed record ReportFilter(string? Currency=null,string? Source=null,stri
 
 public sealed partial class ManagementReports(RazorPagesMovieContext db)
 {
+    // Physical nights only. Contract dates, charges and financial periods remain unchanged.
+    internal static DateTime OccupancyEnd(Reservations stay, DateTime assignedEnd)
+    {
+        var actual = stay.RealCheckOutDate.Date;
+        return stay.status is ReservationLifecycle.CheckedOut or ReservationLifecycle.Finalized
+            && actual != default && actual >= stay.CheckInDate.Date && actual < assignedEnd.Date
+            ? actual : assignedEnd.Date;
+    }
+
     public static readonly Dictionary<string,string> Sections=new(){
         ["overview"]="Business overview",["daily"]="Daily Manager Report",["stays"]="Reservations",
         ["revenue"]="Revenue & payments",["sources"]="Sources & partners",["guests"]="Guests",
@@ -320,10 +329,13 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
             var nights=new Dictionary<(int,DateTime),bool>();
             foreach(var x in inventoryStays)
                 foreach(var a in assignments[x.R.Id].Where(a=>a.Status==1))
-                    for(var date=a.CheckInDate.Date<Start?Start:a.CheckInDate.Date;date<a.CheckOutDate.Date&&date<limit;date=date.AddDays(1)){
+                {
+                    var until = OccupancyEnd(x.R, a.CheckOutDate);
+                    for(var date=a.CheckInDate.Date<Start?Start:a.CheckInDate.Date;date<until&&date<limit;date=date.AddDays(1)){
                         var k=(a.RoomId,date);
                         nights[k]=nights.GetValueOrDefault(k)||x.Sold;
                     }
+                }
             var first=view=="daily"?Today:Start;
             for(var day=first;day<limit;day=day.AddDays(1)){
                 int available=0,sold=0,held=0;

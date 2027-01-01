@@ -14,7 +14,7 @@ public class HotelMailTests
     [InlineData("Reverse",null,false)]
     public void RefundReceiptsRequireAnActualRefund(string kind,string? memo,bool expected)
     {
-        var row=new StayReceipt {Kind=kind,Memo=memo,Amount=-1m};
+        var row=new StayReceipt {Kind=kind,Memo=memo!,Amount=-1m};
         Assert.Equal(expected,row.IsRefund);
         Assert.Equal(expected,MailQueue.EventKind(ActivityCommit.Money(kind,memo))=="refund");
     }

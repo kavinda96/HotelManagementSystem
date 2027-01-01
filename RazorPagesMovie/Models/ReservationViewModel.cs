@@ -5,11 +5,11 @@ namespace RazorPagesMovie.Models
     public class ReservationViewModel
     {
         public int Id { get; set; }
-        public string CustomerName { get; set; }
-        public string NIN { get; set; }
-        public string Address { get; set; }
-        public string Country { get; set; }
-        public string Mobile { get; set; }
+        public string CustomerName { get; set; } = null!;
+        public string NIN { get; set; } = null!;
+        public string Address { get; set; } = null!;
+        public string Country { get; set; } = null!;
+        public string Mobile { get; set; } = null!;
 
         [DataType(DataType.Date)]
         public DateTime CheckInDate { get; set; }

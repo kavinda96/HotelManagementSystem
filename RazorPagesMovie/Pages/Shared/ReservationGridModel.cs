@@ -44,7 +44,7 @@ namespace RazorPagesMovie.Pages.Shared
         [BindProperty(SupportsGet = true)]
         public DateTime? EndDate { get; set; }
 
-        public async Task OnGetAsync(DateTime? startDate, DateTime? endDate, int pageIndex = 1, bool showUpcoming = false, bool showFinalized = false, bool showTPB = false, bool showActive = false, string customerName = null, string roomNo = null, string bookingRef = null, bool arrivals=false, bool departures=false, bool inHouse=false, int pageSize=10, string? q=null, string? sort=null, int? state=null)
+        public async Task OnGetAsync(DateTime? startDate, DateTime? endDate, int pageIndex = 1, bool showUpcoming = false, bool showFinalized = false, bool showTPB = false, bool showActive = false, string? customerName = null, string? roomNo = null, string? bookingRef = null, bool arrivals=false, bool departures=false, bool inHouse=false, int pageSize=10, string? q=null, string? sort=null, int? state=null)
         {
             // The finance route always restricts its query, regardless of incoming filters.
             if (FinalizedOnly)
@@ -122,7 +122,7 @@ namespace RazorPagesMovie.Pages.Shared
             // Apply room number filter
             if (!string.IsNullOrEmpty(roomNo))
             {
-                query = query.Where(r => r.SelectedRoomsNos.Contains(roomNo) ||
+                query = query.Where(r => (r.SelectedRoomsNos != null && r.SelectedRoomsNos.Contains(roomNo)) ||
                     _context.RoomReservationcs.Any(a=>a.ResevationId==r.Id && a.Status==1 &&
                         _context.Room.Any(u=>u.Id==a.RoomId && u.RoomNo==roomNo)));
             }
@@ -130,7 +130,7 @@ namespace RazorPagesMovie.Pages.Shared
             // Apply booking reference filter
             if (!string.IsNullOrEmpty(bookingRef))
             {
-                query = query.Where(r => r.BookingReference.Contains(bookingRef));
+                query = query.Where(r => (r.BookingReference != null && r.BookingReference.Contains(bookingRef)));
             }
 
             if (state is >= 0 and <= 3)
@@ -141,8 +141,8 @@ namespace RazorPagesMovie.Pages.Shared
                 var term = q.Trim();
                 int.TryParse(term.TrimStart('#'), out var number);
                 query = query.Where(r => r.Id == number || r.CustomerName.Contains(term) ||
-                    r.Mobile.Contains(term) || r.BookingReference.Contains(term) ||
-                    r.SelectedRoomsNos.Contains(term) ||
+                    r.Mobile.Contains(term) || (r.BookingReference != null && r.BookingReference.Contains(term)) ||
+                    (r.SelectedRoomsNos != null && r.SelectedRoomsNos.Contains(term)) ||
                     _context.RoomReservationcs.Any(a => a.ResevationId == r.Id && a.Status == 1 &&
                         _context.Room.Any(u => u.Id == a.RoomId && u.RoomNo == term)));
             }

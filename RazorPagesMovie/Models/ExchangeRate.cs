@@ -8,7 +8,7 @@ namespace RazorPagesMovie.Models
 
         public DateTime CreatedDate { get; set; }
 
-        public string ExchangeRateName { get; set;}
+        public string ExchangeRateName { get; set;} = null!;
 
         [Column(TypeName = "decimal(18, 6)")] // Ensure this is present
         public decimal ExchangeRateAmount { get; set; }
