@@ -78,6 +78,8 @@ test('hotel clock, branding and admin links follow the active property', async (
   // Tuesday in Colombo, still Monday afternoon on the browser clock.
   await page.clock.setFixedTime(new Date('2030-01-07T19:45:00Z'));
   await login(page);
+  if (process.env.Orchid__Shell === 'true')
+    await expect(page.locator('body'), 'Orchid failed to start on Dashboard').toHaveClass(/\borchid-active\b/);
   await expect(page).toHaveTitle('Dashboard - KEEPER');
   await expect(page.locator('.navbar-brand')).toHaveText('First hotel');
   await expect(page.locator('#dateTime')).toContainText(/January 8, 2030.*1:15 AM/);

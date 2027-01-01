@@ -79,6 +79,15 @@ try {
     Direct__Simulator: String(scoped && !workload),
     Finance__AllowOpening: String(scoped && !workload),
   };
+  // --no-launch-profile skips the Visual Studio defaults. Keep the browser
+  // assertions and the disposable server on the same explicitly selected UI.
+  if (scoped && !workload) {
+    const shell = (env.Orchid__Shell ?? 'true').toLowerCase();
+    if (!['true', 'false'].includes(shell)) throw new Error('Set Orchid__Shell to true or false.');
+    browserEnv.Orchid__Shell = shell;
+    browserEnv.Orchid__CalendarNavigation ??= shell;
+    console.log('Scoped browser UI requested:', shell === 'true' ? 'Orchid' : 'classic');
+  }
   browserEnv.KEEPER_WORKLOAD_DB = workload ? database : '';
   browserEnv.KEEPER_ACCESS_FIXTURE = scoped && !workload ? database : "";
   delete browserEnv.DevelopmentSetup__AdminPassword;
