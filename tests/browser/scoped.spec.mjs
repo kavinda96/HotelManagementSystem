@@ -129,6 +129,8 @@ test('hotel clock, branding and admin links follow the active property', async (
 });
 
 test('scoped booking reaches billing and the operational pages load', async ({ page }) => {
+  // One continuous LocalDB journey through operations, booking, billing and refund.
+  test.slow();
   await login(page);
   await page.locator('[data-logout] button:visible').first().click();
   const logout = page.getByRole('dialog',{name:'Log out of KEEPER?'});
@@ -307,13 +309,19 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await expect(page.locator('#invoiceTable')).toContainText('Manager early arrival');
   await expect(approve).toHaveCount(0);
   await sections.getByText('Folio', { exact: true }).click();
-  await page.locator('[data-bs-target="#foodDrawer"]').click();
-  await expect(page.locator('#foodDrawer')).toBeVisible();
-  await expect(page.locator('#foodDrawer [data-pay-choice]')).toHaveValue('room');
-  await page.locator('#foodDrawer .btn-close').click();
-  await expect(page.locator('#foodDrawer')).toBeHidden();
+  const foodDrawer = page.locator('#foodDrawer');
+  const openFoodDrawer = async () => {
+    const trigger = page.locator('[data-bs-target="#foodDrawer"]');
+    await expect(trigger, 'Food & beverage action on the active folio').toBeVisible();
+    await trigger.click({ timeout: 10_000 });
+    await expect(foodDrawer).toBeVisible();
+  };
+  await openFoodDrawer();
+  await expect(foodDrawer.locator('[data-pay-choice]')).toHaveValue('room');
+  await foodDrawer.locator('.btn-close').click();
+  await expect(foodDrawer).toBeHidden();
   for(const [category,menu] of [['1','Sample toast'],['2','Sample tea']]){
-    await page.locator('[data-bs-target="#foodDrawer"]').click();
+    await test.step('Open food drawer for ' + menu, openFoodDrawer);
     await page.locator('#billingCategory').selectOption(category);
     await page.locator('#menuSearch').fill(menu);
     await page.locator('#menuMatches').getByRole('button',{name:new RegExp(menu)}).click();
