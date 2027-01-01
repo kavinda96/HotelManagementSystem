@@ -162,3 +162,14 @@ export function reviewVoucher(text) {
         currency:money?(amount[1]||amount[4]).toUpperCase():'',
         total:money?amount[2].replaceAll(',','')+'.'+(amount[3]||'00'):''};
 }
+
+// Advisory only. Property identity always comes from the active workspace.
+export function sameVoucherHotel(printed, active) {
+    function key(name) {
+        return (name || '').normalize('NFKC').toLowerCase()
+            .replace(/^\s*hotel\b|\bhotel[\s.,]*$/gu, '')
+            .replace(/[\p{P}\s]/gu, '');
+    }
+    const expected = key(active);
+    return !!expected && key(printed) === expected;
+}

@@ -1,6 +1,6 @@
 import {test} from 'node:test';
 import assert from 'node:assert/strict';
-import {parseVoucher} from '../../RazorPagesMovie/wwwroot/js/voucher-parser.mjs';
+import {parseVoucher, sameVoucherHotel} from '../../RazorPagesMovie/wwwroot/js/voucher-parser.mjs';
 
 const report = `NEW RESERVATION Hotel: Sample Inn Firm: Address: Ceylon Experiences
 1 room(s) Room: Res.No: 999 Reservation date: 12/12/2026
@@ -69,4 +69,14 @@ test('label aliases produce editable suggestions with explicit currency',()=>{
 test('fallback never rescues failed reconciliation, duplicate vouchers or cancellations',()=>{
     for(const v of [report.replace('60 USD','55 USD'),flexible+'\nRooms: 2',flexible+'\nCancelled', flexible+'\n'+flexible,flexible+'\nNet price: USD 30'])
         assert.throws(()=>reviewVoucher(v));
+});
+
+test('voucher hotel formatting is advisory and distinct properties still trigger review', () => {
+    for (const name of ['Blue Sky Hotel', 'BLUE-SKY', 'Hotel BlueSky', 'blue sky']) {
+        assert.ok(sameVoucherHotel(name, 'Hotel Blue Sky'));
+    }
+    assert.ok(sameVoucherHotel("Rita’s Hotel", 'Hotel Ritas'));
+    for (const name of ['', 'Hotel', 'Blue Sky North', 'Ritas Hotel']) {
+        assert.equal(sameVoucherHotel(name, 'Hotel Blue Sky'), false);
+    }
 });

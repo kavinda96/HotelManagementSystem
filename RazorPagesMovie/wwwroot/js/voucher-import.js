@@ -1,4 +1,4 @@
-import {reviewVoucher} from './voucher-parser.mjs?v=8';
+import {reviewVoucher, sameVoucherHotel} from './voucher-parser.mjs?v=9';
 
 const panel = document.querySelector('#voucherImport');
 const get = selector => panel.querySelector(selector);
@@ -52,7 +52,7 @@ let request=0, checked=false, revision, mapping;
 function valid() {
     const v=values();
     const days=(Date.parse(v.departure)-Date.parse(v.arrival))/86400000;
-    return partner.value && payer.value && v.guest && v.hotel && v.reference && v.reference.length<=80 &&
+    return partner.value && payer.value && v.guest && v.reference && v.reference.length<=80 &&
         v.room && v.meal && v.currency && days>=1 && days<=366 && /^[1-9]\d?$/.test(v.adults) &&
         +v.adults<=20 && /^\d{1,10}(\.\d{1,2})?$/.test(v.total) && +v.total>0 &&
         (!draft.rates.length || ['arrival','departure','currency','total'].every(k=>v[k]===draft[k]));
@@ -65,12 +65,12 @@ function ready() {
         const current=input(key).value;
         const badge=get('[data-confidence="'+key+'"]');
         if (!badge) continue;
-        badge.className=(!current && !['category','board','layout','amenity'].includes(key))?'text-danger':'op-hint';
-        badge.textContent=t(!current ? (['category','board','layout','amenity'].includes(key)?'Optional':'Required') :
+        badge.className=(!current && !['hotel','category','board','layout','amenity'].includes(key))?'text-danger':'op-hint';
+        badge.textContent=t(!current ? (['hotel','category','board','layout','amenity'].includes(key)?'Optional':'Required') :
             (key==='category' && mapping?.category===current || key==='meal' && mapping?.meal===current)?'Mapped':
             current!==String(key==='guest'?draft.guests[0]:draft[key]??'')?'Edited':draft.exact?'Matched':'Review');
     }
-    warning.textContent=input('hotel').value.trim().toLowerCase()!==panel.dataset.hotel.trim().toLowerCase()
+    warning.textContent=!sameVoucherHotel(input('hotel').value, panel.dataset.hotel)
         ? t('Check the hotel before continuing.')+' '+panel.dataset.hotel : '';
 }
 status.id='voucher-status';
