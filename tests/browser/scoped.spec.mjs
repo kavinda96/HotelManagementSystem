@@ -9,8 +9,28 @@ test.use({ actionTimeout: 15000, navigationTimeout: 15000 });
 // The grid is server-rendered. Wait for the saved list, independent of slow page assets.
 let prepaidId;
 async function submitToGrid(page) {
-  await confirmReservation(page);
-  await expect(page.locator('#reservationGrid')).toBeVisible({ timeout: 30_000 });
+  const grid = page.locator('#reservationGrid:visible');
+  const errors = page.locator('#bookingErrors.validation-summary-errors:visible');
+  let outcome = 'No inline booking POST observed';
+  const isSave = request => request.method() === 'POST' && request.headers()['x-keeper-booking'] === 'inline';
+  const sent = request => { if (isSave(request)) outcome = 'Booking POST pending'; };
+  const received = response => { if (isSave(response.request())) outcome = 'Booking HTTP ' + response.status(); };
+  const failed = request => { if (isSave(request)) outcome = 'Booking request failed'; };
+  page.on('request', sent);
+  page.on('response', received);
+  page.on('requestfailed', failed);
+  try {
+    await confirmReservation(page);
+    await grid.or(errors).waitFor({timeout:30_000});
+    if (await errors.isVisible()) throw new Error(await errors.innerText());
+    await expect(grid).toBeVisible();
+  } catch (error) {
+    throw new Error(outcome + ' at ' + new URL(page.url()).pathname + ' — ' + error.message);
+  } finally {
+    page.off('request', sent);
+    page.off('response', received);
+    page.off('requestfailed', failed);
+  }
 }
 
 // The desk adds a dismiss button to server notices after rendering.
@@ -525,6 +545,9 @@ test('manager adds a batch and books the same inventory by type and number', asy
   await expect(count).toHaveValue('1');
   await count.selectOption('2');
   await expect(group.locator(':checked[type=checkbox]')).toHaveCount(2);
+  const allocations = page.locator('input[name^="roomGuests-"]');
+  await expect(allocations).toHaveCount(2);
+  for (const allocation of await allocations.all()) await expect(allocation).toHaveValue('1');
   await expect(page.locator('#stayQuote')).toContainText('USD 400.00');
   await submitToGrid(page);
   const row = page.locator('#reservationGrid tr').filter({ hasText: 'Type Guest' });
