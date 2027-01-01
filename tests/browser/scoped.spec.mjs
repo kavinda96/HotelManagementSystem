@@ -14,9 +14,11 @@ async function submitToGrid(page) {
 }
 
 async function login(page) {
-  await page.goto('/Identity/Account/Login');
-  await expect(page.locator('.navbar-brand')).toHaveText('KEEPER');
-  await expect(page).toHaveTitle(/ - KEEPER$/);
+  const response = await page.goto('/Identity/Account/Login');
+  expect(response?.status(), 'Sign-in page HTTP status').toBe(200);
+  const brand = page.getByRole('main').getByText('KEEPER', { exact: true });
+  await expect(brand).toBeVisible();
+  await expect(page).toHaveTitle('Sign in · KEEPER');
   await signIn(page);
   await expect(page).toHaveURL(/\/Homepage\/?$/i);
 }
