@@ -121,7 +121,7 @@ public sealed class MailWorker(IServiceScopeFactory scopes,MailQueue queue,IConf
             return new("invite","KEEPER staff invitation",hotel,"Open /Join on your hotel's KEEPER site within 24 hours. Activation code: "+job.Code,invitation.Email);
         }
         var stay=await db.Reservations.AsNoTracking().SingleOrDefaultAsync(x=>x.Id==job.Stay);
-        if(stay==null || !HotelMail.Address(stay.Email?.Trim()))return null;
+        if(stay==null || stay.validity==TestStayVoid.Voided || !HotelMail.Address(stay.Email?.Trim()))return null;
         if(MailQueue.StayNotice(job.Kind) && await db.Database.SqlQuery<int>($"""
             SELECT 1 AS [Value] FROM dbo.BookingRequests
             WHERE TenantId={db.ActiveTenantId} AND HotelId={db.ActiveHotelId}

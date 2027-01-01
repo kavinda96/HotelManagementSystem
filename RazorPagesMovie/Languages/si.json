@@ -1,4 +1,11 @@
 {
+  "Test reservation voided": "පරීක්ෂණ වෙන් කිරීම අවලංගු කරන ලදී",
+  "Void test reservation": "පරීක්ෂණ වෙන් කිරීම අවලංගු කරන්න",
+  "Type to confirm": "තහවුරු කිරීමට ටයිප් කරන්න",
+  "I verified this was a test and no guest stayed.": "මෙය පරීක්ෂණයක් බවත් කිසිදු අමුත්තෙකු නවාතැන් නොගත් බවත් මම තහවුරු කළෙමි.",
+  "Reason without guest or payment details": "අමුත්තන්ගේ හෝ ගෙවීම් විස්තර නොමැතිව හේතුව",
+  "Nothing was voided. Review the folio, reason and confirmation again.": "කිසිවක් අවලංගු නොවීය. බිල්පත, හේතුව සහ තහවුරු කිරීම නැවත පරීක්ෂා කරන්න.",
+  "This removes the stay from operations and voids the draft room charge. Receipts and audit history remain. This cannot be undone here.": "මෙය මෙහෙයුම් ලැයිස්තුවෙන් නවාතැන ඉවත් කර කෙටුම්පත් කාමර ගාස්තුව අවලංගු කරයි. රිසිට්පත් සහ විගණන ඉතිහාසය සුරැකේ. මෙහිදී මෙය ආපසු හැරවිය නොහැක.",
   "Select the booking source to unlock confirmation.": "තහවුරු කිරීමට වෙන්කිරීමේ මූලාශ්‍රය තෝරන්න.",
   "Enter the booking reference to unlock confirmation.": "තහවුරු කිරීමට වෙන්කිරීමේ අංකය ඇතුළත් කරන්න.",
   "One room, adults only. Check the original voucher before applying suggestions.": "එක් කාමරයක වැඩිහිටියන් සඳහා පමණි. යෝජනා භාවිතයට පෙර මුල් වවුචරය පරීක්ෂා කරන්න.",

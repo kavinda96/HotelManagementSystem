@@ -1,5 +1,17 @@
 # KEEPER implementation status · 16 December 2026
 
+## Owner-only test reservation void
+
+Feature branch only. No database migration or automatic cleanup. Before rollout, use disposable LocalDB to run the full test project, including StaffStoreTests.PropertySessionAndIndependentApproval. Verify the flow in the browser using a synthetic hotel and accounts.
+
+1. As the property owner, open Billing → Folio → Void test reservation. Confirm the property, guest, dates, currency, amount and receipt history. The name must start with the separate word “Test”. This is only a marker. Never rename a real stay to make it eligible.
+2. Only a checked-out direct draft with a single generated checkout charge, no discount, no booking reference, no master bill, no linked journal entries and either no receipts or fully refunded standalone advances qualifies. Other cases require separate accounting review.
+3. Give a reason of 5–250 characters without personal information, attest no guest stayed and type the exact phrase shown. The server rechecks property membership, ownership, the reviewed stay, charge and receipts under a serializable transaction with the cashier lock.
+4. Verify the read-only owner bill has a zero balance and intact receipt history. Verify Staff history records the reason, actor, stay ID and voided charge. The reservation uses validity 3, retains its checkout status and releases assignments. The room charge uses transaction status 2. Cash movements remain on their original dates. This does not rewrite closed accounting periods or undo housekeeping work.
+5. Verify the stay no longer counts in reservations, availability, occupancy, booking totals or open balances. Check repeat submissions, stale forms, manager access and another property fail. Verify an ordinary stay still checks out and finalizes normally.
+
+There is no UI undo. Reverting the code does not restore a voided stay. If an error is suspected, preserve the audit trail and reconcile against a separately restored backup before approving any correction.
+
 ## Smart room allocation · single scheduled move
 
 **Rollout status:** feature branch only. Off by default. Rehearse the SQL and browser flows on an isolated property before enabling on production. No migration or backfill. Owners and managers select Property settings → Smart room suggestions → Same category only or Allow category changes. Turning this off stops new split bookings. Keep the segment-aware version running to service existing ones. Rolling back to a binary without segment support can double count charges and occupancy.

@@ -147,6 +147,7 @@ public sealed class HotelRights
                 "OnPostReviewAsync"=>Has("approve"),
                 "OnPostInviteAsync" or "OnPostPersonAsync" or "OnPostRoleAsync"=>Owner,_=>false},
             "/Billing/Index"=>name switch {
+                "OnPostVoidTestAsync"=>Owner,
                 "OnPostGuestMailAsync"=>Has("guest.view") && Has("bill.view"),
                 "OnPostReassignAsync"=>Has("finance.adjust") && Has("approve"),
                 "OnPostSplitTransferAsync"=>Has("move"),

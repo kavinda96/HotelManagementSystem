@@ -112,6 +112,13 @@ public sealed class StaffStoreTests
                 ctx.Staff=new StaffStore(ctx);
                 return ctx;
             }
+            await using(var training=await Expenses(hotel))
+            await using(var foreignHotel=await Expenses(other)) {
+                training.Access=StaffAccess.Manager;
+                await training.Staff!.Load();
+                training.Rights=await training.Staff.Resolve(owner.Id);
+                await TestStayVoidTests.Exercise(training,foreignHotel);
+            }
             await using(var left=await Expenses(hotel))
             await using(var right=await Expenses(hotel))
             await using(var second=await Expenses(other)){

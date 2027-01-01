@@ -67,6 +67,13 @@ else if (Model.Reservation is not { } stay)
 {
     <p>@DeskText["No reservation data available."]</p>
 }
+else if (stay.validity == TestStayVoid.Voided)
+{
+    <h1>@DeskText["Test reservation voided"] · #@stay.Id</h1>
+    <p>@DeskText["Balance due"] · @stay.SelectedCurrency 0.00</p>
+    @if (Model.Payments != null) { <partial name="_PaymentHistory" model="Model.Payments" /> }
+    <a asp-page="/Reserve/Index">@DeskText["Reservations"]</a>
+}
 else
 {
     var canSeeRates = (!stay.IsThirdPartyBooking && Model.HistoryRows.FirstOrDefault()?.Stay.Nights.Any(n=>n.Payer=="Partner")!=true) || (Db.Rights?.Has("price.contract")??Db.CanManageProperty);
@@ -92,6 +99,9 @@ else
          data-page="@Url.Page("./Index",new {id=stay.Id})" data-finalize="@Url.Page("./Index","BillFinalized")">
         @Html.AntiForgeryToken()
         <div asp-validation-summary="ModelOnly" class="text-danger" role="alert"></div>
+        @if (TempData["VoidError"] is true) {
+            <p role="alert" class="text-danger">@DeskText["Nothing was voided. Review the folio, reason and confirmation again."]</p>
+        }
         <header class="fo-head">
             <div class="fo-identity">
                 <div class="fo-title">
@@ -323,6 +333,24 @@ else
                         </div>
                     }
                     @if(Model.Payments!=null){<partial name="_PaymentHistory" model="Model.Payments" />}
+                    @if (Model.VoidReview != null) {
+                        <details class="no-print">
+                            <summary>@DeskText["Void test reservation"] · #@stay.Id</summary>
+                            <form method="post" asp-page-handler="VoidTest" asp-route-id="@stay.Id" class="d-grid gap-3">
+                                <input type="hidden" name="review" value="@Model.VoidReview" />
+                                <p>@stay.CustomerName · @stay.CheckInDate.ToString("yyyy-MM-dd") – @stay.ExpectedCheckOutDate.ToString("yyyy-MM-dd") · <strong>@currency @Model.PostedTotal.ToString("N2")</strong></p>
+                                <p>@DeskText["This removes the stay from operations and voids the draft room charge. Receipts and audit history remain. This cannot be undone here."]</p>
+                                <label>@DeskText["Reason without guest or payment details"]
+                                    <input class="form-control" name="reason" required minlength="5" maxlength="250" />
+                                </label>
+                                <label><input type="checkbox" required name="acknowledged" value="true" /> @DeskText["I verified this was a test and no guest stayed."]</label>
+                                <label>@DeskText["Type to confirm"] <strong>VOID TEST #@stay.Id</strong>
+                                    <input class="form-control" name="confirmation" required autocomplete="off" pattern="VOID TEST #@stay.Id" />
+                                </label>
+                                <button class="btn btn-danger" type="submit">@DeskText["Void test reservation"]</button>
+                            </form>
+                        </details>
+                    }
                 </section>
                 <section id="guest" data-panel>
                     <h2>@DeskText["Lead guest"]</h2>

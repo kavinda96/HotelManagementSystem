@@ -82,7 +82,7 @@ namespace RazorPagesMovie.Models
         public string? Email {  get; set; }
 
 
-        public int validity { get; set; } = 1; // 1= valid, 2 = invalid
+        public int validity { get; set; } = 1; // 1 = active, 2 = cancelled or no-show, 3 = voided test stay
 
         public string? UserId { get; set;}
 

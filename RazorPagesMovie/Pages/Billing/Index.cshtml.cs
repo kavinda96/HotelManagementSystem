@@ -86,6 +86,16 @@ namespace RazorPagesMovie.Pages.Billing
         public StayReceipt? SingleReceipt {get;private set;}
         public string? ReceiptNumber {get;private set;}
 
+        public string? VoidReview { get; private set; }
+
+        public async Task<IActionResult> OnPostVoidTestAsync(int id, string? review, string? reason, string? confirmation, bool acknowledged)
+        {
+            if (!TestStayVoid.Owner(_context)) return Forbid();
+            if (!await TestStayVoid.Apply(_context, id, review, reason, confirmation, acknowledged))
+                TempData["VoidError"] = true;
+            return RedirectToPage("./Index", new { id });
+        }
+
         public async Task<IActionResult> OnGetAsync(int? id, bool balances=false, int before=int.MaxValue, string? payment=null,string? document=null)
         {
             if(balances)
@@ -109,6 +119,9 @@ namespace RazorPagesMovie.Pages.Billing
                     _logger.LogError($"Reservation with ID {id} not found.");
                     return NotFound($"Reservation with ID {id} not found.");
                 }
+
+                if (Reservation.validity == TestStayVoid.Voided &&
+                    (!TestStayVoid.Owner(_context) || document != null)) return NotFound();
 
                 History = await _context.Revisions.AsNoTracking().Where(r => r.ReservationId == id)
                     .OrderByDescending(r => r.Id).ToListAsync();
@@ -170,6 +183,8 @@ namespace RazorPagesMovie.Pages.Billing
                     var desk=new FinancialDesk(_context);
                     await desk.LoadPayments(Reservation.Id);
                     Payments=new PaymentStatement(desk, Reservation, FolioTotal);
+                    if (TestStayVoid.Owner(_context) && TestStayVoid.Charge(Reservation, BillingTransactions, desk) is {} charge)
+                        VoidReview = TestStayVoid.Review(_context, Reservation, charge, desk);
                 }
                 if(document!=null){
                     if(!CanDocument || payment!=null || Payments==null)return StatusCode(403);

@@ -97,6 +97,13 @@ public sealed partial class FinancialDesk
         await tx.CommitAsync();
     }
 
+    internal async Task LockForTestVoid(int id)
+    {
+        await LockMode(false);
+        await Read(true,invoiceStay:id);
+        Receipts=await LoadReceipts(id,Guid.Empty);
+    }
+
     public async Task LoadPayments(int id)
     {
         await Read(invoiceStay:id);

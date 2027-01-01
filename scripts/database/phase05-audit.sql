@@ -57,14 +57,14 @@ FROM (
     WHERE a.Arrival < a.Departure AND b.Arrival < b.Departure
       AND a.Arrival < b.Departure AND b.Arrival < a.Departure
     UNION ALL
-    SELECT 'Cancelled reservations with active assignment', COUNT_BIG(*)
+    SELECT 'Inactive reservations with active assignment', COUNT_BIG(*)
     FROM dbo.Reservations r
-    WHERE r.validity = 2 AND EXISTS (
+    WHERE r.validity IN (2, 3) AND EXISTS (
         SELECT 1 FROM dbo.RoomReservationcs a WHERE a.ResevationId = r.Id AND a.Status = 1
     )
     UNION ALL
     SELECT 'Unexpected reservation status or validity', COUNT_BIG(*)
-    FROM dbo.Reservations WHERE status NOT IN (0, 1, 2, 3) OR validity NOT IN (1, 2)
+    FROM dbo.Reservations WHERE status NOT IN (0, 1, 2, 3) OR validity NOT IN (1, 2, 3) OR (validity = 3 AND status <> 2)
     UNION ALL
     SELECT 'Unexpected assignment status', COUNT_BIG(*)
     FROM dbo.RoomReservationcs WHERE Status NOT IN (1, 2)

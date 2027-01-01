@@ -158,7 +158,7 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
             var bill=desk.Statement(r,r.status==3?r.TotalFinalAmount:charges[r.Id].Sum(x=>x.ItemPrice*x.ItemQty)??0m,
                 ledger[r.Id],receipts[r.Id].Select(x=>new StayReceipt{Id=x.Id,Original=x.Original,Currency=x.Currency,Kind=x.Kind,
                     Tender=x.Tender,Amount=x.Amount,RecordedUtc=x.RecordedUtc,Memo=x.Memo??"",Actor=x.Actor}));
-            var state=r.validity==2?(release?.Action=="NoShow"?"No-show":"Cancelled"):
+            var state=r.validity==TestStayVoid.Voided?"Test reservation voided":r.validity==2?(release?.Action=="NoShow"?"No-show":"Cancelled"):
                 r.status switch{0=>"Booked",1=>"Checked in",2=>"Checked out",3=>"Finalized",_=>"Other"};
             stays.Add(new(r,lines.Select(x=>x.RoomId).Distinct().Where(units.ContainsKey).Select(i=>units[i]).ToArray(),
                 labels.GetValueOrDefault(r.Id,partner),partner,state,r.SelectedCurrency??"Unspecified",value,bill,
@@ -190,6 +190,8 @@ public sealed partial class ManagementReports(RazorPagesMovieContext db)
         }
         var money=payments.Where(x=>Match(filter.Method,x.Row.Tender)&&Match(filter.Staff,x.Row.Actor)).ToArray();
         var cash=money.Where(x=>Period(x.Date)).ToArray();
+        // Preserve historical cash movements, but never count a test void as a stay or cancellation.
+        stays.RemoveAll(x=>x.R.validity==TestStayVoid.Voided);
         var live=stays.Where(x=>x.Live).ToArray();
         var arrivals=live.Where(x=>Period(x.Arrival)).ToArray();
         var sales=live.Where(x=>x.R.status==3&&Period(x.R.RealCheckOutDate)).ToArray();
