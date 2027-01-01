@@ -5,6 +5,8 @@
 @using RazorPagesMovie.Services
 @inject RazorPagesMovie.Data.RazorPagesMovieContext Db
 @{
+    var policies = Model.Writable && Db.CanVisit("/Reserve/Create")
+        ? await new DeskPolicy(Db).Read() : null;
     var rates = await new TypePricing(Db).Current();
     var plans = await new PlanPricing(Db).Latest().Where(p => !p.Closed).ToListAsync();
     var total = await Db.Room.CountAsync();
@@ -20,7 +22,7 @@
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true" />
 <div class="ops">
     <div class="d-flex flex-wrap justify-content-between align-items-center mb-3">
-        <h1 class="h3">@DeskText["Accommodation"]</h1>
+        <h1 class="h3">@DeskText["Capacity and occupancy"]</h1>
         @if (Model.Writable)
         {
             <div><a class="btn btn-primary" asp-page="/Accommodation/Create">@DeskText["Add rooms"]</a></div>
@@ -35,7 +37,7 @@
     </dl>
     @if (Model.Writable)
     {
-        <p>Review each type before mapping its numbered rooms. Rates and existing stays remain unchanged. Rate plans check the mapped capacity.</p>
+        <p>@DeskText["Set limits by room type. Individual rooms inherit these limits unless overridden. The total includes infants."]</p>
     }
     <form method="get" class="d-flex flex-wrap gap-2 desk-find mb-3">
         <input type="search" asp-for="Search" class="form-control" aria-label="Find a type, code or room" placeholder="Find a type, code or room" />
@@ -57,6 +59,19 @@
             <p>@row.Rooms.Length rooms · @pending awaiting mapping @(type?.Retired == true ? "· Retired" : "")</p>
             @foreach (var issue in row.Errors) { <p class="text-danger">@issue</p> }
             <p>@descriptions.GetValueOrDefault("DESCRIPTION:" + row.Key)</p>
+            @if (type != null && !type.Retired && policies != null)
+            {
+                var policy = policies.GetValueOrDefault(type.Id) ?? OccupancyRules.Default(type);
+                <div class="d-flex align-items-center flex-wrap gap-3 mb-3">
+                    <strong>@DeskText["Adults"] ≤ @type.Adults</strong>
+                    <strong>@DeskText["Children"] ≤ @type.Children</strong>
+                    <span>@DeskText["Normal total"] <b>@policy.Normal</b></span>
+                    <span>@DeskText["Physical maximum"] <b>@policy.Physical</b></span>
+                    @if (policy.Version == 0) { <span class="text-muted">@DeskText["Default limits"]</span> }
+                    <a class="btn btn-outline-primary ms-auto" asp-page="/Accommodation/Occupancy" asp-route-TypeId="@type.Id">@DeskText["Edit occupancy rules"]</a>
+                </div>
+            }
+            <details class="mb-2"><summary>@DeskText["Rates and pricing"]</summary>
             @if (rates.TryGetValue(row.Key, out var rate))
             {
                 var value = RateCalendar.Read(rate);
@@ -68,6 +83,7 @@
                 <a asp-page="/TypeRates" asp-route-key="@row.Key">Manage pricing</a>
                 <p>Plans · @string.Join(", ", plans.Where(p => type != null && p.Terms.Types.Contains(type.Id)).Select(p => p.Code))</p>
             }
+            </details>
             @if (type != null)
             {
                 <p>Defaults · @type.Adults adults · @type.Children children · @type.Layout · @type.Amenities · @type.Accessibility</p>
@@ -75,6 +91,7 @@
             }
             @if (Model.Writable && row.Errors.Length == 0 && type?.Retired != true)
             {
+                <details open class="mb-3"><summary>@DeskText["Edit type defaults"]</summary>
                 <form method="post" class="row g-2 mb-3">
                     <input type="hidden" name="key" value="@row.Key" />
                     <input type="hidden" name="preview" value="@row.Preview" />
@@ -92,7 +109,7 @@
                     {
                         <button class="btn btn-outline-danger" name="retire" value="true" data-keeper-confirm="Retire this accommodation type?" data-keeper-action="Retire type">Retire type</button>
                     }</div>
-                </form>
+                </form></details>
             }
             @foreach (var room in row.Rooms)
             {
@@ -105,7 +122,7 @@
                         <p class="mb-1">@(unit.Adults ?? type.Adults) adults · @(unit.Children ?? type.Children) children · @(unit.Layout ?? type.Layout) · @(unit.Amenities ?? type.Amenities) · @(unit.Accessibility ?? type.Accessibility)</p>
                         @if (Model.Writable && !unit.Retired)
                         {
-                            <details><summary>Room overrides and retirement</summary>
+                            <details><summary>@DeskText["Room overrides and retirement"]</summary>
                                 <p>Leave a field empty to inherit its type default. Retirement removes the room from sale permanently.</p>
                                 <form method="post" class="row g-2">
                                     <input type="hidden" name="key" value="@row.Key" />

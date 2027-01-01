@@ -6,6 +6,21 @@ using System.Diagnostics;
 namespace HotelManagementSystem.Tests;
 public class DeskSearchTests
 {
+    [Fact]
+    public void OccupancyAndPriceFormsPreserveEachOtherAndKeepSubmittedVersion()
+    {
+        var saved = new OccupancyRules { Version=7, Physical=4, Normal=3, Infants=1, ShareBed=true,
+            OccupancyApproval=true, Evidence="Permit", Extra=new(){USD=15,LKR=4500}, Cot=new(){USD=3,LKR=900} };
+        var input = new OccupancyRules { Version=6, Normal=2, Physical=2, Evidence="Other",
+            Extra=new(){USD=9,LKR=2700}, Cot=new(){USD=1,LKR=300} };
+        Assert.Equal(saved with {Version=6,Extra=input.Extra,Cot=input.Cot},
+            RazorPagesMovie.Pages.Accommodation.OccupancyModel.MergeSection(input,saved,true));
+        Assert.Equal(input with {Extra=saved.Extra,Cot=saved.Cot},
+            RazorPagesMovie.Pages.Accommodation.OccupancyModel.MergeSection(input,saved,false));
+        Assert.Throws<PricingUnavailable>(() =>
+            RazorPagesMovie.Pages.Accommodation.OccupancyModel.MergeSection(input,null,true));
+    }
+
     private static readonly DateTime Day=new(2032,1,5);
     private static DeskType Type(string code,int capacity,int rooms,int first,decimal usd)
     {

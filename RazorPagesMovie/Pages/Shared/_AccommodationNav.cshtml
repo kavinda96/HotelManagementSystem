@@ -4,7 +4,7 @@
     if (section is "/Accommodation/Edit" or "/Accommodation/Create") section = "/Accommodation/Units";
     var blocks = Context.Request.Query["maintenance"] == "true";
     var tabs = new[] {
-        ("/Catalogue","Overview"),
+        ("/Catalogue","Capacity and occupancy"),
         ("/Accommodation/Types","Types"),
         ("/Accommodation/Units","Rooms and units"),
         ("/Inventory","Beds and linked inventory"),
@@ -20,7 +20,7 @@
         var maintenance = label == "Maintenance blocks";
         var current = section == path && (path != "/Inventory" || blocks == maintenance);
         <a asp-page="@path" asp-route-maintenance="@(maintenance ? "true" : null)"
-           aria-current="@(current ? "page" : null)">@label</a>
+           aria-current="@(current ? "page" : null)">@DeskText[label]</a>
     }
     @if (Property.CanManageProperty)
     {

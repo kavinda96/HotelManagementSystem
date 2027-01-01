@@ -63,7 +63,7 @@ test('hotel clock, branding and admin links follow the active property', async (
   } else {
     await expect(rooms).toHaveCount(0);
   }
-  await (await desktopDestination(page, 'Accommodation', 'Overview')).click();
+  await (await desktopDestination(page, 'Accommodation', 'Capacity and occupancy')).click();
   await expect(page.locator('body')).toContainText('VISIBLE-101');
   await expect(page.locator('body')).not.toContainText('HIDDEN-202');
   await (await desktopDestination(page, 'Food & beverage', 'Beverages')).click();
@@ -941,11 +941,24 @@ test('authorised policy publication and quote-specific review',async({page})=>{
   await login(page);
   await page.goto('/Accommodation/Occupancy');
   await page.getByRole('link',{name:/COURT ·/}).click();
-  for (const [key,value] of Object.entries({Normal:2,Physical:3,ExtraBeds:1,Extra_USD:15,Extra_LKR:4500,Evidence:'Training property permit'}))
+  for (const [key,value] of Object.entries({Normal:2,Physical:3,ExtraBeds:1,Evidence:'Training property permit'}))
     await page.locator('#Rules_'+key).fill(String(value));
   await page.locator('#Rules_OccupancyApproval').check();
   await page.getByText('Publish policy',{exact:true}).click();
   await expect(page.locator('main')).toContainText('New policy published');
+  const equipment = page.locator('main a[href*="pricing=true"]').filter({hasText:'Extra bed and cot prices'}).last();
+  await equipment.click();
+  await expect(page.locator('#Rules_Physical')).toHaveCount(0);
+  await page.locator('#Rules_Extra_USD').fill('15');
+  await page.locator('#Rules_Extra_LKR').fill('4500');
+  await page.getByRole('button',{name:'Publish prices'}).click();
+  await page.locator('main').getByText('Edit occupancy rules',{exact:true}).click();
+  await expect(page.locator('#Rules_Physical')).toHaveValue('3');
+  await expect(page.locator('#Rules_OccupancyApproval')).toBeChecked();
+  await page.getByText('Publish policy',{exact:true}).click();
+  await equipment.click();
+  await expect(page.locator('#Rules_Extra_USD')).toHaveValue(/^15(\.00)?$/);
+  await expect(page.locator('#Rules_Extra_LKR')).toHaveValue(/^4500(\.00)?$/);
   await page.goto('/Reserve/Builder');
   await page.locator('#d0').fill(day(16));
   await page.locator('#d1').fill(day(18));

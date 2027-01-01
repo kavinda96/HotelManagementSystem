@@ -22,6 +22,7 @@
         ("Guests","/Reserve/Guests","Guest directory",null,true),
         ("Housekeeping","/Reserve/Care","Room status and inspections",null,true),
         ("Rates & pricing","/TypeRates","Pricing calendar",null,true),
+        ("Rates & pricing","/Accommodation/Occupancy","Extra bed and cot prices","pricing",true),
         ("Rates & pricing","/RatePlans","Rate plans",null,true),
         ("Rates & pricing","/Occasions","Seasonal occasions",null,true),
         ("Sales & partners","/ThirdParty/Index","Partner directory",null,false),
@@ -36,7 +37,7 @@
         ("Reports","/Reports","Reports & analytics","analytics",true),
         ("Reports","/Reports","Management overview",null,true),
         ("Reports","/Reserve/Day","Daily reconciliation",null,true),
-        ("Accommodation","/Catalogue","Overview",null,true),
+        ("Accommodation","/Catalogue","Capacity and occupancy",null,true),
         ("Accommodation","/Accommodation/Types","Accommodation types",null,true),
         ("Accommodation","/Accommodation/Units","Rooms and units",null,true),
         ("Accommodation","/Inventory","Beds and linked inventory",null,true),
@@ -49,6 +50,7 @@
     if(current=="/Inventory" && Context.Request.Query["maintenance"]=="true") filter="maintenance";
     if(current=="/Billing/Index" && Context.Request.Query["balances"]=="true") filter="balances";
     if(current=="/Reports" && Context.Request.Query["analytics"]=="true") filter="analytics";
+    if(current=="/Accommodation/Occupancy" && string.Equals(Context.Request.Query["pricing"],"true",StringComparison.OrdinalIgnoreCase)) filter="pricing";
     var visible=items.Where(i=>(!i.Scoped || Db.RequiresPropertyScope) && Db.CanVisit(i.Page) &&
         (i.Filter!="analytics" || Db.Rights?.Has("reports")==true && Db.Rights.Profile.Rooms==null) &&
         !(i.Page=="/Reports" && i.Filter==null && Db.Rights?.Has("reports")==true && Db.Rights.Profile.Rooms==null && Db.Rights.Has("finance.read") && Db.Rights.Has("guest.view")) &&
@@ -65,14 +67,14 @@
 }
 @if (ViewData["SectionTabs"] is true)
 {
-    var section = visible.FirstOrDefault(item => item.Page == current).Section;
-    var tabs = visible.Where(item => item.Section == section && item.Filter == null).ToList();
+    var section = visible.FirstOrDefault(item => item.Page == current && (current != "/Accommodation/Occupancy" || item.Filter == filter)).Section;
+    var tabs = visible.Where(item => item.Section == section && (item.Filter == null || item.Filter=="pricing")).ToList();
     if (tabs.Count > 1)
     {
         <nav class="op-tabs" aria-label="@(section)">
             @foreach (var tab in tabs)
             {
-                <a asp-page="@tab.Page" asp-area="" aria-current="@(tab.Page == current ? "page" : null)">@DeskText[tab.Name]</a>
+                <a asp-page="@tab.Page" asp-route-pricing="@(tab.Filter=="pricing"?"true":null)" asp-area="" aria-current="@(tab.Page == current ? "page" : null)">@DeskText[tab.Name]</a>
             }
         </nav>
     }

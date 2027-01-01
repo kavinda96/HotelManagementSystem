@@ -1,5 +1,13 @@
 # KEEPER implementation status · 16 December 2026
 
+## Accommodation capacity and occupancy
+
+Open Accommodation → Capacity and occupancy to see type defaults, normal totals, physical maximums and room overrides. Edit occupancy rules on the matching type to publish supervision, age, equipment and approval rules. Individual adult and child limits are subject to the combined occupancy limits. Bed counts describe furniture.
+
+Use Rates & pricing → Extra bed and cot prices for nightly equipment charges after publishing the first policy. Rate plans control included guests and age-based charges. The two editors use the same versioned policy record. Each save preserves the other section and rejects stale versions. Reload after another editor publishes. No data conversion is required.
+
+Regression check on a disposable property: publish a policy, set both currencies, edit the policy again, verify prices and limits persist, then quote a booking with equipment.
+
 ## Property settings navigation
 
 The menu lists only sections the signed-in user can access. Hotel groups property details, contact information and local time with links for language and branding. Reservations groups room suggestions, cancellation policy and online booking policy. Guest communication contains the website, guest messages and email configuration with delivery history. Administration contains cashier shifts and owner-only Audit & Recovery. Save before changing sections. Existing website previews, email history and policy URLs continue to work. Verify owner navigation with the scoped browser suite and confirm limited staff see only their assigned settings.
