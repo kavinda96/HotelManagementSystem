@@ -6,7 +6,7 @@
 <link rel="stylesheet" href="~/css/operations.css" asp-append-version="true"/>
 <div class="ops">
 <header class="op-head">
-    <div><a asp-page="/PropertySettings">← @DeskText["Property settings"]</a><h1>@DeskText["Audit & Recovery"]</h1></div>
+    <div><a asp-page="/PropertySettings" asp-route-tab="audit">← @DeskText["Property settings"]</a><h1>@DeskText["Audit & Recovery"]</h1></div>
     <span>@Db.HotelTimeZoneId · @Model.Total @DeskText["Events"]</span>
 </header>
 @if(Model.Notice is {} notice){<p role="status" class="op-panel">@DeskText[notice]</p>}

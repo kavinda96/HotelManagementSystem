@@ -9,23 +9,13 @@
 <div class="ops op-settings">
     <header class="op-head">
         <div><span>@DeskText["Administration"]</span><h1>@DeskText["Property settings"]</h1></div>
+        @if(PropertyClock.Rights?.Owner==true && PropertyClock.Staff!=null && Request.Query["tab"]!="audit"){
+            <a class="btn btn-outline-primary" asp-page="/PropertySettings" asp-route-tab="audit">@DeskText["Audit & Recovery"] →</a>
+        }
     </header>
 
     @if(PropertyClock.Rights is { CanSetLanguage:true } access && PropertyClock.Staff is {} languageStore){
         @if(!access.Has("settings") || string.IsNullOrEmpty(Request.Query["tab"])){
-            @if(access.Owner){
-            <section class="op-panel">
-                    <h2>@DeskText["Audit & Recovery"]</h2>
-                    <form method="post" class="op-setting">
-                        <input type="hidden" name="id" value="-19"/>
-                        <input type="hidden" name="property" value="@PropertyClock.ActiveHotelId"/>
-                        <input type="hidden" name="revision" value="@languageStore.Version"/>
-                        <label><input type="checkbox" name="value" value="on" checked="@languageStore.State.TestRecovery"/> @DeskText["Enable test reservation removal and recovery for owners"]</label>
-                        <button class="btn btn-primary">@DeskText["Save"]</button>
-                        @if(languageStore.State.TestRecovery){<a asp-page="/AuditRecovery">@DeskText["Audit & Recovery"] →</a>}
-                    </form>
-            </section>
-            }
             <section class="op-panel">
                 <h2>@DeskText["Smart room suggestions"]</h2>
                 <form method="post" class="op-setting">
@@ -69,17 +59,34 @@
         var history=Model.Request.Query["tab"]=="history" && Model.MailError==null;
         var emailTab=history || Model.Request.Query["tab"]=="email" || Model.MailError!=null;
         var policies = !emailTab && Model.Request.Query["tab"] == "policies";
+        var auditTab=!emailTab && Model.Request.Query["tab"]=="audit";
         var website=Model.Website!=null;
         var online=!emailTab && Model.Request.Query["tab"]=="online" && PropertyClock.Rights.Has("direct.policy") && PropertyClock.Rights.Has("direct.review");
         <nav class="nav nav-tabs mb-3" aria-label="Settings sections">
-          <a class="nav-link @(!emailTab && !policies && !online && !website?"active":"")" aria-current="@(!emailTab && !policies && !online && !website?"page":null)" asp-page="/PropertySettings">@DeskText["Property settings"]</a>
+          <a class="nav-link @(!emailTab && !policies && !online && !website && !auditTab?"active":"")" aria-current="@(!emailTab && !policies && !online && !website && !auditTab?"page":null)" asp-page="/PropertySettings">@DeskText["Property settings"]</a>
           <a class="nav-link @(emailTab?"active":"")" aria-current="@(emailTab?"page":null)" asp-page="/PropertySettings" asp-route-tab="email">@DeskText["Email settings"]</a>
           <a class="nav-link @(policies?"active":"")" aria-current="@(policies?"page":null)" asp-page="/PropertySettings" asp-route-tab="policies">@DeskText["Cancellation policy"]</a>
           @if(PropertyClock.Rights.Has("direct.policy") && PropertyClock.Rights.Has("direct.review")){
             <a class="nav-link @(online?"active":"")" aria-current="@(online?"page":null)" asp-page="/PropertySettings" asp-route-tab="online">@DeskText["Online bookings"]</a>
           }
           <a class="nav-link @(website?"active":"")" aria-current="@(website?"page":null)" asp-page="/PropertySettings" asp-route-tab="website">@DeskText["Website"]</a>
+          <a class="nav-link @(auditTab?"active":"")" aria-current="@(auditTab?"page":null)" asp-page="/PropertySettings" asp-route-tab="audit">@DeskText["Audit & Recovery"]</a>
         </nav>
+        @if(auditTab){
+            <section class="op-panel">
+                    <h2>@DeskText["Audit & Recovery"]</h2>
+                    <form method="post" asp-page="/PropertySettings" class="op-setting">
+                        <input type="hidden" name="id" value="-19"/>
+                        <input type="hidden" name="property" value="@PropertyClock.ActiveHotelId"/>
+                        <input type="hidden" name="revision" value="@store.Version"/>
+                        <label><input type="checkbox" name="value" value="on" checked="@store.State.TestRecovery"/> @DeskText["Enable test reservation removal and recovery for owners"]</label>
+                        <button class="btn btn-primary">@DeskText["Save"]</button>
+                        @if(store.State.TestRecovery){<a asp-page="/AuditRecovery">@DeskText["Audit & Recovery"] →</a>}
+                    </form>
+            </section>
+            @:</div>
+            return;
+        }
         @if(website){
             <partial name="_Website" model="Model"/>
             return;

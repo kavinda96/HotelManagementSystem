@@ -131,6 +131,8 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
     public async Task<IActionResult> OnGetAsync()
     {
         if (!database.CanManageProperty) return Forbid();
+        if(HttpContext!=null && Request.Query["tab"]=="audit")
+            return database.Rights?.Owner==true && database.Staff!=null ? Page() : Forbid();
         if(database.Rights is { CanSetLanguage:true } manager && !manager.Has("settings"))return Page();
         if(HttpContext!=null && Request.Query["tab"]=="website"){
             if(database.Rights?.Owner!=true || database.Staff is not {} owner)return Forbid();
@@ -177,7 +179,7 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
             recoveryStore.State.TestRecovery=value=="on";
             await recoveryStore.Save("Test recovery setting",property.ToString()!,value??"off",false);
             await tx.CommitAsync();
-            return RedirectToPage();
+            return RedirectToPage("/PropertySettings",new {tab="audit"});
         }
         if(id is -16 or -18)
         {

@@ -17,6 +17,28 @@ public class TestStayVoidTests
     static Bill Line(int id) => new() { InvoiceNo=id, Category="3", ItemPrice=50, ItemQty=1,
         Description="Checkout:Charges for 1 days stay" };
 
+    [Theory]
+    [InlineData(true,false)]
+    [InlineData(true,true)]
+    [InlineData(false,false)]
+    [InlineData(false,true)]
+    public async Task AuditSettingsTabRequiresOwnerEvenBeforeOptIn(bool owner,bool enabled)
+    {
+        await using var db=new RazorPagesMovieContext(new DbContextOptionsBuilder<RazorPagesMovieContext>().Options);
+        db.Access=StaffAccess.Manager;
+        db.Staff=new StaffStore(db);
+        db.Staff.State.TestRecovery=enabled;
+        db.Rights=new HotelRights(db.Staff.State,new StaffProfile(owner?"Owner":"Manager",[],[]),owner,DateTime.UtcNow,12);
+        var http=new Microsoft.AspNetCore.Http.DefaultHttpContext();
+        http.Request.QueryString=new Microsoft.AspNetCore.Http.QueryString("?tab=audit");
+        var model=new RazorPagesMovie.Pages.PropertySettingsModel(db){
+            PageContext=new Microsoft.AspNetCore.Mvc.RazorPages.PageContext{HttpContext=http}};
+        var result=await model.OnGetAsync();
+        if(owner) Assert.IsType<Microsoft.AspNetCore.Mvc.RazorPages.PageResult>(result);
+        else Assert.IsType<Microsoft.AspNetCore.Mvc.ForbidResult>(result);
+        Assert.Equal(owner && enabled,db.CanVisit("/AuditRecovery"));
+    }
+
     [Fact]
     public void OnlyOwnerCanUseHandler()
     {
