@@ -213,6 +213,8 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await page.goto('/TypeRates');
   await page.locator('[name="calendar.Decision"]').fill('End seasonal promotion');
   await page.getByRole('button', { name: 'Retire rate' }).click();
+  await page.getByRole('dialog', { name: 'Confirm action' }).getByRole('button', { name: 'Retire rate', exact: true }).click();
+  await expect(page.locator('main')).toContainText('Published pricing for 1 type(s). Existing stays retain their terms.');
   await expect(page.getByRole('button', { name: 'Retire rate' })).toHaveCount(0);
   await page.goto('/Reserve/Care');
   const clean=page.getByRole('button',{name:'Mark clean'});
@@ -1174,6 +1176,7 @@ test('publish an agreement, select it by source in the builder and retire it',as
   await expect(page.locator('#contractId option:checked')).toHaveText('AGENT10');
   await page.goto('/Reserve/Agreements');
   await page.locator('form').filter({hasText:'AGENT10'}).getByRole('button',{name:'Retire'}).click();
+  await page.getByRole('dialog', { name: 'Confirm action' }).getByRole('button', { name: 'Retire agreement', exact: true }).click();
   await expect(page.locator('main')).toContainText('Agreement retired');
 });
 
