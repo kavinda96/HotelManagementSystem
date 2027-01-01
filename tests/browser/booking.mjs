@@ -14,3 +14,10 @@ export async function fillReservation(page, name, start, end, roomNumber) {
   const room = page.getByText(`Room ${roomNumber} -`).locator('..');
   await room.getByRole('checkbox').check();
 }
+
+// Create opens a review dialog. Only the second click submits the booking.
+export async function confirmReservation(page) {
+  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await page.getByRole('dialog', { name: 'Confirm reservation?', exact: true })
+    .getByRole('button', { name: 'Create reservation', exact: true }).click({ timeout: 10000 });
+}

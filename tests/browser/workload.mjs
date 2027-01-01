@@ -3,7 +3,7 @@ import { execFileSync } from 'node:child_process';
 import { writeFileSync } from 'node:fs';
 import { fileURLToPath } from 'node:url';
 import { authenticate } from './authenticator.mjs';
-import { fillReservation } from './booking.mjs';
+import { confirmReservation, fillReservation } from './booking.mjs';
 
 const db = process.env.KEEPER_WORKLOAD_DB;
 const url = process.env.HOTEL_BROWSER_URL;
@@ -83,14 +83,14 @@ async function contend(page, size, offset) {
     const results = await Promise.all(pages.map(async p => {
       const [response] = await Promise.all([
         p.waitForResponse(r => r.request().method()==='POST' && new URL(r.url()).pathname==='/Reserve/Create'),
-        p.getByRole('button',{name:'Create',exact:true}).click({noWaitAfter:true})
+        confirmReservation(p)
       ]);
       return response;
     }));
     const elapsed = Math.round(performance.now()-start);
-    expect(results.map(r=>r.status()).sort()).toEqual([200,302]);
-    await expect(pages[results.findIndex(r=>r.status()===302)].locator('#reservationGrid')).toContainText('Race '+size);
-    await expect(pages[results.findIndex(r=>r.status()===200)].locator('main')).toContainText(/no longer available|changed room availability/i);
+    expect(results.map(r=>r.status()).sort()).toEqual([200,422]);
+    await expect(pages[results.findIndex(r=>r.status()===200)].locator('#reservationGrid')).toContainText('Race '+size);
+    await expect(pages[results.findIndex(r=>r.status()===422)].locator('#bookingErrors')).toContainText(/no longer available|changed room availability/i);
     return elapsed;
   } finally {
     await pages[1].close();

@@ -1,7 +1,7 @@
 import { checkOrchid, checkRoomPlan } from './orchid.mjs';
 import { authenticate } from './authenticator.mjs';
 import { expect, test } from '@playwright/test';
-import { fillReservation } from './booking.mjs';
+import { confirmReservation, fillReservation } from './booking.mjs';
 
 // Surface a missing control early so subsequent inventory checks have useful diagnostics.
 test.use({ actionTimeout: 15000, navigationTimeout: 15000 });
@@ -9,7 +9,7 @@ test.use({ actionTimeout: 15000, navigationTimeout: 15000 });
 // The grid is server-rendered. Wait for the saved list, independent of slow page assets.
 let prepaidId;
 async function submitToGrid(page) {
-  await page.getByRole('button', { name: 'Create', exact: true }).click({ noWaitAfter: true });
+  await confirmReservation(page);
   await expect(page.locator('#reservationGrid')).toBeVisible({ timeout: 30_000 });
 }
 
@@ -692,7 +692,7 @@ test('mixed plan nights, stale terms, capacity and original contract', async ({p
   };
   await search();
   await revise(2);
-  await page.getByRole('button', {name:'Create', exact:true}).click();
+  await confirmReservation(page);
   await expect(page.locator('main')).toContainText('Plan changed or unavailable');
   await search();
   await submitToGrid(page);

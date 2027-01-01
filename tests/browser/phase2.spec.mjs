@@ -1,5 +1,5 @@
 import { authenticate } from './authenticator.mjs';
-import { fillReservation as fillRoom } from './booking.mjs';
+import { confirmReservation, fillReservation as fillRoom } from './booking.mjs';
 import { expect, test } from '@playwright/test';
 
 const adminEmail = 'smoke-admin@example.invalid';
@@ -37,7 +37,7 @@ function bookingRow(page, name) {
 }
 
 async function submitReservation(page, name) {
-  await page.getByRole('button', { name: 'Create', exact: true }).click();
+  await confirmReservation(page);
   const row = bookingRow(page, name);
   await expect(row).toHaveCount(1);
   return row;
@@ -99,7 +99,7 @@ test('booking rejects a stale room selection, then cancellation releases the roo
     await fillReservation(page, first, start, end);
     await fillReservation(other, rival, start, end);
     const row = await submitReservation(page, first);
-    await other.getByRole('button', { name: 'Create', exact: true }).click();
+    await confirmReservation(other);
     try {
       await expect(other.getByText('One or more selected rooms are no longer available.', { exact: false })).toBeVisible();
     } catch (error) {
@@ -129,7 +129,7 @@ test('booking rejects a stale room selection, then cancellation releases the roo
     await bookingRow(page, first).locator('summary').click();
     await bookingRow(page, first).locator('a.delete-button').click();
     await page.getByRole('button', { name: 'Delete', exact: true }).click();
-    await page.getByRole('button', { name: 'Yes, proceed!' }).click();
+    await page.getByRole('dialog', { name: 'Confirm action' }).getByRole('button', { name: 'Cancel reservation', exact: true }).click();
     await expect(page).toHaveURL(/\/Reserve(?:\/Index)?\/?$/i);
     await expect(bookingRow(page, first)).toHaveCount(0);
     await expect(bookingRow(page, rival)).toHaveCount(0);

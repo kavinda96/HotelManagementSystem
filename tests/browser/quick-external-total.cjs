@@ -194,8 +194,8 @@ const fs = require('node:fs');
         await page.evaluate(()=>{
             window.fetch=async()=>Response.json({redirect:'/Reserve'});
         });
-        await page.click('#create');
-        await page.click('.keeper-dialog[open] footer button:last-child');
+        const { confirmReservation } = await import('./booking.mjs');
+        await confirmReservation(page);
         await page.waitForURL('https://keeper.test/Reserve',{timeout:5000});
         assert.deepEqual(dialogs,[]);
         assert.deepEqual(errors,[]);
