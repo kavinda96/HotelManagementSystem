@@ -12,7 +12,7 @@ const today = Date.now() + 330 * 60000;
 const day = i => new Date(today + i * 86400000).toISOString().slice(0, 10);
 
 function snapshot() {
-  return JSON.parse(execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-File',
+  return JSON.parse(execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'RemoteSigned', '-File',
     fileURLToPath(new URL('./workload-sql.ps1', import.meta.url)), db], { encoding: 'utf8' }));
 }
 

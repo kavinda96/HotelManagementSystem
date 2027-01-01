@@ -1457,7 +1457,7 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     const { execFileSync } = await import('node:child_process');
     const { fileURLToPath } = await import('node:url');
     await login(page);
-    execFileSync('powershell.exe',['-NoProfile','-NonInteractive','-File',
+    execFileSync('powershell.exe',['-NoProfile','-NonInteractive', '-ExecutionPolicy', 'RemoteSigned', '-File',
       fileURLToPath(new URL('./enable-owner.ps1',import.meta.url)),process.env.KEEPER_ACCESS_FIXTURE]);
     await page.goto('/Staff');
   // Compare the displayed amounts in cents, independently of server-side totals.

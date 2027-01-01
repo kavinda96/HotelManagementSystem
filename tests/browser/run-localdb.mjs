@@ -67,10 +67,10 @@ try {
   run('dotnet', ['ef', 'database', 'update', '--no-build', '--connection', env.ConnectionStrings__RazorPagesMovieContext]);
   run('dotnet', ['run', '--no-build', '--no-launch-profile', '--', '--DevelopmentSetup:Enabled=true']);
   if (scoped) {
-    run('powershell.exe', ['-NoProfile', '-NonInteractive', '-File',
+    run('powershell.exe', ['-NoProfile', '-NonInteractive', '-ExecutionPolicy', 'RemoteSigned', '-File',
       fileURLToPath(new URL('./seed-scope.ps1', import.meta.url)), database]);
   }
-  if (workload) run('powershell.exe', ['-NoProfile','-NonInteractive','-File',
+  if (workload) run('powershell.exe', ['-NoProfile','-NonInteractive', '-ExecutionPolicy', 'RemoteSigned', '-File',
     fileURLToPath(new URL('./recover-localdb.ps1', import.meta.url)), database]);
   // Only the scoped browser host may open books. EF, seeding and cleanup run unscoped.
   const browserEnv = {
