@@ -13,6 +13,15 @@ async function submitToGrid(page) {
   await expect(page.locator('#reservationGrid')).toBeVisible({ timeout: 30_000 });
 }
 
+// The desk adds a dismiss button to server notices after rendering.
+async function noticeText(notice) {
+  return notice.evaluate(element => {
+    const copy = element.cloneNode(true);
+    copy.querySelector('.desk-dismiss')?.remove();
+    return copy.textContent.trim();
+  });
+}
+
 async function login(page) {
   const response = await page.goto('/Identity/Account/Login');
   expect(response?.status(), 'Sign-in page HTTP status').toBe(200);
@@ -1535,8 +1544,8 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     const form=stock15.locator('form').filter({has:page.locator('input[name=Action][value="'+op+'"]')}).first();
     for(const [name,val] of Object.entries(fields))await form.locator('[name="'+name+'"]').fill(val);
     await form.locator('button').click();
-    if(op==='Receive') await expect(stock15.locator('[role=status]')).toContainText('GRN-');
-    else await expect(stock15.locator('[role=status]')).toHaveText('Stock record saved.');
+    if(op==='Receive') await expect(stock15.locator('p.desk-notice[role=status]')).toContainText('GRN-');
+    else await expect.poll(()=>noticeText(stock15.locator('p.desk-notice[role=status]'))).toBe('Stock record saved.');
   }
   await stock15.locator('.add summary').click();
   await recordStock15('Item',{Name:'Test towels',Quantity:'2'});
@@ -1568,7 +1577,7 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
   await expect(delivery15.locator('.total')).toContainText('31.00');
   await delivery15.locator('[name=Settlement]').selectOption('Partial');
   await recordStock15('Receive',{Note:'New delivery',InvoiceNumber:'AUTO-15',PaidNow:'11.50'});
-  await expect(stock15.locator('[role=status]')).toContainText('Part paid');
+  await expect(stock15.locator('p.desk-notice[role=status]')).toContainText('Part paid');
   await stock15.locator('summary').filter({hasText:'Test towels'}).first().click();
   await stock15.locator('a.linked').filter({hasText:'AUTO-15'}).click();
   await expect(page.locator('.bill-row[open]')).toContainText('19.50');
@@ -1662,14 +1671,14 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await expect(page.locator('#Policy_Mode')).toHaveValue('Request');
     await page.locator('#Policy_Contact').fill('reservations@example.invalid');
     await page.getByRole('button',{name:'Save booking policy'}).click();
-    await expect(page.locator('.direct [role=status]')).toHaveText('Booking policy saved.');
+    await expect.poll(()=>noticeText(page.locator('.direct [role=status]'))).toBe('Booking policy saved.');
     await expect(page.locator('[aria-label="Settings sections"] [aria-current]')).toHaveText('Online bookings');
     await expect(page.locator('#Policy_Contact')).toHaveValue('reservations@example.invalid');
     await expect(page.locator('#Policy_Enabled')).not.toBeChecked();
     await page.locator('#Policy_Enabled').check();
     await page.locator('#Policy_Currency').selectOption('USD');
     await page.getByRole('button',{name:'Save booking policy'}).click();
-    await expect(page.locator('.direct [role=status]')).toHaveText('Booking policy saved.');
+    await expect.poll(()=>noticeText(page.locator('.direct [role=status]'))).toBe('Booking policy saved.');
     await page.goto('/BookingRequests');
     await page.getByRole('link',{name:'Booking simulator'}).click();
     const simulator=page.url();
@@ -1804,7 +1813,7 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await invite.locator('[name=role]').selectOption({label:'Housekeeper'});
     await invite.locator('[name=reason]').fill('Start shift');
     await invite.getByRole('button').click();
-    const token=async()=> (await page.locator('.staff [role=status]').innerText()).split(' ').at(-1);
+    const token=async()=> (await noticeText(page.locator('.staff [role=status]'))).split(/\s+/).at(-1);
     const old=await token();
     const resend=page.locator('form').filter({has:page.getByRole('button',{name:'Resend'})});
     await resend.locator('[name=reason]').fill('Replace invitation');
@@ -1854,7 +1863,7 @@ if (process.env.KEEPER_ACCESS_FIXTURE) {
     await employee.locator('summary').first().click();
     await employee.locator('[name=reason]').fill('End shift');
     await employee.getByRole('button',{name:'Suspend'}).click();
-    await expect(page.locator('.staff [role=status]')).toHaveText('Saved.');
+    await expect.poll(()=>noticeText(page.locator('.staff [role=status]'))).toBe('Saved.');
     expect((await guest.request.get('/Reserve/Care',{maxRedirects:0})).status()).toBe(403);
     for (const [view,title] of Object.entries({late:'Overdue arrivals',pending:'Pending approval',missed:'No-shows',cancelled:'Cancelled'})) {
       await page.goto('/Reserve/Delete?view='+view);
