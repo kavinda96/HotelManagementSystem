@@ -960,8 +960,17 @@ test('review, extend and restore a direct two-room departure',async({page})=>{
     await page.getByRole('link',{name:'Review departure change'}).click();
     await page.locator('#Departure').fill(new Date(Date.now()+offset*86400000).toISOString().slice(0,10));
     await page.getByRole('button',{name:'Review nights'}).click();
-    await expect(page.locator('main')).toContainText('Retained');
-    await expect(page.locator('main')).toContainText(offset===28?'Added':'Retained');
+    const form = page.locator('form.departure-form');
+    if(offset===28){
+      await expect(form.locator('h2')).toContainText('Guest pays · Additional nights 1');
+      await form.locator('select[name=PriceMode]').selectOption('Published');
+      await form.getByRole('button',{name:'Review nights'}).click();
+    }
+    const nights = form.locator('[data-page-row]');
+    await expect(nights).toHaveCount(4);
+    await expect(nights.filter({hasText:'Retained'})).toHaveCount(3);
+    await expect(nights.last()).toContainText(offset===28?'Added':'Removed');
+    await form.locator('input[type=checkbox][name=Reviewed]').check();
     await page.getByRole('button',{name:'Accept departure and total'}).click();
     await expect(page.locator('#reservationGrid')).toContainText('Desk Party');
   }
