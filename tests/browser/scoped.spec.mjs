@@ -556,13 +556,18 @@ test('catalogue preview, replay, stale edits, overrides and retirement', async (
     date(n) + '&checkOutDate=' + date(n + 1))).text();
   expect(await query(29)).toContain('Room 007 -');
   expect(await query(30)).not.toContain('Room 007 -');
-  const first = page.locator('main details').filter({hasText:'Advanced room overrides and retirement'}).first();
-  await first.locator('summary').click();
-  await first.locator('[name=amenities]').fill('Garden terrace');
-  await first.getByRole('button', { name: 'Save overrides' }).click();
-  await expect(page.locator('main')).toContainText('Garden terrace');
-  await first.locator('summary').click();
-  await first.getByRole('button', { name: 'Retire room' }).click();
+  const room = page.locator('.cap-panel:visible [data-page-row]').filter({
+    has: page.locator('strong').filter({ hasText: /^Room 007$/ })
+  });
+  const overrides = room.locator(':scope > details');
+  const toggle = overrides.locator(':scope > summary');
+  await expect(toggle).toHaveText('Advanced room overrides and retirement');
+  await toggle.click();
+  await overrides.locator('[name=amenities]').fill('Garden terrace');
+  await overrides.getByRole('button', { name: 'Save overrides' }).click();
+  await expect(room).toContainText('Garden terrace');
+  await toggle.click();
+  await overrides.getByRole('button', { name: 'Retire room' }).click();
   await page.locator('dialog.keeper-dialog').getByRole('button',{name:'Continue'}).click();
   await expect(page.locator('main')).toContainText('Release holds or reassign active stays');
   await page.goto('/Accommodation/Types');
@@ -659,7 +664,7 @@ test('mixed plan nights, stale terms, capacity and original contract', async ({p
   await page.goto('/Catalogue');
   await page.locator('.cap-switch a').filter({hasText:'COURT'}).click();
   const policy = page.locator('.cap-panel:visible details[id^="limits-"]');
-  await policy.locator('summary').click();
+  await policy.locator(':scope > summary').click();
   await policy.locator('[name="Rules.Normal"]').fill('3');
   await policy.locator('[name="Rules.Physical"]').fill('3');
   await policy.locator('[name="Rules.Evidence"]').fill('Training property family capacity');
