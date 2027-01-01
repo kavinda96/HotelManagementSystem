@@ -1,8 +1,8 @@
-export async function fillReservation(page, name, start, end, roomNumber) {
+export async function fillReservation(page, name, start, end, roomNumber, guestCount = 1) {
   await page.goto('/Reserve/Create');
   for (const [field, value] of Object.entries({
     CustomerName: name, NIN: 'SMOKE001', Address: '100 Example Street',
-    Mobile: '+1 202-555-0101', GuestCount: '1',
+    Mobile: '+1 202-555-0101', GuestCount: String(guestCount),
   })) {
     await page.locator(`[name="Reservations.${field}"]`).fill(value);
   }
