@@ -1,7 +1,7 @@
 import { checkOrchid, checkRoomPlan } from './orchid.mjs';
 import { authenticate } from './authenticator.mjs';
 import { expect, test } from '@playwright/test';
-import { confirmReservation, fillReservation } from './booking.mjs';
+import { acceptReservationReview, confirmReservation, fillReservation } from './booking.mjs';
 
 // Surface a missing control early so subsequent inventory checks have useful diagnostics.
 test.use({ actionTimeout: 15000, navigationTimeout: 15000 });
@@ -890,6 +890,10 @@ test('compare four adults, customise, hold and confirm two rooms',async({page})=
   await page.locator('#advanceAmount').fill('10');
   await page.locator('#advanceMethod').selectOption('Card');
   await expect(page.locator('#advanceBalance')).toContainText('USD 1040.00');
+  await page.locator('#confirm').click();
+  const reviewDialog = page.getByRole('dialog', { name: 'Confirm reservation?', exact: true });
+  await expect(reviewDialog).toContainText('Desk Party');
+  await expect(reviewDialog).toContainText('USD 1050.00');
   // Observe the single confirmation POST without retrying a financial operation.
   const [confirmation] = await Promise.all([
     page.waitForResponse(response => {
@@ -897,7 +901,7 @@ test('compare four adults, customise, hold and confirm two rooms',async({page})=
       return request.method() === 'POST' && new URL(response.url()).pathname === '/Reserve/Builder'
         && new URLSearchParams(request.postData()).get('operation') === 'confirm';
     }, { timeout: 30_000 }),
-    page.locator('#confirm').click(),
+    acceptReservationReview(page),
   ]);
   expect(confirmation.status(), 'Booking confirmation HTTP status').toBe(200);
   const { reservationId } = await confirmation.json();
