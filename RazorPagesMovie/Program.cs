@@ -62,7 +62,6 @@ builder.Services.AddDbContext<RazorPagesMovieContext>((services, options) =>
     options.AddInterceptors(services.GetRequiredService<SecurityAudit>(), services.GetRequiredService<ActivityCommit>()).UseSqlServer(sql));
 
 // Register other services
-builder.Services.AddSingleton<InvoiceNoGenerator>();
 builder.Services.AddScoped<ReservationService>();
 builder.Services.AddScoped<PropertyRateJob>();
 var workers=!hosted || builder.Configuration.GetValue<bool>("Production:WorkersEnabled");

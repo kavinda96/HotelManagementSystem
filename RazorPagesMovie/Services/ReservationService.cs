@@ -17,28 +17,8 @@ namespace RazorPagesMovie.Services
             _dbContext = dbContext;
         }
 
-
-
-       
-
-
-
-
-        public List<Reservations> GetAllReservations()
-        {
-            return _dbContext.Reservations.ToList();
-        }
-
-        public Reservations GetReservationById(int reservationId)
-        {
-            return _dbContext.Reservations.FirstOrDefault(r => r.Id == reservationId);
-        }
-
-        public Room GetRoomDeatailById(int roomId)
-        {
-            return _dbContext.Room.FirstOrDefault(r => r.Id == roomId);
-        }
-
+        public Reservations? GetReservationById(int reservationId) =>
+            _dbContext.Reservations.FirstOrDefault(r => r.Id == reservationId);
 
         public async Task<(List<Room> Rooms, List<LinkedOffer> Offers)> Preview(DateTime start, DateTime end, PlanQuote? plan = null, Dictionary<string,string>? stamps = null,bool manual=false)
         {
