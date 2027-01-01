@@ -131,10 +131,12 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
   await page.locator('#priceValues').fill('9.50');
   await page.locator('#priceReason').fill('External rate confirmation');
   await page.locator('#previewSale').click();
-  await expect(page.locator('#saleResult')).toContainText('verified external reference');
+  await expect(page.locator('#saleResult')).toHaveText('Verify the amount against the external confirmation.');
+  await expect(page.locator('#saleStamp')).toHaveValue('');
   await page.locator('#verified').check();
   await page.locator('#previewSale').click();
   await expect(page.locator('#saleResult')).toContainText('Agreed USD 9.50');
+  await expect(page.locator('#saleStamp')).toHaveValue(/.+/);
   await expect(page.locator('#advanceTotal')).toContainText('USD 9.50');
   await page.locator('#priceMethod').selectOption('Standard');
   await page.locator('#channel').selectOption('DIRECT');
@@ -1364,6 +1366,7 @@ test('channel adjustment, confirmation, duplicate prevention and manual follow-u
   await page.locator('#verified').check();
   await page.locator('#previewSale').click();
   await expect(page.locator('#saleResult')).toContainText('Agreed USD 44.50');
+  await expect(page.locator('#saleStamp')).toHaveValue(/.+/);
   await submitToGrid(page);
   const channelRow=page.locator('#reservationGrid tr').filter({hasText:'Channel guest'});
   await expect(channelRow).toContainText('Test portal');

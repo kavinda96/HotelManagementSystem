@@ -141,6 +141,9 @@ const fs = require('node:fs');
         await page.fill('#external','TEST');
         await page.fill('#priceValues','10000');
         await page.fill('#priceReason','External confirmation');
+        await page.click('#previewSale');
+        assert.equal(await page.textContent('#saleResult'),'Verify the amount against the external confirmation.');
+        assert.equal(await page.inputValue('#saleStamp'),'');
         await page.check('#verified');
         // Submit before the automatic preview timer runs.
         await page.evaluate(() => {
