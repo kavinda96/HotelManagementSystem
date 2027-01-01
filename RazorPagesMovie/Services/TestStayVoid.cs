@@ -6,13 +6,13 @@ using System.Text.Json;
 
 namespace RazorPagesMovie.Services;
 
-public static class TestStayVoid
+public static partial class TestStayVoid
 {
     // Distinct from cancellation, which permits rebooking and moving deposits.
     public const int Voided = 3;
     public static bool Owner(RazorPagesMovieContext db) =>
         db.RequiresPropertyScope && db.ActiveHotelId.HasValue && db.ActiveTenantId.HasValue &&
-        db.Rights?.Owner == true && db.Staff != null && !string.IsNullOrWhiteSpace(db.Actor);
+        db.Rights?.RecoveryEnabled == true && db.Staff?.State.TestRecovery == true && !string.IsNullOrWhiteSpace(db.Actor);
 
     public static bool CanRemove(Reservations stay) =>
         stay.validity is 1 or 2 && stay.status is >= 0 and <= 3 &&
@@ -44,9 +44,9 @@ public static class TestStayVoid
             charge.InvoiceNo == stay.Id && charge.Description == $"Checkout:Charges for {nights} days stay" ? charge : null;
     }
 
-    public static string Review(RazorPagesMovieContext db, Reservations stay, IEnumerable<Bill> lines, FinancialDesk desk) =>
+    public static async Task<string> Review(RazorPagesMovieContext db, Reservations stay, IEnumerable<Bill> lines, FinancialDesk desk) =>
         Convert.ToHexString(SHA256.HashData(JsonSerializer.SerializeToUtf8Bytes(new {
-            db.ActiveTenantId, db.ActiveHotelId, db.Actor, stay, desk.Receipts,
+            db.ActiveTenantId, db.ActiveHotelId, db.Actor, stay, desk.Receipts, Cycle = await Latest(db,stay.Id),
             Charges = lines.Where(x => x.tranStatus != 2).OrderBy(x => x.Id),
             Journal = desk.Rows.Where(x => x.StayId == stay.Id).OrderBy(x => x.Id)
         })));
@@ -54,33 +54,6 @@ public static class TestStayVoid
     public static async Task<bool> Apply(RazorPagesMovieContext db, int id, string? review,
         string? reason, string? confirmation, bool acknowledged)
     {
-        reason = reason?.Trim();
-        if (!Owner(db) || !acknowledged || confirmation != $"VOID TEST #{id}" ||
-            reason is not { Length: >= 5 and <= 250 } || string.IsNullOrEmpty(review)) return false;
-
-        await using var tx = await db.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
-        var desk = new FinancialDesk(db);
-        await desk.LockForTestVoid(id);
-        var staff = db.Staff!;
-        if (!await staff.Member(db.Actor) || !await staff.Owner(db.Actor)) return false;
-        var stay = await db.Reservations.SingleOrDefaultAsync(x => x.Id == id);
-        if (stay == null || !CanRemove(stay)) return false;
-        var lines = await db.BillingTransactions.Where(x => x.InvoiceNo == id).ToListAsync();
-        var charge = Charge(stay, lines, desk);
-        if (review != Review(db, stay, lines, desk)) return false;
-
-        foreach (var room in await db.RoomReservationcs.Where(x => x.ResevationId == id && x.Status == 1).ToListAsync())
-            room.Status = 2;
-        if (charge != null) charge.tranStatus = 2;
-        var previous = stay.validity == 2 ? "Released" : stay.status switch {
-            0 => "Booked", 1 => "In-house", 2 => "Checked out", _ => "Finalized"
-        };
-        stay.validity = Voided;
-        await db.SaveChangesAsync();
-        await staff.Audit("Test reservation voided",
-            charge == null ? $"Stay #{id} · {previous} · finance retained" :
-            $"Stay #{id} · charge #{charge.Id} · {stay.SelectedCurrency} {charge.ItemPrice:0.00}", reason);
-        await tx.CommitAsync();
-        return true;
+        return await Change(db,id,review,reason,confirmation,acknowledged,null);
     }
 }

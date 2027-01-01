@@ -187,7 +187,7 @@ namespace RazorPagesMovie.Pages.Billing
                     if (TestStayVoid.Owner(_context) && TestStayVoid.CanRemove(Reservation))
                     {
                         VoidsDraftCharge = TestStayVoid.Charge(Reservation, BillingTransactions, desk) != null;
-                        VoidReview = TestStayVoid.Review(_context, Reservation, BillingTransactions, desk);
+                        VoidReview = await TestStayVoid.Review(_context, Reservation, BillingTransactions, desk);
                     }
                 }
                 if(document!=null){

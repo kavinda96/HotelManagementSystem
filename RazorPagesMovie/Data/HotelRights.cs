@@ -17,6 +17,7 @@ public sealed class StaffDirectory
     public string? WorkspaceLogo {get;set;}
     public string? WorkspaceWelcome {get;set;}
     public List<VoucherRule> VoucherRules {get;set;}=new();
+    public bool TestRecovery {get;set;}
     public string SmartRooms {get;set;}="off";
     public string DeskLanguage {get;set;}="en";
     public bool? AutomaticShifts {get;set;}
@@ -51,6 +52,7 @@ public sealed class HotelRights
         ["Auditor"]=["reports","finance.read"]
     };
     public bool CanSetLanguage {get;}
+    public bool RecoveryEnabled {get;}
     public bool Owner {get;}
     public StaffProfile Profile {get;}
     public HashSet<string> Actions {get;}=new();
@@ -60,6 +62,7 @@ public sealed class HotelRights
     {
         Profile=profile;
         Owner=owner;
+        RecoveryEnabled=owner && directory.TestRecovery;
         if(owner){CanSetLanguage=true;Actions.UnionWith(Catalogue);return;}
         var basis=directory.Role(profile.Role);
         if(basis==null || profile.Until<=now || localHour<profile.Start || localHour>=profile.End) return;
@@ -72,6 +75,7 @@ public sealed class HotelRights
     public bool Page(string? path)=>path switch
     {
         "/BookingRequests"=>Has("direct.review"),
+        "/AuditRecovery"=>RecoveryEnabled,
         "/Staff"=>Owner || Has("approve"),
         "/Homepage/Index"=>Has("reports"),
         "/Stock"=>Profile.Rooms==null && Has("stock.view"),
@@ -147,7 +151,7 @@ public sealed class HotelRights
                 "OnPostReviewAsync"=>Has("approve"),
                 "OnPostInviteAsync" or "OnPostPersonAsync" or "OnPostRoleAsync"=>Owner,_=>false},
             "/Billing/Index"=>name switch {
-                "OnPostVoidTestAsync"=>Owner,
+                "OnPostVoidTestAsync"=>RecoveryEnabled,
                 "OnPostGuestMailAsync"=>Has("guest.view") && Has("bill.view"),
                 "OnPostReassignAsync"=>Has("finance.adjust") && Has("approve"),
                 "OnPostSplitTransferAsync"=>Has("move"),

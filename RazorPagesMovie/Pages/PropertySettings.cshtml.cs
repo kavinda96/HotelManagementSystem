@@ -165,6 +165,20 @@ public sealed class PropertySettingsModel(RazorPagesMovieContext database) : Pag
     public async Task<IActionResult> OnPostAsync(int id, string? value, GuestTerms? terms=null, Guid? property=null, long? revision=null,string? mailAction=null,HotelMail? delivery=null,Guid? retry=null)
     {
         if (!database.CanManageProperty) return Forbid();
+        if(id == -19)
+        {
+            if(database.Rights?.Owner!=true || database.Staff is not {} recoveryStore ||
+                property==null || property!=database.ActiveHotelId) return Forbid();
+            if(value is not (null or "on")) return BadRequest();
+            await using var tx=await database.Database.BeginTransactionAsync(System.Data.IsolationLevel.Serializable);
+            await recoveryStore.Load(true);
+            if(!await recoveryStore.Member(database.Actor) || !await recoveryStore.Owner(database.Actor)) return Forbid();
+            if(revision!=recoveryStore.Version) return StatusCode(409,"Settings changed. Refresh and review.");
+            recoveryStore.State.TestRecovery=value=="on";
+            await recoveryStore.Save("Test recovery setting",property.ToString()!,value??"off",false);
+            await tx.CommitAsync();
+            return RedirectToPage();
+        }
         if(id is -16 or -18)
         {
             if(database.Staff is not {} languageStore || database.Rights?.CanSetLanguage!=true ||

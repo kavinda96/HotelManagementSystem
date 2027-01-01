@@ -1,0 +1,70 @@
+@page
+@model RazorPagesMovie.Pages.AuditRecoveryModel
+@using RazorPagesMovie.Services
+@inject RazorPagesMovie.Data.RazorPagesMovieContext Db
+@{ViewData["Title"]=DeskText["Audit & Recovery"];}
+<link rel="stylesheet" href="~/css/operations.css" asp-append-version="true"/>
+<div class="ops">
+<header class="op-head">
+    <div><a asp-page="/PropertySettings">← @DeskText["Property settings"]</a><h1>@DeskText["Audit & Recovery"]</h1></div>
+    <span>@Db.HotelTimeZoneId · @Model.Total @DeskText["Events"]</span>
+</header>
+@if(Model.Notice is {} notice){<p role="status" class="op-panel">@DeskText[notice]</p>}
+<section class="op-panel">
+<form method="get" class="d-flex flex-wrap gap-2 align-items-end">
+    <label>@DeskText["Search"]<input asp-for="Search" class="form-control" maxlength="100" placeholder="@DeskText["Reservation ID, guest, actor or reason"]"/></label>
+    <label>@DeskText["From"]<input asp-for="From" type="date" class="form-control" asp-format="{0:yyyy-MM-dd}"/></label>
+    <label>@DeskText["Through"]<input asp-for="Through" type="date" class="form-control" asp-format="{0:yyyy-MM-dd}"/></label>
+    <label><input asp-for="VoidOnly"/> @DeskText["Removal events only"]</label>
+    <button class="btn btn-primary">@DeskText["Search"]</button>
+    <button class="btn btn-outline-primary" name="excel" value="true">@DeskText["Export Excel"]</button>
+    <a asp-page="/AuditRecovery">@DeskText["Reset"]</a>
+</form>
+</section>
+<section class="op-panel">
+@if(Model.Rows.Count==0){<p>@DeskText["No matching events"]</p>}
+@foreach(var row in Model.Rows){
+    var id=row.Stay();
+    var stay=Model.Stays.GetValueOrDefault(id);
+    var data=row.Details();
+    <article class="py-3 border-bottom">
+        <div class="d-flex flex-wrap gap-2 align-items-center">
+            <strong>@DeskText[row.EventName]</strong>
+            @if(stay!=null){<a asp-page="/Billing/Index" asp-route-id="@id">#@id · @stay.CustomerName</a>}
+            <small class="ms-auto">@Model.Local(row.AtUtc) · @row.Actor</small>
+        </div>
+        <p class="mb-1">@(row.EventName.EndsWith("refused")?DeskText[row.Reason]:row.Reason)</p>
+        @if(stay!=null && data==null && row.EventName==TestStayVoid.Removed){
+            <p>@row.Subject</p>
+        }
+        @if(stay!=null && data!=null){
+            <p>@DeskText[RazorPagesMovie.Pages.AuditRecoveryModel.State(data)] · @stay.CheckInDate.ToString("yyyy-MM-dd") → @stay.ExpectedCheckOutDate.ToString("yyyy-MM-dd") · @stay.GuestCount @DeskText["Guests"] · @DeskText["Rooms"] @stay.SelectedRoomsNos</p>
+            <p>@DeskText["Total charges"] · @data.Currency <strong>@data.Before.ToString("N2") → @data.After.ToString("N2")</strong> · @DeskText["Net paid"] @data.Paid.ToString("N2")
+            @if(data.Charge!=null){<span> · @DeskText["Charge"] #@data.Charge</span>}</p>
+        }
+        @if(row.EventName==TestStayVoid.Removed && Model.Current.GetValueOrDefault(id)==row.Id){
+            @if(data==null){<p>@DeskText["Legacy entry. Original assignments were not recorded."]</p>}
+            else{
+                <details>
+                    <summary>@DeskText["Restore test reservation"] · #@id</summary>
+                    <form method="post" class="d-grid gap-2">
+                        <input type="hidden" name="id" value="@id"/>
+                        <input type="hidden" name="entry" value="@row.Id"/>
+                        <input type="hidden" name="hotel" value="@Db.ActiveHotelId"/>
+                        <p>@DeskText["Restore original assignments and any draft charge voided here. Payments remain unchanged."]</p>
+                        <label>@DeskText["Reason without guest or payment details"]<input class="form-control" required name="reason" minlength="5" maxlength="250"/></label>
+                        <label>@DeskText["Type to confirm"] <strong>RESTORE #@id</strong><input name="confirmation" class="form-control" required pattern="RESTORE #@id" autocomplete="off"/></label>
+                        <button class="btn btn-primary">@DeskText["Restore test reservation"]</button>
+                    </form>
+                </details>
+            }
+        }
+    </article>
+}
+<nav class="d-flex gap-3 mt-3">
+@foreach(var n in new[]{Model.Number-1,Model.Number+1}.Where(n=>n>0 && (n-1)*20<Model.Total)){
+    <a asp-route-number="@n" asp-route-search="@Model.Search" asp-route-from="@(Model.From?.ToString("yyyy-MM-dd"))" asp-route-through="@(Model.Through?.ToString("yyyy-MM-dd"))" asp-route-voidOnly="@Model.VoidOnly">@DeskText[n<Model.Number?"Previous":"Next"]</a>
+}
+</nav>
+</section>
+</div>

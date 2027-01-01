@@ -108,10 +108,12 @@ public sealed partial class StaffStore(RazorPagesMovieContext db)
         pager.SetTotal(await db.Database.SqlQuery<int>($"""
             SELECT COUNT(*) AS [Value] FROM dbo.StaffHistory
             WHERE TenantId={T} AND HotelId={H} AND AtUtc<={cutoff}
+            AND EventName NOT IN ('Test reservation voided','Test reservation restored','Test removal refused','Test restore refused','Test recovery setting')
             """).SingleAsync());
         return await db.Database.SqlQuery<StaffEvent>($"""
             SELECT AtUtc,Actor,EventName,Subject,Reason FROM dbo.StaffHistory
             WHERE TenantId={T} AND HotelId={H} AND AtUtc<={cutoff}
+            AND EventName NOT IN ('Test reservation voided','Test reservation restored','Test removal refused','Test restore refused','Test recovery setting')
             ORDER BY Id DESC OFFSET {pager.Offset} ROWS FETCH NEXT {pager.Size} ROWS ONLY
             """).ToListAsync();
     }

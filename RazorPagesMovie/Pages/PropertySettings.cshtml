@@ -13,6 +13,19 @@
 
     @if(PropertyClock.Rights is { CanSetLanguage:true } access && PropertyClock.Staff is {} languageStore){
         @if(!access.Has("settings") || string.IsNullOrEmpty(Request.Query["tab"])){
+            @if(access.Owner){
+            <section class="op-panel">
+                    <h2>@DeskText["Audit & Recovery"]</h2>
+                    <form method="post" class="op-setting">
+                        <input type="hidden" name="id" value="-19"/>
+                        <input type="hidden" name="property" value="@PropertyClock.ActiveHotelId"/>
+                        <input type="hidden" name="revision" value="@languageStore.Version"/>
+                        <label><input type="checkbox" name="value" value="on" checked="@languageStore.State.TestRecovery"/> @DeskText["Enable test reservation removal and recovery for owners"]</label>
+                        <button class="btn btn-primary">@DeskText["Save"]</button>
+                        @if(languageStore.State.TestRecovery){<a asp-page="/AuditRecovery">@DeskText["Audit & Recovery"] →</a>}
+                    </form>
+            </section>
+            }
             <section class="op-panel">
                 <h2>@DeskText["Smart room suggestions"]</h2>
                 <form method="post" class="op-setting">

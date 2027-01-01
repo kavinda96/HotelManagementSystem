@@ -69,7 +69,9 @@ else if (Model.Reservation is not { } stay)
 }
 else if (stay.validity == TestStayVoid.Voided)
 {
+    <a asp-page="/AuditRecovery" asp-route-search="@stay.Id">← @DeskText["Audit & Recovery"]</a>
     <h1>@DeskText["Test reservation voided"] · #@stay.Id</h1>
+    <p>@stay.CustomerName · @stay.CheckInDate.ToString("yyyy-MM-dd") → @stay.ExpectedCheckOutDate.ToString("yyyy-MM-dd") · @stay.SelectedRoomsNos</p>
     <p>@DeskText["Removed from operations. No refund was issued."]</p>
     <p>@DeskText["Total charges"] · @stay.SelectedCurrency @Model.FolioTotal.ToString("N2")</p>
     @if (Model.Payments != null) { <partial name="_PaymentHistory" model="Model.Payments" /> }

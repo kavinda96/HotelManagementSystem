@@ -31,7 +31,7 @@ public static class StaffPolicy
             "/Reserve/Mixed" or "/Reserve/Care" or "/Reserve/Guests" or "/Reserve/Holds" or "/Reserve/Tentative" or "/Reserve/Builder" or "/Reserve/Create" or "/Reserve/Edit" or "/Reserve/Delete" or
                 "/Catalogue" or "/Availability/Index" or "/Calender/CalenderView" => StaffAccess.Desk,
             "/Billing/Index" => StaffAccess.Cashier,
-            "/Stock" or "/Expenses" or "/Reports" or "/Staff" => StaffAccess.Manager,
+            "/Stock" or "/Expenses" or "/Reports" or "/Staff" or "/AuditRecovery" => StaffAccess.Manager,
             "/Transactions" => StaffAccess.Finance,
             "/Finance" => StaffAccess.Cashier | StaffAccess.Finance,
             "/Accommodation/Occupancy" or "/Accommodation/Legacy" or "/Accommodation/Types" or "/Accommodation/Edit" or "/Accommodation/Create" or "/Accommodation/Units" or "/Accommodation/Facilities" or "/Reserve/Amend" or "/Reserve/Agreements" or "/Reserve/Blocks" or "/Reserve/Day" or "/Occasions" or "/TypeRates" or "/RatePlans" or "/Inventory" or "/PropertySettings" => StaffAccess.Manager,
@@ -96,6 +96,7 @@ public sealed class StaffAuthorization : IPageFilter
         var allowed = page switch
         {
             "/BookingRequests" => db.Rights?.Has("direct.review")==true && db.RequiresPropertyScope && (method is "OnGetAsync" or "OnPostAsync" || (method is "OnPostSimulateAsync" or "OnPostCustomerAsync") && db.Rights.Has("direct.policy")),
+            "/AuditRecovery" => db.RequiresPropertyScope && db.Rights?.RecoveryEnabled==true && method is "OnGetAsync" or "OnPostAsync",
             "/Staff" => db.Rights!=null && db.RequiresPropertyScope,
             "/RatePlans" or "/Inventory" => db.RequiresPropertyScope && db.CanManageProperty && method is "OnGetAsync" or "OnPostAsync",
             "/Catalogue" => db.RequiresPropertyScope &&
@@ -104,7 +105,7 @@ public sealed class StaffAuthorization : IPageFilter
             "/Reports" or "/Transactions" => db.RequiresPropertyScope && StaffPolicy.Allows(db.Access,page) && method=="OnGetAsync",
             "/Stock" or "/Expenses" => db.RequiresPropertyScope && db.Rights?.Page(page)==true && method is "OnGetAsync" or "OnPostAsync",
             "/Finance" => db.RequiresPropertyScope && StaffPolicy.Allows(db.Access,page) && method is "OnGetAsync" or "OnPostAsync",
-            "/Billing/Index" when method=="OnPostVoidTestAsync"=>db.RequiresPropertyScope && db.Rights?.Owner==true,
+            "/Billing/Index" when method=="OnPostVoidTestAsync"=>db.RequiresPropertyScope && db.Rights?.RecoveryEnabled==true,
             "/Billing/Index" => StaffPolicy.Billing(db.Access, method),
             "/Reserve/Edit" when method is "OnPostReleaseLineAsync" or "OnPostOptimizeAsync" =>
                 db.RequiresPropertyScope && db.CanManageProperty && StaffPolicy.Allows(db.Access,page),

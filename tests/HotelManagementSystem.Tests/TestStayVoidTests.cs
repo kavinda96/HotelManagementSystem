@@ -20,11 +20,19 @@ public class TestStayVoidTests
     [Fact]
     public void OnlyOwnerCanUseHandler()
     {
-        bool Allowed(bool owner) => new HotelRights(new StaffDirectory(),
+        bool Allowed(bool owner,bool enabled=true) => new HotelRights(new StaffDirectory{TestRecovery=enabled},
             new StaffProfile(owner?"Owner":"Manager",[],[]),owner,DateTime.UtcNow,12)
             .Handler("/Billing/Index","OnPostVoidTestAsync",false);
         Assert.False(Allowed(false));
+        Assert.False(Allowed(true,false));
         Assert.True(Allowed(true));
+        foreach(var owner in new[]{true,false})
+        foreach(var enable in new[]{true,false}){
+            var rights=new HotelRights(new StaffDirectory{TestRecovery=enable},new StaffProfile("Manager",[],[]),owner,DateTime.UtcNow,12);
+            Assert.Equal(owner && enable,rights.Handler("/AuditRecovery","OnGetAsync",true));
+            Assert.Equal(owner && enable,rights.Handler("/AuditRecovery","OnPostAsync",false));
+        }
+        Assert.Null(new TestStayVoid.Entry{Subject="Stay #18 · Checked out · finance retained"}.Details());
     }
 
     [Fact]
@@ -88,7 +96,13 @@ public class TestStayVoidTests
         charge=await db.BillingTransactions.AsNoTracking().SingleAsync(x=>x.Id==charge.Id);
         var desk=new FinancialDesk(db);
         await desk.LoadPayments(stay.Id);
-        var token=TestStayVoid.Review(db,stay,[charge],desk);
+        Assert.False(TestStayVoid.Owner(db));
+        var settings=new RazorPagesMovie.Pages.PropertySettingsModel(db);
+        var store=db.Staff!;
+        Assert.IsType<Microsoft.AspNetCore.Mvc.RedirectToPageResult>(await settings.OnPostAsync(-19,"on",property:db.ActiveHotelId,revision:store.Version));
+        db.Rights=await store.Resolve(db.Actor);
+        Assert.True(TestStayVoid.Owner(db));
+        var token=await TestStayVoid.Review(db,stay,[charge],desk);
         Task<bool> Submit(RazorPagesMovieContext context,string review) =>
             TestStayVoid.Apply(context,stay.Id,review,"Synthetic training stay",$"VOID TEST #{stay.Id}",true);
         Assert.False(await other.Reservations.AnyAsync(x=>x.Id==stay.Id));
@@ -99,7 +113,20 @@ public class TestStayVoidTests
         Assert.False(await Submit(db,token));
         Assert.Equal(TestStayVoid.Voided,(await db.Reservations.SingleAsync(x=>x.Id==stay.Id)).validity);
         Assert.Equal(2,(await db.BillingTransactions.SingleAsync(x=>x.Id==charge.Id)).tranStatus);
-        Assert.Single(await db.Staff!.History(),e=>e.EventName=="Test reservation voided");
+        var events=await TestStayVoid.Events(db).ToListAsync();
+        var removal=Assert.Single(events,e=>e.EventName==TestStayVoid.Removed);
+        Assert.Equal(50m,removal.Details()!.Before);
+        Assert.Equal(0m,removal.Details()!.After);
+        Assert.Contains(events,e=>e.EventName=="Test removal refused");
+        Task<bool> Restore(RazorPagesMovieContext ctx)=>TestStayVoid.Restore(ctx,stay.Id,removal.Id,"Training recovery",$"RESTORE #{stay.Id}");
+        Assert.False(await Restore(other));
+        Assert.Throws<UnauthorizedAccessException>(()=>TestStayVoid.Events(other));
+        Assert.True(await Restore(db));
+        db.ChangeTracker.Clear();
+        Assert.False(await Restore(db));
+        Assert.False(await Submit(db,token));
+        Assert.Equal(1,(await db.Reservations.SingleAsync(x=>x.Id==stay.Id)).validity);
+        Assert.Equal(1,(await db.BillingTransactions.SingleAsync(x=>x.Id==charge.Id)).tranStatus);
 
         var final=Sample();
         final.status=ReservationLifecycle.Finalized;
@@ -113,9 +140,51 @@ public class TestStayVoidTests
         var saved=await db.Reservations.AsNoTracking().SingleAsync(x=>x.Id==final.Id);
         var line=await db.BillingTransactions.AsNoTracking().SingleAsync(x=>x.Id==retained.Id);
         await desk.LoadPayments(saved.Id);
-        var reviewed=TestStayVoid.Review(db,saved,[line],desk);
+        var reviewed=await TestStayVoid.Review(db,saved,[line],desk);
         Assert.True(await TestStayVoid.Apply(db,saved.Id,reviewed,"Training only",$"VOID TEST #{saved.Id}",true));
         Assert.Equal(1,(await db.BillingTransactions.AsNoTracking().SingleAsync(x=>x.Id==line.Id)).tranStatus);
         Assert.Contains(await desk.Outstanding(int.MaxValue),x=>x.Id==saved.Id && x.Amount==50);
+        var last=await TestStayVoid.Latest(db,saved.Id);
+        var room=new Room {RoomNo="T99", RoomType="Demo",IsAvailable=1,BedsCount=2,Price=50,PriceUSD=50};
+        var future=Sample();
+        future.status=ReservationLifecycle.Booked;
+        future.CheckInDate=DateTime.UtcNow.Date.AddDays(5);
+        future.ExpectedCheckOutDate=future.CheckInDate.AddDays(2);
+        db.AddRange(room,future);
+        await db.SaveChangesAsync();
+        RoomReservationcs Assign(int id)=>new(){RoomId=room.Id,ResevationId=id,Status=1,roomPrice=50,
+            CheckInDate=future.CheckInDate,CheckOutDate=future.ExpectedCheckOutDate};
+        var original=Assign(future.Id);
+        db.Add(original);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        await desk.LoadPayments(future.Id);
+        var loaded=await db.Reservations.SingleAsync(x=>x.Id==future.Id);
+        var originalReview=await TestStayVoid.Review(db,loaded,[],desk);
+        Assert.True(await TestStayVoid.Apply(db,future.Id,originalReview,"Test training",$"VOID TEST #{future.Id}",true));
+        var key=await TestStayVoid.Latest(db,future.Id);
+        var competitor=Sample();
+        competitor.CustomerName="Example Guest";
+        competitor.status=ReservationLifecycle.Booked;
+        competitor.CheckInDate=future.CheckInDate;
+        competitor.ExpectedCheckOutDate=future.ExpectedCheckOutDate;
+        db.Add(competitor);
+        await db.SaveChangesAsync();
+        var replacement=Assign(competitor.Id);
+        db.Add(replacement);
+        await db.SaveChangesAsync();
+        db.ChangeTracker.Clear();
+        Task<bool> Recover()=>TestStayVoid.Restore(db,future.Id,key,"Restore training",$"RESTORE #{future.Id}");
+        Assert.False(await Recover());
+        var taken=await db.RoomReservationcs.SingleAsync(x=>x.Id==replacement.Id);
+        Assert.Equal(1,taken.Status);
+        Assert.Equal(2,(await db.RoomReservationcs.SingleAsync(x=>x.Id==original.Id)).Status);
+        taken.Status=2;
+        await db.SaveChangesAsync();
+        Assert.True(await Recover());
+        Assert.Equal(1,(await db.RoomReservationcs.AsNoTracking().SingleAsync(x=>x.Id==original.Id)).Status);
+
+        Assert.IsType<Microsoft.AspNetCore.Mvc.RedirectToPageResult>(await settings.OnPostAsync(-19,null,property:db.ActiveHotelId,revision:store.Version));
+        Assert.False(await TestStayVoid.Restore(db,saved.Id,last,"Disabled recovery",$"RESTORE #{saved.Id}"));
     }
 }
