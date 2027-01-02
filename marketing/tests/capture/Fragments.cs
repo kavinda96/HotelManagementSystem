@@ -34,7 +34,7 @@ internal static class Fragments
         var engine = services.GetRequiredService<IRazorViewEngine>();
         var context = new DefaultHttpContext { RequestServices = services };
         var action = new ActionContext(context, new RouteData(), new ActionDescriptor());
-        async Task Render<T>(string name, T model)
+        async Task Render<T>(string name, T model, string? destination = null)
         {
             var view = engine.GetView(null, "/Views/" + name + ".cshtml", false).View
                 ?? throw new InvalidOperationException("Run node tests/prepare-views.mjs before building.");
@@ -43,8 +43,10 @@ internal static class Fragments
             var temp = new TempDataDictionary(context, services.GetRequiredService<ITempDataProvider>());
             using var writer = new StringWriter();
             await view.RenderAsync(new ViewContext(action, view, data, temp, writer, new HtmlHelperOptions()));
-            await File.WriteAllTextAsync($"results/{name}.html", writer.ToString());
+            await File.WriteAllTextAsync($"results/{destination ?? name}.html", writer.ToString());
         }
+        await Render("Plan", new CapturePlan(true), "Overview");
+        await Render("Plan", new CapturePlan(false), "Calendar");
         await Render("Care", new CaptureCare([
             new(101, "101", "Dirty", false), new(103, "103", "Clean", false),
             new(104, "104", "Inspected", false), new(105, "105", "Inspected", true),

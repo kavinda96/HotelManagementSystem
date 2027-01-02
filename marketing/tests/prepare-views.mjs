@@ -20,3 +20,39 @@ for (const view of ['Care', 'Blocks']) {
       : '<div class="ops">' + markup + '</div>'
   writeFileSync(dir + view + '.cshtml', '@model Capture' + view + '\n' + html)
 }
+
+// Use the app's calendar markup and date/booking layout logic. Replace only the
+// data-loading preamble with synthetic data. Nothing in this project references EF.
+const plan = readFileSync('../RazorPagesMovie/Pages/Shared/_RoomPlan.cshtml', 'utf8').replaceAll('\r\n', '\n')
+const start = plan.indexOf('    // Two tracks per day.')
+if (start < 0 || !plan.includes('data-plan-tools') || !plan.includes('class="lanes"'))
+  throw Error('Review room plan markup')
+const body = plan
+  .slice(start)
+  .replaceAll('~/css/', '/css/')
+  .replaceAll('~/js/', '/js/')
+  .replaceAll(
+    'RazorPagesMovie.Services.HotelClock.Display(h.ExpiresUtc,Db.HotelTimeZoneId)',
+    'h.ExpiresUtc.ToString("g")',
+  )
+writeFileSync(
+  dir + 'Plan.cshtml',
+  `@model CapturePlan
+@{
+    var overview = Model.Overview;
+    var DeskText = new EnglishLabels();
+    var Db = Model.Property;
+    string Iso(DateTime date) => date.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
+    var count = Model.DateRange.Count;
+    var move = false;
+    var amend = false;
+    var versions = new Dictionary<int,long>();
+    var channels = new Dictionary<int,CaptureChannel>();
+    var groups = Model.Rooms.GroupBy(room => room.Category).OrderBy(g => g.Key).ToList();
+    var bookings = Model.ReservationLookup.ToLookup(x => x.RoomId);
+    var destinations = new Dictionary<Guid,Guid>();
+    var holds = Model.Holds.ToLookup(x => x.RoomId);
+    var blocks = Model.Blocks.ToLookup(x => x.RoomId);
+    bool Can(string route) => route is "/Reserve/Create" or "/Billing/Index";
+` + body,
+)

@@ -17,6 +17,7 @@ export function requireFixture() {
     env.EmailSettings__Enabled !== 'false' ||
     env.ExchangeRates__Enabled !== 'false' ||
     env.Direct__Simulator !== 'true' ||
+    env.Orchid__Shell !== 'true' ||
     env.PropertyScope__ReservationsEnabled !== 'true' ||
     !/^http:\/\/127\.0\.0\.1:\d+$/.test(env.HOTEL_BROWSER_URL)
   )
@@ -47,6 +48,15 @@ export async function capture(page, name) {
         (await page.locator('input[type=password]:visible, [autocomplete=one-time-code]:visible').count())
       )
         throw new Error('Unexpected screenshot surface. Check the disposable test fixture.')
+      // A printable checkout document has no navigation. Reject a classic fallback on staff pages.
+      if (name !== 'checkout') {
+        await page.locator('body.orchid-active[data-orchid] .orchid-theme').waitFor({ timeout: 5000 })
+        if (
+          !(await page.locator(width >= 768 ? '.orchid-rail' : '.orchid-pages').isVisible()) ||
+          (await page.locator('body > .sidebar-left .keeper-menu').isVisible())
+        )
+          throw new Error('Expected Orchid navigation on ' + name)
+      }
       const pixels = await page.screenshot({
         animations: 'disabled',
         caret: 'hide',
