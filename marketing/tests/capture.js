@@ -1,4 +1,5 @@
 // Offline captures only. Never take a URL, staff session, or database as input.
+import { combinations, initialFamily } from '../public/allocation.js'
 import { chromium } from 'playwright'
 import { readFileSync as read } from 'node:fs'
 import { execFileSync } from 'node:child_process'
@@ -98,6 +99,73 @@ for (const width of [1280, 390]) {
     timeout: 4000,
   })
   await snap('voucher', p.locator('main'))
+  await mount(file('tests/capture/results/Care.html'))
+  await p.addScriptTag({ path: root + 'js/housekeeping.js' })
+  await p.locator('.care-tools output').filter({ hasText: '8 of 8 shown' }).waitFor({ timeout: 2000 })
+  await snap('care', p.locator('main'))
+  await mount(file('tests/capture/results/Blocks.html'))
+  for (const [name, value] of Object.entries({
+    label: 'Garden wedding',
+    start: '2027-02-04',
+    end: '2027-02-06',
+    hotelCutoff: '2027-01-29T12:00',
+    adults: '2',
+  }))
+    await p.fill('[name=' + name + ']', value)
+  await p.selectOption('[name=currency]', 'LKR')
+  for (const room of [101, 102, 103]) await p.check('[name=units][value="' + room + '"]')
+  await snap('blocks', p.locator('main'))
+
+  // Exercise the actual quote renderer, isolated from the application's request handlers.
+  const desk = file(root + 'js/desk.js').replaceAll('\r\n', '\n')
+  function between(start, end) {
+    const from = desk.indexOf(start),
+      to = desk.indexOf(end, from)
+    if (from < 0 || to < 0) throw Error('Review the room comparison renderer.')
+    return desk.slice(from, to)
+  }
+  const choices = razor('Reserve/Builder').match(/<div id="choices"[^>]*><\/div>/)[0]
+  await mount(choices)
+  await p.addScriptTag({
+    content: [
+      "const value = i => ({2:'4',3:'6,9',4:'0'})[i];",
+      between('function node(', 'function options('),
+      between('function ages()', 'function remaining('),
+      between('function render(parent,q)', "$('findLinked').onclick"),
+    ].join('\n'),
+  })
+  const quotes = [2, 1].map((rank) => {
+    const plan = combinations({ ...initialFamily(), rank })[0]
+    let adult = 0,
+      child = 4
+    return {
+      total: plan.total,
+      request: { currency: 'LKR', rank: 'Nearby' },
+      lines: plan.lines.map((r) => ({
+        name: r.name,
+        number: r.id,
+        zone: String(r.floor),
+        total: r.price,
+        version: 1,
+        warnings: [],
+        input: {
+          room: r.id,
+          slots: [
+            ...Array.from({ length: r.a }, () => ++adult),
+            ...Array.from({ length: r.c }, () => ++child),
+          ],
+          beds: 0,
+          cots: 0,
+        },
+        nights: [{ date: '2027-02-04', gross: r.price, includedTax: 0, supplement: 0, tariffVersion: 1 }],
+      })),
+    }
+  })
+  await p.evaluate((data) => {
+    const target = document.querySelector('#choices')
+    for (const q of data) button(render(target, q), 'Use combination', null)
+  }, quotes)
+  await snap('suggestions', p.locator('main'))
   await p.close()
 }
 await browser.close()

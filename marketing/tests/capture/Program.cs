@@ -9,3 +9,5 @@ foreach (var garden in new[]{false,true}) {
     };
     File.WriteAllText($"results/{site.Theme}.html",site.Render(false,"example.invalid"));
 }
+
+await Fragments.Write();

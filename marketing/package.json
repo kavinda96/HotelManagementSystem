@@ -6,8 +6,9 @@
     "build": "node src/build.js",
     "dev": "npm run build && node src/serve.js",
     "start": "node src/serve.js",
-    "test": "npm run build && node --test tests/*.test.js",
-    "qa": "node tests/browser.js"
+    "test": "npm run build && node --test --test-isolation=none tests/*.test.js",
+    "qa": "node tests/browser.js",
+    "capture:windows": "node tests/windows/prepare.mjs && node ../tests/browser/run-localdb.mjs --scoped --config=../../marketing/tests/windows/capture.config.mjs"
   },
   "devDependencies": {
     "@fontsource-variable/dm-sans": "^6.0.2",

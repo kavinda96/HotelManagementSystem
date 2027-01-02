@@ -2,3 +2,4 @@ dist/
 node_modules/
 results/
 tests/capture/results/
+tests/capture/Views/
