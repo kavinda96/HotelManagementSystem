@@ -1,9 +1,8 @@
+import { examples } from './operations.js'
 // Figures in these examples are whole LKR only. No operational API calls.
 export const money = (n) => 'LKR ' + n.toLocaleString('en-US')
 export const guestDue = (partner) => (partner ? 0 : 80000) + 4500 - 2000
 export const nights = (external) => (external ? [5000, 5000] : [6500, 6500])
-export const available = (selection) =>
-  Array.from({ length: 5 }, (_, i) => selection === 0 || (selection !== 1 && i !== 0 && selection !== i + 1))
 export function finances(month) {
   const [sales, received, paid, costs, open] = month
     ? [540000, 430000, 290000, 316000, 110000]
@@ -79,143 +78,8 @@ export function grid(week = 0, selected = -1) {
   )
 }
 export function simulation(id, s = 0) {
+  if (examples[id]) return examples[id].draw(examples[id].initial())
   switch (id) {
-    case 'rooms': {
-      const plans = [
-        [
-          '101 + 203 + 205',
-          'Three doubles · two floors',
-          '2 adults / 1 adult + 1 child / 1 adult + 1 child',
-          30000,
-        ],
-        ['201 + 202', 'Family suite and twin · floor 2', '2 adults + 2 children / 2 adults', 33500],
-        ['102 + 103', 'Two triples · floor 1', '2 adults + 1 child in each', 35000],
-      ]
-      const rank = Math.floor(s / 10),
-        chosen = s % 10
-      if (rank === 2) {
-        const selected =
-          chosen === 3 ? ['102 + 204', 32500, 'Different floors'] : ['102 + 103', 35000, 'Same floor']
-        return (
-          '<div class="switch">' +
-          action(0, 'Lowest price', false) +
-          action(11, 'Fewest rooms', false) +
-          action(22, 'Manual choice', true) +
-          '</div>' +
-          note(
-            'Keep Room 102 for two adults and one child. Choose a second triple for the other three guests.',
-          ) +
-          action(22, row('Room 103 · floor 1', money(17500)), chosen === 2, 'option') +
-          action(23, row('Room 204 · floor 2', money(15000)), chosen === 3, 'option') +
-          row(selected[0], selected[2]) +
-          total('Selected', money(selected[1])) +
-          note('Both fit the sample limits. Check the actual layout and supervision policy before saving.')
-        )
-      }
-      const order = [
-        [0, 1, 2],
-        [1, 2, 0],
-        [2, 1, 0],
-      ][rank]
-      return (
-        '<div class="switch">' +
-        ['Lowest price', 'Fewest rooms', 'Manual choice']
-          .map((v, i) => action(i * 10 + [0, 1, 2][i], v, i === rank))
-          .join('') +
-        '</div>' +
-        note('4 adults · 2 children · 1 night. Select an option to review.') +
-        order
-          .map((i) =>
-            action(
-              rank * 10 + i,
-              row(plans[i][0], money(plans[i][3])) + '<small>' + plans[i][1] + '</small>',
-              chosen === i,
-              'option',
-            ),
-          )
-          .join('') +
-        total('Selected', money(plans[chosen][3])) +
-        note(plans[chosen][2] + '. Check room limits and approvals before saving.')
-      )
-    }
-    case 'split':
-      return sequence(
-        s,
-        [
-          [
-            'No room covers 4–12 February',
-            'Room 101 is free for five nights. Room 103 is free for the last three. One adult party can move once if enabled.',
-            'Find a split stay',
-          ],
-          [
-            'Move on 9 February',
-            'Check both segments and get the guest’s agreement before booking. One stay keeps a single bill.',
-            'Review move day',
-          ],
-          [
-            'Room 103 inspected',
-            'Housekeeping has checked the destination. Confirm only after the guests move.',
-            'Confirm room change',
-          ],
-          [
-            'Move complete',
-            'Room 101 needs cleaning. The same reservation continues in 103 until 12 February.',
-          ],
-        ],
-        '<div class="route"><b>Feb</b>' +
-          [4, 5, 6, 7, 8, 9, 10, 11].map((n) => '<small>' + n + '</small>').join('') +
-          '<b>101</b><span class="leg ' +
-          (s ? 'on' : '') +
-          '">5 nights</span><b>103</b><span class="leg last ' +
-          (s ? 'on' : '') +
-          '">3 nights</span></div>' +
-          (s ? row('5 × 10,000 + 3 × 11,000', money(83000)) : note('Shaded nights are available.')),
-      )
-    case 'voucher':
-      if (s === 5)
-        return (
-          heading('Reference already used') +
-          note(
-            'A reservation already uses IT-042 for this partner. Check the existing stay with the partner before continuing. No room has been held.',
-          ) +
-          action(0, 'Reset sample', null, 'advance')
-        )
-      return (
-        sequence(
-          s,
-          [
-            [
-              'Text PDF received',
-              'One room, adults only. In KEEPER the PDF is read locally. This example uses preset fields.',
-              'Review sample PDF',
-            ],
-            [
-              'Check the original',
-              'Verify Cove Villa, the guest, dates, room and breakfast plan. Check for an existing partner reference.',
-              'Check reference & rooms',
-            ],
-            [
-              'No duplicate found',
-              'Standard AC and breakfast match the saved labels. Room 104 is available. Check the two USD 30 nights against the partner total.',
-              'Prepare booking',
-            ],
-            [
-              'Ready for staff review',
-              'Check the payer, guest details and available room once more. Staff confirmation is required.',
-              'Confirm example',
-            ],
-            ['Example complete', 'The total is USD 60 for two nights. No live reservation was made.'],
-          ],
-          '<div class="paper">' +
-            row('Island Travel', 'IT-042.pdf') +
-            (s
-              ? row('Guest', 'Sam Lee · 2 adults') +
-                row('4–6 Feb', 'Standard AC · BB') +
-                row('Reference IT-042', 'USD 60')
-              : '') +
-            '</div>',
-        ) + (s === 1 ? action(5, 'Try a duplicate reference', null, 'more') : '')
-      )
     case 'payer':
       return (
         options(s, 'Partner pays', 'Guest pays') +
@@ -230,25 +94,6 @@ export function simulation(id, s = 0) {
             : 'The partner covers the room. The advance reduces the guest’s extras.',
         )
       )
-    case 'villa':
-      return (
-        options(s, 'All open', 'Sell villa', 'Sell Room 1') +
-        '<div class="villa">' +
-        available(s)
-          .map(
-            (v, i) =>
-              `<div class="${v ? 'free' : ''}">${i ? 'Room ' + i : 'Whole villa'}<b>${v ? 'Open' : i + 1 === s ? 'Sold' : 'Blocked'}</b></div>`,
-          )
-          .join('') +
-        '</div>' +
-        note(
-          [
-            'Every bedroom is free for 4–6 February.',
-            'All four bedrooms are blocked for these dates.',
-            'Three bedrooms remain open. The villa is unavailable for overlapping nights.',
-          ][s],
-        )
-      )
     case 'external':
       return (
         options(s, 'Standard rate', 'External total') +
@@ -261,23 +106,176 @@ export function simulation(id, s = 0) {
         note('Verify the partner reference and amount. A whole-stay total applies once across both nights.')
       )
     case 'finance': {
-      const f = finances(s)
+      const f = finances(s),
+        delta = f.profit - finances(1 - s).profit
       return (
         options(s, 'January', 'February') +
-        ['Finalised sales', 'Cash received', 'Cash paid', 'Operating costs']
-          .map((n, i) => {
-            const value = [f.sales, f.received, f.paid, f.costs][i]
-            return row(n, money(value)) + `<div class="bar"><i style="width:${value / 6000}%"></i></div>`
-          })
+        '<div class="profitSpot"><span>Operating profit</span><b>' +
+        money(f.profit) +
+        '</b><span>' +
+        (delta > 0 ? '+' : '−') +
+        money(Math.abs(delta)) +
+        ' vs ' +
+        (s ? 'January' : 'February') +
+        '</span></div>' +
+        [
+          ['Finalised sales', f.sales],
+          ['Operating costs', f.costs],
+          ['Cash received', f.received],
+          ['Cash paid', f.paid],
+        ]
+          .map(
+            ([n, v], i) =>
+              row(n, money(v)) +
+              '<div class="bar ' +
+              (i % 2 ? 'out' : '') +
+              '"><i style="width:' +
+              v / 6000 +
+              '%"></i></div>',
+          )
           .join('') +
         row('Open guest balances', money(f.open)) +
         row('Net cash movement', money(f.net)) +
-        total('Operating profit', money(f.profit)) +
         note(
-          'Sales at checkout less operating costs. Cash movement follows actual receipts and payments. Each sample month stands alone.',
+          'Sales less operating costs gives profit. Receipts less payments gives cash movement. These sample months are independent.',
         )
       )
     }
+    case 'metrics': {
+      const [sold, sales, costs] = s ? [80, 960000, 520000] : [60, 660000, 390000]
+      const capacity = 100
+      return (
+        options(s, 'Garden rooms', 'Ocean rooms') +
+        '<div class="meter"><div style="--pct:' +
+        sold +
+        '%"><b>' +
+        sold +
+        '%</b></div><span><b>' +
+        sold +
+        ' of 100</b><small>Room nights occupied</small></span></div>' +
+        row('Room revenue', money(sales)) +
+        row('Operating costs', money(costs)) +
+        row('Average daily rate', money(sales / sold)) +
+        row('Revenue per available room', money(sales / capacity)) +
+        row('Cost per occupied room', money(costs / sold)) +
+        total('Profit per available room', money((sales - costs) / capacity)) +
+        note(
+          'Two simplified properties, each with one room category and no extra sales. Each has 100 available room nights. Costs apply to the whole property.',
+        )
+      )
+    }
+    case 'group':
+      return sequence(
+        s,
+        [
+          ['Wedding party · 2 rooms', 'Set a cutoff for the unused rooms in hotel time.', 'Hold both rooms'],
+          [
+            'Held until 2 February, noon',
+            'The creating manager rechecks rates and availability and enters the first guest’s details.',
+            'Confirm room 101',
+          ],
+          [
+            'One of two rooms taken',
+            'The other guest declines. Release Room 102 early or let the cutoff reopen it.',
+            'Release room 102',
+          ],
+          ['One reservation retained', 'The unused room is available for a different enquiry.'],
+        ],
+        row('Room 101', s > 1 ? 'Confirmed' : s ? 'Held' : 'Available') +
+          row('Room 102', s === 1 || s === 2 ? 'Held' : 'Available'),
+      )
+    case 'guests':
+      return sequence(
+        s,
+        [
+          ['Returning guest', 'Find a matching profile before starting a new one.', 'Look up profile'],
+          [
+            'One possible match',
+            'Check the details with the guest. A similar name alone is insufficient to merge records.',
+            'Use verified profile',
+          ],
+          [
+            'Profile linked',
+            'The guest’s previous stays and recorded preferences can help staff prepare for arrival.',
+          ],
+        ],
+        '<div class="paper">' +
+          row('Sample guest', 'Ravi Silva') +
+          (s ? row('Previous visits', '2') + row('Preference', 'Quiet room') : '') +
+          '</div>',
+      )
+    case 'extras':
+      return (
+        options(s, 'Charge to room', 'Paid now') +
+        row('Breakfast × 2', money(3000)) +
+        row('Fresh juice × 2', money(1200)) +
+        row('Payment recorded', money(s ? 4200 : 0)) +
+        total('Unpaid extras', money(s ? 0 : 4200)) +
+        note('Record a payment only after receiving the money. Both choices retain the charge on the folio.')
+      )
+    case 'partner': {
+      const sales = s ? 160000 : 180000,
+        fee = s ? 16000 : 45000
+      return (
+        options(s, 'Partner A', 'Partner B') +
+        row('Finalised sales', money(sales)) +
+        row('Stored commission', money(fee)) +
+        total('Estimated net', money(sales - fee)) +
+        note(
+          'Partner B brings in fewer gross sales but retains LKR 9,000 more after commission. Check unpaid balances separately.',
+        )
+      )
+    }
+    case 'alerts':
+      return (
+        options(s, 'Front desk', 'Finance', 'Stores') +
+        [
+          ['Overdue arrival', 'Request deadline'],
+          ['Expense awaiting approval', 'Overdue supplier bill'],
+          ['Low stock', 'Expiry within 30 days'],
+        ][s]
+          .map((n, i) =>
+            row(
+              n,
+              [
+                [2, 1],
+                [3, 2],
+                [5, 1],
+              ][s][i],
+            ),
+          )
+          .join('') +
+        note(
+          [
+            'Check for late arrivals and review outstanding requests before deadlines.',
+            'Check the bill and approval rights before recording a payment.',
+            'Check affected lots and reorder quantities before placing an order.',
+          ][s],
+        )
+      )
+    case 'reconcile':
+      return (
+        options(s, 'Before review', 'After review') +
+        row('101 · matched', money(15000)) +
+        row('102 · matched', money(13000)) +
+        row('103 · ' + (s ? 'matched' : 'needs review'), s ? money(11000) : 'Excluded') +
+        total('Reconciled gross', money(s ? 39000 : 28000)) +
+        note(
+          'A mismatch stays outside the total until resolved. Accepted nightly charges and money collected can differ.',
+        )
+      )
+    case 'mail':
+      return (
+        options(s, 'Before arrival', 'At checkout', 'After refund') +
+        '<div class="paper">' +
+        row('Guest document', ['Arrival reminder', 'Final invoice', 'Refund receipt'][s]) +
+        row('Booking', 'CV-042') +
+        row(['Arrival', 'Finalised total', 'Refunded'][s], ['4 February', money(35000), money(2500)][s]) +
+        '</div>' +
+        note(
+          'Illustrative document summary. Delivery needs a configured sender, the appropriate permissions and a checked recipient. No message is sent.',
+        )
+      )
     case 'direct':
       return sequence(s, [
         ['Hotel website', 'A guest checks dates on the hotel’s existing site.', 'Check availability'],
@@ -307,24 +305,6 @@ export function simulation(id, s = 0) {
         row('Domain', s ? 'Keep existing' : 'Configure custom domain') +
         row('Booking policy', 'Staff review by default') +
         `<a class="btn" href="/pricing/?option=${s ? 'api' : 'website'}">${s ? 'Connect my existing website' : 'I need a hotel website'} →</a>`
-      )
-    case 'care':
-      return sequence(
-        s,
-        [
-          ['Guest departed', 'Room 103 needs cleaning before the next arrival.', 'Mark clean'],
-          [
-            'Cleaning complete',
-            'A manager checks the room before reception can use it.',
-            'Complete inspection',
-          ],
-          ['Ready for arrival', 'Reception can now check the arriving guest into the inspected room.'],
-        ],
-        '<div class="villa"><div class="' +
-          (s === 2 ? 'free' : '') +
-          '">Room 103<b>' +
-          ['Dirty', 'Clean', 'Inspected'][s] +
-          '</b></div></div>',
       )
     case 'stock':
       return sequence(
@@ -381,6 +361,15 @@ export function simulation(id, s = 0) {
         note('Confirmed and in-house stays by physical room. These are current bookings, not a prediction.')
       )
     }
+    case 'hours':
+      return (
+        options(s, '07:00', '12:00', '18:00') +
+        row('Hotel hours', '08:00 – 16:00') +
+        row('Housekeeper · cleaning', s === 1 ? 'Allowed' : 'Outside shift') +
+        row('Housekeeper · inspection', 'Restricted') +
+        row('Supervisor · inspection', s === 1 ? 'Allowed' : 'Outside shift') +
+        note('Both staff members have the same sample hours. Only the supervisor has inspection rights.')
+      )
     case 'access':
       return (
         options(s, 'Owner', 'Reception', 'Housekeeping') +

@@ -27,7 +27,7 @@ export const guides = [
     'Enter dates, adults and child ages in the builder. Compare options by total or room count. Check individual room limits and warnings.',
     'පවුලකට කාමර සොයන්න',
     'දින, වැඩිහිටි ගණන සහ දරුවන්ගේ වයස් ඇතුළත් කරන්න. මුළු මිල හෝ කාමර ගණන අනුව සසඳන්න. එක් එක් කාමරයේ සීමා සහ අනතුරු ඇඟවීම් බලන්න.',
-    'builder',
+    'suggestions',
   ],
   [
     'Reception',
@@ -58,6 +58,7 @@ export const guides = [
     'Find the vacated room in Housekeeping. Mark it clean after service. Ask a manager to inspect it before arrival.',
     'කාමරය සූදානම් කරන්න',
     'Housekeeping තුළ හිස් වූ කාමරය සොයන්න. පිරිසිදු කළ පසු Clean ලෙස සලකුණු කරන්න. ඊළඟ අමුත්තා පැමිණීමට පෙර කළමනාකරුට පරීක්ෂා කිරීමට කියන්න.',
+    'care',
   ],
   [
     'Billing',
@@ -117,3 +118,101 @@ export const guides = [
     'Booking requests විවෘත කරන්න. දින සහ කාමර තිබේද බලන්න. නවාතැන් ප්‍රතිපත්තිය අනුව අනුමත කර හෝ වෙනස් කර තත්ත්වය බලන්න.',
   ],
 ]
+
+guides.push(
+  [
+    'Housekeeping',
+    'Assign rooms to a housekeeper',
+    'Open Users & access and select the staff profile. Under Housekeeping assignments clear All rooms and select the correct rooms. Save and check the list with that staff member.',
+    'කාමර පිරිසිදු කරන සේවකයාට කාමර පවරන්න',
+    'Users & access තුළ සේවකයා තෝරන්න. Housekeeping assignments යටතේ All rooms ඉවත් කර අදාළ කාමර තෝරන්න. සුරැකීමෙන් පසු සේවකයා සමඟ ලැයිස්තුව පරීක්ෂා කරන්න.',
+  ],
+  [
+    'Housekeeping',
+    'Inspect a clean room',
+    'With inspection rights, open Housekeeping and filter by Clean. Inspect the vacant room in person. Choose Approve inspection or Needs cleaning as appropriate.',
+    'පිරිසිදු කළ කාමරයක් පරීක්ෂා කරන්න',
+    'පරීක්ෂා කිරීමේ අවසර ඇති අයෙකු ලෙස Housekeeping විවෘත කර Clean තෝරන්න. හිස් කාමරය වෙත ගොස් පරීක්ෂා කරන්න. තත්ත්වය අනුව Approve inspection හෝ Needs cleaning තෝරන්න.',
+    'care',
+  ],
+  [
+    'Housekeeping',
+    'Service an individual bed',
+    'Search for the room and bed number. Confirm the bed is vacant and mark it clean after service. Check the room inspection as well as the bed condition before arrival.',
+    'වෙනම ඇඳක් සකසන්න',
+    'කාමරය සහ ඇඳ අංකය සොයන්න. ඇඳ හිස් බව තහවුරු කර පිරිසිදු කළ පසු Clean ලෙස සලකුණු කරන්න. අමුත්තා පැමිණීමට පෙර ඇඳේ තත්ත්වය සහ කාමර පරීක්ෂාව බලන්න.',
+    'care',
+  ],
+  [
+    'Reception',
+    'Compare rooms on the same floor',
+    'Enter dates and guest counts in the reservation builder. Choose Nearby under Rank by and compare options. Confirm the actual floor and distance before promising adjacent rooms.',
+    'එකම මහලේ කාමර සසඳන්න',
+    'වෙන්කිරීමේ පෝරමයේ දින හා අමුත්තන් ගණන ඇතුළත් කරන්න. Rank by යටතේ Nearby තෝරා විකල්ප සසඳන්න. යාබද කාමර ලබා දීමට පොරොන්දු වීමට පෙර මහල සහ දුර පරීක්ෂා කරන්න.',
+    'suggestions',
+  ],
+  [
+    'Reception',
+    'Check a returning guest',
+    'Search profiles before creating a new guest. Compare possible matches with the guest’s confirmed details. Register the correct profile and review stay history.',
+    'නැවත පැමිණෙන අමුත්තෙක් හඳුනාගන්න',
+    'අලුත් පැතිකඩක් සෑදීමට පෙර පවතින පැතිකඩ සොයන්න. සමාන වාර්තා අමුත්තා තහවුරු කළ තොරතුරු සමඟ සසඳන්න. නිවැරදි පැතිකඩ ලියාපදිංචි කර පෙර නවාතැන් බලන්න.',
+  ],
+  [
+    'Billing',
+    'Record a paid breakfast',
+    'In Billing open Food & beverage and check the item and quantity. Choose Paid now only for money received. Verify the receipt and remaining balance.',
+    'ගෙවූ උදෑසන ආහාරය සටහන් කරන්න',
+    'Billing තුළ Food & beverage විවෘත කර ආහාරය සහ ප්‍රමාණය බලන්න. මුදල් ලැබුණොත් පමණක් Paid now තෝරන්න. රිසිට්පත සහ ඉතිරි ශේෂය පරීක්ෂා කරන්න.',
+  ],
+  [
+    'Billing',
+    'Check the day’s room charges',
+    'Open Daily reconciliation and choose the property date. Investigate exceptions before using the total. Compare receipts separately in Finance.',
+    'දවසේ කාමර ගාස්තු පරීක්ෂා කරන්න',
+    'Daily reconciliation විවෘත කර නවාතැනේ දිනය තෝරන්න. එකතුව භාවිතයට පෙර නොගැළපීම් පරීක්ෂා කරන්න. ලැබුණු මුදල් Finance තුළ වෙනම සසඳන්න.',
+  ],
+  [
+    'Reports',
+    'Compare partner sales',
+    'Open Sources & partners in Reports. Compare finalised sales and recorded commission in one currency. Check partner balances separately.',
+    'හවුල්කරුවන්ගේ විකුණුම් සසඳන්න',
+    'Reports තුළ Sources & partners තෝරන්න. එකම මුදල් ඒකකයකින් අවසන් කළ විකුණුම් හා වාර්තා කළ කොමිස් සසඳන්න. හවුල්කරුවන්ගේ ශේෂ වෙනම බලන්න.',
+  ],
+  [
+    'Reports',
+    'Review cleaning activity',
+    'Open Operations & staff in Reports. Choose the dates and review room cleaning and inspections. Check the live Housekeeping view for individual bed readiness.',
+    'පිරිසිදු කිරීමේ වාර්තා බලන්න',
+    'Reports තුළ Operations & staff තෝරන්න. දින තෝරා කාමර පිරිසිදු කිරීම් සහ පරීක්ෂණ බලන්න. එක් එක් ඇඳ සූදානම් දැයි Housekeeping තුළ බලන්න.',
+  ],
+  [
+    'Owner',
+    'Review staff access hours',
+    'Open the staff profile in Users & access. Check permitted hours using hotel time. Verify the UTC access end date before saving.',
+    'සේවක ප්‍රවේශ වේලාවන් බලන්න',
+    'Users & access තුළ සේවක පැතිකඩ විවෘත කරන්න. නවාතැනේ වේලාව අනුව අවසර ඇති පැය පරීක්ෂා කරන්න. සුරැකීමට පෙර ප්‍රවේශය අවසන් වන UTC දිනය බලන්න.',
+  ],
+  [
+    'Stock',
+    'Move supplies to housekeeping',
+    'Open Inventory & stock and choose Lots. Check the available quantity and expiry before transferring to the department. Record consumption separately on issue.',
+    'පිරිසිදු කිරීමේ අංශයට සැපයුම් යවන්න',
+    'Inventory & stock විවෘත කර Lots තෝරන්න. අංශයට මාරු කිරීමට පෙර පවතින ප්‍රමාණය හා කල් ඉකුත් වන දිනය බලන්න. භාවිතය සඳහා නිකුත් කිරීම වෙනම සටහන් කරන්න.',
+  ],
+  [
+    'Website',
+    'Investigate a failed guest email',
+    'Check delivery history under guest communication settings. Confirm the correct recipient and review the failure. Resolve the cause before retrying to avoid duplicate messages.',
+    'යැවීමට නොහැකි වූ ඊමේල් පරීක්ෂා කරන්න',
+    'අමුත්තන් සමඟ සන්නිවේදනය සඳහා ඇති සැකසුම් තුළ යැවීම් ඉතිහාසය බලන්න. ලබන්නා සහ දෝෂය පරීක්ෂා කරන්න. එකම පණිවිඩය නැවත යැවීම වැළැක්වීමට හේතුව විසඳා පසුව නැවත උත්සාහ කරන්න.',
+  ],
+)
+guides.push([
+  'Reception',
+  'Hold rooms for a group',
+  'A manager selects two or more rooms in Group blocks. Set the release cutoff in hotel time. The creating manager can confirm or release each room.',
+  'කණ්ඩායමකට කාමර රඳවා ගන්න',
+  'කළමනාකරු Group blocks තුළ කාමර දෙකක් හෝ වැඩි ගණනක් තෝරයි. නවාතැනේ වේලාව අනුව කාමර මුදා හරින කාල සීමාව සකසන්න. කාමර රඳවා ගත් කළමනාකරුට ඒවා වෙන වෙනම තහවුරු කිරීමට හෝ මුදා හැරීමට හැකිය.',
+  'blocks',
+])

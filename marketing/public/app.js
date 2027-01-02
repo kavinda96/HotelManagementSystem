@@ -1,3 +1,4 @@
+import { examples } from './operations.js'
 import { grid, simulation } from './demos.js'
 const one = (s, el = document) => el.querySelector(s),
   all = (s, el = document) => [...el.querySelectorAll(s)]
@@ -18,7 +19,11 @@ function mobile(open) {
   close()
   sticky()
 }
-toggle.onclick = () => mobile(!header.classList.contains('open'))
+toggle.onclick = (e) => {
+  const open = !header.classList.contains('open')
+  mobile(open)
+  if (open && e.detail === 0) one('#nav button').focus()
+}
 all('.menu>button').forEach(
   (b) =>
     (b.onclick = () => {
@@ -91,6 +96,50 @@ all('.cal').forEach((cal) => {
 })
 all('[data-demo]').forEach((el) => {
   const sim = one('.sim', el)
+  const example = examples[el.dataset.demo]
+  if (example) {
+    let model = example.initial()
+    function filterRooms(query) {
+      const field = one('[data-room-search]', sim)
+      if (!field) return
+      field.value = query
+      const rows = all('.careRow', sim)
+      for (const row of rows)
+        row.hidden = !one('b', row).textContent.toLowerCase().includes(query.trim().toLowerCase())
+      one('.noRooms', sim).hidden = rows.some((row) => !row.hidden)
+    }
+    sim.oninput = (e) => {
+      if (e.target.hasAttribute('data-room-search')) filterRooms(e.target.value)
+    }
+    const update = (act, key, button) => {
+      const query = act === 'reset' || act === 'mode' ? '' : one('[data-room-search]', sim)?.value || ''
+      const lastFocus = [...sim.querySelectorAll('button,select,input')].indexOf(button)
+      model =
+        act === 'reset'
+          ? example.initial()
+          : example.change
+            ? example.change(model, act, key)
+            : { ...model, [act]: +key }
+      sim.innerHTML = example.draw(model)
+      filterRooms(query)
+      const controls = all('button,select,input', sim)
+      const replacement = controls.find(
+        (x) => x.dataset.set === act || (x.dataset.act === act && x.dataset.key === String(key)),
+      )
+      const next = replacement || one('.next', sim) || controls[lastFocus] || controls[0]
+      next?.focus({ preventScroll: true })
+    }
+    sim.onclick = (e) => {
+      const b = e.target.closest('button[data-act]')
+      if (b) update(b.dataset.act, b.dataset.key, b)
+    }
+    sim.onchange = (e) => {
+      const input = e.target
+      if (input.dataset.set)
+        update(input.dataset.set, input.type === 'checkbox' ? input.checked : input.value, input)
+    }
+    return
+  }
   sim.onclick = (e) => {
     const b = e.target.closest('[data-value]')
     if (!b) return
@@ -99,16 +148,29 @@ all('[data-demo]').forEach((el) => {
     next?.focus({ preventScroll: true })
   }
 })
-all('.lab').forEach((lab) =>
-  all('[data-pick]', lab).forEach(
-    (b) =>
-      (b.onclick = () => {
-        all('[data-pick]', lab).forEach((x) => x.setAttribute('aria-pressed', x === b))
-        all('[data-example]', lab).forEach((x) => (x.hidden = x.dataset.example !== b.dataset.pick))
-        if (innerWidth < 961) one('[data-example]:not([hidden])', lab).scrollIntoView({ block: 'start' })
-      }),
-  ),
-)
+all('.lab').forEach((lab) => {
+  const picks = all('[data-pick]', lab),
+    tour = one('[data-tour]', lab)
+  function select(id, scroll) {
+    picks.forEach((x) => x.setAttribute('aria-pressed', x.dataset.pick === id))
+    all('[data-example]', lab).forEach((x) => (x.hidden = x.dataset.example !== id))
+    if (tour) tour.value = id
+    const panel = one('[data-example]:not([hidden])', lab)
+    if (scroll && innerWidth < 961 && !tour) panel.scrollIntoView({ block: 'start' })
+    if (tour && scroll) history.replaceState(null, '', '#' + id)
+  }
+  const syncHash = () => {
+    const value = location.hash === '#numbers' ? 'finance' : location.hash.slice(1)
+    if (picks.some((p) => p.dataset.pick === value)) {
+      select(value, false)
+      lab.scrollIntoView({ block: 'start' })
+    }
+  }
+  picks.forEach((b) => (b.onclick = () => select(b.dataset.pick, true)))
+  if (tour) tour.onchange = () => select(tour.value, true)
+  syncHash()
+  window.addEventListener('hashchange', syncHash)
+})
 const dialog = one('dialog')
 one('button', dialog).onclick = () => dialog.close()
 dialog.onclick = (e) => {
@@ -118,8 +180,11 @@ all('.shot').forEach(
   (b) =>
     (b.onclick = () => {
       const img = one('img', dialog)
-      img.src = one('img', b).currentSrc
-      img.alt = one('img', b).alt
+      // A newly scrolled lazy thumbnail can still have an empty currentSrc.
+      const mobile = one('source', b)
+      const fallback = one('img', b)
+      img.src = mobile && matchMedia(mobile.media).matches ? mobile.srcset : fallback.src
+      img.alt = fallback.alt
       dialog.showModal()
     }),
 )
@@ -143,10 +208,14 @@ if (!matchMedia('(prefers-reduced-motion: reduce)').matches) {
 const guides = one('.guides')
 if (guides) {
   const search = one('#search')
+  const topic = one('#topic')
+  topic.onchange = () => search.oninput()
   search.oninput = () => {
     let count = 0
     all('details', guides).forEach((d) => {
-      d.hidden = !d.textContent.toLowerCase().includes(search.value.toLowerCase().trim())
+      d.hidden =
+        (topic.value && topic.value !== d.dataset.topic) ||
+        !d.textContent.toLowerCase().includes(search.value.toLowerCase().trim())
       if (!d.hidden) count++
     })
     one('#count').textContent = count
@@ -177,6 +246,8 @@ if (plan) {
     const value = params.get(key)
     if (value && [...field(name).options].some((x) => x.value === value)) field(name).value = value
   }
+  for (const f of all('[name=Features]', plan))
+    if (params.getAll('feature').includes(f.dataset.slug)) f.checked = true
   if (field('Website option').value === 'api') field('Existing website').value = 'yes'
   function validate() {
     field('Beds').required = ['hostels', 'surf-camps'].includes(field('Property type').value)
@@ -226,6 +297,7 @@ if (plan) {
     }
     pre.textContent = lines.join('\n')
     warning.textContent = ''
+    one('[role=status]', draft).textContent = ''
     draft.hidden = false
     draft.focus()
     draft.scrollIntoView({ block: 'start' })
@@ -240,12 +312,29 @@ if (plan) {
       one('[role=status]', draft).textContent = 'Text selected. Use your device’s Copy command.'
     }
   }
-  one('#download').onclick = () => {
-    const url = URL.createObjectURL(new Blob([pre.textContent], { type: 'text/plain' }))
+  function save(text, filename, type) {
+    const url = URL.createObjectURL(new Blob([text], { type }))
     const a = document.createElement('a')
     a.href = url
-    a.download = 'KEEPER-enquiry.txt'
+    a.download = filename
     a.click()
     setTimeout(() => URL.revokeObjectURL(url), 1000)
+  }
+
+  one('#download').onclick = () => save(pre.textContent, 'KEEPER-enquiry.txt', 'text/plain')
+  one('#emailDraft').onclick = () => {
+    // No recipient or external handler. All visitor input stays in the UTF-8 message body.
+    const content = [
+      'X-Unsent: 1',
+      'Subject: KEEPER property enquiry',
+      'MIME-Version: 1.0',
+      'Content-Type: text/plain; charset=UTF-8',
+      'Content-Transfer-Encoding: base64',
+      '',
+      btoa(Array.from(new TextEncoder().encode(pre.textContent), (x) => String.fromCharCode(x)).join(''))
+        .match(/.{1,76}/g)
+        .join('\r\n'),
+    ].join('\r\n')
+    save(content, 'KEEPER-enquiry.eml', 'message/rfc822')
   }
 }

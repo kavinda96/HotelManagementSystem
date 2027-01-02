@@ -1,6 +1,6 @@
 import http from 'node:http'
 import { existsSync, readFileSync, statSync } from 'node:fs'
-import { extname, resolve } from 'node:path'
+import { extname, resolve, sep } from 'node:path'
 const base = resolve('dist')
 const types = {
   '.html': 'text/html; charset=utf-8',
@@ -15,7 +15,7 @@ const types = {
 }
 const server = http.createServer((req, res) => {
   let path = resolve(base, '.' + req.url.split('?')[0])
-  if ((path === base || path.startsWith(base + '/')) && existsSync(path)) {
+  if ((path === base || path.startsWith(base + sep)) && existsSync(path)) {
     if (statSync(path).isDirectory()) path += '/index.html'
     if (existsSync(path)) {
       res.setHeader('Content-Type', types[extname(path)] || 'application/octet-stream')

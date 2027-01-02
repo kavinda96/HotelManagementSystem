@@ -1,7 +1,7 @@
 import { pricing, publishedOffers } from './pricing.js'
 import { mkdirSync, cpSync, writeFileSync, readFileSync } from 'node:fs'
 import * as icons from 'lucide'
-import { features, solutions, demos } from './content.js'
+import { features, solutions, demos, roles, groups } from './content.js'
 import { guides } from './guides.js'
 import { grid, simulation } from '../public/demos.js'
 cpSync('public', 'dist', { recursive: true })
@@ -39,7 +39,20 @@ const logo = link('/', '<img src="/mark.svg" width="38" height="38" alt="">KEEPE
 const item = ([slug, name, i], parent = 'features') => link('/' + parent + '/' + slug + '/', icon(i) + name)
 const menu = (label, body) =>
   `<div class="menu"><button aria-expanded="false">${label}${icon('ChevronDown', 15)}</button><div class="panel" hidden>${body}</div></div>`
-const nav = `<a class="skip" href="#main">Skip to content</a><header><div class="wrap head">${logo}<nav id="nav" aria-label="Main">${menu('Product', '<div class="mega">' + features.map((f) => item(f)).join('') + '</div><div class="panelFoot">' + link('/features/', 'All features ' + arrow) + link('/demo/', 'Interactive demos ' + arrow) + '</div>')}${menu('Solutions', solutions.map((s) => item(s, 'solutions')).join(''))}${link('/hotel-websites/', 'Hotel websites')}${link('/pricing/', 'Pricing')}${menu(
+const feature = (slug) => features.find((f) => f[0] === slug)
+const productGroups = groups
+  .map(
+    ([name, slugs]) =>
+      '<div><b>' + name + '</b>' + slugs.map((slug) => item(feature(slug))).join('') + '</div>',
+  )
+  .join('')
+const solutionMenu =
+  '<div class="mega teams"><div><b>By property</b>' +
+  solutions.map((r) => item(r, 'solutions')).join('') +
+  '</div><div><b>By role</b>' +
+  roles.map((r) => item(r, 'solutions')).join('') +
+  '</div></div>'
+const nav = `<a class="skip" href="#main">Skip to content</a><header><div class="wrap head">${logo}<nav id="nav" aria-label="Main">${menu('Product', '<div class="mega">' + productGroups + '</div><div class="panelFoot">' + link('/features/', 'All features ' + arrow) + link('/demo/', 'Interactive demos ' + arrow) + '</div>')}${menu('Solutions', solutionMenu)}${link('/hotel-websites/', 'Hotel websites')}${link('/pricing/', 'Pricing')}${menu(
   'Resources',
   [
     ['resources', 'Resources', 'Library'],
@@ -65,7 +78,7 @@ function page(path, title, description, content, ending = true) {
     url,
     ...(home ? { applicationCategory: 'BusinessApplication', operatingSystem: 'Web' } : {}),
   }
-  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; object-src 'none'; base-uri 'none'; connect-src 'self'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} | KEEPER</title><meta name="description" content="${description}"><link rel="canonical" href="${url}"><link rel="icon" href="/mark.svg"><meta property="og:title" content="${title} | KEEPER"><meta property="og:description" content="${description}"><meta property="og:url" content="${url}"><meta property="og:type" content="website"><meta property="og:image" content="${base}/img/social.jpg"><meta name="twitter:card" content="summary_large_image"><link rel="preload" as="font" type="font/woff2" href="/sans.woff2" crossorigin><link rel="stylesheet" href="/site.css"><script type="application/ld+json">${JSON.stringify(schema)}</script><script type="module" src="/app.js"></script></head><body class="${home ? 'home' : ''}">${nav}<main id="main">${content}${ending ? cta : ''}</main>${footer}<dialog aria-label="Enlarged screenshot"><button aria-label="Close">${icon('X')}</button><img alt=""></dialog></body></html>`
+  const html = `<!doctype html><html lang="en"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; img-src 'self'; object-src 'none'; base-uri 'none'; connect-src 'self'; form-action 'none'"><meta name="viewport" content="width=device-width,initial-scale=1"><title>${title} | KEEPER</title><meta name="description" content="${description}"><link rel="canonical" href="${url}"><link rel="icon" href="/mark.svg"><meta property="og:title" content="${title} | KEEPER"><meta property="og:description" content="${description}"><meta property="og:url" content="${url}"><meta property="og:type" content="website"><meta property="og:image" content="${base}/img/social.jpg"><meta name="twitter:card" content="summary_large_image"><link rel="preload" as="font" type="font/woff2" href="/sans.woff2" crossorigin><link rel="stylesheet" href="/site.css"><link rel="stylesheet" href="/tour.css"><script type="application/ld+json">${JSON.stringify(schema)}</script><script type="module" src="/app.js"></script></head><body class="${home ? 'home' : ''}">${nav}<main id="main">${content}${ending ? cta : ''}</main>${footer}<dialog aria-label="Enlarged screenshot"><button aria-label="Close">${icon('X')}</button><img alt=""></dialog></body></html>`
   if (!err) {
     routes.push(url)
     mkdirSync('dist' + path, { recursive: true })
@@ -80,14 +93,17 @@ const lead = (tag, title, text, extra = '') =>
 const actions = (...a) => '<div class="actions">' + a.join('') + '</div>'
 const galleryNames = {
   builder: 'Reservation builder',
-  search: 'Smart combinations',
+  suggestions: 'Room combinations',
+  care: 'Housekeeping',
+  search: 'Availability search',
+  blocks: 'Group bookings',
   import: 'Import a voucher',
   voucher: 'Voucher review',
   ocean: 'Ocean theme',
   garden: 'Garden theme',
 }
 function shot(id) {
-  return `<button class="shot" data-shot="${id}"><picture><source media="(max-width:560px)" srcset="/previews/${id}-mobile.webp"><img width="1280" height="800" src="/previews/${id}.webp" loading="lazy" alt="${galleryNames[id]} preview"></picture><span>${galleryNames[id]}${icon('Expand', 17)}</span></button>`
+  return `<button class="shot" data-shot="${id}"><picture><source media="(max-width:560px)" srcset="/previews/${id}-mobile.webp"><img width="1280" height="800" src="/previews/${id}.webp" loading="lazy" alt="${galleryNames[id]} preview"></picture><span><span class="shotLabel">${galleryNames[id]}<small>${['ocean', 'garden'].includes(id) ? 'Rendered hotel theme' : 'Component preview · Sample data'}</small></span>${icon('Expand', 17)}</span></button>`
 }
 const gallery = section(
   label('Inside KEEPER') +
@@ -113,9 +129,38 @@ function calendar() {
 function headingDemo(id) {
   return `<div class="demo" data-demo="${id}"><div class="demoTitle">${icon(features.find((f) => f[3] === id)?.[2] || 'Globe')} ${demos[id][0]}</div><div class="sim" aria-live="polite">${simulation(id)}</div><small>Interactive illustration · Sample data</small></div>`
 }
-function walkthrough(ids) {
-  return `<div class="lab"><div><div class="choose">${ids.map((id, i) => `<button data-pick="${id}" aria-pressed="${!i}">${icon(features.find((f) => f[3] === id)?.[2] || 'Globe')}${demos[id][0]}${arrow}</button>`).join('')}</div>${ids.length === 5 ? button('Try all demos', '/demo/', 'light') : ''}</div><div>${ids.map((id, i) => `<div data-example="${id}" ${i ? 'hidden' : ''}>${headingDemo(id)}<p>${demos[id][1]}</p>${link(id === 'direct' ? '/booking-api/' : id === 'web' ? '/hotel-websites/' : '/features/' + features.find((f) => f[3] === id)[0] + '/', 'Explore feature ' + arrow, 'more')}</div>`).join('')}</div></div>`
+const featureFor = (id) => features.find((f) => f[3] === id)
+const primaryUrl = (id) =>
+  id === 'direct'
+    ? '/booking-api/'
+    : id === 'web'
+      ? '/hotel-websites/'
+      : '/features/' + featureFor(id)[0] + '/'
+function walkthrough(ids, allDemos = false) {
+  const compact = ids.length > 8
+  const selector = compact
+    ? `<label class="tourSelect">Choose a workflow<select data-tour>${ids.map((id) => `<option value="${id}">${demos[id][0]}</option>`).join('')}</select></label>`
+    : ''
+  const controls = ids
+    .map(
+      (id, i) =>
+        `<button data-pick="${id}" aria-pressed="${!i}">${icon(featureFor(id)?.[2] || 'Globe')}${demos[id][0]}${arrow}</button>`,
+    )
+    .join('')
+  return `<div class="lab ${compact ? 'many' : ''}"><div>${selector}<div class="choose">${controls}</div>${allDemos ? button('Try all demos', '/demo/', 'light') : ''}</div><div>${ids.map((id, i) => `<div data-example="${id}" ${i ? 'hidden' : ''}>${headingDemo(id)}<p>${demos[id][1]}</p>${link(primaryUrl(id), 'Explore feature ' + arrow, 'more')}</div>`).join('')}</div></div>`
 }
+const teamImage =
+  '<img class="scene" loading="lazy" src="/img/team-1200.webp" srcset="/img/team-640.webp 640w, /img/team-1200.webp 1200w" sizes="(max-width:700px) 350px, 600px" width="1200" height="800" alt="Two hotel team members reviewing a stay at reception">'
+const careImage = teamImage
+  .replaceAll('team-', 'care-')
+  .replace(
+    'Two hotel team members reviewing a stay at reception',
+    'A housekeeper preparing fresh towels for the next arrival',
+  )
+const team = section(
+  `<div class="pair"><div>${label('By role')}<h2>Who’s on shift?</h2><p>Follow one team’s work, from a morning room check to the end-of-day review.</p><div class="roleList">${roles.map((r) => link('/solutions/' + r[0] + '/', icon(r[2]) + r[1] + arrow)).join('')}</div></div>${teamImage}</div>`,
+  'team',
+)
 const solutionList = section(
   `<div class="pair"><img class="scene" loading="lazy" src="/img/room.webp" srcset="/img/room-small.webp 640w, /img/room.webp 1200w" sizes="(max-width:700px) 350px, 600px" width="1200" height="800" alt="A coastal villa bedroom overlooking the ocean"><div>${label('Solutions')}<h2>Built around the way<br>you sell your rooms.</h2><div class="list">${solutions.map((s) => item(s, 'solutions')).join('')}</div></div></div>`,
 )
@@ -160,7 +205,7 @@ const introDemo = section(
   '<div id="experience">' +
     label('Interactive walkthrough') +
     '<h2>What’s happening at your hotel?</h2>' +
-    walkthrough(['rooms', 'split', 'voucher', 'payer', 'finance']) +
+    walkthrough(['rooms', 'care', 'split', 'voucher', 'villa', 'payer', 'finance'], true) +
     '</div>',
 )
 const webIntro = section(
@@ -192,12 +237,13 @@ page(
   'Manage hotel reservations, rooms, housekeeping, billing and expenses with KEEPER. Try interactive demos and compare direct booking options for Sri Lanka.',
   hero +
     introDemo +
+    team +
     webIntro +
     solutionList +
     section(
       label('One connected platform') +
         '<h2>From reception to reporting.</h2>' +
-        featureList([features[0], features[5], features[7], features[10]]) +
+        featureList(['reservations', 'housekeeping', 'billing', 'hotel-analytics'].map(feature)) +
         button('Explore all features', '/features/'),
     ) +
     gallery +
@@ -214,7 +260,10 @@ page(
     'Follow a reservation from the first enquiry to the final invoice, then see what it means for your business.',
     button('Try the demos', '/demo/'),
   ) +
-    section(featureList()) +
+    groups
+      .map(([name, slugs]) => section('<h2>' + name + '</h2>' + featureList(slugs.map(feature))))
+      .join('') +
+    team +
     webIntro +
     gallery,
 )
@@ -224,7 +273,7 @@ for (const [slug, title, i, d, desc, steps, screen] of features) {
     title + ' for hotels',
     desc,
     section(
-      `<div class="pair product"><div>${link('/features/', 'All features ' + icon('ChevronRight', 16), 'more')}<h1>${title}</h1><p>${desc}</p>${button('Request a demo', '/request-demo/')}</div>${d === 'calendar' ? shot(screen) : headingDemo(d)}</div>`,
+      `<div class="pair product"><div>${link('/features/', 'All features ' + icon('ChevronRight', 16), 'more')}<h1>${title}</h1><p>${desc}</p>${button('Request a demo', '/request-demo/?feature=' + slug)}</div>${d === 'calendar' ? shot(screen) : headingDemo(d)}</div>`,
       'fog',
     ) +
       (d === 'calendar' ? section(calendar()) : '') +
@@ -242,7 +291,10 @@ for (const [slug, title, i, d, desc, steps, screen] of features) {
       section(
         '<h2>Related features</h2>' +
           featureList(
-            [1, 2].map((n) => features[(features.findIndex((f) => f[0] === slug) + n) % features.length]),
+            [1, 2].map((n) => {
+              const group = groups.find(([, ids]) => ids.includes(slug))[1]
+              return feature(group[(group.indexOf(slug) + n) % group.length])
+            }),
           ),
         'mint',
       ),
@@ -263,6 +315,27 @@ for (const [slug, name, i, desc, ids] of solutions) {
       section(featureList(list)) +
       section(walkthrough(list.map((f) => f[3]).filter((d) => d !== 'calendar')), 'fog') +
       webIntro,
+  )
+}
+for (const [slug, name, i, title, desc, ids] of roles) {
+  const list = ids.map(feature)
+  const query = ids.map((id) => 'feature=' + id).join('&')
+  page(
+    '/solutions/' + slug + '/',
+    'KEEPER for ' + name.toLowerCase(),
+    desc,
+    section(
+      `<div class="pair product"><div>${label('For ' + name.toLowerCase())}<h1>${title}</h1><p>${desc}</p>${actions(link('#shift', icon('CirclePlay') + 'Try a shift', 'btn'), link('/request-demo/?' + query, 'Request a demo ' + arrow, 'more'))}</div>${slug === 'housekeeping' ? careImage : teamImage}</div>`,
+      'fog',
+    ) +
+      section(
+        '<div id="shift">' +
+          label('Team walkthrough') +
+          '<h2>Explore a day at the hotel.</h2>' +
+          walkthrough(list.map((f) => f[3])) +
+          '<p class="hint">This tour includes handoffs to other team members. Staff access depends on the permissions set by the property.</p></div>',
+      ) +
+      section('<h2>Tools for ' + name.toLowerCase() + '</h2>' + featureList(list), 'mint'),
   )
 }
 page(
@@ -364,9 +437,9 @@ const choices = (name, options) =>
   '</select></label>'
 const input = (name, attr = '') => '<label>' + name + '<input name="' + name + '" ' + attr + '></label>'
 const planner =
-  section(`<div class="planner"><div><h2>Tell us about your property.</h2><p>Prepare a personalised enquiry for your team. You can copy or download it for review.</p><div class="notice">${icon('LockKeyhole')}<span>Delivery is disabled. Your details stay in this tab unless you copy or download them.</span></div></div>
+  section(`<div class="planner"><div><h2>Tell us about your property.</h2><p>Prepare a personalised enquiry for your team. You can copy or download it for review.</p><div class="notice">${icon('LockKeyhole')}<span>This planner creates a draft on your device. Sending is currently disabled.</span></div></div>
 <noscript>Enable JavaScript to prepare a local draft.</noscript><form id="plan" autocomplete="off"><fieldset><legend>01 &nbsp; Property details</legend><div class="fields">${input('Property name', 'required maxlength="100"')}${choices('Property type', [...solutions.map(([s, n]) => [s, n]), ['other', 'Other']])}${input('Rooms', 'type="number" min="1" max="100000" required')}${input('Beds', 'type="number" min="1" max="1000000"')} </div><small>Include beds for hostels and surf camps. Optional for other properties.</small></fieldset>
-<fieldset><legend>02 &nbsp; Required features</legend><div class="fields checks">${features.map(([, title]) => '<label><input type="checkbox" name="Features" value="' + title + '">' + title + '</label>').join('')}</div></fieldset>
+<fieldset><legend>02 &nbsp; Required features</legend><div class="fields checks">${features.map(([slug, title]) => '<label><input type="checkbox" data-slug="' + slug + '" name="Features" value="' + title + '">' + title + '</label>').join('')}</div></fieldset>
 <fieldset><legend>03 &nbsp; Website & demonstration</legend>${choices('Existing website', [
     ['yes', 'Yes'],
     ['no', 'No'],
@@ -378,7 +451,7 @@ const planner =
   ])}</fieldset>
 <fieldset><legend>04 &nbsp; Contact details</legend><div class="fields">${input('Contact person', 'required maxlength="100" autocomplete="name"')}${input('Contact email', 'type="email" maxlength="254" required autocomplete="email"')}${input('Contact number', 'type="tel" minlength="7" maxlength="25" required autocomplete="tel"')}</div><label>Additional requirements (optional)<textarea name="Notes" rows="4" maxlength="1400" placeholder="Tell us what you’d like to see. Please leave out guest details."></textarea></label></fieldset>
 <div hidden><label>Leave blank<input tabindex="-1" name="Company URL" autocomplete="off"></label></div><button class="btn" type="submit" disabled>Prepare enquiry ${arrow}</button><p role="alert" id="warning"></p>
-<div hidden id="draft" tabindex="-1"><h3>Enquiry prepared</h3><p>Saved in this tab only. Nothing has been sent.</p><pre></pre>${actions('<button type="button" class="btn" id="copy">Copy enquiry</button>', '<button type="button" class="btn light" id="download">Download text</button>')}<p role="status"></p></div></form></div>`)
+<div hidden id="draft" tabindex="-1"><h3>Enquiry prepared</h3><p>Saved in this tab only. Nothing has been sent.</p><pre></pre>${actions('<button type="button" class="btn" id="copy">Copy enquiry</button>', '<button type="button" class="btn light" id="download">Download text</button>', '<button type="button" class="btn light" id="emailDraft">Save email draft</button>')}<small>The email file has no recipient. Open it in a compatible mail app for review.</small><p role="status"></p></div></form></div>`)
 for (const [slug, tag, title, desc] of [
   [
     'pricing',
@@ -418,10 +491,12 @@ page(
     'Step-by-step guides for your team. Available tools depend on your property configuration and staff permissions.',
   ) +
     section(
-      `<div class="guides"><div class="switch"><button data-lang="en" aria-pressed="true">English</button><button lang="si" data-lang="si" aria-pressed="false">සිංහල</button></div><p hidden id="translation">Sinhala drafts require human review. <span lang="si">සිංහල පරිවර්තන සමාලෝචනය කළ යුතුය.</span></p><label>Search guides / <span lang="si">මාර්ගෝපදේශ සොයන්න</span><input type="search" id="search" placeholder="Try billing, rooms or website"></label><p id="count" role="status">16 guides</p>${guides
+      `<div class="guides"><div class="switch"><button data-lang="en" aria-pressed="true">English</button><button lang="si" data-lang="si" aria-pressed="false">සිංහල</button></div><p hidden id="translation">Sinhala drafts require human review. <span lang="si">සිංහල පරිවර්තන සමාලෝචනය කළ යුතුය.</span></p><label>Filter by topic<select id="topic"><option value="">All topics</option>${[...new Set(guides.map((g) => g[0]))].map((n) => '<option>' + n + '</option>').join('')}</select></label><label>Search guides / <span lang="si">මාර්ගෝපදේශ සොයන්න</span><input type="search" id="search" placeholder="Try billing, rooms or website"></label><p id="count" role="status">${guides.length} guides</p>${guides
         .map(
           ([group, en, body, si, translation, img]) =>
-            '<details><summary><div><small>' +
+            '<details data-topic="' +
+            group +
+            '"><summary><div><small>' +
             group +
             '</small><span lang="en">' +
             en +
@@ -443,7 +518,7 @@ page(
                   '>' +
                   t
                     .split('. ')
-                    .map((step) => '<li>' + step.replace(/\\.$/, '') + '.</li>')
+                    .map((step) => '<li>' + step.replace(/\.$/, '') + '.</li>')
                     .join('') +
                   '</ol>',
               )

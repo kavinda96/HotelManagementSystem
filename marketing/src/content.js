@@ -22,9 +22,9 @@ export const features = [
     [
       'Enter dates, adults, child ages and infants. Capacity depends on the room type, individual overrides, supervision rules and the combined limit. Furniture alone does not determine capacity.',
       'Compare available combinations by total, fewest rooms, family fit or preferred type. Nearby favours the same floor where location data exists. Staff still check the actual distance and layout.',
-      'Choose a preferred room, change assignments manually or distribute guests across selected rooms. Review plan prices and warnings, obtain required approval and recheck availability before saving. A bounded search may show only part of the inventory.',
+      'Choose a preferred room, distribute guests across selected rooms or compare eligible plans and meal options. Review plan prices and warnings, obtain required approval and recheck availability before saving. A bounded search may show only part of the inventory.',
     ],
-    'builder',
+    'suggestions',
   ],
   [
     'split-stays',
@@ -71,10 +71,11 @@ export const features = [
     'care',
     'Let reception see which rooms are ready before handing over the keys.',
     [
-      'Check departures and planned moves. When a guest vacates a room, the team can see that it needs cleaning.',
-      'Record cleaning and have a manager inspect the space. A clean room still needs inspection. For shared rooms, track bed status alongside the room inspection.',
-      'Check readiness before arrival or transfer. If a repair takes a room out of service, block the affected nights in inventory as well.',
+      'Search assigned rooms or beds by number. Filter for vacant units or by condition. Departure marks the vacated room or bed dirty.',
+      'Mark a vacant room clean, then have a supervisor with inspection rights check it. A whole-room inspection covers the beds. A later dirty bed affects room readiness.',
+      'Inspect the destination before a scheduled move. After the guest moves, authorised staff confirm in Billing. Maintenance blocks still apply. Managers can review cleaning and inspection activity by date and staff member.',
     ],
+    'care',
   ],
   [
     'rates',
@@ -160,6 +161,115 @@ export const features = [
       'Choose English or Sinhala for supported staff screens. Some content remains in English. Review access again when responsibilities change.',
     ],
   ],
+  [
+    'group-bookings',
+    'Group bookings',
+    'UsersRound',
+    'group',
+    'Hold rooms for a wedding or retreat, turn confirmed places into reservations and release unused rooms.',
+    [
+      'A manager can name a group, select two or more mapped rooms and set dates, adults per room, currency and a release deadline in hotel time.',
+      'The manager who created the block can confirm individual rooms with guest details. Standard rates and availability are checked again when each booking is made.',
+      'Review how many rooms have been taken. Release unneeded rooms individually or let unused places reopen at the cutoff.',
+    ],
+    'blocks',
+  ],
+  [
+    'guest-management',
+    'Guest profiles',
+    'ContactRound',
+    'guests',
+    'Recognise returning guests, check previous visits and keep preferences with the right person.',
+    [
+      'Search for an existing guest before adding a new profile. Similar records are prompts to check the details.',
+      'Register a verified profile against the right guest on the reservation. Use linked stay history to prepare for a returning visitor.',
+      'Only authorised staff should merge duplicate records. Confirm both profiles and check the resulting history before relying on it.',
+    ],
+  ],
+  [
+    'food-and-beverage',
+    'Food & beverage billing',
+    'Utensils',
+    'extras',
+    'Put breakfast, drinks and other extras on the guest folio and see what has already been paid.',
+    [
+      'Select food and beverages from the hotel catalogue and review the item, quantity and price against the correct stay.',
+      'Charge to room for settlement later or use Paid now for money already received. A previously posted in-house extra can also be settled individually.',
+      'Check the receipt history before finalising. If an already paid item needs to be voided, refund the receipt first so both entries remain traceable.',
+    ],
+  ],
+  [
+    'travel-partners',
+    'Travel partners',
+    'Handshake',
+    'partner',
+    'Compare what you keep from each booking source and follow up on outstanding partner balances.',
+    [
+      'Link the partner profile to a booking source. Set contact details, credit terms and eligible trade agreements. Select the right agreement if more than one applies.',
+      'Confirm the booking reference, accommodation price and payer. Reconcile advances separately from the partner’s promise to pay.',
+      'Compare recorded commission, estimated net sales and departures with balances. When calendars change, complete external channel updates manually.',
+    ],
+  ],
+  [
+    'notifications',
+    'Operational alerts',
+    'BellRing',
+    'alerts',
+    'Give the next shift a clear place to start, from late arrivals to supplier bills that need attention.',
+    [
+      'Reception can check overdue arrivals, booking requests and approaching deadlines where direct booking is enabled. Review the stay before taking action.',
+      'Approvers can review pending cancellation and no-show requests or outstanding expense decisions. Finance staff can follow overdue supplier bills.',
+      'Check reorder levels and expired or soon-to-expire lots. Access depends on permissions. For configured email, check delivery history when a message needs attention.',
+    ],
+  ],
+  [
+    'daily-reconciliation',
+    'Daily reconciliation',
+    'ClipboardCheck',
+    'reconcile',
+    'Trace a night’s accommodation charges back to the rooms sold before closing the day.',
+    [
+      'Choose the property date. Review arrivals, departures, room nights and exceptions. Confirm whether an overdue arrival is a late guest before reviewing a no-show.',
+      'Compare accepted prices, room assignments, supplements and included tax. Exceptions are excluded from totals and need a closer look.',
+      'Review the corrected figures by currency. This view covers accepted room prices before booking discounts. Use Finance to reconcile actual receipts and drawer counts.',
+    ],
+  ],
+  [
+    'hotel-analytics',
+    'Hotel performance',
+    'ChartSpline',
+    'metrics',
+    'Understand what each room earns and costs using occupied nights, available nights and recorded sales.',
+    [
+      'Compare occupancy by room and type. Average daily rate divides eligible room revenue by stayed room nights. Revenue per available room spreads it across available nights.',
+      'Check the cost per occupied room night and operating profit per available room night. Include approved operating costs, stock usage and drawer expenses once. Use complete cost records.',
+      'Review booking lead time, cancellation rates, average stay length and guest mix. For configured website requests, compare response time and conversion from submitted requests to stays.',
+    ],
+  ],
+  [
+    'guest-communications',
+    'Guest communications',
+    'MailCheck',
+    'mail',
+    'Prepare guest messages and documents from the stay, from arrival reminders to final invoices.',
+    [
+      'Set up the property sender and permitted guest messages. Check the recipient and the selected stay before preparing a document.',
+      'Review eligible receipts, refund records and final invoices. Confirm the correct partner and guest amounts before sharing a document.',
+      'Email requires configuration and verification. Check delivery history and investigate failures before retrying. The guest booking request workflow has separate settings.',
+    ],
+  ],
+  [
+    'staff-access',
+    'Access hours & approvals',
+    'Clock3',
+    'hours',
+    'Limit access by shift, assign housekeeping rooms and decide which transactions need a second person.',
+    [
+      'In Users & access, set the role and permitted hours in hotel time. Set an access end date for temporary staff and check the time zone shown in the editor.',
+      'Limit housekeeping to selected rooms. A housekeeping supervisor can inspect clean rooms. Consider session limits and require multi-factor authentication for basic access where appropriate.',
+      'Set separate thresholds for discounts, refunds and cash expenses. Check the currency and arrange independent approval before the person starts work.',
+    ],
+  ],
 ]
 export const solutions = [
   [
@@ -208,8 +318,12 @@ export const solutions = [
 export const demos = {
   calendar: ['Room calendar', 'Choose a stay or move through the weeks to see where rooms are open.'],
   rooms: [
-    'A family of six',
-    'Compare room combinations for four adults and two children, aged six and nine.',
+    'Find a room combination',
+    'Start with four adults and two children. Change the party or compare all nine ways to rank these sample rooms.',
+  ],
+  care: [
+    'Prepare a room for arrival',
+    'Follow Room 103 from cleaning to inspection, then switch to reception. This example combines several staff workflows.',
   ],
   split: ['Eight nights, one move', 'Both rooms have gaps. Can the hotel keep the full stay?'],
   voucher: [
@@ -234,8 +348,90 @@ export const demos = {
   ],
   direct: ['A direct enquiry', 'Follow a request from a hotel website through staff review.'],
   web: ['Which website option fits?', 'Choose a starting point to compare what each team will provide.'],
-  care: ['From departure to arrival', 'Follow Room 103 through cleaning and inspection.'],
+  group: ['Plan a wedding stay', 'Hold two rooms for a group, then release an unused place.'],
+  guests: ['Welcome a returning guest', 'Match a profile and review recorded preferences.'],
+  extras: ['Settle guest extras', 'Track one breakfast order from charge to receipt.'],
+  partner: ['Compare travel partners', 'Which partner contributes more after recorded commission?'],
+  alerts: ['Review shift alerts', 'Choose a team to see the issues they might need to review.'],
+  reconcile: ['Check a room night', 'See how a pricing exception changes the total.'],
+  metrics: ['Compare room economics', 'Change the sample property to compare revenue and costs.'],
+  mail: ['Prepare guest documents', 'Pick a stage of a guest stay.'],
+  hours: ['Check shift permissions', 'See how time limits and inspection rights work together.'],
   stock: ['Fresh linen delivery', 'Move a delivery of towels from the supplier to housekeeping.'],
   outlook: ['Seven nights ahead', 'Explore booked rooms for the coming week.'],
   access: ['A shift at the hotel', 'Compare example responsibilities. Actual access depends on grants.'],
 }
+
+export const roles = [
+  [
+    'hotel-owners',
+    'Hotel owners',
+    'ChartNoAxesCombined',
+    'See where the money went.',
+    'Review the month remotely, compare cash with profit and check upcoming room demand.',
+    ['finance', 'hotel-analytics', 'notifications', 'reports'],
+  ],
+  [
+    'receptionists',
+    'Receptionists',
+    'ConciergeBell',
+    'Answer the next enquiry.',
+    'Find a room combination, match a partner voucher and check the right payer before checkout.',
+    ['intelligent-room-suggestions', 'partner-vouchers', 'guest-management', 'billing'],
+  ],
+  [
+    'accountants',
+    'Accountants',
+    'Calculator',
+    'Close the day with confidence.',
+    'Trace nightly charges, reconcile recorded payments and check supplier bills against the operating result.',
+    ['daily-reconciliation', 'finance', 'expenses', 'travel-partners'],
+  ],
+  [
+    'housekeeping',
+    'Housekeeping teams',
+    'BrushCleaning',
+    'Hand over an inspected room.',
+    'Follow a room from departure to inspection, then see how reception confirms a scheduled move.',
+    ['housekeeping', 'split-stays', 'staff-access', 'stock-management'],
+  ],
+]
+export const groups = [
+  [
+    'Front desk',
+    [
+      'reservations',
+      'intelligent-room-suggestions',
+      'split-stays',
+      'group-bookings',
+      'guest-management',
+      'partner-vouchers',
+      'rates',
+      'travel-partners',
+    ],
+  ],
+  [
+    'Hotel operations',
+    [
+      'housekeeping',
+      'room-inventory',
+      'stock-management',
+      'notifications',
+      'guest-communications',
+      'staff-management',
+      'staff-access',
+    ],
+  ],
+  [
+    'Money & reports',
+    [
+      'billing',
+      'food-and-beverage',
+      'finance',
+      'expenses',
+      'daily-reconciliation',
+      'reports',
+      'hotel-analytics',
+    ],
+  ],
+]
