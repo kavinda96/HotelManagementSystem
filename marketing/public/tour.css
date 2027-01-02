@@ -1,0 +1,746 @@
+/* Team pathways and interactive product examples */
+.mega {
+  gap: 10px;
+  grid-template-columns: repeat(3, auto);
+}
+.mega.teams {
+  grid-template-columns: repeat(2, auto);
+}
+.mega b {
+  display: block;
+  color: var(--teal);
+  font-size: 12px;
+  letter-spacing: 0.09em;
+  text-transform: uppercase;
+  margin: 14px 16px;
+}
+.mega a {
+  padding: 10px 16px;
+  font-size: 14px;
+}
+.panel {
+  max-height: calc(100dvh - 112px);
+  overflow: auto;
+}
+.team {
+  background: #0b4038;
+  color: #fff;
+}
+.team .eyebrow {
+  color: var(--gold);
+}
+.team p {
+  color: #d4e3de;
+}
+.team img {
+  aspect-ratio: 1.16;
+}
+.roleList a {
+  display: flex;
+  gap: 16px;
+  align-items: center;
+  padding: 15px 0;
+  border-bottom: 1px solid #ffffff36;
+  font-weight: 600;
+}
+.roleList a svg:first-child {
+  color: var(--gold);
+}
+.roleList a svg:last-child {
+  margin-left: auto;
+}
+.roleList a:hover {
+  transform: translateX(5px);
+  color: var(--gold);
+}
+.tourSelect {
+  display: none;
+}
+.lab > div,
+.product > div {
+  min-width: 0;
+}
+.lab .choose {
+  max-height: none;
+}
+.demo {
+  width: 100%;
+  padding: clamp(20px, 2vw, 30px);
+  box-shadow: 0 16px 54px #0e3a3012;
+  font-variant-numeric: tabular-nums;
+}
+.demoTitle {
+  font-size: 21px;
+  padding-bottom: 14px;
+  border-bottom: 1px solid var(--edge);
+  margin-bottom: 16px;
+}
+.demoTitle svg {
+  width: 34px;
+  height: 34px;
+  padding: 7px;
+  background: var(--mint);
+  border-radius: 10px;
+}
+.demo .sim small {
+  margin: 3px 0 0;
+  font-size: 12px;
+  font-weight: 500;
+}
+.sim .guideNote,
+.careTarget {
+  font-size: 14px;
+  background: #f0f6f3;
+  padding: 12px 15px;
+  margin: 13px 0;
+  border-radius: 10px;
+  color: #234d44;
+}
+.sim .filters {
+  display: grid;
+  grid-template-columns: 1.1fr 1fr;
+  gap: 10px;
+  margin: 10px 0;
+}
+.filters.party {
+  grid-template-columns: 1fr 1.5fr 1fr 1fr;
+}
+.filters label,
+.careHead label {
+  font-size: 13px;
+  margin: 0;
+  min-width: 0;
+}
+.filters select,
+.careHead select {
+  padding: 6px;
+  min-height: 39px;
+  line-height: 1.2;
+  font-size: 14px;
+  border-color: #a1b5b0;
+  background: #fcfdfc;
+}
+.match,
+.simFoot,
+.careHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+}
+.match {
+  padding: 11px 14px;
+  font-size: 14px;
+}
+.sim .option[aria-pressed='true'],
+.manualRooms button[aria-pressed='true'] {
+  box-shadow: inset 3px 0 var(--teal);
+}
+.manualRooms,
+.bedPlan {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.manualRooms button,
+.bedPlan button {
+  font-size: 13px;
+  padding: 10px 4px;
+  border: 1px solid var(--edge);
+  border-radius: 8px;
+}
+.manualRooms button[aria-pressed='true'],
+.manualRooms button:hover:not(:disabled) {
+  background: var(--mint);
+  border-color: var(--teal);
+}
+.sim button:disabled {
+  cursor: default;
+  opacity: 0.6;
+}
+.selectedPlan {
+  background: #0a483d;
+  border-radius: 12px;
+  padding: 0 15px 14px;
+  margin-top: 14px;
+  color: white;
+}
+.selectedPlan .line {
+  font-size: 14px;
+  border-color: #ffffff52;
+}
+.selectedPlan .line b {
+  color: var(--gold);
+  font-size: 18px;
+}
+.allocation {
+  display: flex;
+  gap: 6px 26px;
+  flex-wrap: wrap;
+  padding-top: 11px;
+}
+.allocation span {
+  display: grid;
+  gap: 4px;
+  font-size: 12px;
+  color: #dce9e5;
+}
+.allocation b {
+  color: white;
+  font-size: 14px;
+}
+.simFoot {
+  margin: 12px 0 0;
+}
+.simFoot button,
+.careRow button,
+.careHead button,
+.careTarget button {
+  color: var(--teal);
+  font-weight: 650;
+  font-size: 14px;
+  min-height: 37px;
+}
+.simFoot button:hover,
+.careRow button:hover,
+.careHead button:hover,
+.careTarget button:hover {
+  text-decoration: underline;
+}
+.simFoot button.next,
+.careRow button:not(.quiet) {
+  color: #fff;
+  background: var(--pine);
+  padding: 9px 14px;
+  border-radius: 22px;
+  line-height: 1.3;
+}
+.simFoot .next {
+  margin-left: auto;
+}
+.careTarget {
+  background: #fff4db;
+  color: #583d11;
+}
+.careTarget button {
+  text-decoration: underline;
+  text-underline-offset: 3px;
+}
+.careHead label {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+}
+.careHead select {
+  margin: 0;
+  width: auto;
+}
+.careRow {
+  display: grid;
+  grid-template-columns: 1.2fr 1fr 1.1fr;
+  gap: 9px;
+  align-items: center;
+  padding: 12px 0;
+  border-bottom: 1px solid var(--edge);
+  font-size: 14px;
+}
+.careRow > div {
+  display: flex;
+  align-items: end;
+  flex-direction: column;
+}
+.careRow button {
+  font-size: 13px;
+}
+.careHead input {
+  margin: 0;
+  padding: 7px 9px;
+  font-size: 16px;
+  min-width: 100px;
+  flex: 1 1 116px;
+  min-height: 39px;
+  border-color: #a1b5b0;
+}
+.careRow[hidden],
+.sim .noRooms[hidden] {
+  display: none;
+}
+.state {
+  background: #fff0d5;
+  color: #684711;
+  font-size: 12px;
+  border-radius: 6px;
+  padding: 5px 9px;
+  font-weight: 650;
+  justify-self: start;
+}
+.state.ready {
+  background: var(--mint);
+  color: #065442;
+}
+.eventLog,
+.sim details,
+.sim summary {
+  font-size: 13px;
+}
+.eventLog {
+  margin-top: 15px;
+}
+.sim summary {
+  padding: 12px 0;
+  color: var(--teal);
+  text-decoration: underline;
+}
+.sim details > div {
+  margin-bottom: 8px;
+}
+.trail {
+  display: flex;
+  gap: 5px;
+  color: #55685f;
+  font-size: 12px;
+  font-weight: 600;
+  margin-bottom: 20px;
+}
+.trail span {
+  flex: 1;
+  border-top: 4px solid #dbeae5;
+  padding-top: 6px;
+}
+.trail .past {
+  border-color: var(--teal);
+  color: var(--teal);
+}
+.nightGrid {
+  display: grid;
+  grid-template-columns: 1.3fr repeat(8, 1fr);
+  gap: 4px;
+  align-items: center;
+  text-align: center;
+  font-size: 13px;
+}
+.nightGrid i,
+.leg {
+  padding: 16px 0;
+  border-radius: 6px;
+  background: #f2f3f2;
+  font-style: normal;
+}
+.nightGrid i {
+  background: repeating-linear-gradient(135deg, #f0f2f1 0 4px, #e6e9e7 4px 8px);
+  color: #485855;
+}
+.leg {
+  grid-column: 2/7;
+  font-weight: 650;
+  background: var(--mint);
+  color: var(--teal);
+}
+.leg.last {
+  grid-column: 7/10;
+}
+.leg.on {
+  background: var(--pine);
+  color: white;
+  animation: reveal 0.45s both;
+}
+.leg.last.on {
+  background: var(--gold);
+  color: var(--ink);
+  animation-delay: 0.3s;
+}
+.nightEnds {
+  display: flex;
+  justify-content: space-between;
+  font-size: 12px;
+  margin: 9px 0 18px;
+}
+.samplePaper {
+  border: 1px solid #dfd0ad;
+  border-top: 5px solid #dab96a;
+  border-radius: 5px;
+  position: relative;
+  background: #fffcf5;
+  font-size: 14px;
+  padding: 16px;
+  margin-bottom: 15px;
+}
+.samplePaper .line {
+  padding: 9px 0;
+}
+.samplePaper.reading:after {
+  content: '';
+  position: absolute;
+  left: 0;
+  right: 0;
+  height: 2px;
+  background: #0d735a;
+  animation: scan 1s ease-out forwards;
+}
+@keyframes scan {
+  from {
+    top: 0;
+  }
+  to {
+    top: 100%;
+    opacity: 0;
+  }
+}
+.verify {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  font-size: 14px;
+}
+.verify input {
+  width: 18px;
+  height: 18px;
+  margin: 0;
+  flex-shrink: 0;
+}
+.propertyMap {
+  margin: 22px 0 18px;
+  text-align: center;
+  font-size: 14px;
+}
+.propertyRoof {
+  height: 40px;
+  background: var(--pine);
+  clip-path: polygon(50% 0, 100% 100%, 0 100%);
+}
+.whole,
+.roomsPlan > div {
+  padding: 14px 6px;
+  border-radius: 7px;
+  border: 1px solid #89bda9;
+  background: #eff9f5;
+  font-weight: 650;
+}
+.whole {
+  margin: 7px 0;
+}
+.roomsPlan {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 7px;
+}
+.roomsPlan span {
+  display: block;
+  font-size: 13px;
+  font-weight: 500;
+  margin-top: 6px;
+}
+.propertyMap .closed,
+.bedPlan button[aria-pressed='true'] {
+  background: #fff2d9;
+  color: #743e14;
+  border-color: #deb579;
+  animation: up 0.3s;
+}
+.bedCaption {
+  font-size: 14px;
+  font-weight: 650;
+  margin-bottom: 10px;
+}
+.bedPlan i {
+  display: block;
+  width: 24px;
+  height: 32px;
+  margin: 0 auto 7px;
+  border-radius: 5px;
+  border: 1px solid var(--teal);
+  background: linear-gradient(white 28%, var(--teal) 28% 31%, var(--mint) 31%);
+}
+.bedPlan button:hover {
+  border-color: var(--teal);
+}
+.profitSpot {
+  display: grid;
+  gap: 4px;
+  background: var(--pine);
+  color: white;
+  font-size: 13px;
+  border-radius: 13px;
+  padding: 18px;
+  margin-bottom: 10px;
+}
+.profitSpot b {
+  font-size: 28px;
+}
+.profitSpot span:last-child {
+  color: var(--gold);
+}
+.bar.out i {
+  background: #cc8442;
+}
+.meter {
+  display: flex;
+  gap: 22px;
+  align-items: center;
+  margin: 22px 0;
+}
+.meter div {
+  display: grid;
+  place-items: center;
+  background: conic-gradient(var(--teal) var(--pct), var(--mint) 0);
+  border-radius: 50%;
+  height: 110px;
+  width: 110px;
+}
+.meter div b {
+  background: white;
+  font-size: 24px;
+  display: grid;
+  place-items: center;
+  border-radius: 50%;
+  height: 86px;
+  width: 86px;
+}
+@media (min-width: 961px) {
+  .lab.many .choose {
+    max-height: min(77vh, 760px);
+    overflow-y: auto;
+    padding: 4px;
+  }
+  .lab.many > div:first-child {
+    position: sticky;
+    top: 110px;
+  }
+  .lab.many:has(.choose button:nth-child(9)) > div:last-child {
+    position: static;
+  }
+}
+@media (min-width: 961px) and (max-width: 1230px) {
+  .mega {
+    gap: 0;
+  }
+  .mega a {
+    padding: 9px 7px;
+    font-size: 13px;
+  }
+  .panel {
+    left: -65px;
+  }
+}
+@media (max-width: 960px) {
+  .panel {
+    max-height: none;
+  }
+  .mega,
+  .mega.teams {
+    grid-template-columns: 1fr 1fr;
+  }
+  .tourSelect {
+    display: block;
+  }
+  .lab.many .choose {
+    display: none;
+  }
+}
+@media (max-width: 700px) {
+  .mega,
+  .mega.teams {
+    grid-template-columns: 1fr;
+  }
+  .mega b {
+    margin-left: 5px;
+  }
+  .mega a {
+    padding-left: 5px;
+  }
+  .demoTitle {
+    font-size: 18px;
+  }
+  .sim .switch button {
+    padding: 9px 11px;
+    font-size: 13px;
+  }
+  .sim .filters {
+    gap: 8px;
+  }
+  .filters.party {
+    grid-template-columns: 1fr 1fr;
+  }
+  .filters select,
+  .careHead select {
+    font-size: 16px;
+    padding: 6px 4px;
+  }
+  .filters:not(.party) {
+    grid-template-columns: 1fr;
+  }
+  .sim .filters:not(.party) label {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 6px;
+  }
+  .sim .filters:not(.party) select {
+    width: 69%;
+  }
+  .manualRooms {
+    grid-template-columns: 1fr 1fr;
+  }
+  .simFoot button,
+  .careTarget button {
+    font-size: 13px;
+  }
+  .trail,
+  .nightGrid {
+    font-size: 11px;
+  }
+  .allocation {
+    display: grid;
+    grid-template-columns: 1fr 1fr;
+    gap: 11px;
+  }
+  .careRow {
+    grid-template-columns: 1fr auto;
+  }
+  .careRow > div {
+    grid-column: 1/-1;
+    flex-direction: row;
+    gap: 8px;
+  }
+  .careRow > div:empty {
+    display: none;
+  }
+}
+@media (max-width: 520px) {
+  .careHead input {
+    flex-basis: 100%;
+  }
+}
+
+.shot .shotLabel {
+  padding: 0;
+  display: block;
+  font-size: 16px;
+}
+.shotLabel small {
+  display: block;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--body);
+  margin-top: 3px;
+}
+dialog img {
+  max-width: 100%;
+  height: auto;
+}
+
+/* Keep the real Orchid rendering separate from the interactive illustration. */
+.productPreview {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  background: white;
+  box-shadow:
+    0 0 0 6px #ffffff38,
+    0 16px 50px #0c292725;
+}
+.previewSurface {
+  scroll-margin-top: 108px;
+}
+.previewZoom {
+  display: block;
+  width: 100%;
+  padding: 0;
+  cursor: zoom-in;
+}
+.previewZoom:focus-visible {
+  outline-offset: -5px;
+}
+.previewZoom img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2.02;
+  object-position: top;
+  object-fit: cover;
+}
+.stage .productPreview .cal {
+  box-shadow: none;
+  border-radius: 0;
+}
+.previewBar,
+.previewBar div,
+.previewBar button {
+  display: flex;
+  align-items: center;
+}
+.previewBar {
+  padding: 13px 22px;
+  gap: 10px;
+  justify-content: space-between;
+  border-top: 1px solid var(--edge);
+}
+.previewBar span {
+  font-size: 13px;
+  color: var(--body);
+}
+.previewBar div {
+  gap: 4px;
+}
+.previewBar button {
+  font-size: 14px;
+  gap: 7px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 24px;
+  font-weight: 600;
+}
+.previewBar button:hover {
+  background: var(--mint);
+}
+.previewBar [aria-pressed='true'] {
+  background: var(--pine);
+  color: white;
+}
+.previewBar [aria-pressed='true']:hover {
+  background: var(--teal);
+}
+.gallery .shot img,
+.process .shot img {
+  object-position: top;
+  object-fit: cover;
+}
+.stage .heroPhoto {
+  bottom: auto;
+  height: clamp(750px, 64vw, 990px);
+}
+@media (max-width: 960px) {
+  .stage .heroPhoto {
+    height: 700px;
+  }
+  .previewZoom img {
+    aspect-ratio: 1.65;
+  }
+}
+@media (max-width: 700px) {
+  .stage .heroPhoto {
+    height: 650px;
+  }
+  .productPreview {
+    border-radius: 14px;
+    box-shadow:
+      0 0 0 4px #ffffff38,
+      0 15px 30px #0c292724;
+  }
+  .previewBar {
+    flex-direction: column-reverse;
+    padding: 10px 6px;
+  }
+  .previewBar button {
+    font-size: 13px;
+    padding: 7px 10px;
+  }
+  .previewBar span {
+    font-size: 12px;
+  }
+}
+@media (max-width: 560px) {
+  .previewZoom img {
+    aspect-ratio: 0.68;
+  }
+}
