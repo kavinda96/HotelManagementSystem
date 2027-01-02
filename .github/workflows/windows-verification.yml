@@ -97,7 +97,7 @@ jobs:
         run: npm.cmd test
 
   extended:
-    if: github.ref == 'refs/heads/codex/phase-10a-access' || github.ref == 'refs/heads/codex/phase-10d-payments' || github.ref == 'refs/heads/codex/phase-10bc-pricing' || github.ref == 'refs/heads/codex/phase-10d2-settlement' || github.ref == 'refs/heads/codex/database-refinement' || github.ref == 'refs/heads/codex/phase-11-direct-booking' || github.ref == 'refs/heads/codex/phase-12-hotel-websites' || github.ref == 'refs/heads/codex/phase-13-analytics' || github.ref == 'refs/heads/codex/phase-14-expenses' || github.ref == 'refs/heads/codex/phase-15-stock' || github.ref == 'refs/heads/codex/phase-16-production-readiness' || github.ref == 'refs/heads/codex/phase-17-owner-setup'
+    if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/codex/phase-10a-access' || github.ref == 'refs/heads/codex/phase-10d-payments' || github.ref == 'refs/heads/codex/phase-10bc-pricing' || github.ref == 'refs/heads/codex/phase-10d2-settlement' || github.ref == 'refs/heads/codex/database-refinement' || github.ref == 'refs/heads/codex/phase-11-direct-booking' || github.ref == 'refs/heads/codex/phase-12-hotel-websites' || github.ref == 'refs/heads/codex/phase-13-analytics' || github.ref == 'refs/heads/codex/phase-14-expenses' || github.ref == 'refs/heads/codex/phase-15-stock' || github.ref == 'refs/heads/codex/phase-16-production-readiness' || github.ref == 'refs/heads/codex/phase-17-owner-setup'
     runs-on: windows-2025
     timeout-minutes: 35
     strategy:
