@@ -8,7 +8,6 @@
     string Money(decimal? value) => value.HasValue ? $"{item.SelectedCurrency} {value:N2}" : DeskText["Unavailable"].ToString();
     string Iso(DateTime value) => value.ToString("yyyy-MM-dd", System.Globalization.CultureInfo.InvariantCulture);
     var billing = Url.Page("/Billing/Index",new { id=item.Id });
-    var details = Db.CanVisit("/Reserve/Details");
 }
 <div data-stay-card="@item.Id">
     <div class="stay-scroll">
@@ -90,9 +89,8 @@
         }
     </div>
     <div class="stay-actions" hidden id="stay-options">
-        @if(details || Model.Edit || Model.Billing){
+        @if(Model.Edit || Model.Billing){
             <h3>@DeskText["Reservation"]</h3>
-            @if(details){<a asp-page="/Reserve/Details" asp-route-id="@item.Id">@DeskText["Stay details"]</a>}
             @if(Model.Reschedule){<a asp-page="/Reserve/Edit" asp-route-id="@item.Id" asp-route-reschedule="true">@DeskText["Reschedule"]</a>}
             @if(Model.Edit){<a asp-page="/Reserve/Edit" asp-route-id="@item.Id">@DeskText["Edit reservation"]</a>}
             @if(Model.Billing){
@@ -139,7 +137,7 @@
         }
     </div>
     <div class="stay-bar">
-        @if(details || Model.Billing || Model.Edit || Model.Move || Model.Amend || Model.Cancel){
+        @if(Model.Billing || Model.Edit || Model.Move || Model.Amend || Model.Cancel){
             <button type="button" aria-expanded="false" aria-controls="stay-options">@DeskText["Actions"] <span aria-hidden="true">⌃</span></button>
         }
         @if(Model.Billing){

@@ -30,7 +30,7 @@ const assert = require('node:assert/strict');
         await page.setContent('<section id="planner" data-plan-view="calendar"><form id="dates"><input type="date" name="startDate" value="2027-01-01"><input type="date" name="endDate" value="2027-01-07"></form>' +
             '<input id="findRoom"><select id="category"><option></option></select><div class="night-summary"></div><table><tbody><tr data-unit="003"><td data-open-night="yes">' +
             '<a href="https://example.test/Billing?id=1" data-guest="Example" data-room="003" data-ref="1">Guest</a></td></tr></tbody></table>' +
-            '<p id="noRooms"></p><button id="expand"></button><dialog><button>Close</button><span class="kg-lead"></span><div class="kg-rooms"></div><a id="openStay"></a><a id="inspectStay" href="https://example.test/Reserve/Details"></a></dialog></section>');
+            '<p id="noRooms"></p><button id="expand"></button><dialog><button>Close</button><span class="kg-lead"></span><div class="kg-rooms"></div><a id="openStay"></a></dialog></section>');
         await page.addStyleTag({path:base+'css/calender.css'});
         await page.addScriptTag({path:base+'js/calendar.js'});
         await page.fill('#findRoom','004');
@@ -41,7 +41,7 @@ const assert = require('node:assert/strict');
         assert.match(await page.innerText('.plan-preview'), /Example/);
         await page.click('a[data-ref]');
         assert.equal(await page.isVisible('dialog'),true);
-        assert.match(await page.getAttribute('#inspectStay','href'), /Details\?id=1/);
+        assert.match(await page.getAttribute('#openStay','href'), /Billing\?id=1/);
         assert.deepEqual(errors,[]);
         console.log('Booking steps and calendar controls passed');
     } finally { await browser.close(); }

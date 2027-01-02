@@ -615,6 +615,10 @@ test('manager adds a batch and books the same inventory by type and number', asy
     await page.keyboard.press('Escape');
     await expect(drawer).toBeHidden();
     const stayId = await row.getAttribute('data-stay-id');
+    await page.goto('/Reserve/Details?id='+stayId);
+    await expect(page).toHaveURL(/openStay=\d+/);
+    await expect(drawer.locator('.kg-lead')).toContainText('Type Guest');
+    await expect(drawer.locator('a[href*="/Reserve/Details"]')).toHaveCount(0);
     await page.goto('/Calender/CalenderView?startDate='+day(20)+'&endDate='+day(23));
     await page.locator('#planner a[data-ref="'+stayId+'"]').first().click();
     await expect(drawer.locator('.kg-lead')).toContainText('Type Guest');

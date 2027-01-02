@@ -122,4 +122,10 @@
     });
     document.querySelectorAll('[data-actions][data-open-stay]').forEach(button => button.hidden = false);
     window.openKeeperStay = open;
+
+    const requested = new URLSearchParams(window.location.search).get('openStay');
+    const grid = document.getElementById('reservationGrid');
+    if (grid && /^[1-9]\d*$/.test(requested)) {
+        open(requested, grid.querySelector(`[data-open-stay="${requested}"]`) || grid);
+    }
 })();

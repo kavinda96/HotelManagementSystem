@@ -1,45 +1,20 @@
-﻿using System;
-using System.Collections.Generic;
-using System.Linq;
-using System.Threading.Tasks;
 using Microsoft.AspNetCore.Authorization;
 using Microsoft.AspNetCore.Mvc;
 using Microsoft.AspNetCore.Mvc.RazorPages;
 using Microsoft.EntityFrameworkCore;
 using RazorPagesMovie.Data;
-using RazorPagesMovie.Models;
 
-namespace RazorPagesMovie.Pages.Reserve
+namespace RazorPagesMovie.Pages.Reserve;
+
+[Authorize]
+public class DetailsModel(RazorPagesMovieContext context) : PageModel
 {
-    [Authorize]
-    public class DetailsModel : PageModel
+    // Keep saved reservation links working after retiring the standalone view.
+    public async Task<IActionResult> OnGetAsync(int? id)
     {
-        private readonly RazorPagesMovie.Data.RazorPagesMovieContext _context;
+        if (id is not > 0 || !await context.Reservations.AnyAsync(r => r.Id == id))
+            return NotFound();
 
-        public DetailsModel(RazorPagesMovie.Data.RazorPagesMovieContext context)
-        {
-            _context = context;
-        }
-
-        public Reservations Reservations { get; set; } = default!;
-
-        public async Task<IActionResult> OnGetAsync(int? id)
-        {
-            if (id == null)
-            {
-                return NotFound();
-            }
-
-            var reservations = await _context.Reservations.FirstOrDefaultAsync(m => m.Id == id);
-            if (reservations == null)
-            {
-                return NotFound();
-            }
-            else
-            {
-                Reservations = reservations;
-            }
-            return Page();
-        }
+        return RedirectToPage("/Reserve/Index", new { q = id, openStay = id });
     }
 }

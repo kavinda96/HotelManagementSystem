@@ -228,12 +228,6 @@
         }
         const billing=dialog.querySelector('#openStay');
         if(billing) billing.href=link.href;
-        const inspect=dialog.querySelector('#inspectStay');
-        if(inspect){
-            const url=new URL(inspect.href);
-            url.searchParams.set('id',data.ref);
-            inspect.href=url;
-        }
         const move=dialog.querySelector('#moveStay'), amend=dialog.querySelector('#amendStay');
         const partner=data.partner==='yes';
         const warning=dialog.querySelector('#partnerWarning');
