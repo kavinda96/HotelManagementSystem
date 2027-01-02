@@ -1,0 +1,22 @@
+{
+  "name": "keeper-marketing",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "build": "node src/build.js",
+    "dev": "npm run build && node src/serve.js",
+    "start": "node src/serve.js",
+    "test": "npm run build && node --test tests/*.test.js",
+    "qa": "node tests/browser.js"
+  },
+  "devDependencies": {
+    "@fontsource-variable/dm-sans": "^6.0.2",
+    "@fontsource-variable/noto-sans-sinhala": "^6.0.1",
+    "@fontsource/instrument-serif": "^6.0.1",
+    "axe-core": "^4.14.1",
+    "lighthouse": "^13.9.1",
+    "lucide": "^1.98.0",
+    "playwright": "^1.66.1",
+    "prettier": "^3.10.3"
+  }
+}
