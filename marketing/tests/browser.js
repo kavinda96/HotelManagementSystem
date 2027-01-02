@@ -81,6 +81,14 @@ try {
   await page.keyboard.press('Escape')
   assert.equal(await page.locator('.panel:visible').count(), 0)
   await page.keyboard.press('Escape')
+  assert.ok(await page.locator('[data-view=overview]').isVisible())
+  await click('[data-show=evening]')
+  await click('[data-view=evening]')
+  await page.locator('dialog[open] img').evaluate((el) => el.decode())
+  assert.ok((await page.locator('dialog img').getAttribute('src')).endsWith('evening-mobile.webp'))
+  await page.keyboard.press('Escape')
+  await click('[data-show=overview]')
+  await click('[data-show=try]')
   await click('[data-week="1"]')
   assert.match(await page.innerText('.grid-top'), /9/)
   await click('[data-stay="0"]')
@@ -88,7 +96,7 @@ try {
   await click('[data-new]')
   await click('.newDemo .option:nth-of-type(2)')
   await click('[data-new]')
-  assert.equal(await page.locator('.gallery .shot').count(), 9)
+  assert.equal(await page.locator('.gallery .shot').count(), 12)
   for (const width of [390, 1440]) {
     await page.setViewportSize({ width, height: 900 })
     for (const button of await page.locator('.gallery .shot').all()) {

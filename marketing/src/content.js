@@ -11,7 +11,7 @@ export const features = [
       'Use Quick Booking for straightforward stays in numbered rooms. Split adults across rooms or move to the reservation builder for children, extra beds or individual plans.',
       'A quote leaves rooms open. Use a temporary hold while a guest decides, or manage a tentative reservation with an expiry. Review cancellations, no-shows and any applicable advance before releasing a stay.',
     ],
-    'builder',
+    'calendar',
   ],
   [
     'intelligent-room-suggestions',

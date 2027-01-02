@@ -4,7 +4,7 @@ const page = await browser.newPage({ viewport: { width: 1200, height: 630 }, red
 await page.goto('http://127.0.0.1:3000/')
 await page.addStyleTag({
   content:
-    '.cal,nav,.actions,.topBtn,.heroSlide{display:none} .heroPhoto,.stage{height:630px} .intro{padding-top:185px} header{border:none!important}',
+    '.productPreview,.cal,nav,.actions,.topBtn,.heroSlide{display:none} .heroPhoto,.stage{height:630px} .intro{padding-top:185px} header{border:none!important}',
 })
 await page.evaluate(() => document.fonts.ready)
 await page.screenshot({ path: 'public/img/social.jpg', quality: 88 })

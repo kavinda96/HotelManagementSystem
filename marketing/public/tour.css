@@ -629,3 +629,118 @@ dialog img {
   max-width: 100%;
   height: auto;
 }
+
+/* Keep the real Orchid rendering separate from the interactive illustration. */
+.productPreview {
+  position: relative;
+  overflow: hidden;
+  border-radius: 18px;
+  background: white;
+  box-shadow:
+    0 0 0 6px #ffffff38,
+    0 16px 50px #0c292725;
+}
+.previewSurface {
+  scroll-margin-top: 108px;
+}
+.previewZoom {
+  display: block;
+  width: 100%;
+  padding: 0;
+  cursor: zoom-in;
+}
+.previewZoom:focus-visible {
+  outline-offset: -5px;
+}
+.previewZoom img {
+  width: 100%;
+  height: auto;
+  aspect-ratio: 2.02;
+  object-position: top;
+  object-fit: cover;
+}
+.stage .productPreview .cal {
+  box-shadow: none;
+  border-radius: 0;
+}
+.previewBar,
+.previewBar div,
+.previewBar button {
+  display: flex;
+  align-items: center;
+}
+.previewBar {
+  padding: 13px 22px;
+  gap: 10px;
+  justify-content: space-between;
+  border-top: 1px solid var(--edge);
+}
+.previewBar span {
+  font-size: 13px;
+  color: var(--body);
+}
+.previewBar div {
+  gap: 4px;
+}
+.previewBar button {
+  font-size: 14px;
+  gap: 7px;
+  min-height: 40px;
+  padding: 8px 14px;
+  border-radius: 24px;
+  font-weight: 600;
+}
+.previewBar button:hover {
+  background: var(--mint);
+}
+.previewBar [aria-pressed='true'] {
+  background: var(--pine);
+  color: white;
+}
+.previewBar [aria-pressed='true']:hover {
+  background: var(--teal);
+}
+.gallery .shot img,
+.process .shot img {
+  object-position: top;
+  object-fit: cover;
+}
+.stage .heroPhoto {
+  bottom: auto;
+  height: clamp(750px, 64vw, 990px);
+}
+@media (max-width: 960px) {
+  .stage .heroPhoto {
+    height: 700px;
+  }
+  .previewZoom img {
+    aspect-ratio: 1.65;
+  }
+}
+@media (max-width: 700px) {
+  .stage .heroPhoto {
+    height: 650px;
+  }
+  .productPreview {
+    border-radius: 14px;
+    box-shadow:
+      0 0 0 4px #ffffff38,
+      0 15px 30px #0c292724;
+  }
+  .previewBar {
+    flex-direction: column-reverse;
+    padding: 10px 6px;
+  }
+  .previewBar button {
+    font-size: 13px;
+    padding: 7px 10px;
+  }
+  .previewBar span {
+    font-size: 12px;
+  }
+}
+@media (max-width: 560px) {
+  .previewZoom img {
+    aspect-ratio: 0.68;
+  }
+}

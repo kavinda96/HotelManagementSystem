@@ -176,7 +176,18 @@ one('button', dialog).onclick = () => dialog.close()
 dialog.onclick = (e) => {
   if (e.target === dialog) dialog.close()
 }
-all('.shot').forEach(
+all('[data-show]').forEach((button) => {
+  button.onclick = () => {
+    const view = button.dataset.show
+    all('[data-show]').forEach((b) => b.setAttribute('aria-pressed', b === button))
+    all('[data-view]').forEach((panel) => (panel.hidden = panel.dataset.view !== view))
+    one('.previewBar span').textContent =
+      view === 'try' ? 'Interactive illustration · Sample data' : 'Orchid preview · Sample data'
+    const surface = one('.previewSurface')
+    if (surface.getBoundingClientRect().top < 76) surface.scrollIntoView({ block: 'start' })
+  }
+})
+all('.shot,.previewZoom').forEach(
   (b) =>
     (b.onclick = () => {
       const img = one('img', dialog)

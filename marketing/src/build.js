@@ -92,6 +92,9 @@ const lead = (tag, title, text, extra = '') =>
   section(label(tag) + '<h1>' + title + '</h1><p>' + text + '</p>' + extra, 'lead')
 const actions = (...a) => '<div class="actions">' + a.join('') + '</div>'
 const galleryNames = {
+  overview: 'Dashboard',
+  calendar: 'Reservation calendar',
+  evening: 'Dashboard in dark mode',
   builder: 'Reservation builder',
   suggestions: 'Room combinations',
   care: 'Housekeeping',
@@ -102,12 +105,15 @@ const galleryNames = {
   ocean: 'Ocean theme',
   garden: 'Garden theme',
 }
+function picture(id, loading = 'lazy') {
+  return `<picture><source media="(max-width:560px)" srcset="/previews/${id}-mobile.webp"><img width="1280" height="800" src="/previews/${id}.webp" loading="${loading}" alt="${galleryNames[id]} preview"></picture>`
+}
 function shot(id) {
-  return `<button class="shot" data-shot="${id}"><picture><source media="(max-width:560px)" srcset="/previews/${id}-mobile.webp"><img width="1280" height="800" src="/previews/${id}.webp" loading="lazy" alt="${galleryNames[id]} preview"></picture><span><span class="shotLabel">${galleryNames[id]}<small>${['ocean', 'garden'].includes(id) ? 'Rendered hotel theme' : 'Component preview · Sample data'}</small></span>${icon('Expand', 17)}</span></button>`
+  return `<button class="shot" data-shot="${id}">${picture(id)}<span><span class="shotLabel">${galleryNames[id]}<small>${['ocean', 'garden'].includes(id) ? 'Rendered hotel theme' : 'Orchid preview · Sample data'}</small></span>${icon('Expand', 17)}</span></button>`
 }
 const gallery = section(
   label('Inside KEEPER') +
-    '<h2>Take a closer look.</h2><p>Staff form previews from KEEPER components and rendered hotel websites. All examples use sample data.</p><div class="gallery">' +
+    '<h2>Take a closer look.</h2><p>Explore KEEPER’s Orchid workspace and two guest website themes. These previews use sample data and selected application components.</p><div class="gallery">' +
     Object.keys(galleryNames).map(shot).join('') +
     '</div>',
   'fog',
@@ -200,7 +206,22 @@ const faq = section(
       .join('') +
     '</div></div>',
 )
-const hero = `<div class="stage"><div class="heroPhoto"><picture><source media="(max-width:700px)" srcset="/img/coast-portrait.webp"><img width="1920" height="819" src="/img/coast-1920.webp" srcset="/img/coast-960.webp 960w, /img/coast-1920.webp 1920w" sizes="(max-width:1100px) 1200px, 100vw" alt="" fetchpriority="high"></picture></div><div class="wrap"><div class="intro">${label('Built for Sri Lankan hospitality')}<h1>Hotel management,<br><em>made simple.</em></h1><p>Run reservations, housekeeping, billing and finances from one connected platform.</p>${actions(button('Request a demo', '/request-demo/', 'gold'), link('#experience', icon('CirclePlay', 21) + 'Explore product', 'btn outline'))}</div><div class="heroSlide"><span>01</span><i></i>02<button aria-label="Previous photo">${icon('ChevronLeft')}</button><button aria-label="Next photo">${icon('ChevronRight')}</button></div>${calendar()}</div></div>`
+const productPreview = `<div class="productPreview">
+  <div class="previewSurface">
+    <button class="previewZoom" data-view="overview" aria-label="Enlarge Orchid dashboard preview">${picture('overview', 'eager')}</button>
+    <button class="previewZoom" data-view="evening" aria-label="Enlarge dark Orchid dashboard preview" hidden>${picture('evening')}</button>
+    <div data-view="try" hidden>${calendar()}</div>
+  </div>
+  <div class="previewBar">
+    <span aria-live="polite">Orchid preview · Sample data</span>
+    <div role="group" aria-label="Product preview">
+      <button data-show="overview" aria-pressed="true">${icon('Sun', 16)}Light</button>
+      <button data-show="evening" aria-pressed="false">${icon('Moon', 16)}Dark</button>
+      <button data-show="try" aria-pressed="false">${icon('CalendarDays', 16)}Try calendar</button>
+    </div>
+  </div>
+</div>`
+const hero = `<div class="stage"><div class="heroPhoto"><picture><source media="(max-width:700px)" srcset="/img/coast-portrait.webp"><img width="1920" height="819" src="/img/coast-1920.webp" srcset="/img/coast-960.webp 960w, /img/coast-1920.webp 1920w" sizes="(max-width:1100px) 1200px, 100vw" alt="" fetchpriority="high"></picture></div><div class="wrap"><div class="intro">${label('Built for Sri Lankan hospitality')}<h1>Hotel management,<br><em>made simple.</em></h1><p>Run reservations, housekeeping, billing and finances from one connected platform.</p>${actions(button('Request a demo', '/request-demo/', 'gold'), link('#experience', icon('CirclePlay', 21) + 'Explore product', 'btn outline'))}</div><div class="heroSlide"><span>01</span><i></i>02<button aria-label="Previous photo">${icon('ChevronLeft')}</button><button aria-label="Next photo">${icon('ChevronRight')}</button></div>${productPreview}</div></div>`
 const introDemo = section(
   '<div id="experience">' +
     label('Interactive walkthrough') +

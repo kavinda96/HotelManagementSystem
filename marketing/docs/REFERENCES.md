@@ -20,7 +20,7 @@ The [Version 5 homepage](https://keeper-hotel-draft.buffmacaw4096.chatgpt.site/)
 
 |Public reference capability or pattern|KEEPER evidence from AUDIT.md|Current coverage|Recommendation and priority|
 |---|---|---|---|
-|KOMO hotel arrival and billing views|Calendar and payer split, component checks|Home preview, billing toggle|P0 replace calendar illustration with an approved scoped capture alongside the demo|
+|KOMO hotel arrival and billing views|Calendar and payer split, component checks|Light and dark Orchid dashboard component renders, calendar preview, billing toggle|P0 verify against signed-in captures on the scoped Windows fixture|
 |KOMO direct web booking and channel manager|Staff-reviewed direct requests gated, manual channel reminders|Website comparison, API, FAQ|P0 test actual property onboarding and explain calendar update responsibilities|
 |KOMO calculator and Little Hotelier plan selection|No approved rate card|Local enquiry planner|P0 verify contact destination, retention, abuse controls and commercial terms before delivery|
 |Cloudbeds websites and engine conversion|Two themes, controlled publish, requests and conversion reporting|Theme captures, booking API and reports|P0 verify staged request lifecycle and host isolation|
