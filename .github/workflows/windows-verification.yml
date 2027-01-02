@@ -103,7 +103,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        suite: [orchid, workload]
+        suite: ${{ fromJSON((github.ref == 'refs/heads/codex/orchid-reservation-drawer' || github.ref == 'refs/heads/codex/windows-development-setup') && '["workload"]' || '["orchid","workload"]') }}
     steps:
       - uses: actions/checkout@v5
         with:

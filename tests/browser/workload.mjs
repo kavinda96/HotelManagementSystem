@@ -48,7 +48,10 @@ async function expand(page, previous, size) {
   }
   // Price publication alone does not create bookable units.
   await page.goto('/Catalogue');
-  const mapping = page.locator('section').filter({hasText:'Workload Suite'}).locator('form').first();
+  const shortcut = page.locator('.cap-switch a[title="Workload Suite"]');
+  await shortcut.click();
+  await expect(shortcut).toHaveAttribute('aria-current', 'true');
+  const mapping = page.locator('.cap-panel:visible form').filter({has: page.locator('input[name=code]')});
   const pending = size - previous;
   for (const [field,value] of Object.entries({code:'WORK', adults:'2', children:'1', layout:'Twin'}))
     await mapping.locator('[name='+field+']').fill(value);
