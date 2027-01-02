@@ -26,9 +26,9 @@ The [Version 5 homepage](https://keeper-hotel-draft.buffmacaw4096.chatgpt.site/)
 |Cloudbeds websites and engine conversion|Two themes, controlled publish, requests and conversion reporting|Theme captures, booking API and reports|P0 verify staged request lifecycle and host isolation|
 |Mews connected workflows|Folio, tender recording, expense and stock logic|Billing, finance and stock demos|P1 add signed-off invoice and stock movement captures. Do not imply a payment gateway|
 |SiteMinder inventory and pace|Actual booked physical room counts|Seven-night report example, linked inventory|P1 document occupancy reconciliation with early checkout cases|
-|Little Hotelier small-property positioning|Linked bedrooms, beds and private rooms|Six property pages|P1 collect verified owner field examples and usability feedback|
-|International help and education paths|English and partial Sinhala|16 searchable bilingual guides|P0 native-language review, P1 add verified screenshots to every guide|
-|International proof and trust material|Staff grants, audit records and approvals|About, permissions and privacy|P1 obtain permission for case studies. No invented awards, uptime or outcome statistics|
+|Little Hotelier small-property positioning|Linked bedrooms, beds and private rooms|Six property pages and four role tours|P1 collect verified owner field examples and usability feedback|
+|International help and education paths|English and partial Sinhala|29 searchable bilingual guides with topic filters|P0 native-language review, P1 add verified screenshots to every guide|
+|International proof and trust material|Staff grants, audit records and approvals|About, permissions, time limits, approvals and privacy|P1 obtain permission for case studies. No invented awards, uptime or outcome statistics|
 |Responsive menus, animation and SEO across reference set|Independent static output|Sticky menu, labelled examples, reduced motion, canonicals, sitemap|P1 check Safari, real assistive technology and deployed performance|
 
 P0 means verify before public launch. P1 identifies the next improvements. No reference assets, scripts or page copy are included in the site.

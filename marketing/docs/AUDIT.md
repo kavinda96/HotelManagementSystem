@@ -14,10 +14,11 @@ Reviewed revision 6e056b9, codex/windows-development-setup and codex/orchid-rese
 |Rank price, fewest, nearby by zone if known, type mix/same, family, fit, property priority, preferences. Search bounded by time and nodes, incomplete results possible|C|Services/DeskSearch.cs Recommend, wwwroot/js/desk.js. No measured distance guarantee|
 |Room and type defaults, occupancy override, supervision, age ceiling, child/combined limits, extra beds, cots, approval and nightly charges|C|Services/AccommodationCatalogue.cs, Models/Accommodation.cs, Pages/Accommodation, Pages/RatePlans.cshtml, Catalogue, PlanPricing. Publish policy and retest cutoff|
 |Split search and transfer, single adult party, one change, same category or change allowed, one bill|G|Services/SmartAllocation.cs, SplitStay.cs, Housekeeping.cs, SmartAllocation, SplitStay, quick-external-total --scheduled-move. Default off. No children, shared beds, linked groups, holds, trade contracts or drag moves for split|
-|Private units, single beds, linked groups of 2–100 rooms, villa buyout, closing offers and maintenance blocks|C|Models/LinkedInventory.cs, Services/LinkedInventory.cs, Pages/Reserve/Blocks.cshtml, /docs/PHASE_07B_LINKED_INVENTORY.md. Publish offers. Fixed bed prices, group sums member rates|
+|Private units, single beds, linked groups of 2–100 rooms, villa buyout, closing offers and maintenance blocks|C|Models/LinkedInventory.cs, Services/LinkedInventory.cs, Pages/Inventory.cshtml, /docs/PHASE_07B_LINKED_INVENTORY.md. Publish offers. Fixed bed prices, group sums member rates|
 |Temporary holds, release, tentative reservations and expiry|C|Services/RoomHolds.cs, HoldDesk.cs, TentativeStays.cs, Pages/Reserve/Holds.cshtml, /docs/PHASE_07_TENTATIVE.md. A quote alone does not block inventory|
 |Multi-room stay under one booking, guest slots, separate commercial lines and physical allocations|C|Services/StayBook.cs, SaleWriter.cs, MixedOrder.cs, CommercialHistory.cs. Verify concurrency with SQL|
-|Group allotment contracts or unrelated itineraries as one group|P|MixedOrder and linked products cover combinations only|
+|Group blocks with individual pickup, expiry and release|C|Pages/Reserve/Blocks.cshtml.cs, Services/DeskBooking.cs Block, /tests/browser/scoped.spec.mjs:1241. Creating manager, 2–100 distinct mapped rooms, hotel cutoff and Standard rates. Windows test pending|
+|Arbitrary allotment contracts or unrelated itineraries as one group|U|No evidence beyond scoped group holds, mixed orders and linked offers|
 |Arrival, departure, cancellation, no-show, release terms, advances, corrections, eligible room moves|V|Services/ReservationLifecycle.cs, DepartureTerms.cs, UnitTransfer.cs, StayAmendment.cs, DepartureTerms, ReservationLifecycle, MoveConflict|
 |Profiles, guest documents, country and preference history|C|Services/GuestDirectory.cs, GuestPaper.cs, GuestCountries.cs, Pages/Reserve/Guests.cshtml. Only linked records|
 |Room and bed dirty, clean, manager inspected, destination readiness and departure handover|V|Services/Housekeeping.cs, Pages/Reserve/Care.cshtml, HousekeepingStatus|
@@ -44,6 +45,28 @@ Reviewed revision 6e056b9, codex/windows-development-setup and codex/orchid-rese
 |Request inbox, staff review by default, revise, decline, manual deposit evidence and confirmation|G|Pages/BookingRequests.cshtml, Direct/Policy.cs, Dispatcher.cs, /docs/PHASE_11/{customer,operations}.md. Instant policy conditional. Sample tab loses access on reload|
 |Automatic channel integration, online gateway, staged bulk import|R|/docs/ROADMAP.md, PHASE_10BC.md, PHASE_13_ANALYTICS.md. Never imply OTA sync or card collection|
 |OCR, AI pricing or forecasting, automatic voucher confirmation, universal website compatibility, payroll, security certifications|U|No supporting release evidence. Omit|
+
+## Additional findings from the operational review
+
+The new pages promote the following capabilities. **C** remains appropriate where the implementation depends on grants, property configuration or linked data. The scoped browser tests below were read and located. Their Windows execution is outstanding.
+
+|Feature page|State|Specific evidence and verification boundary|
+|---|---|---|
+|guest-management|C|Services/GuestDirectory.cs and Pages/Reserve/Guests.cshtml.cs. Check matches before registration, review linked history, verify optional contact consent again after a merge. See /tests/browser/scoped.spec.mjs:1201 and :1311.|
+|food-and-beverage|C|Pages/Billing/_ChargeDrawers.cshtml and _ItemPayment.cshtml. Charge to room, record money already received and trace the receipt before voiding a paid extra. No restaurant POS or payment acquisition claim.|
+|travel-partners|C|Services/TradeTerms.cs and ManagementReports.cs. Match source, credit terms and authorised agreements. Compare stored commission with receivables. An update reminder requires manual follow-through.|
+|notifications|C|Services/DeskNotifications.cs. Permission-filtered overdue arrivals, requests, review queues, overdue supplier payments, stock thresholds and mail problems. No phone push claim.|
+|daily-reconciliation|C|Pages/Reserve/Day.cshtml and Services/DayReview.cs Matches. Inspect accepted room-night prices, allocations and mismatched histories. This is separate from the cash drawer and finalised sales.|
+|hotel-analytics|V|Services/ManagementReports.cs, Analytics tests and Pages/Reports.cshtml. Occupancy, average daily rate, revenue per available room, cost per occupied room and profit per available room depend on complete input records.|
+|guest-communications|C|Pages/Billing/GuestDocuments.cs, Services/HotelEmail.cs and MailWorker.cs. Document selection, permitted messages, delivery checks and resend decisions require server configuration. No marketing email integration.|
+|staff-access|C|Pages/Staff.cshtml, Data/HotelRights.cs and Services/StaffProduction.cs. Hotel-local hours, access end, room assignments, inspection rights and independent approvals. Check each role with the actual property policy.|
+
+### Two workflows to prioritise in demonstrations
+
+1. **Housekeeping.** Pages/Reserve/Care.cshtml.cs filters the queue by assignment and distinguishes occupied beds. wwwroot/js/housekeeping.js searches by number and filters conditions. Data/HotelRights.cs maps the housekeeping supervisor’s inspection grant specifically for Care. Services/Housekeeping.cs rejects occupied, stale or unassigned updates and requires a clean unit before inspection. A later dirty bed changes the combined room state. Test the whole-room inspection followed by a bed departure, a concurrent edit, a maintenance block and a scheduled transfer on Windows. The move requires an enabled split stay and staff confirmation after the physical move.
+2. **Room suggestions.** Services/DeskSearch.cs checks accessibility, optional layout, preferred room and capacity rules. Price, fewest rooms, nearby, family, same type, mixed types, fit, layout preference and property priority offer nine orderings. Nearby groups known building, wing and floor values. The search has time and work limits. A preferred room can take precedence. No distance promise or AI inference. The illustration in public/allocation.js compares nine preselected rooms with fixed rates, up to three rooms and one adult in every occupied room. Access narrows the list. The synthetic prices and groupings do not reproduce the live pricing or approval engine. Separate the reservation builder from the adults-only availability split search.
+
+**Product follow-up.** Services/ManagementReports.cs around line 534 calls Housekeeping.Current() with room-only defaults. Care loads Current(true) and applies RoomStatus to later bed events. Reconcile a recent bed departure against both displays on the scoped fixture before asserting parity. For bed readiness use Care. This potential discrepancy was found in source and has not been reproduced on SQL. No operational logic changed.
 
 ## Acceptance and usability
 
