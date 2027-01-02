@@ -384,13 +384,16 @@ test('scoped booking reaches billing and the operational pages load', async ({ p
     await expect(page.locator('#invoiceTable tbody tr').filter({hasText:item})).toHaveCount(1);
   }
   const taxi=page.locator('#invoiceTable tbody tr').filter({hasText:'Taxi'});
+  // Capture the posted line ID before payment removes the collection form.
+  const taxiId = await taxi.locator('.item-collect input[name="collectLine"]').inputValue();
+  expect(taxiId).toMatch(/^[1-9]\d*$/);
   await taxi.locator('.item-collect summary').click();
   await taxi.locator('[name="Collection.Method"]').selectOption('Bank');
   await taxi.getByRole('button',{name:'Record payment'}).click();
   await page.getByRole('button',{name:'Yes, proceed!',exact:true}).click();
   await expect(taxi).toContainText('Paid USD 3.00');
   await expect(taxi.getByRole('button',{name:'Remove'})).toHaveCount(0);
-  const taxiId=(await taxi.innerText()).match(/Item #(\d+)/)[1];
+  await expect(taxi.locator('small').filter({hasText:'Paid USD 3.00'})).toContainText(`Item #${taxiId} · Paid USD 3.00`);
   const voidAttempt=await page.request.post(new URL('/Billing?handler=Deleteddd',page.url()).href,{
     form:{id:taxiId,__RequestVerificationToken:await page.locator('[name="__RequestVerificationToken"]').first().inputValue()}
   });
